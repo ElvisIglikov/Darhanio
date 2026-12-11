@@ -1,0 +1,34 @@
+// Darhanio: копия HTML-файла из чата — страница-песочница (manifest "sandbox", CSP — умолчание Chrome):
+// встроенные скрипты страницы идут (в viewer.html, под CSP расширения, они молчали); скрипты по https-адресу — нет
+// (правила магазина: удалённого кода нет). Начало — пустое (opaque): к claude.ai и расширению
+// доступа нет. Текст присылает viewer.js сообщением { darhanio: 'hv-copy', text, z }; масштаб, печать — так же.
+(() => {
+  const zoom = (z) => { document.documentElement.style.zoom = z && z !== 1 ? String(z) : ''; };
+  const cmd = (e) => {
+    if (e.source !== parent) return;
+    const d = e.data || {};
+    if (d.darhanio === 'hv-zoom') zoom(Number(d.z) || 1);
+    else if (d.darhanio === 'hv-print') print();
+  };
+  addEventListener('message', function first(e) {
+    if (e.source !== parent || e.data?.darhanio !== 'hv-copy') return;
+    /* простой текст (?t=1: .txt, .log, .csv, .json) — как есть, строками: разметкой HTML он слипался в абзац,
+       а «<…» пропадали тегами (и скрипты из текста шли бы). */
+    const plain = new URLSearchParams(location.search).get('t') === '1';
+    // document.open снимает все обработчики окна — свои ставим заново после записи.
+    document.open();
+    document.write(plain ? '<!DOCTYPE html><meta charset="utf-8"><body style="margin:0"></body>' : String(e.data.text ?? ''));
+    document.close();
+    if (plain) {
+      const pre = document.createElement('pre');
+      pre.style.cssText = 'margin:0;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace';
+      pre.textContent = String(e.data.text ?? '');
+      document.body.append(pre);
+    }
+    zoom(Number(e.data.z) || 1);
+    addEventListener('message', cmd);
+    addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, '*'); });
+    parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
+  });
+  parent.postMessage({ darhanio: 'hv-copy-ready' }, '*');
+})();

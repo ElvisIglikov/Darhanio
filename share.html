@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<title>Поделиться — Darhanio</title>
+<style>
+  :root { --bg: #1d1d1f; --fg: #ececee; --mut: rgba(236, 236, 238, 0.6); --card: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.12); --acc: #4c8dff; }
+  :root[data-theme="light"] { --bg: #f6f6f7; --fg: #1d1d1f; --mut: rgba(29, 29, 31, 0.6); --card: rgba(0, 0, 0, 0.05); --line: rgba(0, 0, 0, 0.12); }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  main { padding: 16px 18px 20px; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+  #st { color: var(--mut); font-size: 13px; min-height: 18px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 12px 0 14px; }
+  .t { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card); display: grid; place-items: center; }
+  .t img { width: 100%; height: 100%; object-fit: cover; }
+  .t span { position: absolute; inset: auto 0 0 0; padding: 2px 6px; font-size: 11px; background: rgba(0, 0, 0, 0.55); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t[data-err] { outline: 2px solid #d9695f; }
+  .t .ext { font-size: 12px; color: var(--mut); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  button { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: 500 13px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--acc); }
+  button.main { background: var(--acc); border-color: var(--acc); color: #fff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .hint { color: var(--mut); font-size: 12.5px; margin: 10px 0 0; }
+  .hint b { color: var(--fg); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">Поделиться</h1>
+  <div id="st">Готовлю файлы…</div>
+  <div id="grid"></div>
+  <div class="row" id="shareRow"></div>
+  <div class="row">
+    <button id="zip" type="button" disabled>ZIP в Загрузки</button>
+    <button id="dir" type="button" disabled>В папку Darhanio</button>
+    <button id="tg" type="button" disabled>Telegram</button>
+    <button id="wa" type="button" disabled>WhatsApp</button>
+  </div>
+  <p class="hint"><b>Поделиться</b> — меню Мака, до 10 файлов за раз; без сжатия в Telegram — «Отправить как файл». <b>Telegram / WhatsApp</b> — открою приложение, ZIP и фото положу рядом в папку: перетащите в чат.</p>
+</main>
+<script src="lib/zipstore.js"></script>
+<script src="share.js"></script>
+</body>
+</html>

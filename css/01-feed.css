@@ -1,0 +1,13 @@
+/* Darhanio — только внешний вид claude.ai/code (версия — в manifest.json и в 1-й строке content.js).
+   Классы и data-атрибуты сняты с живой страницы 03.12.2026; если claude.ai поменяет вёрстку, правим здесь. */
+
+/* ── 1. Липкое сообщение пользователя: не закрепляем под шапкой ─────────────
+   Старый вариант claude.ai — .epitaxy-sticky-prompt-clip, новый (03.12.2026) — [data-pinned-prompt]
+   с размытой подложкой [data-pinned-prompt-ground]. Убираем оба и место, которое под них оставляют. */
+.epitaxy-root .epitaxy-sticky-prompt-clip,
+.epitaxy-root [data-pinned-prompt],
+.epitaxy-root [data-pinned-prompt-ground] { display: none !important; }
+.epitaxy-root { --epitaxy-sticky-prompt-end: 0px !important; --epitaxy-pinned-prompt-end: 0px !important; }
+.epitaxy-root [data-pinned-prompt-room] { --epitaxy-pinned-prompt-end: 0px !important; }
+.epitaxy-root [data-pinned-prompt-room] [role="article"] { scroll-margin-top: 0 !important; }
+

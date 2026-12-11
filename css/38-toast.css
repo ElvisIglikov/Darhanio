@@ -1,0 +1,36 @@
+/* ── 41. Короткая подсказка внизу по центру («Картинка скопирована…», content.js, раздел 16) ── */
+.eo-toast {
+  position: fixed; left: 50%; bottom: 72px; translate: -50% 0; z-index: 2147483001; pointer-events: none;
+  padding: 8px 14px; border-radius: 10px; background: rgba(32, 32, 32, 0.96); color: rgba(255, 255, 255, 0.92);
+  font: 500 13px/18px var(--cds-font-sans, system-ui, sans-serif); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+/* плашка «Свой» после вставки промта — с терракотовой точкой (прототип svoy-5-promt-dopishi.png). */
+/* «Удалено · Отменить» — кнопка, отсчёт секунд и тающая полоска внизу. */
+.eo-toast.eo-toast-undo { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; pointer-events: auto; overflow: hidden; }
+.eo-toast-undo::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: currentColor; opacity: 0.35;
+  transform-origin: left; animation: eo-undo-bar var(--eo-undo-s, 5s) linear forwards; }
+@keyframes eo-undo-bar { to { transform: scaleX(0); } }
+.eo-undo-btn { padding: 3px 10px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.eo-undo-btn:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.24); outline: none; }
+/* Рядом с удалённым (content.js undoToast, near — закладки): left/top ставит скрипт. */
+.eo-toast.eo-toast-near { bottom: auto; translate: none; }
+.eo-undo-n { min-width: 10px; text-align: center; font-variant-numeric: tabular-nums; opacity: 0.6; }
+.eo-toast[data-eo-toast-dot]::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; border-radius: 50%; background: #d97757; }
+
+/* Обновление (content.js): номер версии в меню тем. */
+.eo-theme-menu .eo-theme-ver { margin-left: auto; padding-left: 12px; color: var(--cds-text-secondary); font-size: 12px; }
+
+
+/* Подсказка наших кнопок (kit/toast.js, data-eo-tip) — как родная claude.ai: цвета её токенов, 13/18 px, 24 px ростом. */
+.eo-tip {
+  position: fixed; z-index: calc(var(--eo-z-top) + 2); pointer-events: none; display: flex; align-items: center; box-sizing: border-box;
+  min-height: 24px; max-width: 240px; padding: 3px 8px; border-radius: 6px;
+  background: var(--cds-tooltip-bg); color: var(--cds-tooltip-fg);
+  font: 400 13px/18px var(--cds-font-sans, system-ui, sans-serif);
+  box-shadow: var(--eo-shadow-s);
+  animation: eo-tip-in var(--eo-dur-in) ease-out;
+}
+@keyframes eo-tip-in { from { opacity: 0; scale: 0.98; } }
+/* Под нашей подсказкой у родной кнопки (микрофон, feat/mic.js) — родная claude.ai не встаёт второй. */
+html:has([data-eo-tip]:hover) { --eo-q-owntip: 1; }
+@container style(--eo-q-owntip: 1) { [role="tooltip"] { visibility: hidden; } }

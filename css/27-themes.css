@@ -1,0 +1,10 @@
+/* ── 30. Кнопка «Темы» на месте «Панели активности» (content.js, раздел 17) ──
+   Саму «Панель активности» не убираем со страницы (её нажимают кольцо и раздел 7) — только сжимаем в ноль. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:is([aria-label="Панель активности"], [aria-label="Activity panel"]) {
+  width: 0 !important; min-width: 0 !important; padding: 0 !important;
+  margin: 0 0 0 -6px !important; /* съедаем промежуток группы (gap 6px, раздел 23) — «Темы» встаёт ровно на её место */
+  opacity: 0 !important; pointer-events: none !important; overflow: hidden !important;
+}
+/* «Оформление» видно и без поля сбоку (было: html:not(.eo-dock) .eo-theme { display: none }) — рядом с «Панелью
+   активности», копия соседней кнопки: те же размер и отступы. */
+

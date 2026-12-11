@@ -1,0 +1,11 @@
+/* ── 38. Светлая тема: число токенов и кольцо — у кольца серая дорожка и синяя заливка, как у claude.ai в светлой; жёлтый и красный — темнее, чтобы
+   читались на белом. */
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ring .eo-ring-track { stroke: rgba(0, 0, 0, 0.12); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ring .eo-ring-fill { stroke: #2b7de9; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ring[data-eo-level="warn"] .eo-ring-fill { stroke: #b58a00; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ring[data-eo-level="high"] .eo-ring-fill { stroke: #c9473f; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ring[data-eo-level="max"] .eo-ring-fill { stroke: #e0241a; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="warn"] { color: #a17b00 !important; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="high"] { color: #c0392b !important; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="max"] { color: #e0241a !important; }
+

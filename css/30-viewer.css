@@ -1,0 +1,403 @@
+/* ── 33. Картинки поля ввода: просмотр = редактор с лентой (content.js, раздел 16) ──
+   Затемнение — наш слой под окнами claude.ai (окна 140) на всё время просмотра; у самих окон фон прозрачный, а окно
+   просмотра одной картинки (оно мелькает перед редактором) невидимо. Поэтому при смене окон ничего не мигает. */
+.eo-vw-dim { position: fixed; inset: 0; z-index: 139; background: rgb(var(--eo-vw-tint, 0 0 0) / var(--eo-vw-dim, 0.93)); pointer-events: none; } /* 0.6.65: как до 0.6.61 — текст сзади снова чуть виден */
+.eo-vw-dim * { pointer-events: none !important; } /* лента гаснет вместе с затемнением — уже не нажимается */
+/* сила и тон затемнения, размытие фона и тень под картинкой — блок настроек слева внизу (content.js, viewerLook). */
+html[data-eo-vw-blur] .eo-vw-dim { backdrop-filter: blur(var(--eo-vw-blur)); }
+/* Панель рисования — сверху по центру, на одной линии с ✕; внизу ‹ «1 из 3» ›. Картинка
+   между ними и не заходит ни под то, ни под другое.
+   Поля — content.js (раздел 16, vwInsets → --eo-vw-pt/pr/pb/pl; без них — прежние 54 / 16 / 56). */
+[data-image-annotator-popup] { padding: var(--eo-vw-pt, 54px) var(--eo-vw-pr, 16px) var(--eo-vw-pb, 56px) var(--eo-vw-pl, 16px) !important; } /* 0.6.61: ближе к панели и к «1 из N» */
+[data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { bottom: auto !important; top: 12px !important; }
+/* узко (область < панель + 2 × масштаб) — панель рисования во втором ряду: в первом масштаб слева и
+   «Поделиться / ✕» справа, ничего не закрыто (layoutViewer ставит html.eo-vw-tight у панели сверху и снизу; снизу — --eo-vw-tb ниже). */
+html.eo-vw-tight [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { top: 56px !important; }
+/* Раскладка: панель рисования
+   снизу или сбоку; сбоку — столбиком, по середине высоты (между углами), разделители — поперёк. */
+html[data-eo-vw-draw="bottom"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { top: auto !important; bottom: var(--eo-vw-tb, 12px) !important; }
+html.eo-vw-tight { --eo-vw-tb: 56px; } /* узко — снизу во втором ряду, выше масштаба и «N из M» */
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) {
+  top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; translate: none !important;
+}
+html[data-eo-vw-draw="right"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { left: auto !important; right: 16px !important; }
+html[data-eo-vw-draw="left"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { left: 16px !important; right: auto !important; }
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar, .eo-chat-veil-bar) [data-cds="EditorToolbar"] :is(div, [role="toolbar"], [role="group"]) { flex-direction: column !important; }
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar, .eo-chat-veil-bar) .eo-sep { width: 20px; height: 1px; margin: 6px 0; }
+/* Сбоку не влезает по высоте между углами — мельче, но сбоку (--eo-vw-bz ставит layoutViewer, 0.6–1). Масштаб — scale,
+   не zoom: от zoom панель claude.ai сама сворачивается до одной кнопки. */
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]), div.eo-viewer > .eo-vw-bar) { scale: var(--eo-vw-bz, 1); }
+html[data-eo-vw-draw="right"] :is([data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]), div.eo-viewer > .eo-vw-bar) { transform-origin: right center; }
+html[data-eo-vw-draw="left"] :is([data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]), div.eo-viewer > .eo-vw-bar) { transform-origin: left center; }
+/* панель рисования — как ‹ N из M ›,
+   масштаб и ✕-кнопки: без канта и тени claude.ai, подложка в тон затемнения (правило «Слабое затемнение» ниже), скругление 10. */
+html.eo-viewing :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar) [data-cds="EditorToolbar"], .eo-chat-veil-bar [data-cds="EditorToolbar"] {
+  background: rgb(var(--eo-vw-tint, 0 0 0) / calc((1 - var(--eo-vw-dim, 0.93)) * 0.9)) !important;
+  box-shadow: none !important; border: 0 !important; outline: 0 !important; border-radius: 10px !important;
+}
+/* под картинкой лежала карточка окна редактора claude.ai — своя подложка,
+   кант, тень и скруглённые углы; при слабом затемнении и «Стекле» видны полосы сверху, справа и снизу и «зарубки» углов.
+   Окно редактора и все обёртки картинки (кроме нашей ленты и панели) — прозрачные, без канта, тени и своего размытия. */
+html.eo-viewing [data-image-annotator-popup],
+html.eo-viewing [data-image-annotator-popup] :not(.eo-viewer, .eo-viewer *, [data-cds="EditorToolbar"], [data-cds="EditorToolbar"] *):has(img:not(.eo-viewer img)) {
+  background: transparent !important; box-shadow: none !important; border-color: transparent !important; outline: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.eo-viewing [data-image-annotator-popup] :not(.eo-viewer, .eo-viewer *, [data-cds="EditorToolbar"], [data-cds="EditorToolbar"] *):has(img:not(.eo-viewer img))::before,
+html.eo-viewing [data-image-annotator-popup] :not(.eo-viewer, .eo-viewer *, [data-cds="EditorToolbar"], [data-cds="EditorToolbar"] *):has(img:not(.eo-viewer img))::after { box-shadow: none !important; border-color: transparent !important; }
+/* Картинка — во всю ширину, а не 40rem, как у claude.ai; больше своего размера
+   не растягиваем (мылится). Холст рисунка — absolute inset 0 поверх картинки, растягивается с ней. */
+[data-image-annotator-popup] img:not(.eo-viewer img) {
+  max-height: calc(100vh - var(--eo-vw-pt, 54px) - var(--eo-vw-pb, 56px)) !important;
+  max-width: calc(100vw - var(--eo-vw-pl, 16px) - var(--eo-vw-pr, 16px)) !important;
+}
+html.eo-vw-left.eo-viewing [data-image-annotator-popup] img:not(.eo-viewer img) { max-width: calc(100vw - var(--eo-vw-right, 0px) - var(--eo-vw-pl, 16px) - var(--eo-vw-pr, 16px)) !important; }
+/* У окна редактора нет своего z-index (его обёртка display: contents) — без этого наш слой ложился поверх картинки. */
+html.eo-viewing [data-image-annotator-popup] { background: transparent !important; z-index: 140 !important; }
+html.eo-viewing [role="dialog"]:has([data-testid="close-file-preview"]) { opacity: 0 !important; transition: none !important; }
+html.eo-switching [data-base-ui-portal] *, html.eo-switching [data-base-ui-portal] *::after { transition: none !important; animation: none !important; }
+/* Перелистнули — картинка редактора и холст спрятаны, по центру наша копия. */
+[data-image-annotator-popup][data-eo-away] :is(img, canvas):not(.eo-viewer *) { visibility: hidden !important; }
+div.eo-viewer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; color: #fff; }
+/* 0.6.64: соседних по краям не видно — content.js ставит их целиком за край области,
+   а лента обрезана (overflow: hidden выше). Раньше выглядывали размытыми (24 px, 45 %). Все картинки ленты обычные,
+   без размытия и прозрачности: при листании текущая уезжает за край целиком, соседняя въезжает. Нажатий не ловят. */
+.eo-vw-img {
+  position: absolute; left: 0; top: 0; max-width: none; max-height: none; object-fit: contain;
+  border-radius: 5px; pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+/* Копия картинки, которая сейчас в редакторе: спрятана, пока видна настоящая. Без перехода — подмена в одном кадре. */
+.eo-vw-img.eo-vw-hidden { opacity: 0 !important; }
+div.eo-viewer.eo-vw-still .eo-vw-img { transition: none; }
+/* Тень — только у текущей: соседние стоят в 8 px за краем, их тень вылезла бы в кадр. Тень всегда тёмная (--eo-vw-shc);
+   на тёмном фоне — гуще. Светлого ореола нет.:
+   было 40 px вниз и размытие 160 px на 100 — тень уезжала под «1 из 3» и ложилась на поле ввода справа. Стало почти по
+   центру (10 px вниз) и не дальше 60 px от края; в режиме «слева» окно редактора обрезано по краю правой панели (ниже). */
+html.eo-viewing[data-eo-vw-sh] [data-image-annotator-popup] img:not(.eo-viewer img), html[data-eo-vw-sh] .eo-vw-img.eo-vw-cur {
+  box-shadow: 0 calc(var(--eo-vw-sh) * 0.1px) calc(var(--eo-vw-sh) * 0.6px) rgb(var(--eo-vw-shc, 0 0 0 / 0.6)) !important;
+}
+html.eo-vw-left.eo-viewing[data-eo-vw-sh] [data-image-annotator-popup] { clip-path: inset(0); }
+/* Внизу ‹ «1 из 3» › — как у родного просмотрщика в чате (кнопки 40×40, скругление 10 px, крайняя тусклая), но ниже:
+   середина в 32 px от низа, а не в 52. */
+.eo-vw-nav {
+  position: absolute; bottom: 12px; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 4px;
+  pointer-events: auto;
+}
+div.eo-viewer[data-single] .eo-vw-nav { display: none; }
+/* Раскладка (content.js, vwLayout): ‹ N из M › — по центру сверху или в угол. */
+html[data-eo-vw-nav^="t"] div.eo-viewer .eo-vw-nav { top: 12px; bottom: auto; }
+html:is([data-eo-vw-nav="tl"], [data-eo-vw-nav="bl"]) div.eo-viewer .eo-vw-nav { left: 16px; translate: none; }
+html:is([data-eo-vw-nav="tr"], [data-eo-vw-nav="br"]) div.eo-viewer .eo-vw-nav { left: auto; right: 16px; translate: none; }
+/* Масштаб − 100% + (content.js, раздел 16, «Масштаб»). «100%» — вписать.: внизу слева, на линии «1 из 3» (bottom 12, высота 40),
+   правее значка настроек (left 16 + 36 + 8). Было слева вверху, на линии панели рисования. */
+.eo-vw-zoom { position: absolute; bottom: 12px; left: 60px; height: 40px; display: inline-flex; align-items: center; gap: 2px; pointer-events: auto; }
+/* Раскладка (content.js, vwLayout): значок настроек и масштаб — одной группой в своём углу; значок — у края окна. */
+.eo-vw-zgrp { position: absolute; bottom: 12px; left: 16px; display: flex; align-items: center; gap: 8px; pointer-events: auto; } /* и промежуток — правой кнопкой меню места */
+.eo-vw-zgrp > .eo-vw-zoom, .eo-vw-zgrp > .eo-vw-set { position: relative; inset: auto; }
+html[data-eo-vw-zoom^="t"] div.eo-viewer .eo-vw-zgrp { top: 12px; bottom: auto; }
+html[data-eo-vw-zoom$="r"] div.eo-viewer .eo-vw-zgrp { left: auto; right: 16px; flex-direction: row-reverse; }
+html[data-eo-vw-zoom^="t"] div.eo-viewer .eo-vw-set-panel { top: calc(100% + 8px); bottom: auto; }
+html[data-eo-vw-zoom$="r"] div.eo-viewer .eo-vw-set-panel { left: auto; right: 0; }
+.eo-vw-zoom .eo-vw-zbtn { width: 36px; font: 400 22px/1 var(--cds-font-sans, system-ui, sans-serif); }
+.eo-vw-zoom .eo-vw-zlabel {
+  width: auto; min-width: 54px; padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.8);
+}
+div.eo-viewer:not([data-zoomed]) .eo-vw-zlabel, .eo-lb-zoom:not([data-zoomed]) .eo-vw-zlabel { cursor: default; }
+/* тот же масштаб в родном просмотрщике картинок чата (content.js, lightboxZoom) — над слайдами, как панель рисования. */
+.eo-lb-zoom, .eo-lb-set { z-index: 26; } /* значок настроек и там — масштаб правее него, как в просмотре поля */
+.eo-vw-count {
+  padding: 0 8px; font: 400 var(--cds-font-size-body, 15px)/20px var(--cds-font-sans, system-ui, sans-serif);
+  color: rgba(255, 255, 255, 0.8); font-variant-numeric: tabular-nums; user-select: none;
+}
+.eo-vw-arrow {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: rgba(255, 255, 255, 0.93); cursor: pointer; transition: background 0.15s;
+}
+.eo-vw-arrow:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.eo-vw-arrow:disabled { color: rgba(255, 255, 255, 0.3); cursor: default; }
+.eo-vw-arrow.eo-vw-next svg { scale: -1 1; }
+/* блок настроек просмотра — слева внизу; значок на оси «−» (left 16, ширина 36) и на линии «1 из 3» (bottom 12, высота 40).
+   Панель открывается вверх, вид — как меню тем, но цвета свои: окно редактора — в светлом data-mode claude.ai, его
+   --cds-* там не совпадают с темой (текст тёмный на тёмной подложке). Просмотр всегда тёмный — и панель тёмная. */
+.eo-vw-set { position: absolute; left: 16px; bottom: 12px; pointer-events: auto; border-radius: 10px; }
+.eo-vw-set > .eo-vw-zbtn { width: 36px; }
+/* Esc закрыл панель — фокус на значке (окно редактора держит фокус внутри), но без синей рамки claude.ai. */
+.eo-vw-set > .eo-vw-zbtn:focus-visible { outline: none; box-shadow: none; }
+/* Слабое затемнение — под значками просвечивает страница (аватар под значком настроек, текст под «− 100% +», «1 из 3»
+   и ✕). Подложка в тон затемнения тем плотнее, чем оно слабее: при 93 % её не видно, при 0 — 90 %. */
+div.eo-viewer :is(.eo-vw-zoom, .eo-vw-nav, .eo-vw-set, .eo-vw-close:not(:hover)), :is(.eo-lb-zoom, .eo-lb-set) {
+  background: rgb(var(--eo-vw-tint, 0 0 0) / calc((1 - var(--eo-vw-dim, 0.93)) * 0.9));
+}
+div.eo-viewer :is(.eo-vw-zoom, .eo-vw-nav), .eo-lb-zoom { border-radius: 10px; }
+.eo-vw-set[data-open] > .eo-vw-zbtn { background: rgba(255, 255, 255, 0.08); }
+.eo-vw-set-panel {
+  position: absolute; left: 0; bottom: calc(100% + 8px); width: 340px; box-sizing: border-box; padding: 14px 16px 16px;
+  display: grid; gap: 14px;
+  background: rgb(40 40 42 / 0.97); color: rgba(255, 255, 255, 0.9);
+  border: 0.5px solid rgba(255, 255, 255, 0.12); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  font: 400 16px/22px var(--cds-font-sans, system-ui, sans-serif); /* крупнее на ~25 % — «всё сжато» */
+  animation: eo-vw-set-in 0.12s ease-out;
+}
+@keyframes eo-vw-set-in { from { opacity: 0; transform: translateY(4px); } }
+/* Копия ленты в завесе перехода и панель, восстановленная после switchTo, появление не играют — иначе мигание. */
+.eo-switch-veil .eo-vw-set-panel, .eo-vw-set[data-quiet] > .eo-vw-set-panel { animation: none; }
+.eo-vw-set-panel[hidden] { display: none; }
+.eo-vw-presets { display: flex; gap: 6px; }
+.eo-vw-preset {
+  flex: 1 1 auto; padding: 6px 8px; white-space: nowrap; border: 0.5px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; font-size: 15px; cursor: pointer; transition: background 0.15s;
+}
+.eo-vw-preset:hover { background: rgba(127, 127, 127, 0.16); }
+.eo-vw-preset[aria-checked="true"] { background: rgba(255, 255, 255, 0.9); color: #1f1f21; border-color: transparent; }
+.eo-vw-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.eo-vw-row > input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #fff; cursor: pointer; }
+.eo-vw-row > output { font-variant-numeric: tabular-nums; opacity: 0.7; }
+/* Светлый тон (пресет «Белый») — знаки тёмные, иначе белое на белом. Только в просмотре поля: .eo-vw-arrow есть и в .eo-lb-zoom. */
+html[data-eo-vw-tone="light"] div.eo-viewer,
+html[data-eo-vw-tone="light"] div.eo-viewer :is(.eo-vw-arrow, .eo-vw-close) { color: rgba(0, 0, 0, 0.85); }
+html[data-eo-vw-tone="light"] div.eo-viewer :is(.eo-vw-zlabel, .eo-vw-count) { color: rgba(0, 0, 0, 0.7); }
+html[data-eo-vw-tone="light"] div.eo-viewer .eo-vw-arrow:disabled { color: rgba(0, 0, 0, 0.3); }
+html[data-eo-vw-tone="light"] div.eo-viewer :is(.eo-vw-arrow:hover:not(:disabled), .eo-vw-close:not(.eo-vw-dirty):hover, .eo-vw-set[data-open] > .eo-vw-zbtn) { background: rgba(0, 0, 0, 0.08); }
+html[data-eo-vw-tone="light"] div.eo-viewer .eo-vw-close.eo-vw-dirty:hover { color: #fff; }
+html[data-eo-vw-tone="light"] div.eo-viewer .eo-vw-set-panel { color: rgba(255, 255, 255, 0.9); }
+/* тот же вид в просмотрщике картинок чата — светлый тон, знаки тёмные: наши (масштаб, значок) и родные ✕, ‹ ›, «1 из N». */
+html[data-eo-vw-tone="light"] :is(.eo-lb-zoom .eo-vw-zbtn, .eo-lb-set > .eo-vw-zbtn, [data-eo-lb-bar] button, [data-eo-lb-nav], [data-eo-lb-nav] button) { color: rgba(0, 0, 0, 0.85) !important; }
+html[data-eo-vw-tone="light"] .eo-lb-zoom .eo-vw-arrow:disabled { color: rgba(0, 0, 0, 0.3) !important; }
+/* Родная подложка ряда ✕ (тёмный градиент) снята совсем, и в светлом тоне белой полосы нет — ниже, у [data-eo-lb-bar]. */
+html[data-eo-vw-tone="light"] :is(.eo-lb-zoom .eo-vw-arrow:hover:not(:disabled), .eo-lb-set[data-open] > .eo-vw-zbtn) { background: rgba(0, 0, 0, 0.08); }
+/* «− 100% +» в обоих просмотрщиках —
+   по яркости того, что под блоком (content.js, zoomTone ставит data-eo-on). Сильнее тона «Белый» (и его правил для просмотрщика чата) и родных стилей. */
+.eo-vw-zoom[data-eo-on] .eo-vw-zbtn:not(#eo-on) { transition: background 0.15s, color 0.15s; }
+.eo-vw-zoom[data-eo-on="dark"] .eo-vw-zbtn:not(#eo-on) { color: rgba(255, 255, 255, 0.93) !important; }
+.eo-vw-zoom[data-eo-on="dark"] .eo-vw-zlabel:not(#eo-on) { color: rgba(255, 255, 255, 0.8) !important; }
+.eo-vw-zoom[data-eo-on="dark"] .eo-vw-zbtn:disabled:not(#eo-on) { color: rgba(255, 255, 255, 0.3) !important; }
+.eo-vw-zoom[data-eo-on="dark"] .eo-vw-zbtn:hover:not(:disabled):not(#eo-on) { background: rgba(255, 255, 255, 0.08) !important; }
+.eo-vw-zoom[data-eo-on="dark"] .eo-vw-zbtn:active:not(:disabled):not(#eo-on) { background: rgba(255, 255, 255, 0.18) !important; }
+.eo-vw-zoom[data-eo-on="light"] .eo-vw-zbtn:not(#eo-on) { color: rgba(0, 0, 0, 0.85) !important; }
+.eo-vw-zoom[data-eo-on="light"] .eo-vw-zlabel:not(#eo-on) { color: rgba(0, 0, 0, 0.7) !important; }
+.eo-vw-zoom[data-eo-on="light"] .eo-vw-zbtn:disabled:not(#eo-on) { color: rgba(0, 0, 0, 0.28) !important; }
+.eo-vw-zoom[data-eo-on="light"] .eo-vw-zbtn:hover:not(:disabled):not(#eo-on) { background: rgba(0, 0, 0, 0.08) !important; }
+.eo-vw-zoom[data-eo-on="light"] .eo-vw-zbtn:active:not(:disabled):not(#eo-on) { background: rgba(0, 0, 0, 0.15) !important; }
+/* Подложка при слабом затемнении — в тон знакам, а не оттенка затемнения (тон «Белый» при затемнении < 50 % — белая
+   подложка без data-eo-vw-tone): белые знаки на белой подложке не видны. */
+html :is(div.eo-viewer .eo-vw-zoom, .eo-lb-zoom)[data-eo-on="light"] { background: rgb(255 255 255 / calc((1 - var(--eo-vw-dim, 0.93)) * 0.9)) !important; }
+html :is(div.eo-viewer .eo-vw-zoom, .eo-lb-zoom)[data-eo-on="dark"] { background: rgb(0 0 0 / calc((1 - var(--eo-vw-dim, 0.93)) * 0.9)) !important; }
+/* (снимки 61–62: «кнопка „Сохранить закладку“ её не видно… едва заметно… Да и проценты тоже не
+   видно… подложка должна быть… тёмненькая… Всем этим элементам нужна тёмная подложка, и одинаковое поведение должно быть,
+   что в поле ввода, что в чате»): все наши кнопки поверх картинки в обоих просмотрах — ✕-ряд (закладка, «Сохранить
+   закладку», «Поделиться», ⛶, ✕), «− 100 % +» со значком настроек, «1 из N», панель рисования — на тёмной полупрозрачной
+   подложке с размытием, знаки белые, при любой яркости картинки, затемнении и тоне (прежде подложка была в тон затемнения:
+   при 93 % почти прозрачная, и белые значки пропадали на светлой картинке). Наведение — подложка светлее. */
+html div.eo-viewer :is(.eo-vw-zoom, .eo-vw-nav, .eo-vw-set, .eo-vw-close),
+html :is(div.eo-viewer .eo-vw-zoom, .eo-lb-zoom)[data-eo-on],
+html :is(.eo-lb-zoom, .eo-lb-set),
+html.eo-viewing :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar) [data-cds="EditorToolbar"], html .eo-chat-veil-bar [data-cds="EditorToolbar"] {
+  background: rgb(22 22 24 / 0.6) !important; color: rgba(255, 255, 255, 0.92) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+}
+html div.eo-viewer .eo-vw-close:not(.eo-vw-dirty):hover, html div.eo-viewer .eo-vw-set[data-open] > .eo-vw-zbtn { background: rgb(70 70 74 / 0.75) !important; }
+html div.eo-viewer .eo-vw-close.eo-vw-dirty:hover { background: #2f6fde !important; }
+html div.eo-viewer :is(.eo-vw-arrow, .eo-vw-count, .eo-vw-zlabel, .eo-vw-set > .eo-vw-zbtn) { color: rgba(255, 255, 255, 0.92) !important; }
+html div.eo-viewer .eo-vw-arrow:disabled { color: rgba(255, 255, 255, 0.3) !important; }
+html .eo-vw-zoom[data-eo-on] .eo-vw-zbtn:not(#eo-on) { color: rgba(255, 255, 255, 0.93) !important; }
+html .eo-vw-zoom[data-eo-on] .eo-vw-zlabel:not(#eo-on) { color: rgba(255, 255, 255, 0.8) !important; }
+html .eo-vw-zoom[data-eo-on] .eo-vw-zbtn:disabled:not(#eo-on) { color: rgba(255, 255, 255, 0.3) !important; }
+html .eo-vw-zoom[data-eo-on] .eo-vw-zbtn:hover:not(:disabled):not(#eo-on) { background: rgba(255, 255, 255, 0.12) !important; }
+html .eo-vw-zoom[data-eo-on] .eo-vw-zbtn:active:not(:disabled):not(#eo-on) { background: rgba(255, 255, 255, 0.2) !important; }
+/* Родной просмотрщик в чате: ‹ «1 из 3» › тоже ниже, картинка выше (content.js, раздел 16, lightboxShare ставит метку). */
+[data-eo-lb-nav] { bottom: 4px !important; }
+/* ряд с ✕ (и «Поделиться», «слева/на весь экран») и ‹ «1 из 3» › — поверх картинки во всю ширину. */
+[data-eo-lb-bar], [data-eo-lb-nav] { z-index: 25 !important; }
+/* у ряда
+   ✕ claude.ai в style тёмный градиент (чёрный 80 % → 0, высота ряда) — ряд поднят над картинкой (выше), полоса ложилась на
+   неё. И снизу при подписи — такая же полоса (max(128px, 10vh), 0 → 80 %). Обе прозрачные. */
+[data-eo-lb-bar],
+[role="dialog"]:has([data-eo-lb-bar]) div.pointer-events-none[style*="gradient"] { background: none !important; }
+/* Без полосы ✕ / ⛶ / «Поделиться» на белой картинке пропали бы — по яркости под ними, как «− 100% +» (zoomTone). */
+[data-eo-lb-bar][data-eo-on="light"] button:not(#eo-on) { color: rgba(0, 0, 0, 0.85) !important; transition: background 0.15s, color 0.15s; }
+[data-eo-lb-bar][data-eo-on="light"] button:hover:not(:disabled):not(#eo-on) { background: rgba(0, 0, 0, 0.08) !important; }
+[data-eo-lb-bar][data-eo-on="light"] button:active:not(:disabled):not(#eo-on) { background: rgba(0, 0, 0, 0.15) !important; }
+html[data-eo-vw-tone="light"] [data-eo-lb-bar][data-eo-on="dark"] button:not(#eo-on) { color: rgba(255, 255, 255, 0.93) !important; }
+[data-eo-lb-bar="flow"] { position: relative !important; }
+/* 0.6.61: картинка от панели рисования до «1 из N» — те же отступы, что
+   в просмотре поля (54 сверху, 56 снизу + запас). Фон — родной claude.ai (0.6.65: чёрный убран). */
+img[data-eo-lb-img] { max-height: calc(100vh - 116px) !important; }
+[data-eo-lb-tight] img[data-eo-lb-img] { max-height: calc(100vh - 204px) !important; } /* панель рисования во втором ряду */
+[data-eo-lb-slide] { width: calc(var(--eo-lb-w, 100vw) - 32px) !important; }
+[data-eo-lb-track] { transform: translateX(calc(16px - var(--eo-lb-i, 0) * var(--eo-lb-w, 100vw))) !important; }
+/* 0.6.70: режим «слева» и у просмотрщика чата (content.js, lightboxMode): окно и подложки-ловушки claude.ai — до
+   края правой панели, слайд и шаг ленты — ширина слева от неё; поле ввода рядом и нажимается. */
+html.eo-lb-left [data-eo-lb-back],
+html.eo-lb-left [data-eo-lb-catch] { right: var(--eo-vw-right, 0px) !important; width: auto !important; }
+html.eo-lb-left [data-eo-lb-back] { --eo-lb-w: calc(100vw - var(--eo-vw-right, 0px)); overflow: hidden !important; }
+[data-eo-lb-mode][hidden] { display: none !important; }
+/* 0.6.92: фон просмотрщика чата темнее родного
+   (было ~0.8), как у просмотра поля и завесы перехода (.eo-vw-dim, .eo-chat-veil — тоже 0.93); не в ноль.
+   Сила — переменной: её проявляет анимация открытия (content.js, lightboxOpenAnim), !important ей не мешает. */
+@property --eo-lb-dim { syntax: '<number>'; inherits: false; initial-value: 0.93; }
+/* цвет, сила, размытие и тень — из вида просмотра (панель настроек, darhanio.viewer-look), как в просмотре поля. */
+[data-eo-lb-back] { --eo-lb-dim: var(--eo-vw-dim, 0.93); background-color: rgb(var(--eo-vw-tint, 0 0 0) / var(--eo-lb-dim)) !important; }
+html[data-eo-vw-blur] [data-eo-lb-back] { backdrop-filter: blur(var(--eo-vw-blur)) !important; }
+html[data-eo-vw-sh] img[data-eo-lb-img][data-eo-lb-cur] { box-shadow: 0 calc(var(--eo-vw-sh) * 0.1px) calc(var(--eo-vw-sh) * 0.6px) rgb(var(--eo-vw-shc, 0 0 0 / 0.6)) !important; }
+/* 0.6.91: открытие картинки чата в режиме «слева» — родной перелёт claude.ai (view transition) летел к центру всего окна,
+   потом картинка прыгала влево и только тогда темнело. Родной перелёт на это время
+   выключаем (кончается сразу), а свой — из миниатюры прямо на место «слева» вместе с затемнением (content.js, lightboxEnter). */
+html.eo-lb-novt::view-transition-group(*),
+html.eo-lb-novt::view-transition-image-pair(*),
+html.eo-lb-novt::view-transition-old(*),
+html.eo-lb-novt::view-transition-new(*) { animation: none !important; }
+html.eo-lb-novt::view-transition-old(*) { opacity: 0 !important; }
+/* свой перелёт открытия у claude.ai — копия картинки в body (div.rr-block), настоящая спрятана; на время нашего
+   перелёта (content.js, lbHideFly) копию прячем, настоящую показываем. Закрытие его перелёт не трогает. */
+html.eo-lb-open body > .rr-block[data-eo-lb-fly] { visibility: hidden !important; }
+html.eo-lb-open img[data-eo-lb-img] { visibility: visible !important; }
+/* Его же проявление всего окна (opacity 0 → 1 у [role=dialog], 350 мс) проявляло и летящую картинку — она росла и
+   проявлялась разом. Окно держим непрозрачным: фон темнеет и кнопки проявляются нашей анимацией (lightboxOpenAnim);
+   !important сильнее анимации. */
+html.eo-lb-open [role="dialog"][data-eo-lb-back] { opacity: 1 !important; }
+/* Наши панель рисования, масштаб и номер встают в окно позже нашей анимации (её проявление их не застаёт) — без его
+   проявления они выскакивали сразу; проявляем их сами той же кривой. */
+@keyframes eo-lb-in { from { opacity: 0; } }
+html.eo-lb-open [role="dialog"] :is(.eo-lb-tools, .eo-lb-zoom, .eo-lb-set, .eo-num-view) { animation: eo-lb-in 240ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* Смена режима (content.js, lightboxMode): лента встаёт на место без своей анимации, картинка тянется отдельно. */
+html.eo-lb-snap [data-eo-lb-track], html.eo-lb-snap [data-eo-lb-slide], html.eo-lb-snap img[data-eo-lb-img],
+html.eo-lb-snap [data-eo-lb-back] { transition: none !important; }
+/* Копия панели рисования сверху родного просмотрщика чата (content.js, раздел 16, lightboxTools): нажал инструмент —
+   картинка уходит в поле ввода и открывается на рисование. */
+/* выше слоя слайдов (было 20 — кнопки тусклые под ним; ряд ✕ — 25). */
+.eo-lb-tools { position: absolute; top: 12px; left: 50%; translate: -50% 0; z-index: 26; pointer-events: auto; }
+.eo-lb-tools > * { position: static !important; }
+[data-eo-lb-tight] .eo-lb-tools { top: 56px; } /* узко — второй ряд, масштаб и ✕ в первом (content.js, lightboxZoom) */
+/* 0.6.61: переход из просмотрщика чата в рисование — завеса (0.6.65: как затемнение просмотра, не чёрная) с картинкой и панелью (content.js, editFromChat). */
+/* родное закрытие просмотра оставляет в body гаснущие копии поверх завесы (z как у неё, позже в DOM): перелёт картинки
+   к миниатюре и фон 0,8 (.cds-dialog-regions, ~60 мс — тёмные кадры); на время перехода в рисование не нужны. */
+html.eo-lb-closing body > div[inert][aria-hidden="true"][data-dd-privacy] { display: none !important; }
+.eo-chat-veil { position: fixed; inset: 0; z-index: 2147483000; background: rgb(var(--eo-vw-tint, 0 0 0) / var(--eo-vw-dim, 0.93)); pointer-events: none; }
+html[data-eo-vw-blur] .eo-chat-veil:not(.eo-veil-clear) { backdrop-filter: blur(var(--eo-vw-blur)); }
+/* Затемнение просмотра уже есть — завеса прозрачная (иначе два слоя дали бы почти чёрный). */
+.eo-chat-veil.eo-veil-clear { background: transparent; }
+.eo-chat-veil > img { position: fixed; object-fit: contain; border-radius: 5px; }
+.eo-chat-veil-bar { position: fixed; }
+.eo-chat-veil-bar > * { position: static !important; }
+/* Картинка из чата в поле не видна, пока не закрыли редактор с рисунком (без рисунка её убираем). */
+/* Не display: none — тогда превью не грузится (ленивая загрузка) и плитку нельзя открыть: прозрачная и вне потока. */
+[data-eo-pending] { position: absolute !important; opacity: 0 !important; pointer-events: none !important; }
+/* Текущая картинка в поле — в белой рамке
+   (не зелёной: акцентного цвета в теме claude.ai нет), ряд держит её по центру (content.js, markTile). */
+html.eo-viewing [data-eo-vw-cur] { position: relative; }
+html.eo-viewing [data-eo-vw-cur]::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  border: 2px solid #fff; border-radius: inherit;
+}
+/* Крестик — как у родного просмотрщика: 28×28, 16 px от верха и правого края, значок 20 px. */
+.eo-vw-close {
+  position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, 0.93); cursor: pointer; pointer-events: auto;
+  transition: background 0.15s;
+}
+.eo-vw-close:hover { background: rgba(255, 255, 255, 0.12); }
+/* ✕ ↔ дискета «Сохранить»: при наведении, только если есть несохранённый рисунок (content.js, раздел 16). */
+.eo-vw-close > span { grid-area: 1 / 1; display: grid; transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.eo-vw-close > .eo-ic-save { opacity: 0; transform: scale(0.5) rotate(-90deg); }
+.eo-vw-close.eo-vw-dirty:hover { background: #2f6fde; }
+.eo-vw-close.eo-vw-dirty:hover > .eo-ic-x { opacity: 0; transform: scale(0.5) rotate(90deg); }
+.eo-vw-close.eo-vw-dirty:hover > .eo-ic-save { opacity: 1; transform: none; }
+/* Режим «слева» (content.js, раздел 16, applyViewMode): затемнение, окно редактора и невидимая подложка claude.ai,
+   которая ловит нажатия вне окна (метка data-eo-vw-catch, markCatchers), — только левее правой панели; панель
+   с полем ввода светлая и нажимается. */
+html.eo-vw-left .eo-vw-dim,
+html.eo-vw-left.eo-viewing [data-image-annotator-popup],
+html.eo-vw-left.eo-viewing [data-eo-vw-catch],
+html.eo-vw-left .eo-switch-veil > div.eo-viewer,
+html.eo-vw-left .eo-vw-keep { right: var(--eo-vw-right, 0px) !important; width: auto !important; }
+/* Просмотр после отправки (content.js keepAfterSend): лента наших копий — в своём слое над затемнением. */
+.eo-vw-keep { position: fixed; inset: 0; z-index: 140; pointer-events: none; }
+/* картинки чата — в том же просмотре (content.js, startChatSession). Слой ловит щелчок мимо (закрыть), как у
+   родного просмотрщика; родное окно, которое мы закрываем, и его перелёты не видны (lbHandoff, html.eo-lb-hand). */
+.eo-vw-keep.eo-vw-chat { pointer-events: auto; }
+html.eo-lb-hand body > .rr-block { visibility: hidden !important; }
+/* Панель рисования просмотра чата — копия панели редактора (barClone) на тех же местах, что у редактора поля (раскладка
+   html[data-eo-vw-draw], правила выше): сверху по центру, снизу, сбоку — столбиком по середине высоты. */
+div.eo-viewer > .eo-vw-bar { position: absolute; top: 12px; left: 50%; translate: -50% 0; z-index: 2; pointer-events: auto; }
+div.eo-viewer > .eo-vw-bar > * { position: static !important; }
+html.eo-vw-tight div.eo-viewer > .eo-vw-bar { top: 56px; }
+html[data-eo-vw-draw="bottom"] div.eo-viewer > .eo-vw-bar { top: auto; bottom: var(--eo-vw-tb, 12px); }
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) div.eo-viewer > .eo-vw-bar { top: 50%; translate: 0 -50%; }
+html[data-eo-vw-draw="right"] div.eo-viewer > .eo-vw-bar { left: auto; right: 16px; }
+html[data-eo-vw-draw="left"] div.eo-viewer > .eo-vw-bar { left: 16px; }
+/* Закладка и «Сохранить закладки» в ряду ✕-кнопок просмотра чата: значок и подпись — в строку, не стопкой. */
+div.eo-viewer .eo-vw-close[data-eo-lb-bmsave] { display: inline-flex; align-items: center; width: auto; }
+div.eo-viewer .eo-vw-close[data-eo-lb-bmsave] > span, div.eo-viewer .eo-vw-close > .eo-lb-bm-n { grid-area: auto; display: inline-block; }
+div.eo-viewer .eo-vw-close[data-eo-lb-bmsave][hidden] { display: none; }
+/* Раскладка (content.js, vwLayout): «Поделиться / ⛶ / ✕» — одной группой в своём углу; ✕ — у края окна. */
+.eo-vw-ctrl { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; pointer-events: auto; }
+div.eo-viewer .eo-vw-ctrl > .eo-vw-close { position: static; }
+html[data-eo-vw-ctrl^="b"] div.eo-viewer .eo-vw-ctrl { top: auto; bottom: 18px; }
+html[data-eo-vw-ctrl$="l"] div.eo-viewer .eo-vw-ctrl { right: auto; left: 16px; flex-direction: row-reverse; }
+/* Галерея превью: «N из M» — открыть и закрыть; справа,
+   левее боковой панели, между углами; ручка слева — шире (колонка → сетка → сдвигает картинку). ⌘ или Shift — выбрать две. */
+div.eo-viewer .eo-vw-count[role="button"] { cursor: pointer; border-radius: 6px; pointer-events: auto; }
+div.eo-viewer .eo-vw-count[role="button"]:hover { background: rgba(255, 255, 255, 0.08); }
+div.eo-viewer .eo-vw-count[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); }
+div.eo-viewer .eo-vw-gal {
+  position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px; box-sizing: border-box;
+  background: rgb(30 30 32 / 0.92); color: rgba(255, 255, 255, 0.9); border: 0.5px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); pointer-events: auto; font: 400 13px/18px var(--cds-font-sans, system-ui, sans-serif);
+}
+div.eo-viewer .eo-vw-gal.eo-vw-gal-in { animation: eo-vw-set-in 0.12s ease-out; }
+.eo-switch-veil .eo-vw-gal { animation: none !important; }
+html.eo-vw-cmp div.eo-viewer .eo-vw-gal { display: none; }
+.eo-vw-gal-grip { position: absolute; left: -6px; top: 0; bottom: 0; width: 12px; cursor: ew-resize; touch-action: none; }
+.eo-vw-gal-grip::after {
+  content: ""; position: absolute; left: 4px; top: 50%; width: 4px; height: 36px; translate: 0 -50%; border-radius: 2px; background: rgba(255, 255, 255, 0.3);
+}
+.eo-vw-gal-grip:hover::after { background: rgba(255, 255, 255, 0.65); }
+.eo-vw-gal-head { display: flex; gap: 6px; flex: none; }
+.eo-vw-gal-btn {
+  padding: 3px 9px; border: 0.5px solid rgba(255, 255, 255, 0.16); border-radius: 999px; background: transparent; color: inherit;
+  font: inherit; white-space: nowrap; cursor: pointer;
+}
+.eo-vw-gal-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+/* фильтр ★ включён — видно: галерея внутри окна редактора, его правила кнопок [aria-pressed] — с !important */
+div.eo-viewer .eo-vw-gal .eo-vw-gal-btn[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9) !important; color: #1f1f21 !important; }
+.eo-vw-gal-btn:disabled { opacity: 0.45; cursor: default; }
+.eo-vw-gal-cmp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.eo-vw-gal-grid {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; justify-content: center; /* без max-content ряды сжимались под высоту (60 превью) */
+}
+.eo-vw-thumb {
+  position: relative; aspect-ratio: var(--eo-gal-ar, 4 / 3); border-radius: 6px; /* пропорция картинок (galGrid) */ overflow: hidden; cursor: pointer; background: rgba(255, 255, 255, 0.06);
+  outline: 2px solid transparent; outline-offset: -2px; content-visibility: auto; contain-intrinsic-size: auto 78px;
+}
+.eo-vw-thumb > img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.eo-vw-thumb:hover { outline-color: rgba(255, 255, 255, 0.35); }
+.eo-vw-thumb[aria-current] { outline-color: #fff; }
+.eo-vw-thumb[data-sel] { outline: 3px solid #4c8dff; outline-offset: -3px; }
+.eo-vw-thumb-n {
+  position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.6);
+  font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.eo-vw-star {
+  position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent;
+  color: #fff; font: 16px/24px system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); cursor: pointer; opacity: 0;
+}
+.eo-vw-star::before { content: "☆"; }
+.eo-vw-thumb:hover .eo-vw-star { opacity: 0.85; }
+.eo-vw-thumb[data-star] .eo-vw-star { opacity: 1; color: #ffc83d; }
+.eo-vw-thumb[data-star] .eo-vw-star::before { content: "★"; }
+.eo-vw-gal[data-only] .eo-vw-thumb:not([data-star]) { display: none; }
+/* Сравнение: вторая картинка — копия в правой половине (первая — в редакторе, в левой). */
+.eo-vw-cmp2 { position: absolute; left: 0; top: 0; max-width: none; max-height: none; object-fit: contain; border-radius: 5px; pointer-events: none; }
+.eo-vw-close.eo-vw-mode { right: 52px; }
+.eo-vw-close.eo-vw-mode[hidden] { display: none; }
+/* «Поделиться…» — левее крестика, такая же кнопка; скопировали (нет системного окна) — на миг зелёная. */
+.eo-vw-close.eo-vw-share { right: 88px; }
+div.eo-viewer:has(> .eo-vw-mode[hidden]) > .eo-vw-share { right: 52px; }
+.eo-vw-close.eo-vw-share[data-eo-done] { color: #6fd08c; }
+/* Пока редактор переоткрывается с другой картинкой — сверху копии ленты и панели инструментов. */
+.eo-switch-veil { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+.eo-switch-veil > div.eo-viewer { position: fixed; }
+

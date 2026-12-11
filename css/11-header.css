@@ -1,0 +1,6 @@
+/* ── 14. Шапка в правой панели: название всегда у левого края ──
+   Когда левое меню свёрнуто, claude.ai оставляет в шапке место под кнопку меню слева
+   ([data-lined-row-corner-clearance]), и название съезжает вправо. В правой панели этой кнопки нет. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-lined-row-corner-clearance],
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-lined-row-end-clearance] { display: none !important; }
+

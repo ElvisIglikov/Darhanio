@@ -1,0 +1,13 @@
+/* ── 65. Шрифты (content.js раздел 43 — UI_FONTS, applyFonts; меню тем → «Шрифты ›»). Шрифт claude.ai —
+   переменные --cds-font-sans и --cds-font-sans-display (заголовки); claude.ai объявляет их заново на каждом .cds-root
+   (html, корень приложения, всплывашки) — подменяем и там. Область глубже в дереве и точнее — сильнее общего.
+   Моноширинный код (--cds-font-mono), значки (Anthropicons) и заголовок чата (раздел 43б) не трогаем. ── */
+html[data-eo-font-ui], html[data-eo-font-ui] .cds-root, html[data-eo-font-ui] body { --cds-font-sans: var(--eo-font-ui) !important; --cds-font-sans-display: var(--eo-font-ui) !important; }
+html[data-eo-font-ui] body { font-family: var(--eo-font-ui) !important; }
+html[data-eo-font-left] aside.dframe-sidebar, html[data-eo-font-left] aside.dframe-sidebar .cds-root { --cds-font-sans: var(--eo-font-left) !important; --cds-font-sans-display: var(--eo-font-left) !important; font-family: var(--eo-font-left) !important; }
+html[data-eo-font-chat] [data-epitaxy-behind-title-bar="scroller"], html[data-eo-font-chat] [data-epitaxy-behind-title-bar="scroller"] .cds-root { --cds-font-sans: var(--eo-font-chat) !important; --cds-font-sans-display: var(--eo-font-chat) !important; font-family: var(--eo-font-chat) !important; }
+html[data-eo-font-input] .epitaxy-prompt, html[data-eo-font-input] .epitaxy-prompt .cds-root { --cds-font-sans: var(--eo-font-input) !important; --cds-font-sans-display: var(--eo-font-input) !important; font-family: var(--eo-font-input) !important; }
+/* Справа у области — имя выбранного им самим: не шире 120 px. */
+.eo-theme-menu .eo-font-val { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-font-item .eo-theme-name { font-size: 15px; }
+

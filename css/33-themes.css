@@ -1,0 +1,20 @@
+/* ── 36. Одно выделение везде — цветом пузыря сообщения ──
+   Выбранный чат в левом меню и выбранная половина переключателя «Claude | Code» — тем же цветом,
+   что и пузырь сообщения человека в ленте (--cds-bg-user-message; полупрозрачный, поэтому подходит к любой теме).
+   Поле ввода — прежнего цвета.
+   Переключатель: дорожка и бегунок — каждый по половине этого цвета, вместе выбранная половина = цвет пузыря. */
+aside.dframe-sidebar { --df-selected: var(--cds-bg-user-message) !important; }
+:is(.df-titlebar, .df-top-row) [role="radiogroup"] {
+  --cds-segmented-control-track: color-mix(in srgb, var(--cds-bg-user-message) 50%, transparent) !important;
+  --cds-segmented-control-thumb: color-mix(in srgb, var(--cds-bg-user-message) 50%, transparent) !important;
+}
+
+/* ── 36б. Блок кода в Светлой теме ──
+   Блок кода claude.ai — <diffs-container> (@pierre/diffs) в тени: фон, текст и подсветка — light-dark() по color-scheme
+   хоста. Схему ставит сам claude.ai по своему режиму (:host { color-scheme: dark } в тени), а Светлая меняет только
+   data-mode на <html> — режим claude.ai остаётся тёмным, и блок чёрный. Правило снаружи сильнее обычного :host в тени:
+   текст и подсветка берут светлый набор темы кода claude.ai. Фон (--code-fence-bg claude.ai) — тон поля ввода, рамка —
+   тонкая, как у карточек; скругление — родное. :not(#eo-kod) — вес выше правил claude.ai. Тёмные темы и Claude не трогаем. */
+html[data-eo-theme="light"] :is(.epitaxy-codeblock, .epitaxy-fence, diffs-container):not(#eo-kod) { color-scheme: light; }
+html[data-eo-theme="light"] .epitaxy-codeblock:not(#eo-kod) { --code-fence-bg: var(--eo-tone-light); }
+html[data-eo-theme="light"] .epitaxy-codeblock .epitaxy-fence { outline: 0.5px solid var(--cds-border-line); outline-offset: -0.5px; }

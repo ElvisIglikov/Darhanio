@@ -1,0 +1,4 @@
+/* ── 18. Шапка в правой панели без своей тёмной подложки ──
+   У шапки есть полупрозрачная подложка [data-cds-part=toolbar-ground] цвета ленты: в панели она темнее панели. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-cds-part="toolbar-ground"] { background: transparent !important; }
+

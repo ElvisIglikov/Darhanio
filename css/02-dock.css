@@ -1,0 +1,81 @@
+/* ── 2. Шапка и поле ввода в правой боковой панели ──────────────────────────
+   Включается классом html.eo-dock (его ставит content.js, когда правая панель открыта; держит её открытой тоже он).
+   Элементы не переносим в DOM (React бы сломался), а показываем поверх панели через position: fixed. */
+
+/* Эти обёртки создают свой «контейнер» для fixed-элементов; снимаем, чтобы шапка и поле
+   ввода могли выйти за пределы колонки чата. */
+html.eo-dock .tiles-slot:has(.epitaxy-chat-panel),
+html.eo-dock .epitaxy-chat-panel .\@container,
+html.eo-dock .epitaxy-chat-panel [class*="group/approval-dock"] {
+  container-type: normal !important;
+  contain: none !important;
+}
+
+/* название скрыто («Заголовок чата → Скрыть», плашки папки в шапке нет) — шапка в ноль, кнопки шапки (они
+   absolute внутри неё, раздел 23) остаются в строке «+»; content.js раздел 1 поднимает строку и поле к верху панели. */
+html.eo-dock.eo-tnone .epitaxy-chat-panel .epitaxy-titlebar { height: 0 !important; min-height: 0 !important; overflow: visible !important; }
+/* Блок кнопок шапки при этом выше шапки на полвысоты, его подложка с размытием (backdrop-filter) накрывала верхнюю
+   половину «Боковой панели» справа — значок был срезан сверху. Под шапкой в ноль размывать нечего. */
+html.eo-dock.eo-tnone .epitaxy-chat-panel .epitaxy-titlebar * { backdrop-filter: none !important; }
+/* Колонка чата рисуется поверх панели (у неё z-index 0, у панели 1). */
+html.eo-dock .tiles-slot:has(.epitaxy-chat-panel) { z-index: 2 !important; }
+/* claude.ai держит колонку чата не уже 320 px и при узком окне (крупный масштаб) она торчит из своего места
+   вправо — поверх панели полосой цвета чата. Колонка — по ширине места, лишнее не рисуется (шапку и поле не режет:
+   их контейнер для fixed — общий предок с contain: strict). */
+html.eo-dock .tiles-slot[data-eo-chatslot] > .tiles-shell { min-width: 0 !important; } /* метка слота чата — content.js, chatSlotMark */
+html.eo-dock .tiles-slot:has(.epitaxy-chat-panel) { overflow: clip !important; }
+
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar {
+  position: fixed !important;
+  left: var(--eo-t-x) !important;
+  top: var(--eo-t-y) !important;
+  width: var(--eo-w) !important;
+  margin: 0 !important;
+  z-index: 50;
+  background: var(--cds-surface-1, #191919);
+}
+
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt {
+  position: fixed !important;
+  left: var(--eo-p-x) !important;
+  bottom: var(--eo-p-b) !important;
+  top: auto !important;
+  width: var(--eo-pw) !important;
+  max-width: none !important;
+  margin: 0 !important;
+  z-index: 50;
+}
+
+/* Лента больше не заходит под шапку: шапки там нет, место отдаём ответам. */
+html.eo-dock .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
+  margin-top: 0 !important;
+  padding-top: 8px !important;
+  scroll-padding-top: 0 !important;
+}
+
+/* WF2 Г2а: --eo-ph стоит на самой side_pane (dock.js layout) и читается только ею — не наследуется: перемена высоты поля
+   не пересчитывает стили всего поддерева панели (открытый файл, дифф — тысячи узлов). */
+@property --eo-ph { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* Содержимое панели сдвигаем, чтобы шапка и поле ввода его не закрывали. */
+html.eo-dock [data-perf-region="side_pane"] {
+  padding-top: var(--eo-pt, var(--eo-th, 45px)) !important;
+  /* 0.6.81: содержимое кончается на 12px
+     выше верха поля (поле стоит на --eo-p-b от низа), а не впритык. */
+  padding-bottom: calc(var(--eo-ph, 0px) + var(--eo-p-b, 8px) + 12px + var(--eo-wd-h, 0px)) !important;
+  box-sizing: border-box;
+}
+/* Открыт файл (или другая вкладка) — его область отделена от поля ввода тонкой линией, как остальные области окна.
+   Только когда область файла видна (html.eo-tabline, content.js layout): иначе линия стояла под шапкой (07.12). */
+html.eo-dock.eo-tabline:not(.eo-tall) [data-perf-region="side_pane"] > [role="tabpanel"] {
+  border-bottom: 1px solid var(--cds-border-line-muted, rgba(255, 255, 255, 0.1));
+}
+
+/* ── 3. Поле ввода: текст на всю ширину, кнопки строкой под текстом ─────────
+   Раньше слева «+», справа отправка и микрофон забирали по колонке. Теперь текст идёт от края до края,
+   а кнопки (они прижаты к низу абсолютно) остаются в строке под ним. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  padding-bottom: 36px !important;
+}
+

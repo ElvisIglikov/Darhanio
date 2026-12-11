@@ -1,0 +1,31 @@
+# Секреты — никогда в открытый репозиторий
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.session
+*.session-journal
+*token*
+*secret*
+*credential*
+*cookie*
+# Сборки и зависимости
+node_modules/
+dist/
+*.zip
+*.crx
+.venv/
+# Служебное и личное
+.DS_Store
+*.log
+.claude/
+.playwright-mcp/
+docs/
+plans/
+state/
+journal/
+HANDOFF*.md
+OTCHET-*.md
+wt/
+live/

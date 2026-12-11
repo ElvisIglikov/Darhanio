@@ -1,0 +1,81 @@
+// kit/dom.js — мелкие помощники для своих элементов (D.el, D.q, D.wait, D.esc) и реестр значков D.icon (Р2.2).
+//
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: — (своих разделов CSS нет).
+// Опоры: D.icon, D.signal.
+// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
+// Отдаёт: — (только действия при загрузке).
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - одна сборка элемента вместо десятка своих `mk`/`el` по файлам (план распила, п. 3.3); существующих потребителей
+//     Р2.2 не переводит — переходят зоны в волне 3.
+//   - слушатели из D.el (`onclick: fn`) — с D.signal: после автообновления старая копия молчит (правило модуля 6).
+//   - D.wait по истечении срока или при отмене копии отвечает null, а не ошибкой: ждущему не нужен catch.
+//   - значок — всегда новый узел: один узел в двух местах DOM переехал бы из первого во второе.
+// Камни:
+//   - D.icon.add: занятое имя — ошибка в консоль, значок не меняется (две зоны с одним именем).
+//   - svg строкой разбирает DOMParser (без innerHTML); строка — только своя, не текст страницы.
+//   - D.wait держит свой MutationObserver до ответа: ждать долго — через D.step/D.onMutate (r2-cikl), не D.wait.
+// Проверка: tools/test/kit/yadro/.
+// Образец вызова:
+//   const b = D.el('button', { class: 'eo-x', 'aria-label': D.T.close, onclick: close }, D.icon('close'));
+//   D.icon.add('close', ['M6 6l12 12', 'M18 6L6 18']);          // пути d в рамке 24×24, обводка currentColor
+//   const row = await D.wait('[data-testid="transcript-row"]', { timeout: 3000 });  // null — не дождались
+//   list.innerHTML = `<b>${D.esc(name)}</b>`;
+(() => {
+  const D = globalThis.Darhanio;
+  const { signal } = D;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const SVG_TAGS = new Set(['svg', 'path', 'g', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'defs', 'use', 'title']);
+  const el = (tag, props, ...kids) => {
+    const e = SVG_TAGS.has(tag) ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class' || k === 'className') e.setAttribute('class', v);
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'style' && typeof v === 'object') for (const [p, x] of Object.entries(v)) e.style.setProperty(p.startsWith('--') ? p : p.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()), x);
+      else if (k === 'dataset') Object.assign(e.dataset, v);
+      else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v, { signal });
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const x of kids.flat(Infinity)) if (x != null && x !== false) e.append(x instanceof Node ? x : String(x));
+    return e;
+  };
+  const q = (sel, root = document) => root.querySelector(sel);
+  const WAIT_MS = 5000;
+  const wait = (what, { timeout = WAIT_MS, root = document.documentElement } = {}) => new Promise((done) => {
+    const test = typeof what === 'function' ? what : () => root.querySelector(what); // строка — ищем внутри root
+    const now = () => { try { return test() || null; } catch { return null; } };
+    const first = now();
+    if (first || signal.aborted) { done(first); return; }
+    let mo = null, timer = 0;
+    const end = (x) => { mo?.disconnect(); clearTimeout(timer); signal.removeEventListener('abort', onAbort); done(x); };
+    const onAbort = () => end(null);
+    mo = new MutationObserver(() => { const x = now(); if (x) end(x); });
+    mo.observe(root, { childList: true, subtree: true, attributes: true });
+    timer = setTimeout(() => end(now()), timeout);
+    signal.addEventListener('abort', onAbort);
+  });
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const icons = new Map(); // имя → образец <svg>
+  const icon = (name) => {
+    const s = icons.get(name);
+    if (!s) { console.error(`Darhanio: D.icon('${name}') — нет такого значка (D.icon.add)`); return null; }
+    return s.cloneNode(true);
+  };
+  icon.add = (name, svg) => {
+    if (icons.has(name)) { console.error(`Darhanio: D.icon.add — имя «${name}» уже занято`); return; }
+    let s = null;
+    if (Array.isArray(svg)) {
+      s = el('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+        svg.map((d) => el('path', { d })));
+    } else if (svg instanceof Element) s = svg.cloneNode(true);
+    else if (typeof svg === 'string') {
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      if (doc.documentElement?.localName === 'svg' && !doc.getElementsByTagName('parsererror').length) s = document.importNode(doc.documentElement, true);
+    }
+    if (!s) { console.error(`Darhanio: D.icon.add('${name}') — нужен <svg>: строкой, узлом или списком путей`); return; }
+    icons.set(name, s);
+  };
+  Object.assign(D, { el, q, wait, esc, icon });
+})();

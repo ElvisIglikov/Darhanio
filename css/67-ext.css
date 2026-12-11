@@ -1,0 +1,82 @@
+/* ───────────── 68б. Кнопки виджетов в шапке, панель над полем ввода, булавка в «Расширениях» ───────────── */
+.eo-wbar { position: fixed !important; z-index: 20; display: flex; gap: 2px; }
+.eo-wbar[hidden] { display: none !important; }
+/* Полный просмотр: закреплённые — столбиком на оси кнопок шапки (CSS 52: шаг 34, кнопки
+   28), сразу под группой; «•••» и папка — ниже на число видимых закреплённых (--eo-wb-n, ставит wbarPlace). Их top в CSS 52
+   важный (не перебить) — сдвиг сдвигом (у «•••» там transform: none, у папки translate: none — берём свободное свойство). */
+html.eo-full .eo-wbar { flex-direction: column; gap: 6px; top: calc(8px + var(--eo-fv-c, 3) * 34px); right: var(--eo-ax-r, 12px); z-index: calc(var(--eo-z-bar) + 2); }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] { translate: 0 calc(var(--eo-wb-n, 0) * 34px); }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { transform: translateY(calc(var(--eo-wb-n, 0) * 34px)); }
+.eo-wbar > .eo-wb { position: relative; width: var(--eo-wb-w) !important; height: var(--eo-wb-h) !important; min-width: 0 !important; padding: 0 !important;
+  margin: 0 !important; display: inline-flex !important; align-items: center; justify-content: center; color: var(--eo-wb-c, inherit); transform: none !important; }
+.eo-wbar > .eo-wb[hidden] { display: none !important; }
+/* Окно виджета открыто — как нажатая кнопка claude.ai рядом («Панель активности»): основной цвет значка без приглушения
+   (CSS 57), без акцента и подложки. r7-bloknot: был акцент с кругом —
+   открытый блокнот светился иначе, чем нажатые соседи. Цвет — основной цвет текста (на живом нажатая «Activity panel» —
+   он же, 0,93), не --eo-wb-c: тот снят с соседа и в покое уже приглушён. */
+.eo-wbar > .eo-wb[aria-pressed="true"] { color: var(--cds-text-primary, var(--eo-wb-c, inherit)); }
+/* Свёрнутое окно — точка под значком, как у Dock. */
+.eo-wbar > .eo-wb[data-eo-min]::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+  background: currentColor; opacity: 0.85; }
+.eo-wdock { position: relative; z-index: 1; box-sizing: border-box; flex: none; max-width: 100%; margin: 0 0 8px; display: flex; flex-direction: column;
+  border-radius: 14px; overflow: hidden; color: var(--cds-text-primary, #eee);
+  border: 1px solid color-mix(in srgb, var(--cds-text-primary, #eee) 14%, transparent); font: 13px/1.35 var(--cds-font-sans, system-ui, -apple-system, sans-serif); }
+/* WF1 09.12, п. 5.3: панель над полем (и календарь в ней) и плавающее окно «Заметок» — фоном карточки поля ввода, теми же
+   переменными и условиями: тон области «Ввод» (css/31-themes.css:125 и 273-276), без него — --cds-surface-popover, как
+   поле (css/16-dock.css:3). Было --cds-surface-1 (фон чата): панель стояла над полем другим цветом. Порядок важен:
+   тема t-* — ниже и с двумя атрибутами, как у поля. Поменяли тон поля там — поменять и здесь. Стекло поля
+   (css/61-themes.css:23, литерал rgb(0 0 0 / .42)) сюда не перенесено: литерал цвета не пускает храповик check.js —
+   нужен токен (передано оркестратору). Окна калькулятора и календаря — как были (фон окна, css/39-html.css). */
+:is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--cds-surface-popover, var(--cds-surface-1)); }
+html[data-eo-input="darkest"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-darkest); }
+html[data-eo-input="dark"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-dark); }
+html[data-eo-input="medium"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) var(--eo-tone-dark); }
+html[data-eo-input="light"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-light); }
+html[data-eo-theme^="t-"][data-eo-input="darkest"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) {
+  background: color-mix(in oklab, var(--eo-tun-text) 3.5%, var(--cds-surface-0)); }
+/* правая панель открыта (eo-dock) — поле ввода fixed внизу панели; панель виджетов — fixed над ним (left и bottom
+   ставит content.js wdockSync), поверх правой панели, как поле; содержимому панели — отступ снизу и под неё. */
+html.eo-dock .eo-wdock[data-eo-fixed] { position: fixed !important; z-index: 50; margin: 0 !important; top: auto !important; }
+.eo-wdock-grip { flex: none; height: 10px; margin-bottom: -4px; position: relative; z-index: 2; cursor: ns-resize; touch-action: none; }
+.eo-wdock-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 34px; height: 3px; margin-left: -17px; border-radius: 2px;
+  background: currentColor; opacity: 0.16; transition: opacity 0.12s; }
+.eo-wdock-grip:hover::after, .eo-wdock[data-drag] .eo-wdock-grip::after { opacity: 0.45; }
+.eo-wdock[data-drag] { user-select: none; }
+.eo-wdock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.eo-extpin-btn { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px -6px -4px 6px; border-radius: 6px; opacity: 0.4; }
+.eo-ctx-item:hover .eo-extpin-btn, .eo-ctx-item:focus-visible .eo-extpin-btn { opacity: 0.7; }
+/* скрепка «показывать в шапке» в пунктах расширений меню «⋯» (копии родных пунктов) — справа в строке. */
+[data-eo-ext-item] .eo-extpin-btn { margin: -4px -4px -4px auto; }
+[data-eo-ext-item][data-highlighted] .eo-extpin-btn:not([aria-pressed="true"]) { opacity: 0.7; }
+.eo-extpin-btn:hover { opacity: 1 !important; background: color-mix(in srgb, currentColor 12%, transparent); }
+.eo-extpin-btn[aria-pressed="true"] { opacity: 1; color: var(--cds-text-accent, #8ab4f8); }
+.eo-extpin-btn[aria-pressed="true"] svg path { fill: currentColor; fill-opacity: 0.25; }
+
+/* ───────────── r6-moduli. «Мои модули» (feat/mods-okno.js): строки — пункты меню .eo-ctx-item с галочкой, в окне модуля ───────────── */
+.eo-mods { display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 6px; overflow: auto; box-sizing: border-box; font-size: 13px; }
+.eo-mods-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.eo-mods-name, .eo-mods-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.eo-mods-sub { font-size: 11px; opacity: 0.6; }
+.eo-mods-sub.eo-mods-err { opacity: 1; } /* цвет — .eo-ctx-del (css/25-menu.css), как «Удалить» в меню */
+.eo-mods-row[aria-checked="false"] :is(.eo-mods-name, svg:not(.eo-ctx-mark)) { opacity: 0.55; }
+.eo-mods-empty { padding: 7px 10px; font-size: 12px; opacity: 0.7; }
+.eo-mods-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 12px; }
+.eo-mods-bar > span { flex: 1; min-width: 0; }
+.eo-mods-bar-btn { flex: none; padding: 3px 10px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; opacity: 0.85; }
+.eo-mods-bar-btn:hover, .eo-mods-bar-btn:focus-visible { opacity: 1; outline: none; background: color-mix(in srgb, currentColor 10%, transparent); }
+/* «Без модулей»: строки приглушены, как выключенная (feat/mods-okno.js, подпись «Выключены все»). */
+.eo-mods[data-eo-mods-all-off] .eo-mods-row :is(.eo-mods-name, svg) { opacity: 0.55; }
+/* «Попросить Claude обновить» — под строкой упавшего модуля, с отступа текста строки. */
+.eo-mods-ask { align-self: flex-start; margin: 0 0 4px 63px; font-size: 12px; }
+/* Окно установки модуля из чата (feat/mods-chat.js). */
+.eo-modi { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 12px 14px; overflow: auto; box-sizing: border-box; font-size: 13px; }
+.eo-modi-head { display: flex; align-items: center; gap: 10px; }
+.eo-modi-head > svg { flex: none; }
+.eo-modi-name { font-weight: 600; font-size: 14px; }
+.eo-modi-sub, .eo-modi-not { font-size: 12px; opacity: 0.65; }
+.eo-modi-can { margin: 0; padding-left: 18px; line-height: 1.5; }
+.eo-modi-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.eo-modi-btns .eo-mods-bar-btn { padding: 5px 12px; }
+.eo-mods-bar-btn.eo-modi-go { border-color: transparent; background: var(--eo-accent-fill); color: var(--eo-media-ink); opacity: 1; }
+.eo-mods-bar-btn.eo-modi-go:hover, .eo-mods-bar-btn.eo-modi-go:focus-visible { background: var(--eo-accent-fill); filter: brightness(0.92); }
+.eo-mods-bar-btn:disabled { opacity: 0.4; cursor: default; }

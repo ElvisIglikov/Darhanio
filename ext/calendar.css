@@ -1,0 +1,81 @@
+/* Darhanio — «Календарь» (ext/calendar.js). Компактный: шапка вида — одна тонкая строка, месяц — плотная сетка
+   с крупными цифрами (--cal-fs, меню), «сегодня» — кружок акцента, выбранный день — обводка акцентом, выходные —
+   приглушены, дни соседних месяцев — бледные. Неделя — семь крупных дней в ряд; год — 12 маленьких месяцев 3×4.
+   Цвета — как у калькулятора (ext/calc.css): прозрачные слои поверх фона окна, светлая тема — внизу. */
+.eo-cal { --cal-acc: var(--eo-accent, #5b93ff); display: flex; flex-direction: column; gap: 4px; height: 100%; box-sizing: border-box;
+  padding: 4px 8px 6px; outline: none; font-family: var(--cal-font, var(--cds-font-sans, system-ui, sans-serif));
+  color: var(--cds-text-primary, #eee); user-select: none; font-variant-numeric: tabular-nums; }
+.eo-cal-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 28px; container: calbar / inline-size; }
+.eo-cal-lbl { all: unset; flex: 1; min-width: 0; padding: 3px 6px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-cal-lbl:hover { background: rgba(255, 255, 255, 0.07); }
+.eo-cal-ib, .eo-cal-today { all: unset; flex: none; height: 26px; display: grid; place-items: center; border-radius: 7px; cursor: pointer; color: inherit; opacity: 0.65; }
+.eo-cal-ib { width: 26px; }
+.eo-cal-today { padding: 0 6px; font-size: 11.5px; }
+/* Тесная строка (r7-kalendar: при окне 1100 панель над полем ~400 px — «Декабрь 20…»): заголовок месяца целиком важнее
+   подписи «Сегодня» — кнопка становится кружком 26 px, как отметка «сегодня» в сетке; подсказка «Сегодня (T)» и клавиша T прежние.
+   Пороги — ширина строки, при которой «Сентябрь 2026» (самый длинный месяц) ещё помещается с подписью. */
+@container calbar (max-width: 430px) { .eo-cal[data-dock] .eo-cal-today { width: 26px; padding: 0; font-size: 0; } }
+@container calbar (max-width: 234px) { .eo-cal:not([data-dock]) .eo-cal-today { width: 26px; padding: 0; font-size: 0; } }
+.eo-cal-today::before { content: none; }
+@container calbar (max-width: 430px) { .eo-cal[data-dock] .eo-cal-today::before { content: ''; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; } }
+@container calbar (max-width: 234px) { .eo-cal:not([data-dock]) .eo-cal-today::before { content: ''; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; } }
+.eo-cal-ib:hover, .eo-cal-today:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.eo-cal-ib:focus-visible, .eo-cal-today:focus-visible, .eo-cal-lbl:focus-visible { outline: 2px solid var(--cal-acc); outline-offset: -2px; }
+/* Сетка — контейнер: цифры мельчают вместе с окном (маленькое окно — мельче шрифт, а не обрезанные дни). */
+.eo-cal-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; container-type: size; }
+.eo-cal-wds, .eo-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); }
+.eo-cal[data-wk] :is(.eo-cal-wds, .eo-cal-row) { grid-template-columns: 22px repeat(7, 1fr); }
+.eo-cal-wds { flex: none; height: 18px; align-items: center; }
+.eo-cal-wd { text-align: center; font-size: 10.5px; text-transform: lowercase; opacity: 0.5; }
+.eo-cal-wd[data-we] { opacity: 0.35; }
+.eo-cal-row { flex: 1 1 0; min-height: 0; }
+.eo-cal-wk { display: grid; place-items: center; font-size: 10px; opacity: 0.35; }
+/* День: цифра — по центру квадрата в ячейке; ячейка тянется на всё окно, кружок — не больше 2,2 цифры. */
+.eo-cal-d { position: relative; display: grid; place-items: center; min-height: 0; font-size: max(10px, min(var(--cal-fs, 17px), 6.2cqw, calc(10cqh - 3px)));
+  line-height: 1; cursor: pointer; z-index: 0; }
+.eo-cal-d::before { content: ''; position: absolute; z-index: -1; width: min(100%, 2.1em); aspect-ratio: 1; max-height: 100%;
+  border-radius: 50%; }
+.eo-cal-d:hover::before { background: rgba(255, 255, 255, 0.08); }
+.eo-cal-d[data-we] { opacity: 0.6; }
+.eo-cal-d[data-out] { opacity: 0.28; }
+.eo-cal-d[data-sel]::before { box-shadow: inset 0 0 0 1.5px var(--cal-acc); }
+.eo-cal-d[data-today] { opacity: 1; color: #fff; font-weight: 600; }
+.eo-cal-d[data-today]::before { background: var(--cal-acc); }
+.eo-cal-d[data-today]:hover::before { background: color-mix(in srgb, var(--cal-acc) 85%, #fff); }
+/* Неделя: семь дней в ряд, над цифрой — день недели мелко. */
+.eo-cal-week { flex: 1 1 auto; display: grid; grid-template-columns: repeat(7, 1fr); align-items: center; }
+.eo-cal-d.eo-cal-wday { display: flex; flex-direction: column; gap: min(10px, 6cqh); padding: min(8px, 4cqh) 0; font-size: max(11px, min(calc(var(--cal-fs, 17px) * 1.25), 7cqw, 24cqh)); }
+/* Кружок — вокруг цифры (центр на её середине), до дня недели над ней не достаёт. */
+.eo-cal-d.eo-cal-wday::before { width: calc(1em + 12px); bottom: 2px; }
+.eo-cal-wdn { font-size: 10.5px; opacity: 0.55; text-transform: lowercase; font-weight: 400; }
+.eo-cal-wknote { flex: none; text-align: center; font-size: 11.5px; opacity: 0.5; padding-bottom: 4px; }
+/* Год: 12 месяцев сеткой 3×4, цифры мелкие, но ровные. Строка — по высоте месяца (не сжимается и не налезает на
+   соседнюю); не влезло в окно — прокрутка, текущий месяц виден сразу. */
+/* Столбцов — сколько влезает месяцев по 104 px (узкое окно — два, не три слипшихся). */
+.eo-cal-year { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 4px 6px; overflow: auto; scrollbar-width: thin; }
+.eo-cal-mini { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 7px; cursor: pointer; min-height: 0; }
+.eo-cal-mini:hover, .eo-cal-mini:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.eo-cal-mini-h { font-size: 11px; font-weight: 600; opacity: 0.85; }
+.eo-cal-mini[data-now] .eo-cal-mini-h { color: var(--cal-acc); opacity: 1; }
+.eo-cal-mini-g { display: grid; grid-template-columns: repeat(7, minmax(12px, 1fr)); column-gap: 1px; font-size: 8px; line-height: 1.5; text-align: center; opacity: 0.8; }
+.eo-cal-mini-g [data-we] { opacity: 0.55; }
+.eo-cal-mini-g [data-today] { background: var(--cal-acc); color: #fff; border-radius: 3px; font-weight: 600; }
+.eo-cal-foot { flex: none; height: 16px; font-size: 11.5px; line-height: 16px; text-align: center; opacity: 0.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: copy; font-variant-numeric: tabular-nums; }
+/* Переключатель вида — в шапке окна вместо имени и первым в строке панели над полем ввода. */
+.eo-hvw-name.eo-cal-head { display: flex; align-items: center; overflow: visible; min-width: 0; opacity: 1; }
+.eo-cal-seg { flex: none; display: inline-flex; gap: 1px; padding: 2px; border-radius: 8px; background: rgba(255, 255, 255, 0.07); }
+/* «.eo-cal-seg >» — вес выше чужих правил кнопок (макет поля: [role=radiogroup] button { width: 28px } сжимал «Нед Мес Год»
+   до 28 px, подписи вылезали за свои кнопки; r7-glaza) */
+.eo-cal-seg > .eo-cal-segb { all: unset; box-sizing: border-box; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; line-height: 20px; cursor: pointer; opacity: 0.7; }
+.eo-cal-segb:hover { opacity: 1; }
+.eo-cal-segb[aria-checked="true"] { opacity: 1; background: rgba(255, 255, 255, 0.14); font-weight: 600; }
+.eo-cal-segb:focus-visible { outline: 2px solid var(--cal-acc, #5b93ff); outline-offset: -2px; }
+.eo-cal[data-dock] { padding: 0 8px 4px; }
+.eo-cal[data-dock] .eo-cal-seg { margin-right: 4px; }
+/* Светлая тема */
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-cal :is(.eo-cal-lbl, .eo-cal-ib, .eo-cal-today, .eo-cal-mini):hover { background: rgba(0, 0, 0, 0.06); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-cal .eo-cal-d:not([data-today]):hover::before { background: rgba(0, 0, 0, 0.07); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-cal-seg { background: rgba(0, 0, 0, 0.06); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-cal-segb[aria-checked="true"] { background: rgba(0, 0, 0, 0.1); }

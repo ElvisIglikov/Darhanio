@@ -1,0 +1,269 @@
+/* ── 42. Просмотр HTML рядом с чатом (content.js, раздел 42) ──
+   Панель — fixed над местом ленты: «Рядом» (слева от ленты, лента сдвинута вправо на --eo-hv-pad), «Вместо чата»
+   (всё место ленты), «На всё окно». Левое меню и правая панель с полем ввода в первых двух видны. */
+.eo-hv {
+  position: fixed; z-index: 30; display: flex; flex-direction: column; box-sizing: border-box;
+  background: var(--cds-surface-1, #191919); color: var(--cds-text-primary, #eee);
+  border-right: 1px solid var(--cds-border-line-muted, rgba(255, 255, 255, 0.1));
+  font: 13px/1.3 var(--cds-font-sans, system-ui, -apple-system, sans-serif);
+}
+.eo-hv[data-mode="full"] { z-index: 2147483000; border-right: 0; }
+.eo-hv-bar { display: flex; align-items: center; gap: 8px; flex: none; height: 44px; padding: 0 8px 0 14px; box-sizing: border-box; }
+.eo-hv-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.7; }
+.eo-hv-btns { display: flex; align-items: center; gap: 4px; flex: none; }
+/* Кнопки — серые квадраты, как у просмотрщика картинок. */
+.eo-hv-btn {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.72); cursor: pointer;
+}
+.eo-hv-btn:hover, .eo-hv-btn:focus-visible { background: rgba(255, 255, 255, 0.13); color: #fff; outline: none; }
+.eo-hv-btn[aria-pressed="true"] { background: rgba(255, 255, 255, 0.2); color: #fff; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hv-btn { background: rgba(0, 0, 0, 0.05); color: rgba(0, 0, 0, 0.65); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hv-btn:hover, html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hv-btn[aria-pressed="true"] { background: rgba(0, 0, 0, 0.12); color: #000; }
+.eo-hv-sep { width: 1px; height: 18px; margin: 0 4px; background: currentColor; opacity: 0.15; }
+/* адреса файла на панели нет — на его месте масштаб «− 100 % +», печать, поделиться (имя — только в подсказке). */
+.eo-hv-name { display: none; }
+.eo-hv-tools { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+.eo-hv-btn[data-eo-hv="zout"], .eo-hv-btn[data-eo-hv="zin"] { font: 500 18px/1 system-ui, sans-serif; }
+.eo-hv-btn[data-eo-hv="zpct"] { width: auto; min-width: 52px; padding: 0 6px; font: 500 12px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; background: transparent; }
+.eo-hv-btn[data-eo-hv="zout"] + .eo-hv-btn[data-eo-hv="zpct"] { margin: 0 -2px; }
+/* группу масштаба отделяет второй разделитель (не отступ у «+»). */
+.eo-hv-sep { flex: none; }
+.eo-hv-btn:disabled { opacity: 0.35; cursor: default; }
+/* Узкий просмотр (MacBook 13", «половина» ~280 px): кнопки плотнее, чтобы имя файла не сжималось в ноль. */
+.eo-hv { container: eo-hv / inline-size; }
+.eo-hv-name { min-width: 48px; }
+@container eo-hv (max-width: 420px) {
+  .eo-hv-bar { gap: 6px; padding: 0 6px 0 10px; }
+  .eo-hv-btns { gap: 2px; }
+  .eo-hv-btn { width: 26px; height: 28px; border-radius: 7px; }
+  .eo-hv-sep { margin: 0 2px; }
+}
+/* что не влезает в узкий просмотр, уходит в меню «Ещё» (⋯): сперва печать и «поделиться», уже — и колонки;
+   совсем узкий (~280 px) — кнопки ещё плотнее. */
+.eo-hv-btn[data-eo-hv="more"] { display: none; }
+.eo-hv-tools > .eo-hv-btn:not([data-eo-hv="zout"], [data-eo-hv="zin"]) { flex: none; }
+@container eo-hv (max-width: 460px) {
+  .eo-hv-tools .eo-hv-btn:is([data-eo-hv="print"], [data-eo-hv="share"]) { display: none; }
+  .eo-hv-btn[data-eo-hv="more"] { display: grid; }
+}
+@container eo-hv (max-width: 340px) {
+  .eo-hv-tools .eo-hv-btn[data-eo-hv="cols"] { display: none; }
+  .eo-hv-btn[data-eo-hv="zpct"] { min-width: 40px; padding: 0 2px; }
+}
+@container eo-hv (max-width: 300px) {
+  .eo-hv-bar { gap: 4px; padding: 0 4px 0 6px; }
+  .eo-hv-tools { gap: 2px; }
+  .eo-hv-btn { width: 24px; }
+}
+/* Низ — до края окна, без поля. */
+.eo-hv-body { position: relative; flex: 1; min-height: 0; margin: 0 8px; border-radius: 10px 10px 0 0; overflow: hidden; background: #fff; }
+.eo-hv-frame { display: block; width: 100%; height: 100%; border: 0; }
+.eo-hv-drag .eo-hv-frame { pointer-events: none; }
+.eo-hv-msg { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px; background: var(--cds-surface-1, #191919); color: var(--cds-text-secondary, rgba(255, 255, 255, 0.7));
+  font-size: 14px; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.eo-hv[data-state="loading"] .eo-hv-msg, .eo-hv[data-state="error"] .eo-hv-msg { display: flex; }
+.eo-hv[data-state="error"] .eo-hv-text { color: var(--cds-text-primary, #eee); }
+.eo-hv-fallback { padding: 6px 12px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: inherit; font: inherit; cursor: pointer; }
+.eo-hv-fallback:hover { background: rgba(255, 255, 255, 0.18); }
+/* Полоса ширины у правого края (только «Рядом»). */
+.eo-hv-rail { display: none; position: absolute; top: 0; right: -5px; bottom: 0; width: 10px; cursor: col-resize; z-index: 1; }
+.eo-hv:is([data-mode="side"], [data-mode="wide"]) .eo-hv-rail { display: block; }
+/* 0.6.98: «Править» — только у .html, когда страница показана; в правке — «Сохранить» и «Выйти», рамка пунктиром;
+   несохранённое при выходе — строка вместо имени и кнопок. Плитки открытых HTML — столбиком под значками левой полосы. */
+.eo-hv-btn:is([data-eo-hv="save"], [data-eo-hv="cancel"]) { display: none; }
+.eo-hv:not([data-canedit]) [data-eo-hv="edit"], .eo-hv:not([data-state="ok"]) [data-eo-hv="edit"], .eo-hv[data-edit] [data-eo-hv="edit"] { display: none; }
+.eo-hv[data-notab] [data-eo-hv="tab"] { display: none; } /* копия вложения (blob:) — вкладкой не открыть */
+.eo-hv[data-edit] .eo-hv-btn:is([data-eo-hv="save"], [data-eo-hv="cancel"]) { display: grid; }
+.eo-hv[data-dirty] .eo-hv-btn[data-eo-hv="save"] { background: var(--eo-accent, #4c8dff); color: #fff; }
+.eo-hv[data-edit] .eo-hv-body { outline: 2px dashed var(--eo-accent, #4c8dff); outline-offset: -2px; }
+.eo-hv-ask { display: none; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.eo-hv-ask > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.eo-hv[data-ask] .eo-hv-ask { display: flex; }
+.eo-hv[data-ask] :is(.eo-hv-name, .eo-hv-btns) { display: none; }
+.eo-hv-ask-btn { padding: 5px 11px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.1); color: inherit; font: inherit; cursor: pointer; }
+.eo-hv-ask-btn:hover, .eo-hv-ask-btn:focus-visible { background: rgba(255, 255, 255, 0.2); outline: none; }
+.eo-hv-ask-btn[data-eo-ask="save"] { background: var(--eo-accent, #4c8dff); color: #fff; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hv-ask-btn:not([data-eo-ask="save"]) { background: rgba(0, 0, 0, 0.06); }
+.eo-hvt { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 0; margin: -6px 0 0 -6px;
+  overflow-y: auto; scrollbar-width: none; transition: top 0.15s ease; }
+.eo-hvt[hidden] { display: none; }
+/* под номерами — «свернуть / развернуть все окна HTML» (content.js hvwAllSync), вид лупы над колонкой: 28 px по
+   оси номеров, без фона, скругление 9 px, подложка при наведении; не уменьшается, когда номеров много (колонка прокручивается). */
+.eo-hvt-all { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0 0 0 2px; padding: 0;
+  border: 0; border-radius: 9px; background: transparent; color: var(--eo-uz-c, rgba(255, 255, 255, 0.85)); cursor: pointer; }
+.eo-hvt-all:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.95); outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-all { color: var(--eo-uz-c, rgba(0, 0, 0, 0.75)); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-all:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); color: rgba(0, 0, 0, 0.85); }
+/* Плитка — номер без фона, фон только при наведении; открытая — рамкой акцента. */
+/* Номера — по одному левому краю, и он же — левый
+   край лупы, закладок и плашки недели (снимок 296): край круга лупы — ось колонки − 7,75 px (кнопка W, значок 20 по центру, круг от 2,25); плитка 32 px по
+   оси, рамка 1 + отступ 6,5 + полкегля цифры ≈ 7,75. 5 знаков узким начертанием (≈25 px) влезают. */
+.eo-hvt-tile { position: relative; width: 32px; height: 32px; padding: 0 0 0 6.5px; border: 1px solid transparent; border-radius: 9px;
+  text-align: left; white-space: nowrap; background: transparent; color: rgba(255, 255, 255, 0.85); font: 600 12px/1 var(--cds-font-sans, system-ui, sans-serif); cursor: pointer; }
+/* 4 знака — узким начертанием того же кегля 12 px, 5 — узким 11,5 px, плитка той же ширины (10 px читалось плохо, кадр r1-posle-3).
+   Системный шрифт: у SF есть ось ширины (condensed), у шрифта страницы её может не быть — тогда 12345 вылез бы за 32 px. */
+.eo-hvt-tile[data-long] { font-family: system-ui, -apple-system, sans-serif; font-stretch: condensed; }
+.eo-hvt-tile[data-long="5"] { font-size: 11.5px; letter-spacing: -0.6px; }
+.eo-hvt-tile:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.18); }
+.eo-hvt-tile[aria-pressed="true"] { border-color: var(--eo-accent, #4c8dff); color: #fff; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile { color: rgba(0, 0, 0, 0.75); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); }
+.eo-hvt-x { position: absolute; top: -6px; right: -6px; display: none; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  background: #444; color: #fff; font-size: 9px; line-height: 1; }
+.eo-hvt-tile:hover .eo-hvt-x { display: grid; }
+.eo-hvt-x:hover { background: #d33; }
+/* Наведение на плитку — плашка с заголовком HTML раздвигается вправо из-под плитки (content.js hvTileTip). */
+.eo-hvt-tip { position: fixed; z-index: 29; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;
+  max-width: min(420px, 60vw); padding: 0 14px 0 42px; border-radius: 9px; pointer-events: none; overflow: hidden; white-space: nowrap;
+  background: #3a3a3a; color: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); /* серый цвета выделения, не коричневый */
+  font: 13px/1.25 var(--cds-font-sans, system-ui, sans-serif); opacity: 0; clip-path: inset(0 calc(100% - 32px) 0 0 round 9px);
+  transition: clip-path 0.16s ease, opacity 0.1s ease; }
+.eo-hvt-tip.eo-on { opacity: 1; clip-path: inset(0 0 0 0 round 9px); }
+.eo-hvt-tip.eo-cur { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.35); }
+.eo-hvt-tip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.eo-hvt-tip span { font-size: 11px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; }
+.eo-hvt-tip span:empty { display: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tip { background: #ececec; color: rgba(0, 0, 0, 0.85); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+/* Плитки HTML слева — текст чата отходит от них на тот же зазор, что слева (content.js, hvTilePad). */
+html.eo-hvt-pad:not(.eo-hv-side) .epitaxy-chat-panel { padding-left: var(--eo-hvt-pad) !important; box-sizing: border-box !important; }
+/* Закладки справа (content.js раздел 62, bmPadFit): текст отходит от их колонки на тот же зазор, что слева от луп.
+   поле — внутри ленты и колонки поля ввода,
+   не у панели: поле панели сужало саму ленту, и полоса прокрутки уезжала с правого края на ширину поля. */
+html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] { padding-right: var(--eo-bm-pad-s) !important; }
+html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-chat-column]:has(.epitaxy-prompt) { padding-right: var(--eo-bm-pad-c) !important; }
+/* «Рядом»: лента — правее панели. */
+html.eo-hv-side .epitaxy-chat-panel { padding-left: var(--eo-hv-pad) !important; box-sizing: border-box !important; }
+/* «Весь чат»: лента под просмотром скрыта — в щели у свёрнутого меню не торчит (content.js, hvLayout). */
+html.eo-hv-chat .epitaxy-chat-panel [data-perf-region="transcript"] { visibility: hidden !important; }
+.eo-hv-ctx svg { flex: none; opacity: 0.8; }
+
+/* ── 42б. Превью HTML в ленте и у плиток, плавающие окна (content.js, раздел 42б) ──
+   Превью — живая страница 1280 px, уменьшенная transform: scale; поверх — прозрачная накладка (её жесты). Пока файл не
+   открылся — подложка «Открываю…». Родная карточка файла прячется атрибутом, когда превью встало. */
+/* было — в ряд по 480 px; ряд стоял внутри родного flex-ряда карточек claude.ai и
+   ширину брал по содержимому, вторая карточка уходила за край колонки. Теперь — сетка не больше 2 колонок по ширине ленты
+   (flex-basis 100 %: и внутри flex-ряда — своя строка), каждая — портрет 3:4, не шире 420 px (ряд до 852 px — обе
+   целиком на экране и на широком мониторе); лента уже 492 px — одна колонка, друг под другом; одна карточка — на всю
+   ширину ряда, 8:5. */
+/* одна карточка во всю ширину ряда (8:5, до 852 px) пугала большим пятном. Его
+   прямоугольник — 319×416 px: теперь каждая карточка — портрет 3:4 не шире 310 px (не выше 414), одна — тоже; рядом
+   столько, сколько влезает в ленту (на 665 px — две), уже 200 px не сжимаются — тогда по одной во всю узкую ленту. */
+.eo-hvp-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 310px)); gap: 12px; margin: 12px 0;
+  flex: 0 0 100%; width: 100%; min-width: 0; box-sizing: border-box; }
+.eo-hvp { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* ряд картинок ответа и ряд превью — шире колонки текста, до правого края ленты (--eo-wide ставит content.js,
+   wideTiles); плитки того же размера, их в ряду больше. */
+[data-perf-region="transcript"] [data-eo-wide] { width: calc(100% + var(--eo-wide, 0px)) !important; max-width: none !important; }
+[data-perf-region="transcript"] .eo-hvp-row[data-eo-wide] { flex-basis: calc(100% + var(--eo-wide, 0px)) !important; }
+.eo-hvp-media { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 12px;
+  background: var(--cds-surface-2, rgba(255, 255, 255, 0.05));
+  box-shadow: 0 0 0 1px var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)), 0 2px 8px rgba(0, 0, 0, 0.12); }
+.eo-hvp-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
+  font: 13px/1.3 var(--cds-font-sans, system-ui, sans-serif); }
+.eo-hvp-live { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: #fff; opacity: 0; transition: opacity 0.15s ease; }
+.eo-hvp-live[data-state="ok"] { opacity: 1; }
+.eo-hvp-frame { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
+.eo-hvp-lid { position: absolute; inset: 0; cursor: pointer; border-radius: inherit; outline: none; }
+.eo-hvp-live.eo-armed .eo-hvp-lid, .eo-hvp-lid:focus-visible { box-shadow: inset 0 0 0 2px var(--eo-accent, #4c8dff); }
+.eo-hvp-cap { display: flex; flex-direction: column; min-width: 0; padding: 0 2px; font: 13px/1.3 var(--cds-font-sans, system-ui, sans-serif); }
+.eo-hvp-cap b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--cds-text-primary, #eee); }
+.eo-hvp-cap span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
+.eo-hvp-cap span:empty { display: none; }
+/* Панель над карточкой (content.js hvpBar): приглушена до наведения на карточку, как остальные панели (раздел 60). */
+.eo-hvp-bar { display: flex; flex-wrap: wrap; gap: 4px; opacity: 0.4; transition: opacity 0.2s ease; }
+.eo-hvp:is(:hover, :focus-within) .eo-hvp-bar { opacity: 1; }
+.eo-hvp-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 0; border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08); color: var(--cds-text-primary, #eee); font: 12px/1 var(--cds-font-sans, system-ui, sans-serif); cursor: pointer; }
+.eo-hvp-btn:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.18); outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-btn { background: rgba(0, 0, 0, 0.06); color: rgba(0, 0, 0, 0.8); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-btn:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.12); }
+[data-eo-hvp-src] { display: none !important; }
+/* У плитки слева: превью файла сразу, без шапки — правее колонки, на всю высоту окна; место и размер ставит
+   content.js (hvpPopOpen). Скрытые превью — кэш (рамка грузится и живёт невидимой), показ — класс eo-on. */
+/* превью —
+   поверх любого HTML: просмотра .eo-hv (30) и окон .eo-hvw (60…130) — и тогда, когда класса eo-hvw-on нет (открыты только
+   окна калькулятора и расширений или один просмотр рядом); ниже картинки во весь экран (.eo-vw-dim 139) и меню (.eo-ctx).
+   Слева от превью — колонка номеров, их они не перекрывают (превью правее колонки, hvpPopSize). */
+.eo-hvp-pop { position: fixed; z-index: 132; visibility: hidden; box-sizing: border-box; border-radius: 9px; overflow: hidden;
+  background: #2b2b2b; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.eo-hvp-pop.eo-on { visibility: visible; pointer-events: auto; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-pop { background: #ececec;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.2); }
+/* Плавающее окно: шапка 36 px (за имя тащат), края и углы тянут размер; выше просмотра, ниже меню. z-index выше
+   перенесённой шапки и поля чата (50) и тянулки поля .eo-grip (51): иначе ручка рисовалась поверх окна и ловила мышь
+   (круг 3); ниже картинки во весь экран (.eo-vw-dim 139). */
+/* тень глубокая и мягкая в три слоя — окно отделяется от чата; документ — вплотную под шапкой,
+   без полей вокруг, по шву — сплошная линия на всю ширину окна (border-bottom шапки), углы документа скруглены только
+   снизу. Край окна — светлая линия 1 px цвета
+   текста темы и тёмная 1 px за ней: окно отделено от чата на любом фоне, линия не тонет в тени. Свёрнутое окно — hidden (рамка жива); развёрнутое (data-max) — без скруглений. */
+.eo-hvw { position: fixed; z-index: 60; display: flex; flex-direction: column; box-sizing: border-box; border-radius: 10px;
+  background: var(--cds-surface-1, #191919); color: var(--cds-text-primary, #eee);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #eee) 30%, transparent), 0 0 0 2px rgba(0, 0, 0, 0.45), 0 3px 10px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.5), 0 32px 72px rgba(0, 0, 0, 0.4);
+  font: 13px/1.3 var(--cds-font-sans, system-ui, -apple-system, sans-serif); }
+.eo-hvw[hidden] { display: none; }
+.eo-hvw[data-max], .eo-hvw[data-max] :is(.eo-hvw-head, .eo-hvw-body) { border-radius: 0; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvw {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 3px 10px rgba(0, 0, 0, 0.14), 0 16px 40px rgba(0, 0, 0, 0.22), 0 32px 72px rgba(0, 0, 0, 0.2); }
+.eo-hvw-head { display: flex; align-items: center; gap: 4px; flex: none; height: 36px; padding: 0 6px 0 12px; cursor: grab; user-select: none; border-radius: 10px 10px 0 0;
+  background: var(--cds-surface-2, var(--cds-surface-1, #222)); border-bottom: 1px solid var(--cds-border-line, rgba(255, 255, 255, 0.18)); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvw-head { border-bottom-color: rgba(0, 0, 0, 0.16); }
+.eo-hvw-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.75; }
+.eo-hvw .eo-hv-btn { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+.eo-hvw-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 10px 10px; background: #fff; }
+/* Кружки как в macOS: 12 px, 8 px между; знаки — при наведении на любой из трёх. Знак — рисунок SVG по маске на весь
+   кружок: буквы × − + шрифтом стояли выше и левее
+   центра; рисунок с центром в центре кружка ровный на любом масштабе страницы. Буква в кнопке осталась — для чтения, не видна. */
+.eo-hvw-lights { display: flex; align-items: center; gap: 8px; flex: none; margin-right: 10px; }
+.eo-hvw-light { all: unset; position: relative; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%;
+  font-size: 0; color: transparent; cursor: default; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
+.eo-hvw-light::before { content: ''; position: absolute; inset: 0; background: currentColor;
+  -webkit-mask: var(--eo-light-g) center / 100% 100% no-repeat; mask: var(--eo-light-g) center / 100% 100% no-repeat; }
+.eo-hvw-light[data-eo-hvw="close"] { background: #ff5f57;
+  --eo-light-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.75 3.75l4.5 4.5M8.25 3.75l-4.5 4.5' stroke='black' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.eo-hvw-light[data-eo-hvw="min"] { background: #febc2e;
+  --eo-light-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.eo-hvw-light[data-eo-hvw="max"] { background: #28c840;
+  --eo-light-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 3v6M3 6h6' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.eo-hvw-lights:hover .eo-hvw-light, .eo-hvw-light:focus-visible { color: rgba(0, 0, 0, 0.62); }
+.eo-hvw-light:focus-visible { outline: 2px solid var(--cds-text-accent, #8ab4f8); outline-offset: 1px; }
+.eo-hvw-light:active { filter: brightness(0.8); }
+/* Окно без «развернуть» (калькулятор) — зелёный серый, без знака, не нажимается: как в macOS. */
+.eo-hvw-light[data-off] { background: color-mix(in srgb, var(--cds-text-primary, #eee) 28%, transparent); box-shadow: none; }
+.eo-hvw-lights:hover .eo-hvw-light[data-off], .eo-hvw-light[data-off]:active { color: transparent; filter: none; }
+/* Окна HTML — вкладками служит колонка номеров слева. Номер открытого окна — подсвечен (рамка акцента и фон),
+   верхнего — ярче; свёрнутого — жёлтая точка в углу (цвет кружка «свернуть»), без курсива и подчёркиваний. Колонка — выше
+   окон (60…130), ниже картинки во весь экран (139): развёрнутое окно номера не закрывает. */
+html.eo-hvw-on .eo-hvt { z-index: 133; }
+html.eo-hvw-on .eo-hvt-tip { z-index: 132; }
+/* смена превью соседней плитки — прежнее под новым, пока новое грузится (eo-wait — ещё не видно), content.js hvpSwap. */
+.eo-hvp-pop.eo-under { z-index: 131; pointer-events: none; }
+.eo-hvp-pop.eo-wait { opacity: 0; }
+.eo-hvt-tile[data-win] { border-color: color-mix(in srgb, var(--eo-accent, #4c8dff) 70%, transparent); background: rgba(255, 255, 255, 0.1); color: #fff; }
+.eo-hvt-tile[data-win="top"] { border-color: var(--eo-accent, #4c8dff); background: rgba(255, 255, 255, 0.2); }
+.eo-hvt-tile[data-win="min"] { border-color: transparent; background: transparent; color: inherit; }
+.eo-hvt-tile[data-win="min"]::after { content: ''; position: absolute; right: 1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%;
+  background: #febc2e; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile[data-win] { background: rgba(0, 0, 0, 0.06); color: #000; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile[data-win="top"] { background: rgba(0, 0, 0, 0.12); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile[data-win="min"] { background: transparent; color: rgba(0, 0, 0, 0.75); }
+/* Окно в раскладке колонками — без скруглений и глубокой тени: колонки встают вплотную, между ними — линия края. */
+.eo-hvw[data-lay] { border-radius: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #eee) 26%, transparent), 0 6px 18px rgba(0, 0, 0, 0.35); }
+.eo-hvw[data-lay] :is(.eo-hvw-head, .eo-hvw-body) { border-radius: 0; }
+.eo-hvw .eo-hv-btn[hidden] { display: none; }
+.eo-hvw-frame { display: block; width: 100%; height: 100%; border: 0; }
+.eo-hvw:is([data-state="loading"], [data-state="error"]) .eo-hv-msg { display: flex; }
+.eo-hvw[data-state="error"] .eo-hv-text { color: var(--cds-text-primary, #eee); }
+.eo-hvw-rz { position: absolute; z-index: 2; }
+.eo-hvw-rz:is([data-dir="n"], [data-dir="s"]) { left: 8px; right: 8px; height: 6px; cursor: ns-resize; }
+.eo-hvw-rz:is([data-dir="e"], [data-dir="w"]) { top: 8px; bottom: 8px; width: 6px; cursor: ew-resize; }
+.eo-hvw-rz[data-dir="n"] { top: -3px; } .eo-hvw-rz[data-dir="s"] { bottom: -3px; }
+.eo-hvw-rz[data-dir="e"] { right: -3px; } .eo-hvw-rz[data-dir="w"] { left: -3px; }
+.eo-hvw-rz:is([data-dir="ne"], [data-dir="nw"], [data-dir="se"], [data-dir="sw"]) { width: 12px; height: 12px; }
+.eo-hvw-rz[data-dir="ne"] { top: -3px; right: -3px; cursor: nesw-resize; } .eo-hvw-rz[data-dir="sw"] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.eo-hvw-rz[data-dir="nw"] { top: -3px; left: -3px; cursor: nwse-resize; } .eo-hvw-rz[data-dir="se"] { bottom: -3px; right: -3px; cursor: nwse-resize; }
+/* Во время протяжки рамки не перехватывают мышь и текст не выделяется. */
+html.eo-hvw-drag iframe { pointer-events: none !important; }
+html.eo-hvw-drag, html.eo-hvw-drag * { user-select: none !important; }
+

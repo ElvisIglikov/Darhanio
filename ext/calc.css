@@ -1,0 +1,51 @@
+/* Darhanio — «Калькулятор» (ext/calc.js). Современный, без ретро: строка выражения с живым ответом, мягкие
+   клавиши, знаки — цветом акцента, «=» — залит акцентом. Размер шрифта и шрифт — из меню правой кнопкой (--calc-fs,
+   --calc-font). Окно маленькое — клавиши сжимаются, история уходит первой. Фон клавиш — от цвета текста (currentColor):
+   в тёмной и светлой теме сам подстраивается. */
+.eo-calc { --calc-acc: var(--eo-accent, #5b93ff); --calc-k: max(28px, calc(var(--calc-fs, 22px) * 1.5));
+  display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 4px 8px 8px;
+  font-family: var(--calc-font, var(--cds-font-sans, system-ui, sans-serif)); color: var(--cds-text-primary, #eee); }
+.eo-calc-hist { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+.eo-calc-hist::before { content: ''; flex: 1 0 0; }
+.eo-calc-h { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 3px 6px; border-radius: 7px; font-size: 12.5px; cursor: pointer; color: inherit; }
+.eo-calc-h:hover, .eo-calc-h:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }
+.eo-calc-he { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.55; }
+.eo-calc-hr { flex: none; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.eo-calc-screen { flex: none; border-radius: 10px; padding: 3px 4px 3px 8px; background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 9%, transparent); transition: border-color 0.12s; }
+.eo-calc-screen:focus-within { border-color: color-mix(in srgb, var(--calc-acc) 70%, transparent); }
+.eo-calc-line { display: flex; align-items: center; gap: 2px; }
+.eo-calc-in { all: unset; flex: 1; min-width: 0; font-size: var(--calc-fs, 22px); line-height: 1.3; font-family: inherit;
+  font-variant-numeric: tabular-nums; color: inherit; caret-color: var(--calc-acc); }
+.eo-calc-in::placeholder { color: inherit; opacity: 0.3; }
+.eo-calc-in::selection { background: color-mix(in srgb, var(--calc-acc) 40%, transparent); }
+.eo-calc-ib { all: unset; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; cursor: pointer;
+  color: inherit; opacity: 0.6; }
+.eo-calc-ib:hover { opacity: 1; background: color-mix(in srgb, currentColor 9%, transparent); }
+.eo-calc-ib:focus-visible { opacity: 1; outline: 2px solid var(--calc-acc); outline-offset: -2px; }
+.eo-calc-ib[data-on] { opacity: 1; color: #ff5f57; background: rgba(255, 95, 87, 0.14); }
+.eo-calc-res { min-height: 1.3em; text-align: right; font-size: calc(var(--calc-fs, 22px) * 0.8); line-height: 1.3; font-weight: 600;
+  font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-calc-res[data-st="part"] { opacity: 0.45; font-weight: 400; }
+.eo-calc-res[data-st="err"] { color: #e5826b; font-size: 13px; font-weight: 400; white-space: normal; }
+.eo-calc-note { min-height: 14px; font-size: 11px; line-height: 14px; text-align: right; opacity: 0.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Клавиши не мельче 26 px («ограничения на минимальную высоту»): окно меньше — уходит история, а не клавиши. */
+.eo-calc-keys { flex: 0 1 calc(5 * var(--calc-k) + 20px); min-height: 150px; display: grid; grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(5, minmax(26px, 1fr)); gap: 5px; }
+.eo-calc-k { all: unset; box-sizing: border-box; display: grid; place-items: center; min-height: 0; overflow: hidden; border-radius: 9px;
+  background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; cursor: pointer; user-select: none; font-family: inherit;
+  font-size: min(calc(var(--calc-fs, 22px) * 0.8), 26px); font-variant-numeric: tabular-nums; transition: background 0.1s, transform 0.08s; }
+.eo-calc-k:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.eo-calc-k[data-press], .eo-calc-k:active { transform: scale(0.96); background: color-mix(in srgb, currentColor 18%, transparent); }
+.eo-calc-k[data-t="fn"] { background: color-mix(in srgb, currentColor 4%, transparent); opacity: 0.8; }
+.eo-calc-k[data-t="op"] { background: color-mix(in srgb, var(--calc-acc) 15%, transparent); color: var(--calc-acc); }
+.eo-calc-k[data-t="op"]:hover, .eo-calc-k[data-t="op"][data-press] { background: color-mix(in srgb, var(--calc-acc) 26%, transparent); }
+.eo-calc-k[data-t="eq"] { background: var(--calc-acc); color: #fff; }
+.eo-calc-k[data-t="eq"]:hover, .eo-calc-k[data-t="eq"][data-press] { background: color-mix(in srgb, var(--calc-acc) 85%, #fff); }
+/* Размер S M L — масштаб всего тела окна (style.zoom из ext/calc.js): шрифт, клавиши, отступы — вместе. */
+/* Без клавиш («Скрыть кнопки»: «кто-то же с клавиатуры просто работает») — строка и история. */
+.eo-calc[data-nokeys] .eo-calc-keys { display: none; }
+/* Шапка окна калькулятора — прежние поля окна расширения (12 слева, 6 справа, высота 36 + черта): окно на D.win
+   (kit/win.js, Р3.10) без смены вида; общие 10/10 окна D.win (css/69-win.css) — когда выровняют все окна (Р3.4). */
+.eo-xw[data-eo-ext="calc"] > .eo-hvw-head { padding: 0 6px 0 12px; box-sizing: content-box; }

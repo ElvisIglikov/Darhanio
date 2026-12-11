@@ -1,0 +1,20 @@
+/* ── 31. Название сессии в две строки вместо многоточия ──
+   Больше двух строк — обрезаем (тогда многоточие всё-таки будет). Отступы под ним считает content.js (раздел 1). */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar h2,
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar h2 > button,
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar h2 .cds-btn-label {
+  height: auto !important;
+  white-space: normal !important;
+  align-items: flex-start !important;
+}
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-weight: 500 !important;
+  font-variation-settings: "wght" 500 !important;
+}
+

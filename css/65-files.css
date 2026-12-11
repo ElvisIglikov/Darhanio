@@ -1,0 +1,101 @@
+/* ── 63. Выделение файлов и пакетное сохранение (content.js раздел 63) ──
+   Кружок — у карточки Claude ::before (её ::after занят рамкой), у плитки человека ::after (::before — номер скрина;
+   номер слева сверху — сам кружок, ниже).
+   Без режима — только при наведении (нажатие по нему включает режим); в режиме — у всех; выбранный — галочка. */
+:is([data-cds="Card"], [data-cds="CardMedia"])[data-eo-sel]::before,
+[data-cds^="MessageAttachments"][data-eo-sel]::after {
+  content: ''; position: absolute; z-index: 3; top: 8px; left: 8px; width: 24px; height: 24px; box-sizing: border-box;
+  border-radius: 50%; border: 2.5px solid #fff; background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.35); pointer-events: none; opacity: 0; transition: opacity 0.12s;
+  display: grid; place-items: center; font: 700 13px/1 system-ui, -apple-system, sans-serif; color: #fff;
+}
+[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-sel] { position: relative; } /* и без номера скрина — кружок в своём углу */
+[data-perf-region="transcript"] :is([data-cds="Card"], [data-cds="CardMedia"])[data-eo-sel]:not([data-eo-sel="na"], [data-eo-sel-sm]):hover::before,
+[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-sel]:not([data-eo-sel="na"], [data-eo-sel-sm]):hover::after,
+html[data-eo-selmode] :is([data-cds="Card"], [data-cds="CardMedia"])[data-eo-sel]::before,
+html[data-eo-selmode] [data-cds^="MessageAttachments"][data-eo-sel]::after { opacity: 1; }
+:is([data-cds="Card"], [data-cds="CardMedia"])[data-eo-sel="on"]::before,
+[data-cds^="MessageAttachments"][data-eo-sel="on"]::after {
+  content: '✓'; border-color: var(--eo-accent, #4c8dff); background: var(--eo-accent, #4c8dff);
+}
+html[data-eo-selmode] [data-eo-sel="na"] { opacity: 0.45; }
+html[data-eo-selmode] [data-eo-sel="na"]::before, html[data-eo-selmode] [data-eo-sel="na"]::after { border-style: dashed; }
+html[data-eo-selmode] [data-perf-region="transcript"] [data-eo-sel]:not([data-eo-sel="na"]) { cursor: pointer; }
+html[data-eo-selmode] [data-perf-region="transcript"] [data-eo-sel]:not([data-eo-sel="na"]) * { cursor: pointer !important; }
+[data-perf-region="transcript"] [data-eo-sel="on"] { outline: 3px solid var(--eo-accent, #4c8dff) !important; outline-offset: 2px; border-radius: 12px; }
+/* Номер скрина в режиме — сам кружок: выбранный — галочка (свой кружок у плитки с номером не нужен). */
+html[data-eo-selmode]:not([data-eo-num-list-off]) [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n][data-eo-sel]::after { display: none; }
+/* номер скрина слева сверху (умолчание) — в углу кружка; как у карточки «К», номер и есть кружок-зона:
+   свой кружок при наведении не рисуем, номер не закрывается («он же не должен скрываться»), нажатие по нему — selClick. */
+html[data-eo-num-list="tl"]:not([data-eo-num-list-off]) [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n][data-eo-sel]::after { display: none; }
+html[data-eo-selmode] [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n][data-eo-sel="on"]::before {
+  content: '✓ ' attr(data-eo-n); background: var(--eo-accent, #4c8dff); color: #fff;
+}
+.eo-sel-ui { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 60; }
+.eo-selg, .eo-selbar {
+  position: fixed; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px;
+  background: rgba(32, 32, 32, 0.94); color: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font: 500 12.5px/16px var(--cds-font-sans, system-ui, sans-serif); white-space: nowrap;
+}
+.eo-selbar { translate: -50% 0; padding: 4px 4px 4px 12px; gap: 4px; z-index: 61; }
+/* круг 3: плашка группы — в строке подписи над рядом (content.js, selPlace): ниже плашки выбора, в рост строки.
+   Пока плашка видна, последняя строка подписи кончается многоточием перед ней: обтекание справа только на высоте этой
+   строки (::before — float с shape-outside от её верха --eo-gcap-t до низа --eo-gcap-h, ширина --eo-gcap-r), строк —
+   столько же (--eo-gcap-n): лента не прыгает, прежние строки не переносятся. Подписи нет — у ряда своя строка сверху
+   той же высоты (строка 24 px + отступ абзаца 12 px). */
+.eo-sel-ui > .eo-selg { padding: 2px; gap: 0; border-radius: 8px; }
+.eo-sel-ui > .eo-selg button { height: 24px; padding: 0 7px; border-radius: 6px; gap: 4px; }
+.eo-sel-ui > .eo-selg[hidden] { display: none; } /* места нет — не показываем (display: flex выше перебивал hidden) */
+[data-perf-region="transcript"] [data-eo-gcap] {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--eo-gcap-n); overflow: hidden;
+}
+[data-perf-region="transcript"] [data-eo-gcap]::before {
+  content: ''; float: right; width: var(--eo-gcap-r); height: var(--eo-gcap-h); shape-outside: inset(var(--eo-gcap-t) 0 0 0);
+}
+[data-perf-region="transcript"] [data-eo-gtop] { padding-top: 36px; }
+/* файл, что в ходе Claude уже есть в ряду (плитка Read, одиночная карточка до ряда), второй раз не показываем — dupSync */
+[data-perf-region="transcript"] [data-eo-dup], [data-perf-region="transcript"] [data-eo-dup] + .eo-dl { display: none; }
+.eo-selg[data-compact] button:has(svg) > span { display: none; } /* мало места — одни значки, подпись — в подсказке */
+.eo-selg[data-compact] button:has(svg) { padding: 0 6px; }
+.eo-selbar-n { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.eo-selg button, .eo-selbar button {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.eo-selg button:hover, .eo-selbar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.eo-selbar button:disabled { opacity: 0.4; cursor: default; }
+.eo-selbar .eo-selbar-x { padding: 0 6px; }
+.eo-selbar[data-compact] button > span { display: none; } /* колонка узкая — только значки */
+.eo-selbar[data-compact] button { padding: 0 7px; }
+.eo-selg button svg, .eo-selbar button svg { opacity: 0.85; }
+.eo-dl-log { width: 440px; max-height: min(70vh, 560px); overflow: auto; }
+.eo-dl-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+.eo-dl-row:hover { background: rgba(255, 255, 255, 0.05); }
+.eo-dl-th { display: flex; flex: none; width: 64px; height: 36px; gap: 2px; overflow: hidden; border-radius: 6px; }
+.eo-dl-th img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; }
+.eo-dl-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.eo-dl-txt b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-dl-txt small { opacity: 0.55; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-dl-acts { display: flex; gap: 2px; flex: none; }
+.eo-dl-acts button { padding: 3px 6px; font-size: 12px; }
+
+/* ── 69. Больше 20 вложений — отправка частями (content.js, раздел 69) ──
+   Очередь — плитками справа в ряду вложений поля: размер как у родных (раздел 29: высота 120 px, в режиме 40 px,
+   ширина = высота × --eo-ar), углы — как у плиток, ✕ — как родная «Удалить»: угол справа сверху, при наведении.
+   У родных плиток style.order = номер скрина (раздел 15) — наши после всех: order выше любого номера. */
+.eo-ovf { display: contents; }
+.eo-ovf-tile { position: relative; flex: none; order: 999999; box-sizing: border-box; height: calc(var(--eo-tile-h, 7.5rem) * var(--cds-rem-scale, 1));
+  width: calc(var(--eo-tile-h, 7.5rem) * var(--cds-rem-scale, 1) * var(--eo-ar, 1)); border-radius: var(--eo-tile-r);
+  background: color-mix(in srgb, var(--cds-text-primary, #eee) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #eee) 14%, transparent); }
+html.eo-full .epitaxy-prompt .eo-ovf-tile { height: calc(2.5rem * var(--cds-rem-scale, 1)); width: max(16px, calc(2.5rem * var(--cds-rem-scale, 1) * var(--eo-ar, 1))); }
+.eo-ovf-tile > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.eo-ovf-name { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; font: 600 11px/1 var(--cds-font-sans, system-ui, sans-serif);
+  color: var(--cds-text-secondary, #b8b6ae); }
+.eo-ovf-x { position: absolute; top: -8px; right: -8px; z-index: 1; display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--cds-text-primary, #eee) 18%, transparent); border-radius: 50%; box-sizing: border-box;
+  background: var(--cds-surface-0, #1f1e1d); color: var(--cds-text-secondary, #b8b6ae); font-size: 10px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity 0.12s; }
+.eo-ovf-tile:hover > .eo-ovf-x, .eo-ovf-x:focus-visible { opacity: 1; }
+.eo-ovf-x:hover { color: var(--cds-text-primary, #eee); }
+

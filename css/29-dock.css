@@ -1,0 +1,20 @@
+/* ── 32. Подсказка «Спросить Claude» в пустом поле ──
+   ::before у пустой строки claude.ai глушит (content: '' с !important) — рисуем в ::after поверх строки.
+   Пустое поле — p.is-editor-empty (прежнее строение) или data-doc-empty="true" у редактора (живой 11.12: подсказка claude.ai
+   отдельным слоем [data-composer-placeholder], у строки класса нет — «Спросить Claude» не появлялась; r7-glaza-b). */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditable="true"] > p.is-editor-empty, [contenteditable="true"][data-doc-empty="true"] > p):only-child { position: relative; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditable="true"] > p.is-editor-empty, [contenteditable="true"][data-doc-empty="true"] > p):only-child::after {
+  content: "Ask Claude";
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: color-mix(in srgb, currentColor 40%, transparent);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+html[lang^="ru"].eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditable="true"] > p.is-editor-empty, [contenteditable="true"][data-doc-empty="true"] > p):only-child::after { content: "Спросить Claude"; }
+/* в пустом поле claude.ai показывает серое предложение следующего сообщения (Tab — вставить) слоем
+   ChatComposerOverlay рядом с редактором; поле пустое, и «Спросить Claude» ложилась поверх предложения. Есть предложение —
+   своей подсказки нет. :has — у ближнего родителя поля (>), не у html; вес выше правил выше — без пометки важности. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
+

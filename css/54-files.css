@@ -1,0 +1,46 @@
+/* ── 56. PDF в ленте — листы под карточкой (content.js, раздел 56) ──
+   Полоска — строкой под плашками своего ряда. Плитка одной ширины при любом числе листов: четверть полоски, не шире
+   190 px; полоска уже 312 px (лента при открытой панели) — по два в строке, а не четыре полоски по 38 px. */
+.eo-pdf {
+  flex: 0 0 100%; order: 1; box-sizing: border-box; container-type: inline-size;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start;
+}
+.eo-pdf-page, .eo-pdf-wait {
+  flex: none; width: min(190px, calc((100cqw - 24px) / 4));
+  position: relative; display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: #fff; box-sizing: border-box;
+}
+.eo-pdf-page { cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s; }
+.eo-pdf-page img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.eo-pdf-page:hover { border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.eo-pdf-page:focus-visible { outline: 2px solid rgba(217, 119, 87, 0.9); outline-offset: 2px; }
+/* «+N» — сколько листов ещё, поверх четвёртого. */
+.eo-pdf-more {
+  position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); color: #fff;
+  backdrop-filter: blur(2px); font: 600 22px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+/* Ждём листы — заготовка размером с книжный лист, чтобы лента не прыгала дважды. */
+.eo-pdf-wait { aspect-ratio: 210 / 297; background: rgba(255, 255, 255, 0.05); animation: eo-pdf-wait 1.2s ease-in-out infinite alternate; }
+@keyframes eo-pdf-wait { from { opacity: 0.5; } to { opacity: 1; } }
+@container (width < 312px) { .eo-pdf-page, .eo-pdf-wait { width: min(190px, calc((100cqw - 8px) / 2)); } }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pdf-page { border-color: rgba(0, 0, 0, 0.12); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pdf-page:hover { border-color: rgba(0, 0, 0, 0.3); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pdf-wait { border-color: rgba(0, 0, 0, 0.12); background: rgba(0, 0, 0, 0.04); }
+.eo-pdf-frame { display: none !important; }
+/* ── 56б. Картинка плашкой файла — превью под ней (content.js, раздел 56б) ──
+   Строкой под плашками ряда, как листы PDF; превью — тот же вид, что лист (.eo-pdf-page), ждём — та же заготовка
+   (.eo-pdf-wait) с подписью; не загрузилась — подпись и «Повторить». Картинка — по своей форме, не выше 360 px. */
+.eo-imgf { flex: 0 0 100%; order: 1; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.eo-imgf-pic { max-width: 100%; }
+.eo-imgf-pic:is([data-state="wait"], [data-state="error"]) {
+  width: 240px; height: 160px; aspect-ratio: auto; box-sizing: border-box; border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: 13px/1.3 system-ui, sans-serif;
+}
+.eo-imgf-pic[data-state="error"] { border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.eo-imgf-retry {
+  font: inherit; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: inherit; background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+.eo-imgf-retry:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.eo-imgf-retry:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: 2px; }
+

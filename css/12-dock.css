@@ -1,0 +1,17 @@
+/* ── 15. Строка «Opus 5.5 · Высокий · … · Авто» под полем ввода — от левого края ──
+   Раньше она прижималась вправо и при узкой панели обрезала «Opus 5.5» до «Opus …». */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] {
+  padding-inline-start: 4px !important;
+  padding-inline-end: 4px !important;
+  justify-content: flex-start !important;
+}
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] > div:not(.ms-auto):has(> span.h-6:only-child) { display: none !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] > .ms-auto {
+  margin-inline-start: 0 !important;
+  padding-inline-start: 0 !important;
+}
+/* Полоса claude.ai [data-engine-footer-strip] (flex-1 basis-0, внутри плашка состояния) делила свободное место
+   пополам с нашей частью строки — строка стояла не у края и прыгала влево на полширины числа.
+   Не прячем: плашка claude.ai остаётся, полоса занимает только свою ширину. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] > [data-engine-footer-strip] { flex: 0 1 auto !important; }
+

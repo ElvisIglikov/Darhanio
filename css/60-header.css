@@ -1,0 +1,6 @@
+/* ── 63. Окно-приложение без полосы заголовка (wco.js): Chrome скрыл полосу (шеврон в заголовке), светофор и
+   кнопки Chrome лежат поверх страницы — строку под ними сдвигаем внутрь на их ширину. ── */
+[data-eo-wco-pad~="l"] { padding-left: calc(var(--eo-wco-l, 0px) + 6px) !important; }
+[data-eo-wco-pad~="r"] { padding-right: calc(var(--eo-wco-r, 0px) + 6px) !important; }
+html[data-eo-wco] .dframe-root[data-web] { --df-collapsed-left: calc(var(--eo-wco-l, 0px) + 6px); } /* свёрнутое левое меню — правее светофора */
+

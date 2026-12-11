@@ -1,0 +1,4 @@
+/* ── 6. Кнопка с числом токенов внизу (её создаёт content.js) ──────────────── */
+.eo-tokens { font-variant-numeric: tabular-nums; }
+.eo-tokens[aria-pressed="true"] { background: var(--cds-alpha-1, rgba(255, 255, 255, 0.06)); }
+

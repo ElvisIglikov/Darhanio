@@ -1,0 +1,149 @@
+// bg/life.js — фон: вкладки claude.ai при перезапуске и обновлении расширения (оживление, «Вышла версия»), масштаб вкладки и «Не засыпать».
+//
+// Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
+// Зовут: никто — только сообщения chrome.runtime: darhanio:update-state, check-update, reload, zoom, zoom-tab, awake;
+//   сама шлёт во вкладки darhanio:ping, update-ready, zoom-keep.
+// Отдаёт: — (reviveTabs, ZOOMS — имена верхнего уровня, другие части их не зовут).
+// Почему так:
+//   - распил-2 фона: что держит вкладку claude.ai живой при живом расширении — новая копия скрипта после
+//     перезапуска, кнопка «Обновить», свой масштаб у вкладки, просьба не засыпать. Ищешь «после обновления вкладка
+//     мёртвая», «масштаб прыгает во всех вкладках», «Мак уснул» — сюда.
+//   - две соседние подсистемы исходного файла (оживление и обновление, масштаб и сон) — по отдельности мельче 150
+//     строк; кусок исходного background.js целиком и по порядку: reviveTabs() при загрузке зовётся там же.
+// Камни:
+//   - wco.js в список оживления не добавлять (ловушка внутри, у reviveTabs): у него нет darhanio:stop.
+//   - список файлов оживления — из манифеста (группа с core/ns.js); тестовый стенд ставит шпиона в этот files: [...]
+//     (tools/test/lib/kopiya.js ищет его в bg/*.js) — вид строки 'zoom.js' первым не менять.
+//   - ZOOMS — копия шагов: равенство с shared/consts.js и feat/uizoom.js держит tools/test/unit/masshtab.test.js.
+//   - setZoom до setZoomSettings({ scope: 'per-tab' }) сменит масштаб всем вкладкам claude.ai.
+// Проверка: node tools/test/unit/run.js (masshtab.test.js); прогон зон levaya (лупы), rezhimy («Не засыпать») под замком.
+// Образец вызова (со страницы):
+//   chrome.runtime.sendMessage({ type: 'darhanio:zoom', step: 1 }).then((r) => r?.zoom);
+
+// Оживление вкладок: после перезагрузки расширения (кнопка сторожа, обновление из магазина, автообновление
+// разработчика) скрипт в открытых вкладках claude.ai отключён от расширения — подключаем новую копию сами, без
+// перезагрузки вкладки (вложения в поле ввода не пропадают); старая копия выключается сама (darhanio:stop).
+// Только своими файлами из пакета (scripting.executeScript). Живая копия отвечает на ping — её не трогаем; вкладку,
+// которая ещё грузится, подхватит манифест. Зовём при каждом старте фоновой части и из onInstalled: у распакованного
+// перезагрузка даёт onInstalled, у установленного из магазина перезагрузка без смены версии — только старт.
+// Ловушка (WF1 09.12): wco.js сюда не добавлять. Его копия во вкладке — единственная, с первой загрузки страницы; у него
+// нет ни darhanio:stop, ни signal — старая копия не выключится, и каждое оживление добавит ещё один набор его слушателей.
+let reviving = null;
+function reviveTabs() {
+  reviving ||= (async () => {
+    const tabs = await chrome.tabs.query({ url: 'https://claude.ai/*' });
+    for (const tab of tabs) {
+      if (tab.status !== 'complete' || tab.discarded) continue;
+      const alive = await chrome.tabs.sendMessage(tab.id, { type: 'darhanio:ping' }, { frameId: 0 }).then((r) => !!r?.ok, () => false);
+      if (alive) continue;
+      try {
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['zoom.js', ...chrome.runtime.getManifest().content_scripts.find((c) => c.js?.includes('core/ns.js')).js] });
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['fiber.js'], world: 'MAIN' });
+      } catch (e) { console.warn('Darhanio: оживление вкладки', tab.id, e?.message || e); /* вкладка недоступна — подхватит при загрузке */ }
+    }
+  })().catch(() => {}).finally(() => { reviving = null; });
+  return reviving;
+}
+reviveTabs();
+chrome.runtime.onInstalled.addListener(() => reviveTabs());
+
+// Обновления.
+// Новую версию скачивает только Chrome из магазина. Скачал (onUpdateAvailable) — не перезапускаемся молча, а говорим
+// вкладкам: там окошко сторожа «Вышла версия X» с кнопкой «Обновить». Ничего не нажали — Chrome поставит её сам при
+// простое. Магазин спрашиваем (requestUpdateCheck) только по нажатию человека — опрашивать по таймеру Chrome просит не надо.
+const STORE = 'update_url' in chrome.runtime.getManifest();
+let updReady = ''; // версия, которую Chrome уже скачал и ждёт перезапуска
+let applyWhenReady = false; // человек нажал «Обновить», а версия ещё качается — перезапуститься, как скачается
+const reloadSoon = () => setTimeout(() => chrome.runtime.reload(), 150); // ответ вкладке успевает уйти
+const tellTabs = (msg) => chrome.tabs.query({ url: 'https://claude.ai/*' })
+  .then((tabs) => tabs.forEach((t) => chrome.tabs.sendMessage(t.id, msg, { frameId: 0 }).catch(() => {})), () => {});
+chrome.runtime.onUpdateAvailable.addListener((d) => {
+  updReady = d?.version || 'новая';
+  if (applyWhenReady) { chrome.runtime.reload(); return; }
+  tellTabs({ type: 'darhanio:update-ready', version: updReady });
+});
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  // Вкладка открылась после события — спрашивает сама.
+  if (msg?.type === 'darhanio:update-state') { reply({ version: updReady }); return; }
+  // «Проверить обновления» в меню тем (content.js): спросить магазин сейчас, а не ждать плановой проверки Chrome.
+  // update_available — магазин сообщил о версии, но она ещё качается: перезапуск — когда скачается (onUpdateAvailable).
+  if (msg?.type === 'darhanio:check-update') {
+    if (updReady) { reply({ status: 'ready', version: updReady }); reloadSoon(); return; } // уже скачана — ставим
+    chrome.runtime.requestUpdateCheck().then((r) => {
+      if (r?.status === 'update_available') applyWhenReady = true;
+      reply({ status: r?.status, version: r?.version });
+    }, () => reply({ status: 'error' }));
+    return true;
+  }
+  // Кнопка сторожа «Обновить расширение» / «Обновить» (content.js): перезапуск расширения, вкладки оживит reviveTabs.
+  // Из магазина — сперва спросить, нет ли новой версии: есть — перезапуск, когда скачается.
+  if (msg?.type === 'darhanio:reload') {
+    if (!STORE || updReady) { reply({ status: 'reload', version: updReady }); reloadSoon(); return; }
+    chrome.runtime.requestUpdateCheck().then((r) => {
+      if (r?.status === 'update_available' && !updReady) { applyWhenReady = true; reply({ status: r.status, version: r.version }); return; }
+      reply({ status: 'reload' }); reloadSoon();
+    }, () => { reply({ status: 'reload' }); reloadSoon(); });
+    return true;
+  }
+});
+
+// ⌘+/⌘− под значком левой панели (content.js, раздел 46): масштаб вкладки теми же шагами, что у Chrome.
+// step: +1 / −1 / 0 (только спросить). Ответ — { zoom, min, max }. Права не нужны: tabs.getZoom/setZoom без «tabs».
+const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+// Очередь по вкладке: запрос ждёт предыдущий и читает getZoom уже после его setZoom — иначе «+» и «−» подряд
+// оба читают 1 и побеждает последний (0.9), а два быстрых «+» дают один шаг.
+const zoomQueue = new Map();
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'darhanio:zoom' || !sender.tab?.id) return;
+  const id = sender.tab.id;
+  const prev = zoomQueue.get(id) || Promise.resolve();
+  const job = prev.then(async () => {
+    const z = await chrome.tabs.getZoom(id);
+    let i = ZOOMS.findIndex((x) => x > z - 0.005);
+    if (i < 0) i = ZOOMS.length - 1;
+    const near = Math.abs(ZOOMS[i] - z) < 0.005;
+    let next = z;
+    if (msg.step > 0) next = ZOOMS[Math.min(ZOOMS.length - 1, near ? i + 1 : i)];
+    if (msg.step < 0) next = ZOOMS[Math.max(0, i - 1)];
+    // Лупы слева вверху — шаг 5 % («сильно резко работают»), от 25 до 500 %.
+    if (msg.fine && msg.step) {
+      const k = z * 20;
+      next = Math.round(Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], (msg.step > 0 ? Math.floor(k + 1e-3) + 1 : Math.ceil(k - 1e-3) - 1) / 20)) * 100) / 100;
+    }
+    // лупа могла сработать раньше, чем zoom.js включил свой масштаб у вкладки, — иначе setZoom сменит масштаб сайта во всех вкладках.
+    if (next !== z) { await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' }).catch(() => {}); await chrome.tabs.setZoom(id, next); }
+    // def — стандартный масштаб Chrome: полоса слева при свёрнутом меню держит его (content.js раздел 6).
+    const def = (await chrome.tabs.getZoomSettings(id).catch(() => null))?.defaultZoomFactor || 1;
+    reply({ zoom: next, min: next <= ZOOMS[0], max: next >= ZOOMS[ZOOMS.length - 1], def });
+  }).catch(() => reply({}));
+  zoomQueue.set(id, job);
+  job.then(() => { if (zoomQueue.get(id) === job) zoomQueue.delete(id); });
+  return true;
+});
+
+// Свой масштаб у каждой вкладки (zoom.js). Вкладка при загрузке просит область «по вкладке» и шлёт запомненное
+// число (0 — не помнит). Порядок строгий: setZoom до смены области поменял бы масштаб всем вкладкам claude.ai.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type !== 'darhanio:zoom-tab' || !sender.tab?.id || sender.frameId !== 0) return;
+  const id = sender.tab.id;
+  (async () => {
+    await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' });
+    if (msg.z >= ZOOMS[0] && msg.z <= ZOOMS[ZOOMS.length - 1]) await chrome.tabs.setZoom(id, msg.z);
+  })().catch(() => {});
+});
+// Любая смена масштаба вкладки «по вкладке» (⌘±, ⌘0, меню Chrome, кнопки-лупы) — вкладка запоминает число.
+// Сброс области при загрузке (per-origin), эхо setZoomSettings и шум чужим вкладкам (old === new) не запоминаем.
+chrome.tabs.onZoomChange.addListener((info) => {
+  if (info.zoomSettings?.scope !== 'per-tab' || info.oldZoomFactor === info.newZoomFactor) return;
+  chrome.tabs.sendMessage(info.tabId, { type: 'darhanio:zoom-keep', z: info.newZoomFactor }, { frameId: 0 }).catch(() => {});
+});
+
+// «Не засыпать» (content.js, раздел 48): Мак и экран не засыпают, пока открыт Chrome.
+// Просьба живёт, пока расширение загружено (сон service worker её не снимает); вкладки при загрузке просят заново.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'darhanio:awake') return;
+  try {
+    if (msg.on) chrome.power.requestKeepAwake('display'); else chrome.power.releaseKeepAwake();
+    reply({ ok: true });
+  } catch { reply({ ok: false }); }
+});

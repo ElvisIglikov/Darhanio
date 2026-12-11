@@ -1,0 +1,24 @@
+/* ── 43. Папка проекта у названия чата (content.js, раздел 43) ──
+   Плашка: значок папки слева, имя папки. Правая панель открыта (шапка над ней) — под названием (по умолчанию) или
+   над ним; закрыта — слева от названия в той же строке. Сдвигается вместе с текстом названия (--eo-tt-y, раздел 1). */
+.eo-folder {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; max-width: 100%; box-sizing: border-box;
+  padding: 2px 8px 2px 6px; border-radius: 6px; cursor: default; user-select: none;
+  background: rgba(255, 255, 255, 0.07); color: var(--cds-text-secondary, rgba(255, 255, 255, 0.7));
+  font: 500 12px/16px var(--cds-font-sans, system-ui, -apple-system, sans-serif); white-space: nowrap;
+}
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-folder { background: rgba(0, 0, 0, 0.06); }
+.eo-folder svg { flex: none; opacity: 0.85; }
+.eo-folder-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.epitaxy-titlebar h2[data-eo-folder] { display: flex !important; flex-direction: row; align-items: center !important; gap: 8px; min-width: 0; }
+.epitaxy-titlebar h2[data-eo-folder] > .eo-folder { order: -1; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar h2[data-eo-folder] { flex-direction: column !important; align-items: flex-start !important; gap: 4px; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar h2[data-eo-folder="bottom"] > .eo-folder { order: 1; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { translate: 0 var(--eo-tt-y, 0px); }
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { font-size: max(11px, calc(12px * var(--eo-pf-scale, 1))); line-height: max(15px, calc(16px * var(--eo-pf-scale, 1))); }
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar:has(h2[data-eo-folder]) { height: auto !important; }
+.eo-folder-head { display: flex; align-items: center; gap: 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* «Заголовок чата → Скрыть»: название прячем, плашка папки остаётся. */
+html[data-eo-title-off] .epitaxy-chat-panel .epitaxy-titlebar h2 > :not(.eo-folder) { display: none !important; }
+.eo-folder-head svg { flex: none; }
+

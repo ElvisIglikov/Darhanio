@@ -1,0 +1,350 @@
+/* ── 34. Темы (content.js, раздел 18) ──
+   Цвета сняты со скриншотов прошлого проекта человека: фон (центр), карточки, поле ввода и меню (приподнятый),
+   левое меню (самый тёмный), акцент. [data-mode] — у всплывающих окон claude.ai свои переменные, перебиваем и там. */
+html[data-eo-theme="green"], html[data-eo-theme="green"] [data-mode] {
+  --cds-surface-0: #102019 !important; --cds-surface-1: #172d23 !important; --cds-page-bg: #172d23 !important; --cds-surface-sidebar: #172d23 !important;
+  --cds-surface-2: #1c3228 !important; --cds-surface-3: #1c3228 !important; --cds-surface-panel: #1c3228 !important; --cds-surface-popover: #293c33 !important;
+  --cds-bg-editor-canvas: #172d23 !important; --cds-text-accent: #9dc3ad !important;
+}
+html[data-eo-theme="blue"], html[data-eo-theme="blue"] [data-mode] {
+  --cds-surface-0: #0f1a31 !important; --cds-surface-1: #162444 !important; --cds-page-bg: #162444 !important; --cds-surface-sidebar: #162444 !important;
+  --cds-surface-2: #1b2948 !important; --cds-surface-3: #1b2948 !important; --cds-surface-panel: #1b2948 !important; --cds-surface-popover: #28344f !important;
+  --cds-bg-editor-canvas: #162444 !important; --cds-text-accent: #a1b0d3 !important;
+}
+html[data-eo-theme="violet"], html[data-eo-theme="violet"] [data-mode] {
+  --cds-surface-0: #170f2c !important; --cds-surface-1: #20163e !important; --cds-page-bg: #20163e !important; --cds-surface-sidebar: #20163e !important;
+  --cds-surface-2: #251b43 !important; --cds-surface-3: #251b43 !important; --cds-surface-panel: #251b43 !important; --cds-surface-popover: #30284a !important;
+  --cds-bg-editor-canvas: #20163e !important; --cds-text-accent: #b0a3d2 !important;
+}
+html[data-eo-theme="red"], html[data-eo-theme="red"] [data-mode] {
+  --cds-surface-0: #1f0c12 !important; --cds-surface-1: #2a1219 !important; --cds-page-bg: #2a1219 !important; --cds-surface-sidebar: #2a1219 !important;
+  --cds-surface-2: #2f181e !important; --cds-surface-3: #2f181e !important; --cds-surface-panel: #2f181e !important; --cds-surface-popover: #39242a !important;
+  --cds-bg-editor-canvas: #2a1219 !important; --cds-text-accent: #c79ea8 !important;
+}
+html[data-eo-theme="black"], html[data-eo-theme="black"] [data-mode] {
+  --cds-surface-0: #0e1013 !important; --cds-surface-1: #131518 !important; --cds-page-bg: #131518 !important; --cds-surface-sidebar: #131518 !important;
+  --cds-surface-2: #191b1d !important; --cds-surface-3: #191b1d !important; --cds-surface-panel: #191b1d !important; --cds-surface-popover: #25272a !important;
+  --cds-bg-editor-canvas: #131518 !important; --cds-text-accent: #91969f !important;
+}
+/* «туннель»:
+   край (surface-0: левая, правая панели и поле ввода) почти чёрный с оттенком темы, центр заметно светлее. Тона — из
+   прототипов 06.12.2026; surface-1 взят так, чтобы с плёнкой чата «Средний» (белые 5 %) вышел центр прототипа.
+   Шрифт темы не трогают. */
+/* десять туннелей по образцу
+   Океана и Полночи — край почти чёрный с оттенком темы, центр (surface-1) насыщенный, акцент — цвет свечения.
+   Картина центра — общая для html[data-eo-theme^="t-"] (ниже), свои у темы только цвета и сила свечения.
+   Цвета claude.ai (--cds-…) — одним правилом через --eo-g-… темы (Полночь, Графит, Океан — тоже), !important — один раз;
+   сами цвета тем (--eo-g-…, --eo-tun-… новых) и кружки меню — в css/00-tokens.css. */
+html:is([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"], [data-eo-theme="t-ocean"], [data-eo-theme="t-sunset"], [data-eo-theme="t-dusk"], [data-eo-theme="t-amethyst"], [data-eo-theme="t-sakura"], [data-eo-theme="t-amber"], [data-eo-theme="t-emerald"], [data-eo-theme="t-aurora"], [data-eo-theme="t-arctic"], [data-eo-theme="t-neon"], [data-eo-theme="t-copper"]),
+html:is([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"], [data-eo-theme="t-ocean"], [data-eo-theme="t-sunset"], [data-eo-theme="t-dusk"], [data-eo-theme="t-amethyst"], [data-eo-theme="t-sakura"], [data-eo-theme="t-amber"], [data-eo-theme="t-emerald"], [data-eo-theme="t-aurora"], [data-eo-theme="t-arctic"], [data-eo-theme="t-neon"], [data-eo-theme="t-copper"]) [data-mode] {
+  --cds-surface-0: var(--eo-g-s0) !important; --cds-surface-1: var(--eo-g-s1) !important; --cds-page-bg: var(--eo-g-s1) !important;
+  --cds-surface-sidebar: var(--eo-g-s1) !important; --cds-surface-2: var(--eo-g-s2) !important; --cds-surface-3: var(--eo-g-s2) !important;
+  --cds-surface-panel: var(--eo-g-s2) !important; --cds-surface-popover: var(--eo-g-pop) !important;
+  --cds-bg-editor-canvas: var(--eo-g-s1) !important; --cds-text-accent: var(--eo-g-acc) !important;
+}
+/* «туннель», свет (прототип главного чата pokaz.html, тема 6 «Полночь»; Океан — temy-2, графит — temy-1 №1):
+   центр — одна картина, закреплённая за окном (background-attachment: fixed) на всех элементах цвета «Чата», поэтому
+   швов между ними нет; левый край и ширина колонки чата — --eo-tun-x / --eo-tun-w (content.js, tunnelSync). Слои
+   картины сверху вниз: линия лампы, пятно под ней, кромки центра слева и справа, ядро, ореол, отсвет снизу, основа.
+   Края — к внешней кромке окна темнее, у центра сверху слабый отсвет. Только при тонах областей по умолчанию;
+   выбрал человек другой тон — плоский тон, как раньше. Полночь — значения снимка темы 6 (glass-sdk-a.html), не temy-2.html. */
+html[data-eo-theme="t-midnight"] { --eo-tun-c1: #1b2648; --eo-tun-c2: #121b33; --eo-tun-core: #9db1ff; --eo-tun-glow: #3d5ce0; --eo-tun-text: #eaeef8;
+  --eo-tun-g1: .15; --eo-tun-g2: .30; --eo-tun-g3: .09; --eo-tun-sp: .11; --eo-tun-lamp: .46; --eo-tun-dim: .32; }
+html[data-eo-theme="t-ocean"] { --eo-tun-c1: #0d3241; --eo-tun-c2: #092733; --eo-tun-core: #99f6e4; --eo-tun-glow: #0aa5c2; --eo-tun-text: #e7f7f8;
+  --eo-tun-g1: .13; --eo-tun-g2: .22; --eo-tun-g3: .08; --eo-tun-sp: .09; --eo-tun-lamp: .34; --eo-tun-dim: .32; }
+html[data-eo-theme="t-graphite"] { --eo-tun-c1: #2d3034; --eo-tun-c2: #282a2e; --eo-tun-core: #ffffff; --eo-tun-glow: #aec3de; --eo-tun-text: #eaedf2;
+  --eo-tun-g1: 0; --eo-tun-g2: .09; --eo-tun-g3: 0; --eo-tun-sp: 0; --eo-tun-lamp: 0; --eo-tun-dim: 0;
+  /* temy-1 .feed: линия сверху — акцент 60 % при opacity .75, во всю ширину, без белого; кромки — inset ±1px белые .055. */
+  --eo-tun-line: linear-gradient(90deg, transparent 4%, rgb(from var(--cds-text-accent) r g b / .45) 50%, transparent 96%); --eo-tun-lw: 1; --eo-tun-lx: 0;
+  --eo-tun-rim0: rgb(255 255 255 / .055); --eo-tun-rim1: rgb(255 255 255 / .055); --eo-tun-rim2: rgb(255 255 255 / .055); }
+html[data-eo-theme^="t-"] {
+  --eo-tun-a: var(--cds-text-accent); --eo-tun-cx: var(--eo-tun-x, 0px); --eo-tun-cw: var(--eo-tun-w, 100vw);
+  --eo-tun-img:
+    var(--eo-tun-line, linear-gradient(90deg, transparent, rgb(from var(--eo-tun-a) r g b / .675) 28%, rgb(255 255 255 / .75) 50%, rgb(from var(--eo-tun-a) r g b / .675) 72%, transparent)),
+    radial-gradient(50% 100% at 50% 0%, rgb(from var(--eo-tun-a) r g b / calc(var(--eo-tun-lamp) * .75)), rgb(from var(--eo-tun-a) r g b / calc(var(--eo-tun-lamp) * .315)) 22%, rgb(from var(--eo-tun-a) r g b / calc(var(--eo-tun-lamp) * .075)) 52%, transparent 80%),
+    linear-gradient(180deg, var(--eo-tun-rim0, rgb(from var(--eo-tun-a) r g b / .55)), var(--eo-tun-rim1, rgb(from var(--eo-tun-text) r g b / .13)) 32%, var(--eo-tun-rim2, rgb(from var(--eo-tun-text) r g b / .055))),
+    linear-gradient(180deg, var(--eo-tun-rim0, rgb(from var(--eo-tun-a) r g b / .55)), var(--eo-tun-rim1, rgb(from var(--eo-tun-text) r g b / .13)) 32%, var(--eo-tun-rim2, rgb(from var(--eo-tun-text) r g b / .055))),
+    radial-gradient(46% 36% at 50% 0%, rgb(from var(--eo-tun-core) r g b / var(--eo-tun-g1)), rgb(from var(--eo-tun-core) r g b / calc(var(--eo-tun-g1) * .52)) 34%, rgb(from var(--eo-tun-core) r g b / calc(var(--eo-tun-g1) * .16)) 66%, transparent),
+    radial-gradient(118% 72% at 50% -8%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-g2)), rgb(from var(--eo-tun-glow) r g b / calc(var(--eo-tun-g2) * .58)) 36%, rgb(from var(--eo-tun-glow) r g b / calc(var(--eo-tun-g2) * .2)) 68%, transparent),
+    radial-gradient(86% 44% at 50% 112%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-g3)), rgb(from var(--eo-tun-glow) r g b / calc(var(--eo-tun-g3) * .4)) 50%, transparent),
+    linear-gradient(180deg, var(--eo-tun-c1), var(--eo-tun-c2));
+  --eo-tun-size: calc(var(--eo-tun-cw) * var(--eo-tun-lw, .76)) 1px, calc(var(--eo-tun-cw) * .6688) 64px, 1px 100vh, 1px 100vh,
+    var(--eo-tun-cw) 100vh, var(--eo-tun-cw) 100vh, var(--eo-tun-cw) 100vh, var(--eo-tun-cw) 100vh;
+  --eo-tun-pos: calc(var(--eo-tun-cx) + var(--eo-tun-cw) * var(--eo-tun-lx, .12)) 0, calc(var(--eo-tun-cx) + var(--eo-tun-cw) * .1656) 0,
+    var(--eo-tun-cx) 0, calc(var(--eo-tun-cx) + var(--eo-tun-cw) - 1px) 0,
+    var(--eo-tun-cx) 0, var(--eo-tun-cx) 0, var(--eo-tun-cx) 0, var(--eo-tun-cx) 0;
+}
+html[data-eo-theme^="t-"][data-eo-chat="medium"] body,
+html[data-eo-theme^="t-"][data-eo-chat="medium"] main.dframe-content,
+html[data-eo-theme^="t-"][data-eo-chat="medium"] .tiles-shell,
+html[data-eo-theme^="t-"][data-eo-chat="medium"] .epitaxy-chat-panel [class*="group/approval-dock"],
+html[data-eo-theme^="t-"][data-eo-chat="medium"] body [data-eo-chatbg] {
+  background-color: var(--eo-tun-c2) !important; background-image: var(--eo-tun-img) !important;
+  background-size: var(--eo-tun-size) !important; background-position: var(--eo-tun-pos) !important;
+  background-repeat: no-repeat !important; background-attachment: fixed !important;
+}
+/* WF1 09.12 (п. 7 «одна линия», слово человека; — и новые градиентные, кроме Тёмного графита): у левой панели было две линии подряд — рамка claude.ai (border-right 1px, серая)
+   и на соседнем пикселе наша градиентная кромка туннеля (слой --eo-tun-rim в --eo-tun-img, x = --eo-tun-x). Пока туннель
+   рисуется (Океан и Полночь, «Чат» в тоне по умолчанию — medium), рамку claude.ai прячем: остаётся одна, градиентная.
+   Ширину рамки не трогаем — колонка чата и --eo-tun-x не сдвигаются. «Тёмный графит» не трогаем (у него своя
+   белая кромка и рамка задумана); выбрал человек свой тон «Чата» — туннеля нет, рамка claude.ai нужна и остаётся.
+   Ловушка (снимок linia-posle): картинки фона панели (затемнение и свечение, правило ниже) кладутся от края padding и
+   повторяются — под прозрачной рамкой вставал их левый край, чёрная полоса .32 рядом с нашей кромкой. background-origin:
+   border-box — картинка на всю панель вместе с рамкой, под рамкой её правый край, шва нет. */
+html[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] aside.dframe-sidebar:not([data-eo-rail]) {
+  border-right-color: transparent; background-origin: border-box;
+}
+/* То же справа (замер линии на макете, WF1 09.12): в доке туннель кончается у правой панели (tunnelSync → tunLine), его
+   правая кромка — на пикселе перед рамкой плитки правой колонки (border-left 1px). Прячем рамку плитки за колонкой чата
+   (data-eo-chatslot — метка слота чата, chatSlotMark); tunLine, увидев прозрачную рамку, ведёт туннель на её пиксель —
+   кромка встаёт на место рамки. Ловушка: если у claude.ai вместо рамки узкий разделитель или псевдоэлемент (tunLine ищет
+   и их), это правило их не тронет — тогда линия справа останется двойной, нужен живой снимок.
+   claude.ai перенёс рамку со слота на плитку внутри него — .tiles-shell[data-after-line-x] (border-inline-start 1px
+   цвета --tile-shell-ground, margin-inline-start −1px), а слот правой колонки — в обёртке за ручкой (слот чата → .tiles-handle
+   → div > .tiles-slot). Её пиксель вставал за нашей кромкой второй линией (снимок e20). Прячем рамку первой плитки справа
+   от чата: под прозрачной рамкой — фон плитки, та же закреплённая картина туннеля (правило «Чат» выше). Поверх этого
+   пикселя ещё родная черта ручки (.tiles-handle::before, border-inline-start 1px --cds-border-line-muted — тот же токен,
+   что у рамки левой панели, её прячем выше) — светлила кромку; прячем и её, ручка тянется как прежде. */
+html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] ~ .tiles-slot,
+html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle + * > .tiles-slot:first-of-type > .tiles-shell[data-after-line-x],
+html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle::before {
+  border-left-color: transparent;
+}
+html[data-eo-theme^="t-"][data-eo-left="darkest"] aside.dframe-sidebar {
+  background-image: radial-gradient(95% 62% at 100% 0%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-sp)), transparent 72%),
+    linear-gradient(90deg, rgb(0 0 0 / var(--eo-tun-dim)), rgb(0 0 0 / 0) 78%) !important;
+}
+html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"],
+html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] .epitaxy-chat-panel .epitaxy-titlebar,
+/* строка вкладок панели ([data-pane-strip-ground],
+   45 px сверху — под значками «⌄ ▢ … палитра, панель») красится своим плоским --pane-tabs-ground. Пока название чата
+   видно, её накрывает шапка с той же картиной; название скрыто — плоская полоса над свечением давала шов по её низу.
+   Даём ей ту же закреплённую за окном картину: Океан и Полночь (у Тёмного графита свечения нет — шва и не было). */
+html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"] [data-pane-strip-ground] {
+  background-image: radial-gradient(95% 62% at 0% 0%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-sp)), transparent 72%),
+    linear-gradient(270deg, rgb(0 0 0 / var(--eo-tun-dim)), rgb(0 0 0 / 0) 78%) !important;
+  background-size: var(--eo-w, 100%) 100vh !important; background-position: right top !important;
+  background-repeat: no-repeat !important; background-attachment: fixed !important;
+}
+/* Выбранный чат слева — в акценте (отступление от решения 03.12 «выделение цветом пузыря», раздел 36). Полночь — как
+   тема 6 (glass-sdk-a .l-rec > div.sel): фон — акцент 8 % в «приподнятом» тоне края, тонкая рамка, полоса акцента 3×20
+   со свечением; Океан и новые градиентные — как temy-2: акцент 17 % → 7 %, рамка акцентом. Элемент с фоном строки метит content.js
+   (data-eo-sel, tunnelSel); не нашёл — остаётся один фон через --df-selected. */
+html[data-eo-theme="t-midnight"] aside.dframe-sidebar { --df-selected: color-mix(in oklab, var(--cds-text-accent) 8%, color-mix(in oklab, var(--eo-tun-text) 11%, var(--cds-surface-0))) !important; }
+html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) aside.dframe-sidebar { --df-selected: rgb(from var(--cds-text-accent) r g b / .12) !important; }
+html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel] {
+  box-shadow: inset 0 0 0 1px rgb(from var(--eo-tun-text) r g b / .07), inset 0 1px 0 rgb(from var(--eo-tun-text) r g b / .05) !important;
+}
+html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel="s"] { position: relative !important; }
+html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel]::before {
+  content: '' !important; position: absolute !important; left: 0 !important; top: 50% !important; right: auto !important; bottom: auto !important;
+  width: 3px !important; height: 20px !important; margin: -10px 0 0 !important; border-radius: 0 3px 3px 0 !important; pointer-events: none;
+  background: var(--cds-text-accent) !important; box-shadow: 0 0 12px rgb(from var(--cds-text-accent) r g b / .65) !important;
+}
+html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) aside.dframe-sidebar [data-eo-sel] {
+  background: linear-gradient(90deg, rgb(from var(--cds-text-accent) r g b / .17), rgb(from var(--cds-text-accent) r g b / .07)) !important;
+  box-shadow: inset 0 0 0 1px rgb(from var(--cds-text-accent) r g b / .16) !important;
+}
+/* Поле ввода чуть приподнято над краем (3,5 % текста), каретка — акцентом. Рамку, тень и скругление не трогаем. */
+html[data-eo-theme^="t-"][data-eo-input="darkest"] body .epitaxy-prompt .bg-surface-popover.bg-surface-popover:not(#eo-input) {
+  background-color: color-mix(in oklab, var(--eo-tun-text) 3.5%, var(--cds-surface-0)) !important;
+}
+html[data-eo-theme^="t-"] .epitaxy-prompt .ProseMirror { caret-color: var(--cds-text-accent) !important; }
+/* Кольцо контекста — акцентом темы со свечением; уровни warn/high/max — свои смысловые цвета. */
+html[data-eo-theme^="t-"] .eo-ring:not([data-eo-level]) .eo-ring-fill { stroke: var(--cds-text-accent); filter: drop-shadow(0 0 3px rgb(from var(--cds-text-accent) r g b / .6)); }
+/* Графит, Пурпурная, Ягодная — выбраны человеком из тестовых (03.12.2026); «Кофейная» убрана (WF1 09.12, п. 6 человека).
+   Тема «Стекло» (34б) убрана тогда же: id обеих читает D.themes.themeId. */
+html[data-eo-theme="purple"], html[data-eo-theme="purple"] [data-mode] {
+  --cds-surface-0: #1e0e23 !important; --cds-surface-1: #2b1633 !important; --cds-page-bg: #2b1633 !important; --cds-surface-sidebar: #2b1633 !important;
+  --cds-surface-2: #311b39 !important; --cds-surface-3: #311b39 !important; --cds-surface-panel: #311b39 !important; --cds-surface-popover: #3c2843 !important;
+  --cds-bg-editor-canvas: #2b1633 !important; --cds-text-accent: #bfa0ca !important;
+}
+html[data-eo-theme="berry"], html[data-eo-theme="berry"] [data-mode] {
+  --cds-surface-0: #230f1d !important; --cds-surface-1: #32162a !important; --cds-page-bg: #32162a !important; --cds-surface-sidebar: #32162a !important;
+  --cds-surface-2: #381c2f !important; --cds-surface-3: #381c2f !important; --cds-surface-panel: #381c2f !important; --cds-surface-popover: #42293b !important;
+  --cds-bg-editor-canvas: #32162a !important; --cds-text-accent: #c9a1bd !important;
+}
+html[data-eo-theme="graphite"], html[data-eo-theme="graphite"] [data-mode] {
+  --cds-surface-0: #1b1917 !important; --cds-surface-1: #272421 !important; --cds-page-bg: #272421 !important; --cds-surface-sidebar: #272421 !important;
+  --cds-surface-2: #2d2a27 !important; --cds-surface-3: #2d2a27 !important; --cds-surface-panel: #2d2a27 !important; --cds-surface-popover: #383633 !important;
+  --cds-bg-editor-canvas: #272421 !important; --cds-text-accent: #b9b5b1 !important;
+}
+/* (06.12.2026): лестница тонов для цветов областей (меню тем → «Панели», правила ниже и в разделах 12, 28) —
+   свои переменные: тона claude.ai по темноте идут по порядку только в его тёмном режиме, а в светлом surface-0 светлее
+   surface-1 с плёнкой сообщения. Темы с атрибутом подменяют переменные claude.ai (выше и ниже) — у них тона те же;
+   Claude в светлом режиме claude.ai берёт лестницу Светлой. */
+html { --eo-tone-darkest: var(--cds-surface-0, #141414); --eo-tone-dark: var(--cds-surface-1, #191919); --eo-tone-veil: var(--cds-bg-user-message, rgba(255, 255, 255, 0.05)); --eo-tone-light: var(--cds-surface-popover, #303030); }
+html[data-mode="light"]:not([data-eo-theme]) { --eo-tone-darkest: #e6e6e3; --eo-tone-dark: #f1f1ef; --eo-tone-veil: rgba(255, 255, 255, 0.55); --eo-tone-light: #fff; }
+/* 0.6.92: у Светлой тоже свои тона по
+   убыванию темноты, как у остальных: фон панели (surface-0) темнее чата (surface-1), сообщение светлее чата, поле
+   ввода (surface-popover claude.ai, белое) — самое светлое. Раньше брались тона светлого режима claude.ai как есть. */
+html[data-eo-theme="light"], html[data-eo-theme="light"] [data-mode] {
+  --cds-surface-0: #e6e6e3 !important; --cds-surface-1: #f1f1ef !important; --cds-page-bg: #f1f1ef !important; --cds-surface-sidebar: #f1f1ef !important;
+  --cds-bg-user-message: rgba(255, 255, 255, 0.55) !important;
+}
+/* Меню тем — как меню claude.ai (⌄ у названия): тёмная подложка, скруглённые строки, галочка у выбранной. */
+.eo-theme-menu {
+  position: fixed; z-index: 2147483000; min-width: 200px; padding: 6px;
+  background: var(--cds-surface-popover, #303030); color: var(--cds-text-primary, #fff);
+  border: 0.5px solid var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  font: 400 14px/20px var(--cds-font-sans, system-ui, sans-serif);
+  animation: eo-menu-in 0.12s ease-out;
+}
+@keyframes eo-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+.eo-theme-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 4px 10px; border: 0; border-radius: 9px; /* 28 px — как родные пункты */
+  background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+/* height: auto — чужое правило высоты пунктов меню ([role^=menuitem] { height: 32px } у макета стенда) зажимало
+   строку с серой подписью («Мой цвет», «Дополнительно») — подпись наезжала на соседнюю строку. */
+a.eo-theme-item { text-decoration: none; }
+.eo-theme-item:hover, .eo-theme-item:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
+.eo-theme-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-theme-swatch { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.eo-theme-name { flex: 1; }
+.eo-theme-icon { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+/* «Значок расширения ›» (bg/icon.js): миниатюра варианта — на месте значка строки, тем же размером, без приглушения. */
+.eo-theme-icon.eo-icon-var { width: 16px; height: 16px; opacity: 1; image-rendering: auto; }
+/* Галочка выбранного — слева, перед кружком и значком (order), svg, как у D.menu (glaza-E; был знак шрифта
+   Anthropicons справа — на стенде пустой квадрат). Место под неё — у всех строк того же списка, где она есть хоть у одной:
+   значки одним столбцом, как у меню macOS и Chrome (16 px галочки + 10 px промежутка). */
+.eo-theme-check { flex: none; font-family: Anthropicons-Variable; font-size: 16px; opacity: 0; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
+.eo-theme-item > .eo-theme-check { order: -1; display: flex; width: 16px; height: 16px; } /* у меню записи (feat/mic.js) — прежняя, справа */
+.eo-theme-check > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:has(> .eo-theme-item > .eo-theme-check) > .eo-theme-item:not(:has(> .eo-theme-check)) { padding-inline-start: 36px; }
+.eo-theme-item[aria-checked="true"] .eo-theme-check { opacity: 1; }
+.eo-theme-menu { max-height: calc(100vh - 80px); overflow-y: auto; }
+.eo-switch {
+  flex: none; position: relative; width: 32px; height: 18px; border-radius: 9px;
+  background: var(--cds-alpha-3, rgba(255, 255, 255, 0.18)); transition: background 0.18s ease-out;
+}
+.eo-switch > span {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: translate 0.18s ease-out;
+}
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-switch { background: rgba(0, 0, 0, 0.14); }
+.eo-theme-sep { height: 0.5px; margin: 6px 10px; background: var(--cds-border-line, rgba(255, 255, 255, 0.12)); }
+/* «Свой» — под чертой, пунктирный плюс на месте кружка, вторая строка-пояснение (прототип svoy.html). */
+.eo-theme-item[data-eo-svoy] { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+.eo-theme-item[data-eo-svoy] .eo-theme-icon { margin-top: 2px; opacity: 1; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.62)); transition: color 0.15s; }
+.eo-theme-item[data-eo-svoy] .eo-theme-icon path:first-child { stroke-dasharray: 3.11 2.7; } /* 12 штрихов по кругу r=11,1 */
+.eo-theme-item[data-eo-svoy]:is(:hover, :focus-visible) .eo-theme-icon { color: #eda68f; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-theme-item[data-eo-svoy]:is(:hover, :focus-visible) .eo-theme-icon { color: #c2613f; }
+.eo-svoy-txt { flex: 1; min-width: 0; }
+.eo-svoy-txt > * { display: block; }
+.eo-svoy-sub { margin-top: 1px; font-size: 11.5px; line-height: 16px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.5)); }
+/* 0.6.83–0.6.85: цвета областей из меню тем — «Левая панель» (раздел 28), «Правая панель» (раздел 12),
+   «Чат» и «Поле ввода» (здесь); content.js раздел 18. Четыре цвета активной темы — лестница --eo-tone-* (раздел 34,
+   ): у тем это их переменные, у Claude в светлом режиме claude.ai — тона Светлой. Названия — по роли тона в теме (атрибут → пункт меню): dark — «Фон чата»
+   (--cds-surface-1, в Синей #162444), darkest — «Фон панели» (--cds-surface-0, #0f1a31), medium — «Сообщение» (пузырь:
+   полупрозрачный --cds-bg-user-message поверх фона чата, #222f4f), light — «Поле ввода» (--cds-surface-popover, #28344f).
+   Нет атрибута — «По умолчанию», как было.
+   Поле ввода: :not(#eo-input) — вес выше раздела 19. Чат: фон страницы, колонка (tiles-shell, main) и подложка под полем;
+   0.6.95 — и обёртки цвета фона страницы (data-eo-chatbg, content.js chatBgSync: плашка лимита, полоски). */
+html[data-eo-input="darkest"] body .epitaxy-prompt .bg-surface-popover.bg-surface-popover:not(#eo-input) { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
+html[data-eo-input="dark"] body .epitaxy-prompt .bg-surface-popover.bg-surface-popover:not(#eo-input) { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
+html[data-eo-input="medium"] body .epitaxy-prompt .bg-surface-popover.bg-surface-popover:not(#eo-input) { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
+html[data-eo-input="light"] body .epitaxy-prompt .bg-surface-popover.bg-surface-popover:not(#eo-input) { background-color: var(--eo-tone-light) !important; background-image: none !important; }
+html[data-eo-chat="darkest"] body,
+html[data-eo-chat="darkest"] main.dframe-content,
+html[data-eo-chat="darkest"] .tiles-shell,
+html[data-eo-chat="darkest"] .epitaxy-chat-panel [class*="group/approval-dock"],
+html[data-eo-chat="darkest"] body [data-eo-chatbg] { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
+html[data-eo-chat="dark"] body,
+html[data-eo-chat="dark"] main.dframe-content,
+html[data-eo-chat="dark"] .tiles-shell,
+html[data-eo-chat="dark"] .epitaxy-chat-panel [class*="group/approval-dock"],
+html[data-eo-chat="dark"] body [data-eo-chatbg] { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
+html[data-eo-chat="medium"] body,
+html[data-eo-chat="medium"] main.dframe-content,
+html[data-eo-chat="medium"] .tiles-shell,
+html[data-eo-chat="medium"] .epitaxy-chat-panel [class*="group/approval-dock"],
+html[data-eo-chat="medium"] body [data-eo-chatbg] { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
+html[data-eo-chat="light"] body,
+html[data-eo-chat="light"] main.dframe-content,
+html[data-eo-chat="light"] .tiles-shell,
+html[data-eo-chat="light"] .epitaxy-chat-panel [class*="group/approval-dock"],
+html[data-eo-chat="light"] body [data-eo-chatbg] { background-color: var(--eo-tone-light) !important; background-image: none !important; }
+/* обычный чат (claude.ai/new, /chat/…) живёт в main[data-page], а не в main.dframe-content: шапку, колонку и
+   подложку поля claude.ai красит переменными --ground и --cds-page-bg — chatBgSync их не видит (псевдоэлемент, градиент).
+   Даём переменным тон «Чата» (лестница --eo-tone-*, светлый режим claude.ai — там же). «Фон чата» (dark) — тоже из
+   лестницы: у Claude в светлом режиме claude.ai она своя (раздел 34). «Средний» — dark + veil, но переменная
+   градиент не берёт: нужен один цвет, равный наложению. veil — белый с прозрачностью a: смесь veil и dark пополам
+   даёт прозрачность (1 + a) / 2 и цвет (255a + dark) / (1 + a), отсюда наложение 255a + (1 − a)·dark =
+   цвет·(1 − a²) + 255a². На claude.ai/code элемента main[data-page] нет. */
+html[data-eo-chat="darkest"] main[data-page] { --ground: var(--eo-tone-darkest) !important; --cds-page-bg: var(--eo-tone-darkest) !important; }
+html[data-eo-chat="dark"] main[data-page] { --ground: var(--eo-tone-dark) !important; --cds-page-bg: var(--eo-tone-dark) !important; }
+html[data-eo-chat="medium"] main[data-page] {
+  --ground: rgb(from color-mix(in srgb, var(--eo-tone-veil) 50%, var(--eo-tone-dark)) calc(r * (1 - (2 * alpha - 1) * (2 * alpha - 1)) + 255 * (2 * alpha - 1) * (2 * alpha - 1)) calc(g * (1 - (2 * alpha - 1) * (2 * alpha - 1)) + 255 * (2 * alpha - 1) * (2 * alpha - 1)) calc(b * (1 - (2 * alpha - 1) * (2 * alpha - 1)) + 255 * (2 * alpha - 1) * (2 * alpha - 1)) / 1) !important;
+  --cds-page-bg: var(--ground) !important;
+}
+html[data-eo-chat="light"] main[data-page] { --ground: var(--eo-tone-light) !important; --cds-page-bg: var(--eo-tone-light) !important; }
+/* Сам main — тоже этим тоном. Лента claude.ai (фон `var(--ground) local`) не красит свои края: слева рамку
+   `border-inline-start: var(--gutter) solid transparent`, справа жёлоб полосы — 8 px с каждой стороны при --gutter 8px
+   (выше), а шапка по --gutter заходит на них. Main прозрачный, в краях виден body: в темах-туннелях там картина
+   (раздел 34) — полосы своего тона у краёв колонки под ровной шапкой; на экране 2x лента прозрачна вся. */
+html:is([data-eo-chat="darkest"], [data-eo-chat="dark"], [data-eo-chat="medium"], [data-eo-chat="light"]) main[data-page] { background-color: var(--ground) !important; }
+/* Кружки в панели цветов — настоящий цвет в текущей теме; «По умолчанию» — цвет области по умолчанию. */
+.eo-area-swatch-dark { background: var(--eo-tone-dark); }
+.eo-area-swatch-light { background: var(--eo-tone-light); }
+.eo-area-swatch-default { background: var(--cds-surface-1, #191919); } /* как у claude.ai, не по лестнице --eo-tone */
+.eo-area-swatch-default.eo-area-swatch-input { background: var(--cds-surface-popover, #303030); }
+.eo-area-swatch-darkest { background: var(--eo-tone-darkest); }
+.eo-area-swatch-medium { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)), var(--eo-tone-dark); }
+/* 0.6.92: у всех тем, кроме Claude (у неё нет атрибута), «По умолчанию» — тона content.js DEFAULT_AREAS. */
+html[data-eo-theme] .eo-area-swatch-default:is(.eo-area-swatch-left, .eo-area-swatch-right, .eo-area-swatch-input) { background: var(--eo-tone-darkest); }
+html[data-eo-theme] .eo-area-swatch-default.eo-area-swatch-chat { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)), var(--eo-tone-dark); }
+/* 0.6.92: есть новая версия (content.js, html.eo-upd) — точка внизу кнопки оформления и у «Обновление». */
+html.eo-upd .eo-theme { position: relative; }
+html.eo-upd .eo-theme::after, html.eo-upd .eo-theme-update .eo-theme-icon + .eo-theme-name::after {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4d8dff; pointer-events: none;
+}
+html.eo-upd .eo-theme::after { position: absolute; right: 4px; bottom: 4px; box-shadow: 0 0 0 2px var(--cds-surface-1, #191919); }
+html.eo-upd .eo-theme-update .eo-theme-icon + .eo-theme-name::after { display: inline-block; margin-left: 7px; vertical-align: 1px; }
+.eo-input-arrow {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
+}
+/* 0.6.84–0.6.85: открыт список цветов области — меню плавно уезжает с неё (content.js ставит translate),
+   список — отдельной панелью .eo-input-fly сбоку, на уровне строки; строка подсвечена, пока список открыт. */
+.eo-theme-menu { transition: translate 0.2s ease-out; }
+.eo-input-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-input-toggle[aria-expanded="true"] { background: rgba(0, 0, 0, 0.06); }
+.eo-theme-menu.eo-input-fly { min-width: 180px; }
+.eo-theme-menu.eo-input-fly { transition: left 0.2s ease-out; }
+/* 0.6.85: свои темы — × удаления виден при наведении; «Сохранить как тему» — поле названия в меню. */
+.eo-theme-item[hidden], .eo-theme-save-input[hidden] { display: none !important; }
+.eo-theme-del {
+  flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-size: 15px; line-height: 1;
+  color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); opacity: 0; transition: opacity 0.12s;
+}
+.eo-theme-item:hover .eo-theme-del, .eo-theme-item:focus-visible .eo-theme-del { opacity: 1; }
+.eo-theme-del:hover { background: rgba(255, 255, 255, 0.12); color: var(--cds-text-primary, #fff); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-theme-del:hover { background: rgba(0, 0, 0, 0.08); }
+/* 0.6.86: первое нажатие на × — «Удалить?» (второе удаляет). */
+.eo-theme-del[data-eo-armed] { width: auto; padding: 0 6px; opacity: 1; font-size: 12px; color: #e5484d; }
+/* «Поделиться» своей темой — рядом с ×; кнопка «Добавить тему» под блоком кода с темой в ленте. */
+.eo-theme-share .eo-theme-icon { width: 13px; height: 13px; opacity: 1; }
+.eo-tema-add {
+  display: flex; width: fit-content; align-items: center; margin: 8px 10px 10px; padding: 6px 12px; border-radius: 9px; border: 0;
+  background: #3b7be8; color: #fff; font: 500 13px/1.2 var(--cds-font-sans, system-ui, -apple-system, sans-serif); white-space: nowrap; cursor: pointer; /* в <pre> — не моноширинным */
+}
+.eo-tema-add:hover { background: #2f6bd6; }
+.eo-theme-save-input {
+  display: block; box-sizing: border-box; width: 100%; margin: 2px 0; padding: 6px 10px; border-radius: 9px;
+  border: 0.5px solid var(--cds-border-line, rgba(255, 255, 255, 0.16)); background: var(--cds-alpha-1, rgba(255, 255, 255, 0.05));
+  color: inherit; font: inherit; outline: none;
+}
+.eo-theme-save-input:focus { border-color: #3b7be8; }
+/* 0.6.93: поле названия с кнопкой ✓; «Мои темы» пустые — серая строка. */
+.eo-theme-save-edit { display: flex; align-items: center; gap: 6px; }
+.eo-theme-save-edit[hidden] { display: none !important; }
+.eo-theme-save-edit .eo-theme-save-input { flex: 1; min-width: 0; }
+.eo-theme-save-ok {
+  flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; display: grid; place-items: center;
+  background: #3b7be8; color: #fff; font: 600 15px/1 system-ui, sans-serif; cursor: pointer;
+}
+.eo-theme-save-ok:hover:not(:disabled) { background: #2f6bd6; }
+.eo-theme-save-ok:disabled { opacity: 0.35; cursor: default; }
+

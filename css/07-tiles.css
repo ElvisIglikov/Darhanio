@@ -1,0 +1,7 @@
+/* ── 7. Поле ввода в панели: скриншоты по левому краю текста ─
+   Фон поля ввода — обычный claude.ai (#303030), а вся правая панель — как левое меню (раздел 12). У полки со скриншотами был отступ 32px
+   под кнопку «+», а кнопка теперь внизу: выравниваем скриншоты по тексту.: «+» внизу
+   во всех видах поля (этаж текста) — не только в правой панели; край — штрих «+» (--eo-shelf-l, fullview.js pminView). */
+.epitaxy-chat-panel .epitaxy-prompt { --epitaxy-shelf-start: 0px !important; }
+.epitaxy-chat-panel .epitaxy-prompt .epitaxy-attachment-shelf { padding-inline-start: var(--eo-shelf-l, 0px) !important; }
+

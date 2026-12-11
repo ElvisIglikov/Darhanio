@@ -1,0 +1,48 @@
+/* Меню по правой кнопке на картинке поля (content.js, раздел 16) — как родные меню claude.ai. */
+.eo-ctx, .eo-pf-sub, .eo-rare-sub {
+  position: fixed; z-index: 2147483100; min-width: 190px; padding: 5px; border-radius: 12px;
+  background: var(--cds-surface-popover, #2a2a2a); color: var(--cds-text-primary, #eee);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.35); font: 14px/1.2 system-ui, -apple-system, sans-serif;
+}
+.eo-ctx-head { padding: 6px 10px 5px; font-size: 12px; opacity: 0.55; }
+/* меню шапки вплотную под меню claude.ai (⌄ у названия, «Новая вкладка») — одно меню: стык без скруглений,
+   тонкая линия стыка — от нашей рамки; места снизу нет — над ним (eo-ctx-joined-up). */
+.eo-ctx.eo-ctx-joined { border-top-left-radius: 0; border-top-right-radius: 0; }
+.eo-ctx.eo-ctx-joined.eo-ctx-joined-up { border-radius: 12px 12px 0 0; }
+[role="menu"][data-eo-joined=""] { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+[role="menu"][data-eo-joined="up"] { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+/* «Оформление чата ›» — первой строкой внутри меню сессии (content.js, joinPlace): блок без своего фона и рамки. */
+.eo-ctx.eo-ctx-joined.eo-ctx-joined-top { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0; padding-top: 0; padding-bottom: 0; box-sizing: border-box; animation: none; }
+.eo-ctx-joined-top > .eo-sub-row { justify-content: flex-start; gap: 8px; } /* зазор значок→подпись — как у родных пунктов ниже (8 px; было 10 — подпись на 2 px правее) */
+.eo-ctx-joined-top > .eo-sub-row > .eo-ctx-mark { display: none; }
+.eo-ctx-joined-top > .eo-sub-row > span:not(.eo-ctx-val) { flex: 1; min-width: 0; }
+/* Папка файла под именем в шапке меню HTML. */
+.eo-ctx-dir { max-width: 280px; margin-top: 2px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.eo-ctx-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; line-height: 20px; text-align: left; cursor: pointer;
+  /* строка 28 px — как у родных пунктов меню claude.ai (4px 10px, строка 20px) */
+  /* строка-div (поле «Мой текст» надписи, размер шрифта) — как кнопка: отступы внутри 100 %, не за краем меню (glaza-C) */
+  box-sizing: border-box;
+}
+.eo-ctx-item:hover, .eo-ctx-item:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-item:hover, .eo-ctx-item:focus-visible) { background: rgba(0, 0, 0, 0.06); } /* фокус стрелками виден и в светлой */
+.eo-ctx-item svg { flex: none; opacity: 0.8; }
+/* WF1 09.12, п. 5.4: галочка у наших пунктов — только наша (svg.eo-ctx-mark и подобные). Вторую, «✓» справа, рисовал
+   ::after от правила страницы [role^=menuitem][aria-checked=true]::after (на стенде — tools/test/mocks/obshchee/maket.css,
+   подражание меню claude.ai; есть ли оно на живом — не проверено): наши меню лежат в документе claude.ai, его правила по
+   role достают и наши пункты. Глушим у всех наших пунктов разом (класс eo-…), а не в одном меню: иначе одинаковые меню
+   разойдутся видом — у заметок одна галочка, у шрифтов и тем две. ::after у наших пунктов с role menuitem* ни для чего
+   другого не занят. */
+:is([class^="eo-"], [class*=" eo-"])[role^="menuitem"][aria-checked]::after { content: none; }
+/* Выключенный пункт (колонки «не помещаются»; «Ещё» у узкого просмотра) — бледный, без подсветки. */
+.eo-ctx-item:disabled { opacity: 0.45; cursor: default; background: transparent !important; }
+.eo-ctx-note { margin-left: auto; padding-left: 12px; font-size: 12px; opacity: 0.8; white-space: nowrap; }
+.eo-ctx-del { color: #e5826b; }
+.eo-ctx-sep { height: 1px; margin: 5px 6px; background: currentColor; opacity: 0.12; }
+/* часть 2: редкие пункты меню сессии спрятаны (content.js, chevRareItems) — их копии в подменю «Ещё ›»;
+   подсветка строки подменю стрелками — data-highlighted (фокус остаётся в меню claude.ai). */
+[role="menu"] [data-eo-rare] { display: none !important; }
+.eo-rare-sub .eo-ctx-item[data-highlighted] { background: rgba(255, 255, 255, 0.08); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-rare-sub .eo-ctx-item[data-highlighted] { background: rgba(0, 0, 0, 0.06); }
+

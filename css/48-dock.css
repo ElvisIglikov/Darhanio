@@ -1,0 +1,24 @@
+/* ── 50. Кнопка «стоп» без круга — только квадрат цветом соседних значков (круг — span bg-fill-primary внутри
+   первого span). Главный признак — data-testid, подписи — запасные (в словаре claude.ai «Остановить» и «Остановка»).
+   Наведение — переменная микрофона и «+» --cds-fill-button-ghost-hover; 8 px — у самой кнопки, кольцо фокуса той же
+   формы (оба span — rounded-[inherit]). ── */
+button:is([data-testid="code-prompt-stop"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only] {
+  border-radius: 8px !important;
+}
+button:is([data-testid="code-prompt-stop"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only] > span:first-child,
+button:is([data-testid="code-prompt-stop"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only] > span:first-child > span {
+  background: none !important;
+  border-radius: 8px !important;
+}
+button:is([data-testid="code-prompt-stop"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only]:hover > span:first-child > span {
+  background: var(--cds-fill-button-ghost-hover, var(--cds-fill-ghost-hover, rgba(127, 127, 127, 0.15))) !important;
+}
+/* квадрат родной —
+   тёмный под белый круг; круг убран, а светлым его красило только правило дока (раздел 2) — внизу и в режиме строки он
+   оставался чёрным на тёмном поле. Цвет — как у «+» и микрофона: --cds-text-primary поля (в доке она уже серая). */
+button:is([data-testid="code-prompt-stop"], [data-testid="code-prompt-stop-nested"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only],
+button:is([data-testid="code-prompt-stop"], [data-testid="code-prompt-stop-nested"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only] > span:not(:first-child),
+button:is([data-testid="code-prompt-stop"], [data-testid="code-prompt-stop-nested"], [aria-label="Stop"], [aria-label="Остановить"], [aria-label="Остановка"], [aria-label="Stop response"], [aria-label="Остановить ответ"])[data-cds-icon-only] > span:not(:first-child) * {
+  color: var(--cds-text-primary) !important;
+}
+

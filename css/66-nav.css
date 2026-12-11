@@ -1,0 +1,56 @@
+/* ── 70. Левая панель: «Оформление», «Расширения», порядок строк, закрепление расширений (content.js раздел 70) ──
+   Наши строки — копии родной (navRowMake): значок в ряд, как у «Закладок». Открыто меню или окно строки — подсветка как у
+   родной строки с открытым меню (data-menu-open на обёртке; нет такого класса — фон наведения). Свой порядок — блок
+   flex-колонкой (data-eo-navord), место — style.order. Спрятанная наша строка — data-eo-navhid; в режиме настройки
+   спрятанные видны бледными (data-eo-navdim). */
+:is([data-eo-looknav], [data-eo-extnav], [data-eo-extpin]) .eo-bmnav-ic { display: inline-grid; place-items: center; flex: none !important; width: 20px; height: 20px; mask: none !important; }
+/* значок — span без [data-cds], а claude.ai (/new) растягивает такие дети строки: ._lvj00d > span:not([data-cds])
+   { flex: var(--fit,1) }, nav > ._lvj00d > span:not([data-cds]) { mask: var(--fade) } — специфичнее наших правил. Без
+   !important значок вставал в span ~106 px по центру, подпись съезжала на 86 px правее «New» и «Search». */
+[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-navmore], [data-eo-looknav], [data-eo-extnav], [data-eo-extpin])[data-eo-on] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); }
+[data-eo-navbox] > [data-eo-navhid] { display: none !important; }
+[data-eo-navbox][data-eo-navord] { display: flex; flex-direction: column; }
+/* «Создать» и «Поиск» среди строк блока (свой порядок): обёртка над блоком и сам блок — display: contents, строки — пункты
+   родителя (flex-колонка), место — style.order. Отступ h-1 обёртки гасил -mt-1 блока — без обоих его не нужно. */
+[data-eo-navflat] > :is([data-eo-navtopw], [data-eo-navbox][data-eo-navord]) { display: contents; }
+[data-eo-navflat] > [data-eo-navtopw] > :not(button, :has(button)) { display: none; }
+/* В режиме настройки: под строками — место для «Сбросить» и «Готово» (Избранное и Недавние уходят ниже, ничего не
+   накрыто); у «Создать» и «Поиска» клавиши (⌘N, ⌘K) не видны — на их месте полоса с ручкой. order 999 — сразу за
+   строками (у прочих узлов блока — от 1000: в новой панели в блоке и Избранное с Недавними). Справа у строки — глаз и
+   ручка: длинная подпись («Запланированные задачи») под ними гаснет, не лезет под значки. */
+[data-eo-navbox][data-eo-navedit]::after { content: ''; display: block; flex: none; height: 40px; order: 999; }
+[data-eo-navbox][data-eo-navedit] > :is([data-eo-navtop], [data-eo-bmnav], [data-eo-looknav], [data-eo-extnav], [data-eo-extpin], [data-eo-navmore], [data-nav-item], :has([data-nav-item])) { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
+[data-eo-navflat] > [data-eo-navbox][data-eo-navedit]::after { order: -400; }
+:root { --eo-navedit-mask: linear-gradient(to left, transparent 52px, #000 64px); }
+html:has(> body > .eo-navedit) { --eo-q-navedit: 1; }
+@container style(--eo-q-navedit: 1) {
+  :root body [data-eo-navtop] { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
+  :root body [data-eo-navtop] kbd { visibility: hidden; }
+}
+[data-eo-navbox] > [data-eo-navdim] { opacity: 0.4; }
+/* Кнопка расширения справа — копия соседней кнопки шапки, значок — наш рисунок в том же месте. */
+.eo-extrail [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }
+/* Режим настройки: слой поверх строк блока, полоса на строку (тянуть, «глаз»), внизу «Сбросить» и «Готово». */
+.eo-navedit { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.72)); }
+.eo-navedit-row { position: fixed; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 4px;
+  border-radius: var(--df-radius-pill, 8px); pointer-events: auto; cursor: grab; outline: none; touch-action: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+.eo-navedit-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.eo-navedit-row:focus-visible { box-shadow: inset 0 0 0 1px var(--cds-fill-accent, #d97757), 0 0 6px 0 color-mix(in srgb, var(--cds-fill-accent, #d97757) 20%, transparent); }
+.eo-navedit-row[data-drag] { cursor: grabbing; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: inset 0 0 0 1px var(--eo-drag-mark); }
+.eo-navedit.eo-navedit-drag, .eo-navedit.eo-navedit-drag * { cursor: grabbing !important; }
+.eo-navedit-eye { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; opacity: 0.75; }
+.eo-navedit-eye:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.eo-navedit-eye:disabled { opacity: 0.2; cursor: default; background: transparent; }
+.eo-navedit-row[data-off] .eo-navedit-eye { opacity: 1; color: var(--cds-text-primary, #eee); }
+.eo-navedit-grip { display: inline-grid; place-items: center; width: 20px; height: 24px; opacity: 0.5; }
+.eo-navedit-bar { position: fixed; display: flex; gap: 6px; pointer-events: auto; }
+.eo-navedit-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: var(--cds-surface-popover, #2a2a2a); color: var(--cds-text-primary, #eee); font: 13px/1 system-ui, -apple-system, sans-serif; cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.25); }
+.eo-navedit-btn:hover, .eo-navedit-btn:focus-visible { background: color-mix(in srgb, var(--cds-surface-popover, #2a2a2a) 88%, #fff); outline: none; }
+.eo-navedit-done { background: var(--cds-fill-accent, #d97757); color: #fff; }
+.eo-navedit-done:hover, .eo-navedit-done:focus-visible { background: color-mix(in srgb, var(--cds-fill-accent, #d97757) 88%, #fff); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-navedit-btn:not(.eo-navedit-done) { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.12); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-navedit-btn:not(.eo-navedit-done):hover { background: color-mix(in srgb, var(--cds-surface-popover, #fff) 92%, #000); }
+

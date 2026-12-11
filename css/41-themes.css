@@ -1,0 +1,49 @@
+/* ── 43б. Шрифт и размер текста правой панели (content.js, раздел 43, panelLookItems) ──
+   content.js ставит на <html> data-eo-pf (id шрифта), --eo-pf (стек) и --eo-pf-scale (множитель размера, выше — 12px,
+   18px, 12px; у поля, плашки и строки модели — не мельче 11px). Шрифт — только заголовок (название и плашка папки), как
+   «Шрифт заголовка» в прототипе shrifty: поле ввода и строка модели — шрифтом чата. «Как в чате» — атрибута нет. Source Serif 4 — файл из пакета (content.js panelFontLoad). */
+html.eo-dock[data-eo-pf] .epitaxy-chat-panel .epitaxy-titlebar { --cds-font-sans: var(--eo-pf) !important; font-family: var(--eo-pf) !important; }
+/* Source Serif 4 в названии — обычной насыщенности (у claude.ai 500 — в засечках жирно), трекинг как в прототипе. */
+html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] { font-weight: 400 !important; letter-spacing: -0.004em; }
+/* Меню шапки: «Шрифт ›» и «Размер − 18 +» (прототип shrifty.html, снимки shrifty-3, -5). */
+.eo-ctx-mark { visibility: hidden; }
+.eo-ctx-item[aria-checked="true"] > .eo-ctx-mark { visibility: visible; }
+.eo-ctx-val { margin-left: auto; padding-left: 18px; font-size: 13px; opacity: 0.55; white-space: nowrap; }
+/* Имя шрифта в строке «Шрифт» — в поле постоянной ширины: меню не меняет ширину при смене шрифта (min-width .ctx в прототипе).
+   120px = 18px отступа + самое длинное имя 13px («Моноширинный» моноширинным, «Source Serif 4» своим): при 100px
+   «Source Serif 4» обрезалось до «Source Ser…». */
+.eo-pf-row .eo-ctx-val { flex: none; width: 120px; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.eo-ctx-item svg.eo-ctx-go { margin: 0 -3px 0 -4px; opacity: 0.45; }
+.eo-ctx-item.eo-open { background: rgba(255, 255, 255, 0.08); }
+.eo-pf-row, .eo-pf-sub .eo-ctx-item { white-space: nowrap; }
+.eo-pf-size { padding-right: 6px; cursor: default; }
+.eo-pf-size:hover { background: transparent !important; } /* строка не кнопка — подсвечиваются только «−», число, «+» */
+.eo-pf-step { margin-left: auto; display: flex; align-items: center; height: 23px; border-radius: 7px; background: rgba(255, 255, 255, 0.065); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.055); }
+.eo-pf-step button { display: grid; place-items: center; width: 27px; height: 23px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.eo-pf-step button.eo-pf-num { width: auto; min-width: 26px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.eo-pf-step button:hover, .eo-pf-step button:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }
+.eo-pf-step button:active { background: rgba(255, 255, 255, 0.18); }
+.eo-pf-step button[aria-disabled="true"] { opacity: 0.28; cursor: default; background: transparent !important; } /* граница 12 / 28 */
+.eo-pf-step button svg { opacity: 1; stroke-width: 2; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-pf-step, .eo-ctx-item.eo-open) { background: rgba(0, 0, 0, 0.05); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step button:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); }
+/* Список шрифтов — внутри узла меню (content.js: общие закрывалки берут первый .eo-ctx), слева от него; не помещается — справа. */
+.eo-pf-sub { position: absolute; right: calc(100% + 4px); min-width: 197px; }
+.eo-pf-sub.eo-pf-sub-right { right: auto; left: calc(100% + 4px); }
+.eo-pf-sub[hidden] { display: none; }
+.eo-pf-sub .eo-ctx-item { gap: 9px; }
+.eo-pf-sub .eo-pf-name { line-height: 17px; }
+.eo-pf-sub .eo-pf-lost .eo-pf-name { opacity: 0.45; } /* файл шрифта не загрузился — показан запасной */
+/* строка «Свой текст» в меню надписи — поле и ✓. */
+.eo-wm-own-row { cursor: text; }
+.eo-wm-input {
+  flex: 1; min-width: 0; width: 120px; height: 24px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18); color: inherit; font: inherit; font-size: 13px; outline: none;
+}
+.eo-wm-input:focus { border-color: var(--cds-text-accent, #8ab4ff); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-wm-input { border-color: rgba(0, 0, 0, 0.18); background: rgba(255, 255, 255, 0.7); }
+.eo-wm-ok { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.eo-wm-ok:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.eo-wm-ok:disabled { opacity: 0.35; cursor: default; }
+

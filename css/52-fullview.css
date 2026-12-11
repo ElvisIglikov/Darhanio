@@ -1,0 +1,170 @@
+/* ── 53. Полный просмотр ответа — полоски 1 и 7 и кнопки панелей; content.js, раздел 53 ──
+   html.eo-full: поле ввода и шапка — высота 0 (не display:none: черновик и фокус живы), правая панель (поле сбоку) — ширина 0
+   (родная остаётся открытой), кнопки шапки — столбиком справа сверху, зеркально левой колонке (12px от края, верх 8, шаг 34).
+   html.eo-full-anim — 0,32 с вокруг переключения: плавно, но родные изменения высоты поля в остальное время не трогаем. */
+.eo-fbar { position: fixed; z-index: 51; width: 80px; height: 10px; cursor: pointer; }
+.eo-fbar[hidden] { display: none; }
+.eo-fbar::before {
+  content: ''; position: absolute; left: 8px; right: 8px; top: 4px; height: 2px; border-radius: 2px;
+  background: rgba(150, 150, 150, 0.35); transition: background-color 0.15s, top 0.15s, height 0.15s;
+}
+.eo-fbar:hover::before { top: 3px; height: 4px; background: rgba(150, 150, 150, 0.75); }
+html.eo-full :is(.eo-grip, .eo-rec, .eo-manual-hint, .eo-lay) { display: none !important; }
+/* на 200 % (окно ≤ 600 css px) левое меню — шторка во весь экран, её слой z-index 50 (aside.dframe-sidebar).
+   Наши fixed-элементы выше 50 (тянулки 51) пока шторка открыта, не показываем — иначе серые полоски поверх меню.
+   Открыта = data-phone-sheet-opened без inert: после закрытия claude.ai метку не снимает, а ставит inert. */
+html:has(.dframe-sidebar-body[data-phone-sheet-opened]:not([inert])) { --eo-q-sheet: 1; }
+@container style(--eo-q-sheet: 1) { :is(.eo-grip, .eo-fbar, .eo-pbtn) { display: none !important; } }
+html.eo-full:not(.eo-row) .eo-fbar[data-eo-bar="1"] { display: none !important; }
+
+/* Низ: колонка поля (плашки над полем, рамка, строка модели) — в ноль (ступень «ноль»; строка и раскрытое поле — раздел 54).
+   Поле не visibility:hidden и не display:none: остаётся в фокусе и в дереве доступности — Dictator вставит. */
+html.eo-full:not(.eo-row):not(.eo-open) .epitaxy-chat-panel [data-epitaxy-chat-column]:has(.epitaxy-prompt) {
+  height: 0 !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
+  margin-top: 0 !important; margin-bottom: 0 !important; overflow: clip !important; opacity: 0 !important; pointer-events: none !important;
+}
+/* Само поле — тоже высота 0: claude.ai меряет его и по этой высоте ставит непрозрачные маски низа в ленте
+   (.sticky.bottom-0: «height/margin-top: −N», «bottom: N»). При 76 px они закрывали 76 px текста внизу окна. */
+html.eo-full:not(.eo-row):not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt {
+  height: 0 !important; min-height: 0 !important; overflow: clip !important; opacity: 0 !important; pointer-events: none !important;
+}
+/* кнопки свёртки (content.js раздел 53, pminBtn) — класс родной кнопки рамки (.eo-pbtn-native: цвет, размер и
+   подсветка как у ↵ и микрофона). Одна галочка за «+» (.eo-plead): «Свернуть» в раскрытом поле, «Развернуть» — в
+   свёрнутой строке, за ней скрины с числом. Без образца — свой вид, такой же неприметный. */
+.eo-pbtn { flex: none; }
+.eo-pbtn[hidden] { display: none !important; }
+.eo-pbtn:not(.eo-pbtn-native) {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  margin: 0; padding: 0; border: 0; border-radius: 8px; cursor: pointer; background: transparent;
+  color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); transition: background-color 0.15s, color 0.15s;
+}
+.eo-pbtn:not(.eo-pbtn-native):is(:hover, :focus-visible) { background: rgba(128, 128, 128, 0.18); color: var(--cds-text-primary, inherit); }
+.eo-pbtn[data-eo-bar="files"]:not([hidden]) { /* без :not — display перебивал [hidden]: скринов 0, а значок «0» стоял */
+  display: inline-flex !important; align-items: center !important; gap: 3px !important; width: auto !important; min-width: 0 !important;
+  aspect-ratio: auto !important; padding-inline: 6px !important;
+}
+.eo-pbtn .eo-pcount { font: 500 12px/1 var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+.eo-plead { position: fixed; z-index: 52; display: flex; align-items: center; gap: 2px; }
+.eo-plead[hidden] { display: none; }
+.epitaxy-prompt [data-eo-leadgap] { margin-inline-end: var(--eo-leadgap, 0px); } /* место «⌄» за кнопкой режима (fullview.js gapEl) */
+@container style(--eo-q-sheet: 1) { .eo-plead { display: none !important; } } /* --eo-q-sheet — раздел выше */
+/* поле свёрнуто в одну строку (html.eo-pline — поле в правой панели и режим строки; content.js pminView):
+   плашки скринов убраны (в DOM остаются — номера и окна вместе их видят), текст — одна строка без прокрутки. */
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds-composer-attachments-clip] { display: none !important; }
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] { min-height: 0 !important; overflow: hidden !important; cursor: pointer; }
+/* Строка — по высоте строки самого текста (у редактора своя, крупнее: с ней выглядывала половина второй). */
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt .ProseMirror { min-height: 0 !important; max-height: 1lh !important; overflow: hidden !important; }
+/* свёрнуто — одна строка везде: текст правее «Развернуть» и скринов (--eo-plead-w ставит pminView), строки модели
+   под рамкой нет (в режиме строки она и так в одном ряду с полем). Без important: селектор (0,4,1) сильнее классов
+   claude.ai, своего margin в style у редактора нет; храповик check.js п. 9 — important ушёл на отступ этажа ниже. */
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] { margin-left: var(--eo-plead-w, 0px); }
+/* подсказка claude.ai («Введите / для вызова команд») — не в редакторе, её отступ — свой (content.js pminView). */
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder] { margin-left: var(--eo-plead-ph, 0px); }
+html.eo-pline:not(.eo-row) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] { display: none !important; }
+/* Этаж текста (content.js pminView, и 23:37, снимки 131 и 133): текст и подсказка не делят ряд с «+ ⌄».
+   2 — раскрыто: текст сверху от края «+», ряд «+ ⌄ … ↵ 🎙» — отдельной строкой снизу; 1 — свёрнуто: одна строка между
+   кнопками, правый край уходит в градиент, под ↵ 🎙 текста нет. */
+/* Отступ снизу claude.ai ставит сам (style, в многострочном) — перебиваем; бока — его классы ps/pe. --eo-floor-* — в style
+   самой обёртки (pminView). */
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-floor]:not([data-eo-floor="3"]) { padding-bottom: var(--eo-floor-h, 0px) !important; }
+/* 3 — текст уже над рядом «+»: только бока. */
+.epitaxy-chat-panel .epitaxy-prompt :is([data-eo-floor="2"], [data-eo-floor="3"]) { padding-left: var(--eo-floor-l, 0px); padding-right: var(--eo-floor-r, 0px); }
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-floor="1"] { padding-right: var(--eo-floor-r, 0px); }
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt .ProseMirror :is(p, li, pre, code) { white-space: pre; }
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] {
+  /* маске важна только непрозрачность: black, не currentColor (полупрозрачный цвет текста — полупрозрачный текст) */
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
+/* Лента — ровно по окну: claude.ai её тянет под шапку (−45px) и под поле (+высота поля; в строке и раскрытом поле — считает сам). */
+html.eo-full .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
+  margin-top: 0 !important; padding-top: 8px !important; scroll-padding-top: 0 !important;
+}
+html.eo-full:not(.eo-row):not(.eo-open) .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
+  height: 100% !important; scroll-padding-bottom: 0 !important; --epitaxy-docked-column-height: 0px !important;
+}
+/* Верх: строка шапки — в ноль, название и фон пропадают; слои шапки не ловят клики по верху ленты. */
+html.eo-full .epitaxy-chat-panel :has(> .epitaxy-titlebar),
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar {
+  height: 0 !important; min-height: 0 !important; overflow: visible !important; background: transparent !important;
+}
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.draggable, [data-see-through-hit-box], [data-cds-part="toolbar-ground"]),
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-cds="Toolbar"]::before,
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-cds="Toolbar"]::after { display: none !important; }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-cds="Toolbar"] * { pointer-events: none !important; }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar h2 > :not(.eo-folder) { opacity: 0 !important; }
+html.eo-full:not(.eo-full-anim) .epitaxy-chat-panel .epitaxy-titlebar h2 > :not(.eo-folder) { visibility: hidden !important; }
+/* Правая колонка: 2, 3, 4 — группа кнопок шапки снизу вверх (в DOM «Поделиться» первая), 5 ⌄ и 6 папка — под ней.
+   по оси закладок —
+   зеркало колонки луп (--eo-ax-r, content.js раздел 62, bmAxis; по центру видимых кнопок); закладки — внизу справа. */
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .epitaxy-titlebar-end {
+  position: fixed !important; top: 8px !important; right: var(--eo-ax-r, 12px) !important; left: auto !important; bottom: auto !important;
+  transform: none !important; display: flex !important; flex-direction: column-reverse !important; align-items: center !important;
+  gap: 6px !important; margin: 0 !important; z-index: 52;
+}
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .epitaxy-titlebar-end > div { flex-direction: column !important; gap: 6px !important; }
+/* в узком
+   окне лента доходила до самой колонки (сообщение — вплотную к кнопкам, справа от них 12 px). Ленте — отступ справа:
+   от текста до колонки те же 12 px, что от колонки до края окна. */
+html.eo-full .epitaxy-chat-panel [data-perf-region="transcript"] { padding-right: 12px !important; box-sizing: border-box !important; }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder),
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) * { pointer-events: auto !important; }
+/* «Панель активности» при поле сбоку сжата в ноль (раздел 30) — из столбика её убираем, на её месте «Темы». */
+html.eo-full.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .epitaxy-titlebar-end button:is([aria-label="Панель активности"], [aria-label="Activity panel"]) {
+  position: absolute !important; margin: 0 !important;
+}
+/* ⌄ (у claude.ai теперь «•••») и папка — на оси столбика (--eo-ax-r, как группа выше), не у края окна: «•••» стояло
+   правее столбика и наезжало на первую закладку. */
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] {
+  position: fixed !important; top: calc(8px + var(--eo-fv-c, 3) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
+  transform: none !important; margin: 0 !important; z-index: 52;
+}
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder {
+  position: fixed !important; top: calc(8px + var(--eo-fv-f, 4) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
+  width: 28px; height: 28px; padding: 0 !important; justify-content: center; translate: none !important; margin: 0 !important; z-index: 52;
+  cursor: default;
+}
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder-name { display: none !important; }
+/* Значок папки в колонке — как соседние кнопки: без своей плашки, их цветом (--eo-dim,
+   CSS 57) и того же размера, что наши значки в этой колонке (hvIcon 18: кнопки расширений и виджетов), — было 13 px
+   на сером квадрате. */
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { background: transparent; color: var(--eo-dim); }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder svg { width: 18px; height: 18px; opacity: 1; }
+/* Поле сбоку: правая панель и разделитель — ширина 0, колонка чата на всю ширину. Её flex-grow claude.ai ставит долей
+   (0.96 при панели справа): сумма долей меньше 1 — колонка брала только часть места, справа оставалось 31 px пустоты. */
+html.eo-full .tiles-slot:has(.epitaxy-chat-panel) { flex-grow: 1 !important; }
+html.eo-full .tiles-slot[data-eo-chatslot] ~ * {
+  flex-grow: 0 !important; flex-basis: 0 !important; width: 0 !important; min-width: 0 !important;
+  overflow: hidden !important; opacity: 0 !important; pointer-events: none !important;
+}
+/* Кнопка 3 (поле снизу ↔ сбоку): вид и размер — как у кнопки «Боковая панель» (классы ставит content.js). */
+.eo-lay { position: fixed !important; z-index: 30; width: 28px !important; height: 28px !important; }
+[data-eo-tb-end] > .eo-lay { position: relative !important; }
+.eo-lay[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.eo-full-anim .epitaxy-chat-panel :is(:has(> .epitaxy-titlebar), .epitaxy-titlebar, [data-epitaxy-chat-column]:has(.epitaxy-prompt)) {
+    interpolate-size: allow-keywords;
+    transition: height 0.2s ease, min-height 0.2s ease, padding 0.2s ease, margin 0.2s ease, opacity 0.18s ease !important;
+  }
+  html.eo-full-anim .epitaxy-chat-panel :is(.epitaxy-prompt, .epitaxy-titlebar h2 > *) { transition: opacity 0.18s ease !important; }
+  html.eo-full-anim .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] { transition: padding-top 0.2s ease !important; }
+  html.eo-pmin-anim .epitaxy-chat-panel [data-epitaxy-chat-column]:has(.epitaxy-prompt) {
+    interpolate-size: allow-keywords;
+    transition: height 0.2s ease, min-height 0.2s ease, padding 0.2s ease, margin 0.2s ease, opacity 0.18s ease !important;
+  }
+  html.eo-pmin-anim .epitaxy-chat-panel .epitaxy-prompt { transition: opacity 0.18s ease !important; }
+  /* Правая панель — без анимации ширины: в режиме поле стоит в колонке чата, а не сбоку, и при выходе раздел 1
+     сразу ставит его обратно в панель — без кадров «поле внизу», пока панель выезжает. */
+  /* Кнопки колонки — появлением на новом месте, без прыжка; при выходе так же возвращаются в строку. */
+  html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) { animation: eo-fv-in 0.2s ease; }
+  html.eo-full-anim:not(.eo-full) .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) { animation: eo-fv-out 0.2s ease; }
+}
+@keyframes eo-fv-in { from { opacity: 0; } }
+@keyframes eo-fv-out { from { opacity: 0; } }
+/* Галочка ⌄ в столбике — того же размера, что значки рядом (1.25rem вместо 1rem, как в разделе 23). */
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] [data-cds="Icon"] { font-size: calc(1.25rem * var(--cds-rem-scale, 1)) !important; }
+
+/* Этаж текста (glaza-C): отступ этажа — внутри ширины обёртки. Без border-box (макет стенда без preflight
+   claude.ai) обёртка с width:100% росла на отступ, pminView мерил выросший край и прибавлял ещё. */
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-floor] { box-sizing: border-box; }

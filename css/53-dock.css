@@ -1,0 +1,23 @@
+/* ── 54. Планшет: одна строка, вложения; content.js, раздел 54 ──
+   html.eo-row (ступень «строка»): рамка поля и строка модели — в один ряд, поле слева, «Opus · Авто · токены» справа.
+   Узлы claude.ai не переносим: ChatComposer (столбик из двух этажей) — в ряд. Строке модели снимаем @container —
+   иначе она сжимается в 0 (контейнер не берёт ширину по содержимому). html.eo-open — поле родное, растёт вверх само. */
+html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposer"] { flex-direction: row !important; align-items: center !important; }
+html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part="composer-card"] {
+  flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; padding-top: 2px !important; padding-bottom: 2px !important;
+}
+html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] {
+  flex: 0 1 auto !important; min-width: 0 !important; width: max-content !important; container-type: normal !important;
+  margin: 0 !important; padding: 0 !important; overflow: visible !important;
+}
+html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] [data-touch-size] { margin-top: 0 !important; }
+html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part="chin-trailing"] { margin-left: 0 !important; }
+/* Картинки и видео в поле в режиме — 40 px высотой вместо 120 (две картинки поднимали низ на 130 px). */
+html.eo-full .epitaxy-prompt .epitaxy-attachment-row { --eo-tile-h: 2.5rem; } /* размер — правилом раздела 29, узкий — не уже 16 px */
+/* Номер на плитке 40 px — меньше (кружок 18 px закрывал узкую плитку почти целиком).: переменными у ряда поля,
+   без !important — кругляш мелкий и у картинки, и у видео, угол и размер из меню номера работают. */
+html.eo-full .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 13px; --eo-nl-f: 9px; --eo-nl-o: 2px; --eo-nl-p: 3px; }
+html.eo-full[data-eo-num-size-list="s"] .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 11px; --eo-nl-f: 8px; }
+html.eo-full[data-eo-num-size-list="l"] .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 16px; --eo-nl-f: 11px; }
+
+

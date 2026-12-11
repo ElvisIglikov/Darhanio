@@ -1,0 +1,46 @@
+/* ── 4. Высокое поле ввода, когда в панели только меню «Изменения / Файлы» ─────
+   Это меню дублирует кнопку «+» в шапке панели, поэтому прячем его и отдаём всю высоту полю ввода.
+   Если открыть в панели «Изменения» или «Файлы», поле ввода снова становится низким. */
+html.eo-tall [data-eo-launch] { visibility: hidden !important; } /* корень меню (feat/dock.js launchRoot) */
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt { top: var(--eo-p-y) !important; }
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt > div { height: 100% !important; }
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt > div > [data-cds-part]:first-child { flex: 1 1 auto !important; min-height: 0 !important; }
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full,
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child,
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div,
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+/* (кандидат, до живой проверки): min-height 100% + отступы ProseMirror были выше контейнера — справа
+   появлялась дорожка прокрутки (тёмная полоска над ■ и микрофоном). border-box — высота с отступами ровно 100%. */
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt .ProseMirror { min-height: 100% !important; box-sizing: border-box !important; }
+/* Тянулка: ручка на верхней кромке поля — серая чёрточка в тон значкам, ярче при наведении и тяге. */
+.eo-grip { display: none; }
+html.eo-dock:not(.eo-predock) .eo-grip {
+  display: block; position: fixed; z-index: 51; left: var(--eo-grip-x); width: var(--eo-grip-w);
+  top: calc(var(--eo-grip-y) - 5px); height: 10px; cursor: ns-resize; touch-action: none;
+}
+/* вид — как у полосок 1 и 7 (раздел 53): тонкая черта 64px по центру, ярче и толще при наведении. */
+.eo-grip::before {
+  content: ''; position: absolute; left: 50%; top: 4px; width: 64px; height: 2px; margin-left: -32px; border-radius: 2px;
+  background: rgba(150, 150, 150, 0.35); transition: background-color 0.15s, top 0.15s, height 0.15s;
+}
+.eo-grip:hover::before, html.eo-grip-drag .eo-grip::before { top: 3px; height: 4px; background: rgba(150, 150, 150, 0.75); }
+html.eo-grip-drag, html.eo-grip-drag * { cursor: ns-resize !important; user-select: none !important; }
+/* низкое поле (открыт файл), вытянутое ручкой, — редактор не ниже --eo-low-h; текст длиннее — растёт дальше. */
+html.eo-dock.eo-lowh:not(.eo-tall) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] { min-height: var(--eo-low-h) !important; }
+/* Скриншоты над текстом не сжимаем: сжимается только поле с текстом. */
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt .epitaxy-attachment-shelf,
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt div:has(.epitaxy-attachment-shelf):not(:has(.ProseMirror)) {
+  flex-shrink: 0 !important;
+  min-height: auto !important;
+}
+

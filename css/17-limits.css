@@ -1,0 +1,12 @@
+/* ── 20. Кольцо недельного лимита — у правого края строки (а «Opus 5.5» — у левого) ── */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] > .ms-auto { flex: 1 1 auto !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] > .ms-auto > .grid { display: flex !important; width: 100% !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button:is([aria-label^="Использование"], [aria-label^="Usage"]) {
+  margin-inline-start: auto !important;
+}
+/* Число токенов стоит прямо перед кольцом (content.js) — тогда к правому краю прижимаем число, а кольцо идёт за ним. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .eo-tokens:not([data-eo-empty]) { margin-inline-start: auto !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size]:has(.eo-tokens:not([data-eo-empty])) button:is([aria-label^="Использование"], [aria-label^="Usage"]) {
+  margin-inline-start: 0 !important;
+}
+

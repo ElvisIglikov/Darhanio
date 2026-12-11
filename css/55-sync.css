@@ -1,0 +1,11 @@
+/* ── 57. «Связать окна чата», бывш. «Окна вместе» (content.js раздел 57): переключатель в меню 🎨, как «Не засыпать»; без чата — серый. ── */
+.eo-sync[aria-checked="true"] .eo-switch { background: #3b7be8; }
+.eo-sync[aria-checked="true"] .eo-switch > span { translate: 14px 0; }
+.eo-sync[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+/* «Дополнительно» — у каждого пункта серой строкой пояснение (.eo-more-sub, как у «Свой»), справа «Вкл / Выкл»
+   у пунктов с подменю; в подменю — надпись над группой (.eo-more-head). Пояснение переносится, меню не растягивает. */
+.eo-theme-item.eo-more-row { padding-top: 6px; padding-bottom: 6px; }
+.eo-more-sub { max-width: 230px; white-space: normal; }
+.eo-theme-menu .eo-more-val { padding-left: 8px; }
+.eo-more-head { padding: 4px 10px 3px; font-size: 12px; line-height: 16px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.5)); }
+

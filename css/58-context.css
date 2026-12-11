@@ -1,0 +1,56 @@
+/* ── 6б. Виджет контекста по нажатию на число и кольцо (content.js, раздел 6б) ──
+   Основа — окошко лимитов (.eo-lim, раздел 53): тот же графит, буквы, плитка и полоса; над кольцом. Сверху — контекст,
+   под ним свёрнутые строки лимитов (компактнее, без стрелок: здесь они не сворачиваются), процессор и оперативка,
+   внизу — Clawd («сжать» и «автосжатия» — ссылки в карточке контекста, «Разрешить» — маленькая в ряду с Clawd). */
+/* Подсказка claude.ai при наведении на кольцо («Еженедельно · все модели: 19 % / Сброс…») — убрана: дублирует лимиты виджета и вылезает из-под него.
+   Кольцо наше (.eo-ring) — подсказка Base UI открыта, пока у кнопки data-popup-open. */
+body:has(.epitaxy-prompt button[data-popup-open] > .eo-ring) { --eo-q-ringtip: 1; }
+@container style(--eo-q-ringtip: 1) { #portal-root [data-cds="Tooltip"] { display: none !important; } }
+.eo-lim.eo-cw { width: min(288px, calc(100vw - 16px)); }
+.eo-cw-top:empty, .eo-cw .eo-lim-g:empty { display: none; }
+.eo-ctx-c { cursor: default; }
+.eo-cw .eo-lim-h i.eo-ctx-of { font-size: 13px; color: #75757b; }
+.eo-cw .eo-lim-bar > i { background: #6aabf1; }
+.eo-cw .eo-lim-bar[data-eo-level="warn"] > i { background: #e8d48b; }
+.eo-cw .eo-lim-h[data-eo-level="warn"] b { color: #e8d48b; }
+.eo-cw .eo-lim-h[data-eo-level="high"] b { color: #e8918b; }
+.eo-cw .eo-lim-h[data-eo-level="max"] b { color: #ff3b30; font-weight: 300; }
+.eo-cw .eo-lim-bar[data-eo-level="high"] > i { background: #e8918b; }
+.eo-cw .eo-lim-bar[data-eo-level="max"] > i { background: #ff3b30; }
+.eo-cw .eo-lim-r { cursor: default; padding: 6px 8px; }
+.eo-cw .eo-lim-r .eo-lim-l { font-size: 10px; letter-spacing: 0.6px; }
+.eo-cw .eo-lim-g .eo-lim-l svg { display: none; }
+/* Автосжатие: выбор порога раскрывает ссылка «автосжатия» в карточке; закрыт — места не занимает. */
+.eo-cw-ac { display: flex; flex-direction: column; gap: 6px; }
+.eo-cw-ac:empty { display: none; }
+/* «45 %» — сразу за «Контекст», «подробнее›» — справа; «сжать», «автосжатия» — тихие ссылки. */
+.eo-ctx-pct { margin-left: 4px; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.eo-cw-link {
+  display: inline; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; border-radius: 3px;
+  text-decoration: underline dotted rgba(155, 155, 161, 0.6); text-underline-offset: 2px;
+}
+.eo-cw-link:hover, .eo-cw-link:focus-visible, .eo-cw-link[aria-expanded="true"] { color: #ececee; text-decoration-color: currentColor; }
+.eo-cw .eo-lim-h .eo-cw-cmp { margin-left: auto; padding-left: 8px; font-size: 12px; color: #9b9ba1; text-decoration: none; }
+.eo-cw .eo-lim-h .eo-cw-cmp:hover, .eo-cw .eo-lim-h .eo-cw-cmp:focus-visible { color: #ececee; text-decoration: underline; }
+.eo-cw-acp { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; font-size: 11px; line-height: 15px; color: #9b9ba1; }
+.eo-cw-acr { display: flex; align-items: center; gap: 4px; }
+.eo-cw-acr > span { flex: 1; white-space: nowrap; }
+.eo-cw-more {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #9b9ba1; border-radius: 4px;
+}
+.eo-cw-more { margin-left: auto; }
+.eo-cw-more:hover, .eo-cw-more:focus-visible { color: #ececee; }
+.eo-cw-aco {
+  min-width: 36px; height: 24px; padding: 0 6px; border-radius: 7px; border: 1px solid #3a3a3d; background: rgba(255, 255, 255, 0.045);
+  color: #c4c4ca; font: inherit; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.eo-cw-aco:hover, .eo-cw-aco:focus-visible { background: rgba(255, 255, 255, 0.09); color: #ececee; }
+.eo-cw-aco[aria-checked="true"] { background: rgba(106, 171, 241, 0.22); border-color: #6aabf1; color: #ececee; }
+.eo-cw .eo-lim-r .eo-lim-v { font-size: 13px; line-height: 16px; min-height: 16px; }
+/* Clawd — первой строкой окна «Контекст», слева, над карточкой контекста (не на ней); в DOM ряд последний
+   (ctxSync берёт ряды по порядку) — наверх его ставит order. */
+.eo-cw-act { order: -1; display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 23px; }
+.eo-cw-clawd { flex: none; display: flex; padding: 0 2px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.eo-cw-clawd:focus-visible { outline: 2px solid #a98bfa; outline-offset: 1px; }
+

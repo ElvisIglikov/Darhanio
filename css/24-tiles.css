@@ -1,0 +1,173 @@
+/* ── 29. Плитки картинок в поле ввода — по форме картинки (content.js, раздел 15) ──
+   Высота прежняя (120px), ширина = высота × (ширина/высота картинки): телефон — узкая плитка, ноутбук — пошире,
+   без пустых полос. Очень широкие картинки остаются в квадрате (атрибута нет). */
+.epitaxy-attachment-row :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"]) {
+  height: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1)) !important;
+  width: max(16px, calc(var(--eo-tile-h) * var(--cds-rem-scale, 1) * var(--eo-ar, 1))) !important; /* узкий снимок — не уже 16 px */
+}
+/* высота плиток поля — ряд «Размер» в меню плитки (content.js, numCfg.tile): S 64, M 88 (по умолчанию), L 120
+   (прежняя родная), XL 160 px; без --eo-ar (видео, очень широкая картинка) — квадрат, как у claude.ai. Режим «полный
+   вид» — 40 px (раздел ниже). Очередь сверх 20 (раздел 69) — той же высоты. */
+html { --eo-tile-h: 5.5rem; }
+html[data-eo-tile-size="s"] { --eo-tile-h: 4rem; }
+html[data-eo-tile-size="l"] { --eo-tile-h: 7.5rem; }
+html[data-eo-tile-size="xl"] { --eo-tile-h: 10rem; }
+/* В ленте claude.ai сам подгоняет плитку под картинку, но не уже 120px: снимок с телефона (74px) стоял с пустыми
+   полями слева и справа. Убираем нижнюю границу ширины (оставляем 24px, чтобы крошечные было куда нажать; было 48 —
+   узкий снимок 0.27 стоял с полосами по бокам). */
+[data-perf-region="transcript"] [data-cds="MessageAttachmentsImage"] [data-cds="CardMedia"] { min-width: 24px !important; }
+/* углы плиток в поле и в ленте — радиус наших окон (.eo-hvw: Заметки, Калькулятор — 10 px). Кнопку «Удалить»
+   не трогаем. */
+html { --eo-tile-r: 10px; }
+.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds-attachment],
+.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds-attachment] :is([data-cds="Card"], [data-cds="CardMedia"], img, video),
+[data-perf-region="transcript"] [data-cds="MessageAttachments"] > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"]),
+[data-perf-region="transcript"] [data-cds="MessageAttachments"] > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"]) :is([data-cds="Card"], [data-cds="CardMedia"], img, video) {
+  border-radius: var(--eo-tile-r) !important;
+}
+
+/* Номер скрина в углу плитки. (06.12): номер —
+   свойство скрина, а не порядок в ряду: его выдаёт content.js (раздел 15, «Номера скринов») в data-eo-n — у видео
+   тоже, и у плиток сообщения в ленте, когда скрины ушли в чат. Угол, размер, прозрачность, «скрыть в списке» — меню
+   по правой кнопке на кругляше (раздел 16), атрибуты и переменные на <html>. Без атрибута — левый верхний угол
+   его не закрывает родная «Удалить» (правый верхний угол);
+   по умолчанию тоже левый верхний (feat/file-nums.js; с до 10.12 был левый нижний). */
+html { --eo-nl-s: 18px; --eo-nl-f: 11px; --eo-nv-s: 34px; --eo-nv-f: 17px; --eo-nl-o: 5px; --eo-nl-p: 5px; }
+/* размер и яркость — свои у миниатюр (-list) и в просмотре (-view). */
+html[data-eo-num-size-list="s"] { --eo-nl-s: 14px; --eo-nl-f: 9px; }
+html[data-eo-num-size-list="l"] { --eo-nl-s: 24px; --eo-nl-f: 14px; }
+html[data-eo-num-size-view="s"] { --eo-nv-s: 26px; --eo-nv-f: 13px; }
+html[data-eo-num-size-view="l"] { --eo-nv-s: 44px; --eo-nv-f: 22px; }
+[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n] { position: relative; }
+.epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before,
+[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n]::before {
+  content: attr(data-eo-n); position: absolute; z-index: 2; pointer-events: none;
+  top: var(--eo-nl-o); left: var(--eo-nl-o);
+  min-width: var(--eo-nl-s); height: var(--eo-nl-s); padding: 0 var(--eo-nl-p); box-sizing: border-box; border-radius: calc(var(--eo-nl-s) / 2);
+  display: grid; place-items: center; font: 600 var(--eo-nl-f)/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+  /* 0.6.95: был белый кружок с чёрной цифрой. Кружок — тёмный тон акцента темы (акцент,
+     смешанный с фоном панели), цифра — светлый акцент темы. Светлая тема — наоборот по яркости фона: кружок тёмный. */
+  background: color-mix(in srgb, var(--cds-text-accent, #a1b0d3) 34%, var(--cds-surface-0, #141414));
+  color: color-mix(in srgb, var(--cds-text-accent, #a1b0d3) 70%, #fff);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); opacity: var(--eo-num-op-list, 1); transition: opacity 0.15s, right 0.15s;
+}
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before,
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n]::before {
+  background: color-mix(in srgb, var(--cds-text-accent, #6b6b66) 70%, #2a2a28); color: var(--cds-surface-1, #f1f1ef); box-shadow: none;
+}
+/* Угол — правилами на самом ::before (переменная на <html> вычисляется там и ниже не переопределяется, а отступ
+   у ряда поля в режиме «полный вид» свой — --eo-nl-o ниже). */
+html[data-eo-num-list^="b"] .epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before,
+html[data-eo-num-list^="b"] [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n]::before { top: auto; bottom: var(--eo-nl-o); }
+html[data-eo-num-list$="r"] .epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before,
+html[data-eo-num-list$="r"] [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n]::before { left: auto; right: var(--eo-nl-o); }
+/* Правый верхний угол в поле — там родная «Удалить». Прежде при наведении кругляш гас; — отъезжает левее «Удалить» и виден. */
+html[data-eo-num-list="tr"] .epitaxy-attachment-row [data-cds-attachment][data-eo-n]:hover::before { right: calc(var(--eo-nl-o) + var(--eo-nl-x, 24px)); }
+html[data-eo-num-list-off] [data-cds^="MessageAttachments"][data-eo-n]::before { display: none; }
+/* Тот же кругляш в открытом просмотре (поручение 0150 п.1: «так же заметно»): поверх картинки, в выбранном углу,
+   место считает content.js. Кольцо и тень — чтобы читался и на белом, и на чёрном скрине. В сохранённую картинку
+   не попадает — это слой поверх. */
+.eo-num-view {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none;
+  min-width: var(--eo-nv-s); height: var(--eo-nv-s); padding: 0 9px; box-sizing: border-box; border-radius: calc(var(--eo-nv-s) / 2);
+  display: grid; place-items: center; font: 600 var(--eo-nv-f)/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--cds-text-accent, #a1b0d3) 34%, var(--cds-surface-0, #141414));
+  color: color-mix(in srgb, var(--cds-text-accent, #a1b0d3) 70%, #fff);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55), 0 2px 10px rgba(0, 0, 0, 0.5); opacity: var(--eo-num-op-view, 1);
+}
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-num-view { background: color-mix(in srgb, var(--cds-text-accent, #6b6b66) 70%, #2a2a28); color: var(--cds-surface-1, #f1f1ef); }
+.eo-num-view[hidden], html[data-eo-num-view-off] .eo-num-view { display: none !important; }
+/* вид со стеклом
+   (размытие фона) — кругляш тоже стеклянный: светлая полупрозрачная подложка с размытием, тонкий кант, шрифт интерфейса. */
+html[data-eo-vw-blur] .eo-num-view {
+  background: rgb(255 255 255 / 0.14); color: rgba(255, 255, 255, 0.95);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.45), 0 4px 16px rgba(0, 0, 0, 0.25);
+  font: 500 var(--eo-nv-f)/1 var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+}
+/* в просмотре картинок (поле и чат, numPin — всегда
+   слева вверху окна) номер — не кругляш и не стекло, а такой же блок, как «1 из 3» и «− 100% +»: тот же
+   шрифт, вес и цвет, в просмотре поля — та же подложка в тон затемнения (при сильном не видна, при «Стекле» — как у
+   соседних кнопок). Размер из меню номера — кеглем (S 11, M 15, L 20). Кругляш остаётся у плиток и в кадре ролика. */
+html .eo-num-view.eo-num-pin {
+  min-width: 0; height: 40px; padding: 0 10px; border-radius: 10px; background: none; box-shadow: none; display: block;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  font: 400 calc(var(--eo-nv-f) - 2px)/40px var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.8); user-select: none;
+}
+/* номер без подложки поверх тёмной картинки
+   терялся. Теперь — плашка, как у номера на карточке (CSS выше): тёмная полупрозрачная подложка, тонкий светлый кант и
+   лёгкая тень — читается на чёрном, на белом и на пёстром; прозрачность из меню номера не ниже 0,6. Выше картинки и
+   родных слоёв просмотрщика (z-index как у панели рисования). Светлый тон — та же плашка, только светлая. */
+html .eo-num-view.eo-num-pin {
+  z-index: 26; height: 32px; line-height: 32px; padding: 0 10px; border-radius: 8px;
+  background: rgb(0 0 0 / 0.6); color: rgba(255, 255, 255, 0.95);
+  box-shadow: none; /* — без канта и тени, как ‹ N из M › */
+  opacity: max(0.6, var(--eo-num-op-view, 1));
+}
+html[data-eo-vw-tone="light"] .eo-num-view.eo-num-pin {
+  background: rgb(255 255 255 / 0.75); color: rgba(0, 0, 0, 0.8);
+  box-shadow: none;
+}
+/* файлы и картинки в ответах Claude — «К3»
+   (content.js, «Номера файлов Claude», data-eo-cn), шрифтом интерфейса без кругляша. У файла — первым в строке, перед
+   значком типа, цветом размера файла; у картинки — в левом верхнем углу на лёгкой тёмной подложке (на светлой
+   картинке иначе не прочесть). */
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-eo-cn]:not([data-cds="Card"])::before {
+  content: attr(data-eo-cn); flex: none; font: 400 var(--cds-font-size-caption, 12px)/1 var(--cds-font-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums; color: var(--cds-text-secondary, currentColor); opacity: 0.85;
+}
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn]::before {
+  content: attr(data-eo-cn); position: absolute; z-index: 2; pointer-events: none; top: 6px; left: 6px;
+  padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 4px rgba(0, 0, 0, 0.3); /* кант — плашку видно и на тёмной картинке */
+  font: 400 var(--cds-font-size-caption, 12px)/16px var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+}
+/* +: у карточки Claude с «К…» кружок выделения не занимает ::before (там номер): номер виден всегда, в режиме
+   выделения выбранная — «✓ К3» цветом акцента (как номер скрина у плитки человека). Угол мимо номера — кружок-зона (selClick). */
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn][data-eo-sel]::before {
+  content: attr(data-eo-cn); display: block; width: auto; height: auto; box-sizing: content-box; border: 0; border-radius: 6px; opacity: 1;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 4px rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.95);
+  font: 400 var(--cds-font-size-caption, 12px)/16px var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+}
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn][data-eo-sel="on"]::before {
+  content: '✓ ' attr(data-eo-cn); background: var(--eo-accent, #4c8dff); color: #fff;
+}
+/* карточка без картинки (Workflow) — номер строкой над именем, вровень с ним (место сверху даёт content.js, cnRoom). */
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn][data-eo-cn-room]::before {
+  top: 9px; left: var(--eo-cn-x, 12px); padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); opacity: 0.85;
+}
+/* номер «К…» — нажать, чтобы вставить в поле: курсор-палец над номером, номер чуть ярче. */
+[data-perf-region="transcript"] [data-eo-cn-hot] { cursor: pointer; }
+[data-perf-region="transcript"] [data-eo-cn-hot]::before { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
+/* Меню кругляша: ряды кнопок «угол / размер / прозрачность», отмечена текущая. */
+.eo-ctx-row { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; }
+.eo-ctx-row > span { flex: 1; font-size: 13px; opacity: 0.7; }
+.eo-ctx-sub { padding: 6px 10px 1px; font-size: 11px; font-weight: 600; opacity: 0.5; }
+/* ползунки разделителей (content.js раздел 59, waveSliders) — в меню тем и в меню по линии. */
+.eo-wave-sl { display: grid; gap: 8px; padding: 6px 10px 8px; min-width: 190px; font-size: 12px; }
+.eo-wave-sl-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; cursor: default; }
+.eo-wave-sl-row > output { font-variant-numeric: tabular-nums; opacity: 0.6; }
+.eo-wave-sl-row > input { grid-column: 1 / -1; width: 100%; margin: 0; cursor: pointer; accent-color: currentColor; }
+.eo-wave-sl-row > input.eo-wave-hue { accent-color: auto; height: 10px; border-radius: 5px; -webkit-appearance: none; appearance: none;
+  background: linear-gradient(90deg, hsl(0 80% 60%), hsl(60 80% 60%), hsl(120 80% 60%), hsl(180 80% 60%), hsl(240 80% 60%), hsl(300 80% 60%), hsl(360 80% 60%)); }
+.eo-wave-sl-row > input.eo-wave-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; border: 2px solid rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.eo-ctx-opt {
+  min-width: 30px; height: 26px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: inherit;
+  font: 600 12px/1 system-ui, -apple-system, sans-serif; cursor: pointer; opacity: 0.6;
+}
+/* ряд «S M L» стрелками — фокус виден, как у строк меню (.eo-ctx-item:focus-visible, CSS 25). */
+.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible { background: rgba(255, 255, 255, 0.08); opacity: 1; outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible) { background: rgba(0, 0, 0, 0.06); }
+.eo-ctx-opt[aria-checked="true"] { background: rgba(255, 255, 255, 0.14); opacity: 1; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ctx-opt[aria-checked="true"] { background: rgba(0, 0, 0, 0.1); }
+/* Выбранный размер под фокусом стрелками — его фон уже выбранный, фокус — обводкой (по образцу .eo-navedit-row). */
+.eo-ctx-opt[aria-checked="true"]:focus-visible { box-shadow: inset 0 0 0 1.5px currentColor; }
+.eo-ctx-check { margin-left: auto; opacity: 0; }
+.eo-ctx-item[aria-checked="true"] .eo-ctx-check { opacity: 0.8; }
+/* Отступ от картинок до текста был 22px при 12px по краям: у обёртки ряда
+   снизу ещё 10px. Убираем — до текста 12px, как слева и сверху. */
+.epitaxy-prompt :has(> * > .epitaxy-attachment-shelf) { padding-bottom: 0 !important; }
+

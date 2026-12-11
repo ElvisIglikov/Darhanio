@@ -1,0 +1,7 @@
+/* ───── 68. Окна расширений Darhanio: оболочка — как у окон HTML (.eo-hvw); тело прозрачное — фон окна; стили
+   самого расширения — его файл ext/<id>.css. Пункты расширений в меню «…» — копии родных, значок того же размера. ───── */
+.eo-xw .eo-hvw-body { background: transparent; overflow: hidden; }
+.eo-xw[data-busy] .eo-hvw-name::after { content: ' ·'; animation: eo-xw-busy 1s steps(2) infinite; }
+@keyframes eo-xw-busy { 50% { opacity: 0; } }
+[data-eo-ext-item] svg.eo-ext-ico { flex: none; opacity: 0.85; }
+

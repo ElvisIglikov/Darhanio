@@ -1,0 +1,12 @@
+/* ── 71. Линия правой панели — как у левой (content.js раздел 71). Панель скрыта — у правого края полоса, зеркало
+   родной .df-sidebar-edge-strip слева: 8px, линия 1px цветом --cds-fill-accent зажигается по наведению (с той же
+   задержкой), щелчок возвращает панель. Ниже наших шапки, поля и меню (z-index 50+), выше колонки чата; слой — токен
+   --eo-z-redge (храповик п. 9: z-index не числом). Ширину правой плитки (раздел 71б) держит content.js своим
+   стилем плитки — правила здесь нет. */
+:root { --eo-z-redge: 40; }
+.eo-redge { position: fixed; z-index: var(--eo-z-redge); top: 0; right: 0; bottom: 0; width: 8px; cursor: w-resize; touch-action: none; }
+.eo-redge[hidden] { display: none; }
+.eo-redge::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--cds-fill-accent, #2c84db);
+  opacity: 0; transition: opacity var(--cds-dur-fast, 0.1s); pointer-events: none; }
+.eo-redge:hover::after { opacity: 1; transition-delay: var(--cds-dur-fast, 0.1s); }
+@media (forced-colors: active) { .eo-redge::after { background: Highlight; } }

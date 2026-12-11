@@ -1,0 +1,12 @@
+/* ── 28. Один фон на всё окно (#191919), области разделены тонкими линиями (просьбы) ──
+   0.6.13 — всё одним цветом без линий; 0.6.14 — линии вернули (трудно ориентироваться); 0.6.15 — левому меню вернули
+   фон (#1f1f1f); 0.6.16 — снова убрали: «давит, забирает внимание». Поле ввода своё (#303030, раздел 19). */
+/* 0.6.25–0.6.85: цвет левого меню — пункт «Левая панель» в меню тем (html[data-eo-left], content.js раздел 18; до 0.6.85 —
+   переключатель «Тёмная панель» / «Тёмное слева»). «По умолчанию» — фон claude.ai как есть (0.6.87: без атрибута больше не
+   красим в цвет чата). Свёрнутое меню (data-eo-rail)
+   остаётся прозрачным: у его правила вес выше (раздел 35). */
+html[data-eo-left="darkest"] aside.dframe-sidebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
+html[data-eo-left="dark"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
+html[data-eo-left="medium"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
+html[data-eo-left="light"] aside.dframe-sidebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
+

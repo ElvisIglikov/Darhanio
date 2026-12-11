@@ -1,0 +1,4 @@
+/* ── 44. Карточка «Создано N файлов / Посмотреть изменения» в ленте — не показываем (content.js hideChangeCards;
+   ) ── */
+[data-eo-nochanges] { display: none !important; }
+

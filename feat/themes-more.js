@@ -1,0 +1,296 @@
+// feat/themes-more.js — меню «Оформление»: «Дополнительно ›» (шрифты, разбор сообщений, линия со временем, карточка «Продолжить», значок расширения) и «Лаборатория ›» (два окна, имя по дате).
+// Распил-2 r5-temy из feat/themes-svoy.js (бывш. content.js «18б. Тема «Стекло»»).
+//
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: css/31-themes.css, css/61-themes.css.
+// Опоры: D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
+//   feat/feed-2.js (D.feed.wavesOn, D.feed.setWaves, D.feed.WAVE_COLORS +3),
+//   feat/improve.js (D.improve.improveOn, D.improve.setImproveOn, D.improve.IMPROVE_MINS +2),
+//   feat/chatday.js (D.chatday.dayName, D.chatday.chatDayOn, D.chatday.CHATDAY_KEY +2),
+//   feat/sync.js (D.sync.syncOn, D.sync.setSync), feat/ext-2.js (D.ext.labOn, D.ext.labSet),
+//   core/store-2.js (D.store.lookGet, D.store.lookPut), feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.weekUsage),
+//   core/loop.js (D.loop.schedule).
+// Зовут: feat/themes-menu.js ×1.
+// Отдаёт D.svoy: moreRows.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - отдельно от каркаса меню (feat/themes-menu.js): тут строки чужих зон (D.fonts, D.improve, D.sync, D.feed,
+//     D.chatday, D.limits) — их владельцы правят свою строку здесь, не задевая каркас и «Цвета».
+//   - помощники каркаса (subRow, newFly, layout, checkEl, icon) приходят объектом ctx: они живут в замыкании одного
+//     открытия меню (цепочка панелей). Свои помощники строк — withSub, withVal, switchRow, flyHead, hrEl — здесь.
+//   - у каждой строки серой строкой — польза, не поведение; «Перенести оформление» убран. Скрытые линии и надпись — первой строкой «Показать …».
+// Камни:
+//   - новый пункт — помощниками switchRow, subRow, withVal; ключ — D.KEYS.add и D.store в своём файле. Строки,
+//     что пишут localStorage напрямую (improve, chatday), — старое, не образец. Рецепт — docs/OFORMLENIE.md.
+//   - строки собираются при каждом открытии меню, подменю их только показывает; eoVal() — обновить «Вкл / Выкл».
+// Проверка: tools/test/zones/temy/ (шрифты от левой панели и от шапки), tools/test/zones/teksty/chatday.js.
+// Образец вызова (только из каркаса меню, feat/themes-menu.js):
+//   m.append(...D.svoy.moreRows(ctx)); // строки «Дополнительно ›» и «Лаборатория ›»
+(() => {
+  const D = globalThis.Darhanio;
+  // ctx — помощники одного открытия меню из feat/themes-menu.js (toggleThemeMenu).
+  function moreRows(ctx) {
+    const { subRow, newFly, layout, checkEl, icon } = ctx;
+    /* «Шрифты ›»: четыре области, справа у каждой — выбранный шрифт им самим; область → список: «По умолчанию»
+       и шрифты UI_FONTS (раздел 43), каждое имя — своим шрифтом. Выбор сразу на странице, меню не закрывается. */
+    const { t } = D;
+    const fontName = (f) => (f ? f.name : t('По умолчанию', 'Default'));
+    const openFonts = (row, area) => {
+      const fly = newFly(2, row);
+      fly.dataset.eoFonts = area.id;
+      const mk = (f) => {
+        const it = document.createElement('button');
+        it.type = 'button';
+        it.className = 'eo-theme-item eo-input-item eo-font-item';
+        it.setAttribute('role', 'menuitemradio');
+        it.dataset.eoFont = f ? f.id : '';
+        const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = fontName(f);
+        if (f) nm.style.fontFamily = f.css;
+        const ck = checkEl();
+        it.append(nm, ck);
+        it.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          D.fonts.setFont(area.id, f?.id || null);
+          for (const x of fly.querySelectorAll('[data-eo-font]')) x.setAttribute('aria-checked', String(x.dataset.eoFont === (D.fonts.fontOf(area.id)?.id || '')));
+          row.eoVal();
+        });
+        it.setAttribute('aria-checked', String((D.fonts.fontOf(area.id)?.id || '') === it.dataset.eoFont));
+        return it;
+      };
+      fly.append(flyHead(area.name), mk(null));
+      for (const f of D.fonts.UI_FONTS) {
+        if (!D.fonts.fontHere(f)) continue;
+        if (f.sep) fly.append(hrEl());
+        fly.append(mk(f));
+      }
+      document.body.append(fly);
+      layout('');
+    };
+    const fontRow = subRow(t('Шрифты', 'Fonts'), (row) => {
+      D.fonts.panelFontLoad(); // «Source Serif 4» в списке — самим шрифтом
+      const fly = newFly(0, row);
+      fly.dataset.eoFontAreas = '1';
+      for (const a of D.fonts.FONT_AREAS) {
+        const r = subRow(a.name, (r2) => openFonts(r2, a), 2, a.id === 'ui' ? 'panels' : a.id);
+        const v = document.createElement('span'); v.className = 'eo-theme-ver eo-more-val eo-font-val';
+        r.querySelector('.eo-input-arrow').before(v);
+        r.eoVal = () => { const f = D.fonts.fontOf(a.id); v.textContent = fontName(f); v.style.fontFamily = f ? f.css : ''; };
+        r.eoVal();
+        fly.append(r);
+      }
+      document.body.append(fly);
+      layout('');
+    }, 1, 'font');
+    /* в «Дополнительно» четыре пункта, у каждого серой строкой — что он делает:
+       «Улучшение текста ›» (вкл/выкл и с какой длины — одно подменю, раздел 55), «Связать окна чата» (бывш. «Окна
+       вместе», раздел 57), «Разделители ›» (показ, цвет, прозрачность, оттенок — одно подменю, раздел 59) и под чертой
+       «Перенести оформление ›» (бывш. «Применить»). Строки строим здесь, подменю их только показывает; Esc и
+       щелчок мимо закрывают всё меню, как остальные подменю; щелчок по пункту меню не закрывает.
+       имена и
+       пояснения — польза; «Перенести оформление» убран. */
+    const onOff = (on) => (on ? t('Вкл', 'On') : t('Выкл', 'Off'));
+    // Пояснение серой строкой под именем (как у «Мой цвет»).
+    const withSub = (row, text) => {
+      const nm = row.querySelector('.eo-theme-name');
+      const txt = document.createElement('span'); txt.className = 'eo-svoy-txt';
+      const sub = document.createElement('small'); sub.className = 'eo-svoy-sub eo-more-sub'; sub.textContent = text;
+      nm.replaceWith(txt); txt.append(nm, sub);
+      row.classList.add('eo-more-row');
+      return row;
+    };
+    // Значение справа у строки с подменю («Вкл» / «Выкл») — перед шевроном; row.eoVal() — обновить.
+    const withVal = (row, get) => {
+      const v = document.createElement('span'); v.className = 'eo-theme-ver eo-more-val'; v.textContent = get();
+      row.querySelector('.eo-input-arrow').before(v);
+      row.eoVal = () => { v.textContent = get(); };
+      return row;
+    };
+    // Переключатель: значок, имя, пояснение, тумблер справа.
+    const switchRow = (cls, ic, name, sub, isOn, flip) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `eo-theme-item ${cls}`;
+      b.setAttribute('role', 'menuitemcheckbox');
+      b.setAttribute('aria-checked', String(isOn()));
+      const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = name;
+      const sw = document.createElement('span'); sw.className = 'eo-switch'; sw.append(document.createElement('span'));
+      b.append(icon(ic), nm, sw);
+      if (sub) withSub(b, sub);
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); flip(b); });
+      return b;
+    };
+    const flyHead = (text) => { const d = document.createElement('div'); d.className = 'eo-more-head'; d.textContent = text; return d; };
+    const hrEl = () => { const d = document.createElement('div'); d.className = 'eo-theme-sep'; return d; };
+    // «Разбирать мои сообщения ›» (бывш. «Разбор по пунктам», «Улучшение текста»): переключатель и порог длины
+    // человеческими словами (число знаков — серой строкой). Имя и подписи без «не»; по умолчанию вкл (feat/improve.js).
+    const IMPROVE_WORDS = {
+      200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
+      800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
+    };
+    withSub(fontRow, t('Шрифт по областям', 'Font per area'));
+    const improveRow = withVal(withSub(subRow(t('Разбирать мои сообщения', 'Organize my messages'), (row) => {
+      const fly = newFly(1, row);
+      fly.dataset.eoImprove = '1';
+      const sw = switchRow('eo-improve-sw', 'improve', t('Разбирать мои сообщения', 'Organize my messages'), t('Суть с первого взгляда', 'The gist at a glance'),
+        D.improve.improveOn, (b) => {
+          D.improve.setImproveOn(!D.improve.improveOn());
+          b.setAttribute('aria-checked', String(D.improve.improveOn()));
+          improveRow.eoVal();
+        });
+      sw.title = t('Claude получает ваш текст целиком', 'Claude gets your full text');
+      fly.append(sw, hrEl(), flyHead(t('Разбирать сообщения длиннее', 'Organize messages longer than')));
+      for (const n of D.improve.IMPROVE_MINS) {
+        const it = document.createElement('button');
+        it.type = 'button';
+        it.className = 'eo-theme-item eo-input-item';
+        it.setAttribute('role', 'menuitemradio');
+        it.setAttribute('aria-checked', String(D.improve.improveMin() === n));
+        it.dataset.eoMin = String(n);
+        const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = IMPROVE_WORDS[n] || t(`${n} знаков`, `${n} characters`);
+        const ck = checkEl();
+        it.append(icon('ruler'), nm, ck);
+        withSub(it, t(`от ${n} знаков${n === 300 ? ' · обычно' : ''}`, `${n}+ characters${n === 300 ? ' · default' : ''}`));
+        it.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          try { if (n === 300) localStorage.removeItem(D.improve.IMPROVE_MIN_KEY); else localStorage.setItem(D.improve.IMPROVE_MIN_KEY, String(n)); } catch {}
+          for (const x of fly.querySelectorAll('[data-eo-min]')) x.setAttribute('aria-checked', String(D.improve.improveMin() === Number(x.dataset.eoMin)));
+        });
+        fly.append(it);
+      }
+      document.body.append(fly);
+      layout('');
+    }, 1, 'improve'), t('Длинные раскладывать по пунктам', 'Long ones become a short list')), () => onOff(D.improve.improveOn()));
+    // «Один чат в двух окнах» (бывш. «Чат на двух экранах», «Связать окна чата», раздел 57) — в «Лаборатории»: на все
+    // окна, по умолчанию выкл (feat/sync.js)..
+    const syncRow = switchRow('eo-sync', 'windows', t('Один чат в двух окнах', 'One chat in two windows'), t('Прокрутка и текст общие', 'Shared scroll and draft'),
+      D.sync.syncOn, () => D.sync.setSync(!D.sync.syncOn()));
+    // «Линия со временем ›» (бывш. «Разделители»): показ, цвета, прозрачность и оттенок — в одном подменю (раздел 59).
+    const wavesRow = withVal(withSub(subRow(t('Линия со временем', 'Time line'), (row) => {
+      const fly = newFly(1, row);
+      fly.dataset.eoWaveColors = '1';
+      const sw = switchRow('eo-waves-sw', 'wave', t('Показывать', 'Show'), t('Скрыть (правая кнопка)', 'Hide (right-click)'), D.feed.wavesOn, () => { D.feed.setWaves(!D.feed.wavesOn()); wavesRow.eoVal(); });
+      fly.append(sw, hrEl(), flyHead(t('Цвет линии', 'Line color')));
+      for (const c of D.feed.WAVE_COLORS) {
+        const ck = checkEl();
+        fly.append(D.feed.waveColorItem('eo-theme-item eo-input-item', c, ck));
+      }
+      fly.append(hrEl(), D.feed.waveSliders());
+      document.body.append(fly);
+      D.feed.wavesSync();
+      layout('');
+    }, 1, 'wave'), t('Время над ответами', 'Time above replies')), () => onOff(D.feed.wavesOn()));
+    /* «Значок расширения ›»: вариант «D» в панели Chrome (bg/icon.js) — тот же выбор, что правой кнопкой по значку →
+       «Значок ›». Список с миниатюрами даёт фон; выбор сразу виден в панели, меню не закрывается. */
+    let iconName = '';
+    const iconList = () => chrome.runtime.sendMessage({ type: 'darhanio:icon-list', lang: t('ru', 'en') }).catch(() => null);
+    const iconRow = withVal(withSub(subRow(t('Значок расширения', 'Extension icon'), (row) => {
+      const fly = newFly(1, row);
+      fly.dataset.eoIcons = '1';
+      document.body.append(fly);
+      layout('');
+      iconList().then((r) => {
+        if (!r?.ok || !fly.isConnected) return;
+        let group = null;
+        for (const v of r.list) {
+          if (v.group !== group) { if (group !== null) fly.append(hrEl()); if (v.group) fly.append(flyHead(v.group)); group = v.group; }
+          const it = document.createElement('button');
+          it.type = 'button';
+          it.className = 'eo-theme-item eo-input-item';
+          it.setAttribute('role', 'menuitemradio');
+          it.setAttribute('aria-checked', String(v.id === r.cur));
+          it.dataset.eoIcon = v.id;
+          const img = document.createElement('img'); img.className = 'eo-theme-icon eo-icon-var'; img.src = v.src; img.alt = '';
+          const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = v.name;
+          it.append(img, nm, checkEl());
+          it.addEventListener('click', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            chrome.runtime.sendMessage({ type: 'darhanio:icon-set', id: v.id }).catch(() => {});
+            for (const x of fly.querySelectorAll('[data-eo-icon]')) x.setAttribute('aria-checked', String(x === it));
+            iconName = v.name;
+            iconRow.eoVal();
+          });
+          fly.append(it);
+        }
+        layout('');
+      });
+    }, 1, 'brush'), t('«D» в панели Chrome', '“D” in the Chrome toolbar')), () => iconName);
+    iconList().then((r) => { if (r?.ok) { iconName = r.list.find((v) => v.id === r.cur)?.name || ''; iconRow.eoVal(); } });
+    // «Называть новый чат датой» (бывш. «Чат дня ›», раздел 67) — в «Лаборатории», по умолчанию выкл; карточка
+    // «Продолжить» — своей строкой в «Дополнительно» (она не пробная: по умолчанию вкл, как была).
+    const dayRow = switchRow('eo-chatday-sw', 'chat', t('Называть новый чат датой', 'Name new chats by date'), t(`Например, «${D.chatday.dayName()}»`, `For example, “${D.chatday.dayName()}”`),
+      D.chatday.chatDayOn, (b) => {
+        try { if (D.chatday.chatDayOn()) localStorage.removeItem(D.chatday.CHATDAY_KEY); else localStorage.setItem(D.chatday.CHATDAY_KEY, '1'); } catch {}
+        b.setAttribute('aria-checked', String(D.chatday.chatDayOn()));
+      });
+    // «Калькулятор», «Календарь» (r7-magazin2, решение 5): далеки от claude.ai — здесь, у новых выкл (feat/ext-2.js).
+    const labExtRow = (id, name, sub) => switchRow(`eo-lab-${id}`, id, name, sub, () => D.ext.labOn(id), (b) => {
+      D.ext.labSet(id, !D.ext.labOn(id));
+      b.setAttribute('aria-checked', String(D.ext.labOn(id)));
+    });
+    const calcRow = labExtRow('calc', t('Калькулятор', 'Calculator'), t('Окно из меню «…»', 'Window from the “…” menu'));
+    const calRow = labExtRow('calendar', t('Календарь', 'Calendar'), t('Панель над полем ввода', 'Panel above the message box'));
+    const contRow = switchRow('eo-cont-sw', 'save', t('Карточка «Продолжить»', 'Continue card'), t('Последний чат крупно', 'Your last chat, up front'),
+      D.chatday.contOn, (b) => {
+        try { if (D.chatday.contOn()) localStorage.setItem(D.chatday.CONT_OFF, '1'); else localStorage.removeItem(D.chatday.CONT_OFF); } catch {}
+        b.setAttribute('aria-checked', String(D.chatday.contOn()));
+      });
+    /* «Лаборатория ›» (r7-laba: «чат на двух экранах… слишком специфическая штука… Можно
+       сделать лабораторию… туда скидывать… фишки, которые… тестовые мои»): пробные функции, по умолчанию выкл; строка —
+       под «Дополнительно», над служебными «Обновление» и «Бесплатный софт»; панель — как у «Дополнительно». */
+    const labRow = subRow(t('Лаборатория', 'Labs'), (row) => {
+      const fly = newFly(0, row);
+      fly.dataset.eoLab = '1';
+      syncRow.setAttribute('aria-checked', String(D.sync.syncOn()));
+      dayRow.setAttribute('aria-checked', String(D.chatday.chatDayOn()));
+      calcRow.setAttribute('aria-checked', String(D.ext.labOn('calc')));
+      calRow.setAttribute('aria-checked', String(D.ext.labOn('calendar')));
+      fly.append(flyHead(t('Пробные функции', 'Experimental features')), syncRow, dayRow, calcRow, calRow);
+      document.body.append(fly);
+      layout('');
+    }, 0, 'lab');
+    labRow.title = t('Пробные функции', 'Experimental features');
+    const moreRow = subRow(t('Дополнительно', 'More'), (row) => {
+      const fly = newFly(0, row);
+      fly.dataset.eoMore = '1';
+      improveRow.eoVal();
+      wavesRow.eoVal();
+      contRow.setAttribute('aria-checked', String(D.chatday.contOn()));
+      fly.append(fontRow, improveRow, wavesRow, contRow, iconRow);
+      // Линии скрыты —
+      // первой строкой «Показать линии», одним нажатием (подменю «Линия со временем» — то же, но глубже).
+      if (!D.feed.wavesOn()) {
+        const back = withSub(switchRow('eo-waves-back', 'wave', t('Показать линии', 'Show lines'), '', () => false, () => {
+          D.feed.setWaves(true);
+          back.remove();
+          wavesRow.eoVal();
+          layout('');
+        }), t('Скрыты · время над ответами', 'Hidden · time above replies'));
+        back.setAttribute('role', 'menuitem');
+        back.removeAttribute('aria-checked');
+        back.querySelector('.eo-switch')?.remove();
+        fly.prepend(back);
+      }
+      // Надпись скрыта (limits.js, wmHide) — так же первой строкой «Показать надпись»: вернёт «N% week».
+      if (D.store.lookGet(D.limits.WM_TEXT_KEY) === 'off') {
+        const wmBack = withSub(switchRow('eo-wm-back', 'font', t('Показать надпись', 'Show label'), '', () => false, () => {
+          D.store.lookPut({ [D.limits.WM_TEXT_KEY]: null });
+          D.limits.weekUsage();
+          D.loop.schedule();
+          wmBack.remove();
+          layout('');
+        }), t('Скрыта · «N% week» вверху', 'Hidden · “N% week” at the top'));
+        wmBack.setAttribute('role', 'menuitem');
+        wmBack.removeAttribute('aria-checked');
+        wmBack.querySelector('.eo-switch')?.remove();
+        fly.prepend(wmBack);
+      }
+      document.body.append(fly);
+      D.feed.wavesSync();
+      layout('');
+    }, 0, 'more');
+    return [moreRow, labRow];
+  }
+  Object.defineProperties(D.svoy, Object.getOwnPropertyDescriptors({
+    moreRows,
+  }));
+})();

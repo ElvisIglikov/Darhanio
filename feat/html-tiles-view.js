@@ -1,0 +1,480 @@
+// feat/html-tiles-view.js — колонка плиток HTML слева: вид и номера, выпадающая панель, закреп, меню панели, подсказка.
+// Распил-2 из feat/html.js: вид колонки и её жесты; список плиток — feat/html-tiles.js.
+//
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: css/39-html.css.
+// Опоры: D.KEYS, D.html, D.menu, D.qsAll, D.signal, D.t,
+//   feat/html-2.js (D.hv.hvIsHtml, D.hv.hvpWarmOnce, D.hv.hvpWarm +6),
+//   feat/html-tiles.js (D.hv.hvLs, D.hv.hvTileList, D.hv.hvTileSave +5),
+//   feat/html-win.js (D.hvw.hvTear, D.hvw.hvwByUrl, D.hvw.hvwMin +5),
+//   feat/html.js (D.hv.HV_TILES_KEY, D.hv.HV_TILES_OFF, D.hv.HV_SCOPE +2),
+//   feat/html-panel.js (D.hv.hvOpen, D.hv.hvClose, D.hv.HIDE_SB +1),
+//   feat/uizoom.js (D.uizoom.stripK, D.uizoom.asideW, D.uizoom.uz +1), feat/dock.js (D.dock.onCode),
+//   feat/html-menu.js (D.hv.hvMenu), kit/toast.js (D.ui.undoToast).
+// Зовут: feat/uizoom.js ×4, feat/html-2.js ×4, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1,
+//   feat/bookmarks-2.js ×1, feat/bookmarks-4.js ×1.
+// Отдаёт D.hv: hvt, uzShift, hvTiles, hvtDdIsOpen, hvtDdMake, hvtDdShow, hvtCur, hvtCurT, HVT_DELAY, hvTileTip.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - отдельно от списка: шаг кадра hvTiles, выпадающая панель номеров, меню панели, подсказка с заголовком и отступ
+//     ленты меняются чаще данных — «не так выглядит, не раскрывается, нет меню» ищут здесь.
+//   - панель номеров спрятана под кнопку («визуальный шум»), её можно закрепить и у неё есть правая кнопка
+//     (меню по образцу наших меню); наведение на плитку раскрывает её с заголовком с небольшой
+//     задержкой.
+//   - текст чата не впритык к плиткам: справа от плиток тот же зазор, что слева.
+// Камни:
+//   - отступ ленты под плитки перемеряем через 0,35 с, край — от `[data-perf-region="transcript"]`: замер посреди
+//     CSS-перехода давал 12 px вместо 44, и карточки ложились под плитки.
+//   - hvTiles — шаг кадра: список из localStorage разбираем, только когда строка поменялась (WF2: 0,26 мс на кадр).
+//   - uzShift пишет feat/uizoom.js (D.hv.uzShift, set); hvt, hvtCur, hvtCurT — let, другим только get.
+// Проверка: tools/test/zones/html/html-panel.js (меню панели номеров), rezhimy.js.
+(() => {
+  const D = globalThis.Darhanio;
+  const { html, signal } = D;
+  const { hvLs, hvTileList, hvTileSave, hvTileOff, hvTileTitle, hvTileDup, hvTileUniq, hvTileNum } = D.hv; // feat/html-tiles.js
+  const { HV_TILES_KEY, HV_TILES_OFF, HV_SCOPE, HV_TEXT, hvIcon } = D.hv; // feat/html.js
+  const { hvOpen, hvClose, HIDE_SB } = D.hv; // feat/html-panel.js
+
+  let hvt = null;
+  /* «Закрепить» — список номеров открыт всегда, не прячется ни
+     щелчком мимо, ни уходом мыши, и так же после перезагрузки; «Сворачивать» — как было (по наведению, щелчок
+     держит до щелчка мимо). Выбор — в localStorage, один на все чаты и вкладки; по умолчанию — «Сворачивать».
+     Смысл «Закрепить» — допущение до ответа человека (вопрос 6.1 плана WF2). */
+  const HVT_PIN_KEY = 'darhanio.hv.tiles.pin';
+  D.KEYS.add('html', { 'darhanio.hv.tiles.pin': { where: 'local' } }); // опись ключей (core/sel.js): один на все вкладки
+  const ASIDE_BTNS = 'a, button'; // значки полосы меню слева claude.ai — кандидаты в якорь колонки (в D.SEL — когда его наполнят)
+  let hvtPinOn = false;
+  hvtPinOn = hvLs(HVT_PIN_KEY) === '1';
+  let uzShift = 0; // на сколько колонка луп правее прежнего места — середина поля (раздел 46, uzMid)
+  /* WF2 (шаг кадра hvTiles 0,26 мс на lenta-4000): список номеров разбираем из localStorage, только когда строка в нём
+     сменилась, — на каждом кадре был JSON.parse всего списка. Записи общие с прежним разбором: hvTiles дописывает в них
+     seq и заголовок и тут же сохраняет — строка меняется, следующий кадр разберёт заново. */
+  let hvtListRaw = null, hvtListMemo = [];
+  function hvTileListMemo() {
+    const raw = hvLs(HV_TILES_KEY);
+    if (raw !== hvtListRaw) { hvtListRaw = raw; hvtListMemo = hvTileList(raw); }
+    return hvtListMemo;
+  }
+  function hvTiles() {
+    const list = hvTileListMemo();
+    hvtDdShow(list.length > 0 && D.dock.onCode()); // кнопка подменю номеров — до замера: номера встают под неё
+    const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
+    // Меню свёрнуто — под самым нижним значком полосы слева. Развёрнуто (aside шире 80 px) — под лупой ⌘+/⌘− у края
+    // чата; выехало поверх при наведении — лупы нет, и
+    // плиток нет.
+    // WF2: меню слева и кнопка «Показать боковую панель» — из памяти D.qsAll (core/ns.js: узлы вне ленты, сброс по приходу
+    // и уходу таких узлов), не два обхода всего документа на каждом кадре (на lenta-4000 — основная цена шага). Ключ кнопок
+    // — тот же, что у weekCorner (feat/limits.js): новый ключ памяти — лишняя работа наблюдателю; подпись «Показать» ↔
+    // «Скрыть» память не видит, поэтому «Показать» сверяем здесь.
+    // Номеров нет — и меню слева не мерим (на lenta-4000 без номеров весь шаг был этим обходом).
+    const k = D.uizoom.stripK(); // колонка в полосе своего размера (zoom), места — в её единицах
+    let anchor = null, anchorUz = false;
+    if (list.length && D.dock.onCode()) {
+      const asides = D.qsAll('aside');
+      const wide = asides.some((a) => a.isConnected && vis(a) && D.uizoom.asideW(a) >= 80);
+      // ⌘+/⌘−: «−» всегда под «+» — плитки под ним, на одном месте. Последняя кнопка колонки луп — как прежний
+      // селектор «.eo-uz:not([hidden]) > button:last-child».
+      const uzb = D.uizoom.uz?.box, last = uzb && !uzb.hidden ? uzb.lastElementChild : null;
+      const cand = last?.tagName === 'BUTTON' ? [last] : [];
+      if (!wide) {
+        for (const a of asides) if (a.isConnected) cand.push(...a.querySelectorAll(ASIDE_BTNS));
+        for (const b of D.qsAll(`${D.uizoom.SHOW_SB}, ${HIDE_SB}`)) if (b.isConnected && b.matches(D.uizoom.SHOW_SB)) cand.push(b);
+      }
+      for (const e of cand) {
+        const r = vis(e);
+        const inUz = !!e.parentElement?.classList.contains('eo-uz');
+        if (r && (wide || r.left < 80 * k || inUz) && r.width <= 48 * k && r.top < innerHeight * 0.6 && (!anchor || r.bottom > anchor.bottom)) { anchor = r; anchorUz = inUz; }
+      }
+    }
+    // Старые записи без порядкового номера и без заголовка — дописать (номер на плитке берётся из них).
+    if (list.some((t) => !t.seq)) {
+      let n = list.reduce((m, t) => Math.max(m, t.seq || 0), 0);
+      for (const t of [...list].reverse()) if (!t.seq) t.seq = ++n;
+      hvTileSave(list);
+    }
+    for (const t of list) hvTileTitle(t);
+    const shown = hvTileUniq(list);
+    // Якорь пропал на миг (скрытие и показ левой панели, смена чата, кадр без колонки луп) — колонку прячем. Закреплённую
+    // не закрываем: из display: none она встаёт сразу открытой, без мигания перехода и без увода фокуса на кнопку.
+    if (!anchor) { if (hvt && !hvt.hidden) hvt.hidden = true; if (!hvtPinOn) hvtDd(false); hvTilePad(null); return; }
+    if (!hvt) {
+      hvt = document.createElement('div');
+      hvt.className = 'eo-hvt';
+      hvt.setAttribute('role', 'toolbar');
+      hvt.setAttribute('aria-label', D.t('Открытые HTML', 'Open HTML'));
+      hvt.setAttribute('aria-orientation', 'vertical');
+      hvt.addEventListener('keydown', hvtDdKey);
+      // правая кнопка по панели (мимо номера — у номера своё меню файла) — меню «Закрепить» / «Сворачивать».
+      hvt.addEventListener('contextmenu', (e) => {
+        if (e.shiftKey || e.altKey || e.target.closest?.('.eo-hvt-tile')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        hvtPinMenu(e);
+      });
+      hvt.addEventListener('focusin', (e) => { const b = e.target.closest?.('.eo-hvt-tile'); if (b?.matches(':focus-visible') && b.eoT) hvTileShow(b, b.eoT); });
+      document.body.append(hvt);
+    }
+    hvt.hidden = false;
+    const key = shown.map((t) => `${t.url} ${hvTileNum(t)} ${t.title || ''}`).join('\n') + '|' + (D.hv.hv?.found?.url || '');
+    if (hvt.dataset.key !== key) {
+      hvt.dataset.key = key;
+      hvt.replaceChildren(...shown.map((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'eo-hvt-tile';
+        b.textContent = hvTileNum(t);
+        if (b.textContent.length > 3) b.dataset.long = b.textContent.length; // 4–5 знаков — узким начертанием, плитка той же ширины
+        b.setAttribute('aria-label', t.title || t.name);
+        b.eoT = t; // превью заранее (hvpWarm)
+        b.addEventListener('pointerenter', () => hvTileTip(b, t));
+        b.addEventListener('pointerleave', () => hvtTipCheck()); // в превью у плитки — не гасить сразу
+        b.setAttribute('aria-pressed', String(D.hv.hv?.found?.url === t.url));
+        // потянул плитку дальше 6 px — файл плавающим окном.
+        let torn = false;
+        b.addEventListener('pointerdown', (e) => {
+          torn = false;
+          if (e.button === 0 && !e.target.closest('.eo-hvt-x')) D.hvw.hvTear(e, { ...t, raw: t.path || t.name }, () => ({ w: 640, h: 480, dx: 120, dy: 18 }), () => { torn = true; hvTileTip(null); });
+        });
+        b.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (torn) { torn = false; return; }
+          hvTileTip(null);
+          // номер — вкладка окна: открыть или поднять, повторный щелчок по верхнему — свернуть в номер.
+          const w = D.hvw.hvwByUrl(t.url);
+          if (D.hv.hv?.found?.url === t.url) hvClose();
+          else if (w) { if (w.min) D.hvw.hvwMin(w, false); else if (w === D.hvw.hvwTop()) D.hvw.hvwMin(w, true); else D.hvw.hvwRaise(w); }
+          else if (D.hv.hvIsHtml(t) && t.url) D.hvw.hvOpenWin({ ...t, raw: t.path || t.name }); else hvOpen({ ...t, raw: t.path || t.name });
+        });
+        // Правая кнопка по плитке — то же меню, что у ссылки в ответе.
+        b.addEventListener('contextmenu', (e) => {
+          if (e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          e.stopPropagation();
+          hvTileTip(null);
+          D.hv.hvMenu({ ...t, raw: t.path || t.name }, e.clientX, e.clientY);
+        });
+        const x = document.createElement('span');
+        x.className = 'eo-hvt-x';
+        x.setAttribute('role', 'button');
+        x.title = HV_TEXT.untile;
+        x.textContent = '✕';
+        x.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          // Номер стоит и за копии того же файла по другому пути (hvTileUniq) — убираем их вместе.
+          const was = hvTileList();
+          const k = hvTileDup(t);
+          const gone = was.map((y, i) => [y, i]).filter(([y]) => y.url === t.url || (k && hvTileDup(y) === k));
+          const urls = gone.map(([y]) => y.url);
+          hvTileSave(was.filter((y) => !urls.includes(y.url)));
+          try { localStorage.setItem(HV_TILES_OFF, JSON.stringify([...urls, ...hvTileOff().filter((u) => !urls.includes(u))].slice(0, 500))); } catch {}
+          for (const u of urls) {
+            if (D.hv.hv?.found?.url === u) hvClose();
+            const w = D.hvw.hvwByUrl(u); // вкладку окна убрали — и окно закрыть, иначе свёрнутое не достать
+            if (w) D.hvw.hvwClose(w);
+          }
+          hvTiles();
+          // «Удалено · Отменить» 5 с — номер возвращается на своё место (окно не открываем).
+          D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
+            const now = hvTileList();
+            for (const [y, i] of gone) if (!now.some((z) => z.url === y.url)) now.splice(Math.min(i, now.length), 0, y);
+            hvTileSave(now);
+            try { localStorage.setItem(HV_TILES_OFF, JSON.stringify(hvTileOff().filter((u) => !urls.includes(u)))); } catch {}
+            hvTiles();
+          });
+        });
+        b.append(x);
+        return b;
+      }));
+    }
+    if (hvtPinOn && !hvtDdIsOpen()) hvtDd(true, true); // закреплённая — открыта всегда, и после перезагрузки
+    // Верхний (свежий) файл — превью заранее, в простое страницы, один раз.
+    if (!D.hv.hvpWarmOnce) { D.hv.hvpWarmOnce = true; (window.requestIdleCallback || setTimeout)(() => D.hv.hvpWarm(1), { timeout: 4000 }); }
+    // Колонка сдвинута на середину поля (uzShift, px страницы): плитки — на её оси, даже если ниже всех кнопка
+    // полосы меню. Места плиток — в единицах полосы (/ k).
+    const tl = Math.round((anchor.left + anchor.width / 2 + (anchorUz ? 0 : uzShift)) / k - 16);
+    const px = `${tl}px`;
+    if (hvt.style.left !== px) hvt.style.left = px;
+    const ty = Math.round(anchor.bottom / k + 12);
+    const py = `${ty}px`, mh = `${Math.max(48, Math.round(innerHeight / k) - ty - 12)}px`;
+    if (hvt.style.top !== py) hvt.style.top = py;
+    if (hvt.style.maxHeight !== mh) hvt.style.maxHeight = mh;
+    hvTilePad(tl * k - uzShift); // отступ текста — от прежнего места колонки: текст стоит, колонка встаёт посередине
+    D.hvw.hvwMarks();
+  }
+  /* номера HTML — подменю
+     третьей кнопки колонки луп (под «−», того же вида). Навёл — через 150 мс список номеров плавно выезжает вниз; ушёл с
+     кнопки, списка, превью и меню номера — через 300 мс прячется. Щелчок по кнопке — список держится до щелчка мимо,
+     повторного щелчка или Esc. С клавиатуры: Enter, пробел или ↓ на кнопке — список и фокус на номере открытого файла
+     (нет — на первом); ↑/↓, Home/End — по номерам с превью, Enter — открыть, Esc — закрыть, фокус обратно на кнопку. */
+  // Значок «Открытые HTML» — Lucide file-code в сетке 24, как лупы над ним (feat/uizoom.js, UZ_ICON): лист 4…20 по
+  // центру кнопки, штрих 1,5 px при 20 px (прежний лист 10 × 14 px был мельче луп —).
+  const HVT_DD_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"'
+    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'
+    + 'M14 2v4a2 2 0 0 0 2 2h4M10 12.5 8 15l2 2.5M14 12.5l2 2.5-2 2.5"/></svg>';
+  const HVT_DD_OPEN = 150;
+  const HVT_DD_SHUT = 300;
+  const HVT_DD_ZONE = '.eo-hvt, .eo-hvt-dd, .eo-hvt-tip, .eo-hvp-pop, .eo-ctx';
+  let hvtDdOpenT = 0, hvtDdShutT = 0, hvtDdPin = false;
+  const hvtDdIsOpen = () => !!hvt?.classList.contains('eo-open');
+  function hvtDdMake() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.hidden = true;
+    b.setAttribute('aria-label', D.t('Открытые HTML', 'Open HTML'));
+    b.setAttribute('aria-haspopup', 'true');
+    b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = HVT_DD_ICON;
+    b.addEventListener('pointerenter', () => {
+      clearTimeout(hvtDdShutT); hvtDdShutT = 0;
+      if (!hvtDdIsOpen()) { clearTimeout(hvtDdOpenT); hvtDdOpenT = setTimeout(() => hvtDd(true), HVT_DD_OPEN); }
+    });
+    b.addEventListener('pointerleave', () => { clearTimeout(hvtDdOpenT); hvtDdCheck(); });
+    b.addEventListener('contextmenu', (e) => { // то же меню, что у самой панели
+      if (e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hvtPinMenu(e);
+    });
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // Закреплённую щелчок по кнопке не прячет (убрать — «Сворачивать» в меню); с клавиатуры — к номерам, как всегда.
+      if (hvtDdIsOpen() && hvtDdPin && !hvtPinOn) { hvtDd(false); return; }
+      hvtDd(true, true);
+      if (!e.detail) hvtDdFocus('cur'); // Enter или пробел — сразу к номерам
+    });
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      hvtDd(true, true);
+      hvtDdFocus(e.key === 'ArrowUp' ? 'last' : 'cur');
+    });
+    return b;
+  }
+  function hvtDdShow(on) {
+    const b = D.uizoom.uz?.dd;
+    if (b && b.hidden === on) b.hidden = !on;
+    if (!on && !hvtPinOn) hvtDd(false); // закреплённая остаётся открытой — колонку без якоря прячет hidden в hvTiles
+  }
+  function hvtDd(on, pin) {
+    clearTimeout(hvtDdOpenT);
+    clearTimeout(hvtDdShutT); hvtDdShutT = 0;
+    if (on && (!hvt || hvt.hidden || !hvt.querySelector('.eo-hvt-tile'))) on = false;
+    hvtDdPin = on && (!!pin || hvtDdPin);
+    if (hvtDdIsOpen() === on) return;
+    hvt?.classList.toggle('eo-open', on);
+    D.uizoom.uz?.dd.setAttribute('aria-expanded', String(on));
+    D.uizoom.uz?.dd.classList.toggle('eo-on', on);
+    if (!on) {
+      if (hvt?.contains(document.activeElement)) D.uizoom.uz?.dd.focus({ preventScroll: true });
+      hvTileTip(null);
+    }
+  }
+  // Мышь ушла из подменю (кнопка, список, плашка или превью номера, его меню) — через HVT_DD_SHUT прячем; вернулась — нет.
+  function hvtDdCheck(e) {
+    if (!hvtDdIsOpen() || hvtDdPin || hvtPinOn) return;
+    const over = () => !!document.querySelector('.eo-hvt:hover, .eo-hvt-dd:hover, .eo-hvt-tip:hover, .eo-hvp-pop:hover, .eo-ctx')
+      || !!hvt?.contains(document.activeElement);
+    if (e ? e.target?.closest?.(HVT_DD_ZONE) : over()) { clearTimeout(hvtDdShutT); hvtDdShutT = 0; return; }
+    hvtDdShutT ||= setTimeout(() => { hvtDdShutT = 0; if (!hvtDdPin && !over()) hvtDd(false); }, HVT_DD_SHUT);
+  }
+  addEventListener('pointermove', (e) => { if (hvtDdIsOpen()) hvtDdCheck(e); }, { capture: true, passive: true, signal });
+  addEventListener('pointerdown', (e) => { if (hvtDdIsOpen() && !hvtPinOn && !e.target?.closest?.(HVT_DD_ZONE)) hvtDd(false); }, { capture: true, passive: true, signal });
+  document.addEventListener('mouseleave', () => hvtDdCheck(), { signal });
+  // Esc — раньше просмотра HTML и окон (их Esc ниже по файлу): сперва закрыть подменю. Закреплённое Esc не
+  // прячет: фокус на номере — обратно на кнопку, иначе Esc идёт дальше (просмотр, окна), закреплённая его не забирает.
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !hvtDdIsOpen() || document.querySelector('.eo-ctx')) return;
+    if (hvtPinOn && !hvt?.contains(document.activeElement)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (hvtPinOn) D.uizoom.uz?.dd.focus({ preventScroll: true }); else hvtDd(false);
+  }, { capture: true, signal });
+  /* Меню панели — по образцу наших меню (hvMenu, меню колонок окна): шапка, разделитель, пункты с иконкой,
+     галочка у выбранного (одна), фокус на нём — стрелки и Esc дают общие обработчики (kit/menu.js, feat/viewer-2.js).
+     Движок D.menu.open (как меню колонок окна): место, появление, фокус на отмеченном. Повторная правая кнопка по тому же
+     месту (< 500 мс) — закрыть: движок правую кнопку по якорю считает новым меню, эту память держим здесь (hvtPinShut).
+     Мышью — меню у курсора; с клавиатуры (клавиша меню, ⇧F10 — без координат) — под кнопкой номеров или панелью. */
+  let hvtPinShut = null; // { btn, t } — правая кнопка по btn закрыла меню
+  function hvtPinMenu(e) {
+    hvTileTip(null);
+    const btn = e.currentTarget;
+    if (hvtPinShut?.btn === btn && performance.now() - hvtPinShut.t < 500) { hvtPinShut = null; return; }
+    hvtPinShut = null;
+    const { clientX: x, clientY: y } = e;
+    const ac2 = new AbortController();
+    const { el: m } = D.menu.open({
+      id: 'hv-pin', anchor: btn, head: D.t('Панель HTML', 'HTML panel'), label: D.t('Панель HTML', 'HTML panel'), cls: 'eo-cols-ctx eo-hvt-ctx',
+      items: [{ sep: true }, ...[[true, 'pin', D.t('Закрепить', 'Pin')], [false, 'fold', D.t('Сворачивать', 'Auto-hide')]].map(([pin, icon, label]) =>
+        ({ id: icon, icon: hvIcon(icon, 16), label, check: pin === hvtPinOn, run: () => hvtPinSet(pin) }))],
+      // выбор мышью — фокус на якорь не возвращаем (как до движка: меню убирала общая закрывалка); с клавиатуры — ниже
+      onClose: (why) => { setTimeout(() => ac2.abort()); if ((x || y) && why === 'pick' && document.activeElement === btn) btn.blur(); },
+    });
+    if (!m) return; // повторное нажатие левой кнопкой закрыло меню
+    btn.addEventListener('pointerdown', (ev) => { if (ev.button !== 0 && !m.isConnected) hvtPinShut = { btn, t: performance.now() }; }, { signal: ac2.signal });
+    m.eoAnchor = null; // прокрутка где угодно закрывает меню (feat/viewer-2.js: без якоря — любая)
+    if (x || y) {
+      const r = m.getBoundingClientRect();
+      m.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - r.width - 8)))}px`;
+      m.style.top = `${Math.round(Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y))}px`;
+      return;
+    }
+    // Открыли с клавиатуры — закрытие (Esc, выбор пункта) возвращает фокус туда, откуда открыли: общее закрытие
+    // .eo-ctx (D.menu.shut) — просто remove(), фокус ушёл бы в body. Мышью — не трогаем: щелчок сам ставит фокус.
+    const rm = m.remove;
+    m.remove = () => { const had = m.contains(document.activeElement); rm(); if (had && btn.isConnected) btn.focus({ preventScroll: true }); };
+  }
+  function hvtPinSet(on) {
+    hvLs(HVT_PIN_KEY, on ? '1' : null);
+    hvtPinApply(on);
+  }
+  // Выбор один на все вкладки: сменили в другой вкладке — событие storage, применяем здесь без записи.
+  addEventListener('storage', (e) => { if (e.key === HVT_PIN_KEY) hvtPinApply(e.newValue === '1'); }, { signal });
+  function hvtPinApply(on) {
+    hvtPinOn = on;
+    if (on) { hvtDd(true, true); return; }
+    // «Сворачивать»: снять и щелчковое удержание — мышь не над панелью, кнопкой, превью — спрячется через HVT_DD_SHUT.
+    hvtDdPin = false;
+    hvtDdCheck();
+  }
+  function hvtDdFocus(to) {
+    const tiles = hvt ? [...hvt.querySelectorAll('.eo-hvt-tile')] : [];
+    if (!tiles.length) return;
+    const i = tiles.indexOf(document.activeElement);
+    const at = to === 'cur' ? Math.max(0, tiles.findIndex((b) => b.getAttribute('aria-pressed') === 'true' || b.dataset.win === 'top'))
+      : to === 'last' ? tiles.length - 1 : to === 'first' ? 0 : (Math.max(i, 0) + to + tiles.length) % tiles.length;
+    const b = tiles[at];
+    b.focus({ preventScroll: true });
+    b.scrollIntoView({ block: 'nearest' });
+    if (b.eoT) hvTileShow(b, b.eoT);
+  }
+  function hvtDdKey(e) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const to = step || { Home: 'first', End: 'last' }[e.key];
+    if (!to || !e.target.closest?.('.eo-hvt-tile, .eo-hvt-all')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    hvtDdFocus(to);
+  }
+  /* Наведение на плитку — она «раздвигается» вправо и показывает заголовок HTML.
+     Полоса плиток с прокруткой режет всё, что шире её, — поэтому раздвинутая часть отдельной плашкой под плиткой.
+     Заголовок — <title> файла (background.js, darhanio:title), запоминаем в списке плиток; нет — имя файла. */
+  let hvtTip = null;
+  let hvtCur = null;
+  let hvtCurT = null;
+  // Плашка залипала над левым меню: полоса плиток
+  // перерисовывается под мышью — старая плитка уходит из DOM, и pointerleave не приходит. Гасим по любому движению,
+  // прокрутке и уходу из окна, если мышь уже не над той плиткой.
+  // у HTML-плитки плашка раскрывается в превью (hvpPop) — «жива», пока мышь над плиткой или превью; ушла с обоих —
+  // гаснет через 200 мс (успеть перейти с плитки в превью); нажатие мимо, прокрутка, уход из окна — сразу.
+  let hvtShutT = 0;
+  const hvtAlive = () => !!hvtCur && ((hvtCur.isConnected && hvtCur.matches(':hover')) || !!D.hv.hvpPop?.box.matches(':hover'));
+  const hvtTipCheck = (e) => {
+    if (!hvtCur || hvtAlive()) { clearTimeout(hvtShutT); hvtShutT = 0; return; }
+    if (!D.hv.hvpPop || /^(?:pointerdown|scroll|blur)$/.test(e?.type || '')) { hvTileTip(null); return; }
+    hvtShutT ||= setTimeout(() => { hvtShutT = 0; if (!hvtAlive()) hvTileTip(null); }, 200);
+  };
+  for (const ev of ['pointermove', 'scroll', 'blur', 'pointerdown']) addEventListener(ev, hvtTipCheck, { capture: true, passive: true, signal });
+  addEventListener('scroll', (e) => { if (e.target?.closest?.('.eo-hvt')) hvTileTip(null); }, { capture: true, passive: true, signal });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && hvtCur) hvTileTip(null); }, { capture: true, signal });
+  document.addEventListener('mouseleave', () => hvTileTip(null), { signal });
+  /* превью и плашка — через HVT_DELAY мс стоянки на плитке; ушла мышь раньше —
+     ничего не показываем. Уже показано (или погасло меньше HVT_WARM мс назад) — соседняя плитка сразу, как подсказки macOS. */
+  const HVT_DELAY = 380;
+  const HVT_WARM = 400;
+  let hvtShownAt = 0; // когда превью или плашка были видны последний раз
+  function hvTileTip(b, t) {
+    const warm = !!D.hv.hvpPop || !!hvtTip?.classList.contains('eo-on') || Date.now() - hvtShownAt < HVT_WARM;
+    if (warm) hvtShownAt = Date.now();
+    // на соседнюю плитку — превью не гасим здесь, его сменит hvpPopOpen (плавно, без мигания).
+    if (!b) D.hv.hvpPopClose();
+    hvtCur = b || null;
+    hvtCurT = b ? t : null;
+    if (!b) { clearTimeout(hvtShowT); hvtTip?.classList.remove('eo-on'); return; }
+    if (!warm) {
+      hvtTip?.classList.remove('eo-on');
+      clearTimeout(hvtShowT);
+      hvtShowT = setTimeout(() => { if (hvtCur === b && b.isConnected && b.matches(':hover')) hvTileShow(b, t); }, HVT_DELAY);
+      return;
+    }
+    hvTileShow(b, t);
+  }
+  let hvtShowT = 0;
+  function hvTileShow(b, t) {
+    clearTimeout(hvtShowT);
+    hvtShownAt = Date.now();
+    if (!hvtTip) {
+      hvtTip = document.createElement('div');
+      hvtTip.className = 'eo-hvt-tip';
+      hvtTip.setAttribute('aria-hidden', 'true');
+      hvtTip.append(document.createElement('b'), document.createElement('span'));
+      document.body.append(hvtTip);
+    }
+    const [head, sub] = hvtTip.children;
+    // Файл не открылся в превью — второй строкой почему.
+    const fill = (title) => {
+      head.textContent = title || t.name;
+      const bad = D.hv.hvpBad.get(t.url);
+      sub.textContent = bad ? (bad === 'noaccess' ? D.t('Нет доступа к файлам', 'No file access') : D.t('Файла нет на этом Маке', 'File isn’t on this Mac')) : title && title !== t.name ? t.name : '';
+    };
+    fill(t.title);
+    const r = b.getBoundingClientRect();
+    const k = D.uizoom.stripK(); // плашка — в полосе: её единицы
+    Object.assign(hvtTip.style, { left: `${Math.round(r.left / k)}px`, top: `${Math.round(r.top / k)}px`, height: `${Math.round(r.height / k)}px` });
+    hvtTip.classList.toggle('eo-cur', b.getAttribute('aria-pressed') === 'true');
+    // HTML-плитка — сразу превью, без плашки с заголовком. PDF, .md, сайт, файл не открылся — прежняя плашка.
+    clearTimeout(D.hv.hvpPopT);
+    const pv = D.hv.hvpCan(t);
+    hvtTip.classList.toggle('eo-on', !pv);
+    if (pv) D.hv.hvpPopOpen(b, t); else D.hv.hvpPopClose();
+    hvTileTitle(t, (title) => { if (hvtTip.classList.contains('eo-on') && b.matches(':hover')) fill(title); });
+  }
+  /* Текст чата — не впритык к плиткам: справа от плиток тот же зазор, что слева. Меряем край текста без нашего отступа — только когда сдвинулись чат или плитки;
+     при «Рядом с чатом» отступ ленты даёт hvArea (--eo-hv-pad). */
+  let hvtPadKey = '';
+  let hvtPadT = 0;
+  function hvTilePad(tl) {
+    const p = tl == null ? null : document.querySelector(HV_SCOPE);
+    const pr = p?.getBoundingClientRect();
+    const side = html.classList.contains('eo-hv-side');
+    // В ключе и край самой ленты (уже с нашим отступом): лента сдвигается и без перемены панели — старый отступ тогда
+    // не годится.
+    const reg = p?.querySelector('[data-perf-region="transcript"]');
+    const keyOf = () => { const rr = reg?.getBoundingClientRect(); return [tl, Math.round(pr.left), Math.round(pr.width), Math.round(rr?.left ?? -1), Math.round(rr?.width ?? -1), location.pathname, side].join(); };
+    const key = pr ? keyOf() : '';
+    if (key === hvtPadKey) return;
+    // r7-dergane2: переход на другой чат — ленты ещё нет (0,2–2 с, пока грузится), отступ держим прежний: снятый, он
+    // приходил обратно через кадр после ленты — текст и лупы прыгали на 34 px вправо (layout-shift на живом). Мерим, когда
+    // лента придёт; на /code (новая сессия, ленты нет) — как прежде.
+    if (pr && !reg && !side && html.classList.contains('eo-hvt-pad') && /^\/code\/session_/.test(location.pathname)) { hvtPadKey = ''; return; }
+    html.classList.remove('eo-hvt-pad');
+    html.style.removeProperty('--eo-hvt-pad');
+    if (!pr || side) { hvtPadKey = side ? key : ''; return; }
+    // Край — сама лента [data-perf-region="transcript"] (её левый край = край колонки ответов), а не видимые абзацы:
+    // по абзацам экран из одних карточек превью HTML мерился по заголовку и полю ввода справа, а прокрутка к
+    // отступленным блокам (код, карточки строк инструментов) давала край правее — отступ 12 px вместо 44 запоминался,
+    // и карточки ложились под плитки (r4–r8, «12345» → «12»). Ленты нет — как прежде, по видимому тексту панели.
+    let x = Infinity;
+    const rr = reg?.getBoundingClientRect();
+    if (rr?.width > 40) x = rr.left;
+    else for (const e of [...p.querySelectorAll('p, li, pre, h1, h2, h3')].slice(0, 60)) {
+      const r = e.getBoundingClientRect();
+      if (r.width > 40 && r.height > 0 && r.bottom > 0 && r.top < innerHeight) x = Math.min(x, r.left);
+    }
+    if (x === Infinity) { hvtPadKey = ''; return; } // лента ещё не пришла — мерим в следующий раз
+    const pad = Math.round(tl + 32 * D.uizoom.stripK() + Math.max(6, tl - pr.left) - x); // плитка 32 px полосы (× zoom)
+    if (pad > 0) { html.style.setProperty('--eo-hvt-pad', `${Math.round(pad + parseFloat(getComputedStyle(p).paddingLeft || '0'))}px`); html.classList.add('eo-hvt-pad'); }
+    hvtPadKey = keyOf();
+    // Лента может доехать после замера (сворачивание меню — переход CSS, перемен DOM в конце нет, и hvTiles не зовётся):
+    // через 0,35 с сверить ключ ещё раз; сдвинулась — перемерить. Стоит на месте — ключ тот же, проверка кончается (r7–r8:
+    // замер посреди сворачивания дал отступ 12 px вместо 44, карточки на 20 px — под плитками).
+    clearTimeout(hvtPadT);
+    hvtPadT = setTimeout(hvTiles, 350);
+  }
+  Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
+     get hvt() { return hvt; }, get uzShift() { return uzShift; }, set uzShift(v$) { uzShift = v$; }, hvTiles,
+    hvtDdIsOpen, hvtDdMake, hvtDdShow, get hvtCur() { return hvtCur; }, get hvtCurT() { return hvtCurT; }, HVT_DELAY,
+    hvTileTip,
+  }));
+})();

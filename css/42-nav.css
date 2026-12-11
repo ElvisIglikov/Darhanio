@@ -1,0 +1,13 @@
+/* ── 20б. Меню чата в списке слева (content.js, раздел 20) ──
+   При открытии ни один пункт не подсвечен (claude.ai подсвечивал «Открыть в»); подсветка — как только мышь
+   двинулась по меню или нажата стрелка. Под «В новой вкладке» — полоса; внизу — папка чата. */
+[role="menu"][data-eo-nohl] [role^="menuitem"]:is([data-highlighted], :focus, :focus-visible) {
+  background-color: transparent !important; outline: none !important; box-shadow: none !important;
+}
+.eo-mi-sep, [role="menu"] .eo-mi-sep[role="separator"] { height: 1px; margin: 4px 6px; background: var(--eo-sep-line); }
+.eo-mi-folder {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; opacity: 0.6; cursor: default;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; user-select: none;
+}
+.eo-mi-folder svg { flex: none; }
+

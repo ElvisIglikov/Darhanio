@@ -1,0 +1,21 @@
+/* ── 22. Кольцо — заполнение контекста (рисует content.js поверх кольца claude.ai) ── */
+.epitaxy-prompt button:has(> .eo-ring) { position: relative !important; }
+.epitaxy-prompt button:has(> .eo-ring) > :not(.eo-ring) { visibility: hidden !important; }
+.eo-ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.eo-ring circle { fill: none; stroke-width: 2.4; }
+.eo-ring .eo-ring-track { stroke: rgba(255, 255, 255, 0.14); }
+.eo-ring .eo-ring-fill { stroke: #6aabf1; stroke-linecap: round; transition: stroke-dashoffset 0.3s; }
+/* Дуга растёт от нуля при появлении кольца: 43.98 = RING_LEN = 2π·7 (content.js, раздел 2). */
+@starting-style { .eo-ring .eo-ring-fill { stroke-dashoffset: 43.98px; } }
+.eo-ring[data-eo-level="warn"] .eo-ring-fill { stroke: #e8d48b; }
+.eo-ring[data-eo-level="high"] .eo-ring-fill { stroke: #e8918b; }
+.eo-ring[data-eo-level="max"] .eo-ring-fill { stroke: #ff3b30; }
+

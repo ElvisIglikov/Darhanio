@@ -1,0 +1,6 @@
+/* ── 19. Поле ввода — обычного цвета claude.ai (#303030) ──
+   Явно, с запасом по весу селектора: перебивает старую перекраску (#1f1f1f), если она ещё осталась на странице. */
+html.eo-dock body .epitaxy-chat-panel .epitaxy-prompt .bg-surface-popover.bg-surface-popover {
+  background-color: var(--cds-surface-popover, #303030) !important;
+}
+

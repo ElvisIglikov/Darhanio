@@ -1,0 +1,17 @@
+/* ── 35. Кнопка «Скрыть / Показать боковую панель» слева вверху — всегда прозрачная:
+   claude.ai рисует под ней светлую подложку (в цветных темах — заметный квадрат), она отвлекает. ── */
+button:is([aria-label="Скрыть боковую панель"], [aria-label="Показать боковую панель"], [aria-label="Hide sidebar"], [aria-label="Show sidebar"], [aria-label="Close sidebar"], [aria-label="Open sidebar"]),
+button:is([aria-label="Скрыть боковую панель"], [aria-label="Показать боковую панель"], [aria-label="Hide sidebar"], [aria-label="Show sidebar"], [aria-label="Close sidebar"], [aria-label="Open sidebar"]) > span[aria-hidden="true"] {
+  background: transparent !important; box-shadow: none !important;
+}
+/* 0.6.81: свёрнутое левое меню (data-eo-rail, content.js sidebarRail) — без своего фона и рамки: остаётся только значок.
+   Вес селектора выше, чем у фона меню в темах (раздел 28). */
+:root aside.dframe-sidebar[data-eo-rail][data-eo-rail][data-eo-rail] {
+  background: transparent !important; box-shadow: none !important; border-color: transparent !important; outline: none !important;
+}
+/* меню свёрнуто —
+   значок боковой панели (с числом недели внутри) — бледный, как лупы (0.4, раздел 60);
+   навёл или фокус с клавиатуры — ярко. */
+button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) { opacity: 0.4; transition: opacity 0.2s ease; }
+button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]):is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
+

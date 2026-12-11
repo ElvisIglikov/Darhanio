@@ -1,0 +1,9 @@
+/* ── 5. Левое меню: приглушённые цвета и шрифт поменьше ─────────────────────
+   Пункты меню и список сессий были ярче и крупнее текста ленты (14px, 93% белого); теперь 12px.
+   Текущая сессия остаётся заметной: у неё своя подсветка фоном. */
+aside.dframe-sidebar {
+  --cds-text-primary: var(--cds-text-secondary) !important;
+  --df-row-font: 12px !important;
+}
+aside.dframe-sidebar .text-primary { color: var(--cds-text-secondary) !important; }
+

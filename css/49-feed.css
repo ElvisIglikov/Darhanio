@@ -1,0 +1,16 @@
+/* ── 51. Полные пути в ответах — кликабельные (content.js, раздел 51) ── */
+.epitaxy-chat-panel code.eo-path { cursor: pointer; }
+.epitaxy-chat-panel code.eo-path:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* Галочка пункта «Bypass» в меню режима (content.js, раздел 50) — как родная: цвет акцента, кегль 1.25rem. */
+.eo-bypass-check { color: var(--cds-fill-accent); font-size: 1.25rem; line-height: 1; }
+/* Bypass заметнее — как у самого Claude: треугольник-предупреждение и тон warning. Заголовок: на тёмных темах
+   Darhanio — --cds-fill-warning (светлый янтарь), иначе — --cds-text-warning claude.ai (по его режиму светлый/тёмный),
+   на светлой теме Darhanio — тёмный янтарь. Описание и kbd — родного цвета. После отказа — приглушён (но жмётся: повтор). */
+[data-eo-bypass] .eo-bypass-title { display: inline-flex; align-items: center; gap: 6px; color: var(--cds-text-warning, #895902); }
+html[data-eo-theme]:not([data-eo-theme="light"]) [data-eo-bypass] .eo-bypass-title { color: var(--cds-fill-warning, #fbb315); }
+html[data-eo-theme="light"] [data-eo-bypass] .eo-bypass-title { color: #895902; }
+.eo-bypass-title > svg { flex: none; }
+[data-eo-bypass][data-eo-bypass-off] { opacity: .55; }
+/* Флаг --dangerously-skip-permissions — одной строкой (в подсказке отказа и описании приглушённого пункта). */
+.eo-bypass-flag { white-space: nowrap; }
+

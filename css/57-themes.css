@@ -1,0 +1,56 @@
+/* ── 60. Панели Darhanio — приглушённые до наведения. Лупа ⌘+/⌘− и полоса файлов слева, правая колонка в режиме чтения (кнопки
+   шапки, ⌄, папка и всё, что claude.ai кладёт в группу кнопок) — 40 %; навёл на полосу или кнопку, фокус с клавиатуры —
+   плавно ярче. ── */
+.eo-uz, .eo-hvt { opacity: 0.4; transition: opacity 0.2s ease; }
+.eo-uz:is(:hover, :focus-within), .eo-hvt:is(:hover, :focus-within) { opacity: 1; }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) { opacity: 0.4; transition: opacity 0.2s ease; }
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar:has(:is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder):is(:hover, :focus-within))
+  :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) { opacity: 1; }
+/* Кнопки закреплённых виджетов (.eo-wbar, лежат в body, CSS 67) стоят в той же колонке — и приглушены так же: блокнот
+   горел ярко среди тусклых соседей.
+   Навёл на колонку или на них — ярче вся колонка вместе с ними. */
+html.eo-full .eo-wbar { opacity: 0.4; transition: opacity var(--eo-dur-fade) ease; }
+html.eo-full .eo-wbar:is(:hover, :focus-within),
+html.eo-full:has(.epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder):is(:hover, :focus-within)) .eo-wbar { opacity: 1; }
+html.eo-full:has(.eo-wbar:is(:hover, :focus-within)) .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [data-title-caret], .eo-folder) { opacity: 1; }
+/* лупа и номера слева в покое — 25 %, навёл —
+   как было, ярко; кнопка лупы при наведении — та же подложка, что у номера (.eo-hvt-tile, раздел 42). Номер открытого
+   файла или окна (рамка, жёлтая точка свёрнутого) — 50 %, чтобы отметка читалась: тусклим номера, а не всю колонку. */
+/* лупа, «−» и прочие значки колонки в покое — 0.4, навёл на колонку — полная; прозрачность
+   у кнопок, а не у всей колонки.: закладки —
+   как остальные значки (тот же цвет, 0.4 в покое), не всегда ярко синие. */
+.eo-uz { opacity: 1 !important; }
+.eo-uz > * { transition: opacity 0.2s ease; }
+.eo-uz:not(:hover, :focus-within) > * { opacity: 0.4; }
+.eo-hvt:not(:hover, :focus-within) { opacity: 1; }
+.eo-hvt > * { transition: opacity 0.2s ease; }
+.eo-hvt:not(:hover, :focus-within) > * { opacity: 0.25; }
+.eo-hvt:not(:hover, :focus-within) > :is([aria-pressed="true"], [data-win]) { opacity: 0.5; }
+/* номера HTML — подменю третьей кнопки колонки луп (content.js hvtDd). Закрыто — невидимо и мимо мыши;
+   открыто — плавно выезжает вниз (прозрачность и сдвиг 6 px за 0,16 с), номера ярче покоя колонки; кнопка открытого
+   подменю — с подложкой, как при наведении. */
+html .eo-hvt { transition: top 0.15s ease, opacity 0.16s ease, translate 0.16s ease, visibility 0s linear 0.16s; }
+html .eo-hvt:not(.eo-open) { opacity: 0; translate: 0 -6px; visibility: hidden; pointer-events: none; }
+html .eo-hvt.eo-open { opacity: 1; translate: 0 0; visibility: visible; transition: top 0.15s ease, opacity 0.16s ease, translate 0.16s ease, visibility 0s; }
+.eo-hvt.eo-open:not(:hover, :focus-within) > * { opacity: 0.7; }
+.eo-hvt.eo-open:not(:hover, :focus-within) > :is([aria-pressed="true"], [data-win]) { opacity: 1; }
+.eo-uz > .eo-uz-btn[hidden] { display: none !important; }
+.eo-uz > .eo-hvt-dd.eo-on { opacity: 1; background: rgba(255, 255, 255, 0.18); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-uz > .eo-hvt-dd.eo-on { background: rgba(0, 0, 0, 0.08); }
+.eo-uz > .eo-uz-btn { border-radius: 9px; } /* всегда, не только при наведении: иначе форма меняется на наведении */
+.eo-uz > .eo-uz-btn:not(:disabled):is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.18); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-uz > .eo-uz-btn:not(:disabled):is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); }
+/* один приглушённый цвет --eo-dim — значки и подписи строк левой панели (Создать…Ещё), шапка
+   панели (число недели в значке, «N% week», кнопки режима) и кнопки справа в шапке чата; наведение, фокус, открытая
+   строка и нажатая кнопка — как были, ярко. Доля от основного цвета текста — так в любой теме. */
+:root { --eo-dim: color-mix(in srgb, var(--cds-text-primary, #ececea) 55%, transparent); }
+:is(aside.dframe-sidebar :is([data-eo-navtopw], [data-eo-navbox]) > *):not(:hover, :focus-within, [data-eo-on], :has([aria-current="page"], [data-active])),
+:is(aside.dframe-sidebar :is([data-eo-navtopw], [data-eo-navbox]) > *):not(:hover, :focus-within, [data-eo-on], :has([aria-current="page"], [data-active])) *,
+:is(.df-titlebar, .df-top-row, .df-peek-wordmark) :is(button, [data-app-wordmark] > span.font-voice):not(:hover, :focus-visible, [aria-pressed="true"], [aria-selected="true"], [data-state="on"], [data-active]),
+.epitaxy-chat-panel .epitaxy-titlebar-end button:not(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]),
+/* r7: кнопки виджетов (.eo-wbar, в body) и «•••» рейки
+   (на живом claude.ai — сама кнопка [data-title-caret]) вне .epitaxy-titlebar-end — их цвет был основной (0,93), не
+   --eo-dim: при общих 40 % блокнот и «•••» светлее соседей. */
+.eo-wbar > .eo-wb:not(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]),
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar button[data-title-caret]:not(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--eo-dim) !important; }
+

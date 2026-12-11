@@ -1,0 +1,75 @@
+// feat/dock-tablet.js — планшет: одна строка, фокус, вставка.
+// Пила (tools/pila) из content.js: «54. Планшет: одна строка, фокус, вставка».
+//
+// Разделы: 54. Планшет: одна строка, фокус, вставка, 06.12.2026.
+// Стили: css/04-dock.css, css/53-dock.css.
+// Опоры: D.SEL, D.html, D.signal, feat/fullview.js (D.fullview.pmin, D.fullview.ownOpen),
+//   feat/context-2.js (D.context.pointerDown), feat/html-panel.js (D.hv.hv), feat/video.js (D.video.vid),
+//   feat/modes.js (D.modes.mh), core/loop.js (D.loop.schedule).
+// Зовут: feat/fullview.js ×3.
+// Отдаёт D.tablet: dragUntil, tabletOpen, tabletFocus.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - режим чтения «как с планшета»: поле внизу одной
+//     строкой слева от «Opus · Авто · токены», полностью свёрнутый — дальше.
+//   - голос потом вставляется в поле ввода — поле не прячем, фокус и вставка работают.
+// Камни:
+//   - поле не visibility: hidden: внешняя диктовка должна вставить текст (3d93334).
+// Проверка: tools/test/zones/pole/ (planshet.js, strelka-planshet.js); подробно — docs/resheniya/pole.md.
+(() => {
+  const D = globalThis.Darhanio;
+  const { SEL, html, signal } = D;
+
+  /* ───────────── 54. Планшет: одна строка, фокус, вставка, 06.12.2026 ─────────────
+     Добавка к полному просмотру (раздел 53):
+     html.eo-row — ступень «строка» (поле слева в строке модели, CSS 54), html.eo-open — поле раскрыто как обычно: в нём
+     текст (Dictator вставил ⌘V), файлы, перетаскивание или карточка разрешения. Фокус — в редакторе поля, пока человек
+     не выделяет текст и не открыл своё (меню, диалог, просмотрщик). */
+  let dragUntil = 0;
+  function tabletOpen(full) {
+    const prompt = document.querySelector(SEL.prompt);
+    // Узкое окно: полю в строке осталось бы меньше 160 px — строку не собираем, поле родное в два этажа (ширину берём у
+    // .epitaxy-prompt и у содержимого строки модели — они одни и те же в обоих видах, вид не дрожит).
+    const trail = prompt?.querySelector('[data-cds-part="chin-trailing"]');
+    const narrow = html.classList.contains('eo-row') && !!trail && prompt.getBoundingClientRect().width - trail.scrollWidth - 24 < 160;
+    // свернул человек (раздел 53, pmin) — строка и со скринами, и с текстом; раскроет pminView.
+    const open = full && (narrow || !D.fullview.pmin && (performance.now() < dragUntil || !!document.querySelector('.epitaxy-chat-panel .epitaxy-approval-card') ||
+      !!prompt?.querySelector('[data-cds-composer-attachments-row] [data-cds-attachment]') ||
+      !!prompt?.querySelector('.ProseMirror')?.textContent.trim()));
+    if (open !== html.classList.contains('eo-open')) html.classList.toggle('eo-open', open);
+    if (full) tabletFocus(false);
+  }
+  // Вернуть фокус в поле. force — вход в режим. Не трогаем: выделение (копирование), нажатую мышь, чужие поля и своё открытое.
+  function tabletFocus(force) {
+    if (!html.classList.contains('eo-full') || document.hidden) return;
+    const ed = document.querySelector(SEL.prompt + ' .ProseMirror');
+    const a = document.activeElement;
+    if (!ed || a === ed || a?.closest?.('.epitaxy-prompt')) return;
+    if (!force) {
+      // isCollapsed здесь врёт (выделение в ответе — а он true): смотрим текст выделения.
+      if (D.context.pointerDown || getSelection()?.toString()) return;
+      if (a?.matches?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      if (D.hv.hv || D.video.vid || D.modes.mh || html.classList.contains('eo-viewing') || html.classList.contains('eo-grip-drag') ||
+        D.fullview.ownOpen()) return;
+    }
+    ed.focus({ preventScroll: true });
+  }
+  const refocus = () => requestAnimationFrame(() => tabletFocus(false));
+  addEventListener('pointerup', refocus, { signal });
+  addEventListener('focusout', refocus, { capture: true, signal });
+  addEventListener('focus', refocus, { signal });
+  // Перетаскивание файла: dragover идёт, пока файл над окном, — держим поле раскрытым ещё 300 мс после последнего.
+  const dragOpen = (e) => {
+    if (!(html.classList.contains('eo-full') || html.classList.contains('eo-pline')) || !e.dataTransfer?.types?.includes('Files')) return;
+    const was = performance.now() < dragUntil;
+    dragUntil = performance.now() + 300;
+    setTimeout(D.loop.schedule, 320);
+    if (!was) D.loop.schedule();
+  };
+  addEventListener('dragenter', dragOpen, { capture: true, signal });
+  addEventListener('dragover', dragOpen, { capture: true, signal });
+  addEventListener('drop', () => { dragUntil = 0; setTimeout(D.loop.schedule, 50); }, { capture: true, signal });
+  D.tablet = {
+    get dragUntil() { return dragUntil; }, tabletOpen, tabletFocus,
+  };
+})();

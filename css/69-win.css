@@ -1,0 +1,6 @@
+/* ── Плавающее окно kit/win.js (Р2.4, распил). Вид — общий с окнами HTML и расширений: классы .eo-hvw*
+   (css/39-html.css), кнопки .eo-hv-btn; здесь — только отличия окна механизма. Поля шапки слева и справа равны (правило
+   отступов, Darhanio/CLAUDE.md): 10 px до первого кружка и до последней кнопки (у окон HTML 12 и 6: класс .eo-win с них снят, вид прежний).
+   Тело прозрачное — фон окна, как у окон расширений (css/64-ext.css). */
+.eo-win > .eo-hvw-head { padding: 0 10px; box-sizing: border-box; }
+.eo-win > .eo-hvw-body { background: transparent; }

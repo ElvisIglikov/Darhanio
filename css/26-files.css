@@ -1,0 +1,26 @@
+/* «↓ Скачать» справа от карточки файла ленты (content.js, раздел 58). Цвет — от текста страницы: годится обеим темам. */
+.eo-dl {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  width: 96px; height: 36px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent); color: var(--cds-text-secondary, inherit);
+  font: 500 13px/1 var(--cds-font-sans, system-ui, -apple-system, sans-serif); white-space: nowrap; cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+/* Узко: квадрат ↓, подпись — в подсказке. Ширины 96/36 + зазор 8 — константа DL_FULL и поле ниже (content.js, раздел 58). */
+.eo-dl.eo-dl-sq { width: 36px; padding: 0; }
+.eo-dl.eo-dl-sq > span { display: none; }
+/* Без пары с карточкой (files.js dlSolo) — не показываем: голая ячейка ряда между карточками. */
+.eo-dl[hidden] { display: none; }
+/* Карточку HTML спрятала плитка превью ([data-eo-hvp-src]) — кнопка не остаётся одна. */
+[data-eo-hvp-src] + .eo-dl { display: none !important; }
+/* Ряд flex-wrap (зазор 8): элемент ряда с карточкой держит справа поле под кнопку, кнопка входит в него — строку не
+   ломает. Поле — на элементе с боксом (у display: contents его нет); предок в селекторе — перебить классы Tailwind. */
+[data-perf-region="transcript"] [data-eo-dl-box="full"] { margin-inline-end: 104px; }
+[data-perf-region="transcript"] [data-eo-dl-box="sq"] { margin-inline-end: 44px; max-width: calc(100% - 44px); }
+.eo-dl.eo-dl-pair { margin-inline-start: -104px; }
+.eo-dl.eo-dl-pair.eo-dl-sq { margin-inline-start: -44px; }
+.eo-dl:hover { background: color-mix(in srgb, currentColor 11%, transparent); color: var(--cds-text-primary, inherit); }
+.eo-dl:active { background: color-mix(in srgb, currentColor 16%, transparent); }
+.eo-dl:focus-visible { outline: 2px solid var(--cds-text-accent, #4a8cff); outline-offset: 2px; }
+.eo-dl svg { flex: none; }
+

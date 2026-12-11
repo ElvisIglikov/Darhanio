@@ -1,0 +1,54 @@
+/* ── 45. Плеер видео из ленты и поля ввода (content.js, раздел 45: родной клик по плитке поля открывает blob
+   вкладкой, .mov Chrome скачивает) — затемнение и кнопки как у просмотра картинок; «Скачать» — как «Поделиться» ── */
+.eo-vid { position: fixed; top: 0; left: 0; bottom: 0; right: 0; z-index: 140; display: grid; place-items: center;
+  padding: 54px 16px 24px; box-sizing: border-box; background: rgba(0, 0, 0, 0.93); }
+.eo-vid > video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; outline: none; }
+.eo-vid-msg { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: rgba(255, 255, 255, 0.75); font-size: 14px;
+  pointer-events: auto; }
+.eo-vid-msg[hidden], .eo-vid > .eo-vw-mode[hidden] { display: none; }
+.eo-vid-msg a { color: #8ab4f8; }
+
+/* ── 45б. Ролик плашкой файла — превью под рядом, плеер на месте (feat/video-feed.js; r6-video) ──
+   Строкой под плашками ряда, как картинка-файл (.eo-imgf) и листы PDF: та же рамка, наведение и фокус; ждём — та же
+   заготовка с подписью; не открылся — подпись и «Повторить». Размер — шаг «Меньше / Больше» (ширину и форму ставит JS).
+   Цвета — токены медиа (css/00-tokens.css) и доля currentColor, как у .eo-imgf: светлая тема — без своих правил. */
+.eo-vf { flex: 0 0 100%; order: 1; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.eo-vf-it {
+  position: relative; flex: none; max-width: 100%; box-sizing: border-box; overflow: hidden; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: var(--eo-media-bg);
+  transition: border-color var(--eo-dur-in), box-shadow var(--eo-dur-in);
+}
+.eo-vf-it:is([data-state="idle"], [data-state="wait"], [data-state="error"]) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent); font: 13px/1.3 system-ui, sans-serif;
+}
+.eo-vf-it[data-state="wait"] { animation: eo-pdf-wait var(--eo-dur-wait) ease-in-out infinite alternate; }
+.eo-vf-it[data-state="error"] { border-color: color-mix(in srgb, currentColor 20%, transparent); }
+.eo-vf-it:is([data-state="ok"], [data-state="play"]):hover { border-color: color-mix(in srgb, currentColor 35%, transparent); box-shadow: var(--eo-shadow-s); }
+.eo-vf-note { padding: 0 12px; text-align: center; }
+.eo-vf-pic { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: var(--eo-media-bg); cursor: pointer; position: relative; }
+.eo-vf-pic:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: -2px; }
+.eo-vf-pic img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.eo-vf-go {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--eo-media-ink); background: var(--eo-media-veil); backdrop-filter: blur(2px);
+  transition: background var(--eo-dur-in), scale var(--eo-dur-in); pointer-events: none;
+}
+.eo-vf-go svg { width: 22px; height: 22px; fill: currentColor; translate: 1px 0; }
+.eo-vf-pic:hover .eo-vf-go { background: var(--eo-media-veil-hi); scale: 1.08; }
+.eo-vf-dur {
+  position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; color: var(--eo-media-ink); background: var(--eo-media-veil);
+  font: 600 11px/16px system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.eo-vf-it[data-state="play"] > video { display: block; width: 100%; height: 100%; background: var(--eo-media-bg); outline: none; }
+.eo-vf-msg { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: var(--eo-media-ink); opacity: 0.75; pointer-events: none; }
+.eo-vf-msg[hidden] { display: none; }
+.eo-vf-bar { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--eo-dur-hover); }
+.eo-vf-it:is(:hover, :focus-within) > .eo-vf-bar { opacity: 1; }
+.eo-vf-b {
+  width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center;
+  color: var(--eo-media-ink); background: var(--eo-media-veil); backdrop-filter: blur(2px); cursor: pointer;
+}
+.eo-vf-b:hover:not(:disabled) { background: var(--eo-media-veil-hi); }
+.eo-vf-b:disabled { opacity: 0.35; cursor: default; }
+.eo-vf-b:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: 1px; }

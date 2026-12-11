@@ -1,0 +1,65 @@
+/* ── 55. «Улучшать мои тексты» (content.js раздел 55): сообщение ушло как есть, в ленте — значок
+   «Улучшаю…» / «Улучшено» / «Исходный» / «Не улучшилось» под пузырём и улучшенный текст вместо исходного (тот спрятан
+   атрибутом, не удалён). Цвета — переменными страницы, светлая тема подхватывает сама. ── */
+[data-eo-imp-tg="better"] { display: none !important; }
+[data-eo-imp-tg="orig"] + .eo-imp-text { display: none !important; }
+.eo-imp-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Пузырь claude.ai держит font-variation-settings "wght" 360 — одного font-weight мало, жирным не станет (проверка 07.12). */
+.eo-imp-h, .eo-imp-text strong { font-weight: 700; font-variation-settings: "wght" 650; }
+.eo-imp-h { margin-top: 0.6em; }
+.eo-imp-h:first-child { margin-top: 0; }
+.eo-imp-li { position: relative; padding-left: 1.15em; margin-top: 0.15em; }
+.eo-imp-li::before { content: '•'; position: absolute; left: 0.25em; color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); }
+.eo-imp-sub { padding-left: 2.3em; }
+.eo-imp-sub::before { content: '◦'; left: 1.35em; }
+.eo-imp-p + .eo-imp-p { margin-top: 0.35em; }
+/* Как карточка: «Задачи» — мелкий капс, пункты 1. 2. 3. с висячим номером; «Голосовое» — свёрнутый раздел. */
+/* от «Задачи» до пункта 1 и от
+   последнего пункта до «▸ Голосовое» — одно значение --eo-imp-gap (em шрифта текста: оба места его считают от своего
+   шрифта 1em, у заголовка нижнего поля нет). Было: у «Голосового» сверху 0 (summary — :first-child в details). */
+.eo-imp-text { --eo-imp-gap: 0.2em; }
+.eo-imp-sec { font-size: 0.72em; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); margin: 0.7em 0 0; }
+.eo-imp-sec:first-child { margin-top: 0; }
+.eo-imp-num { position: relative; padding-left: 1.6em; margin-top: var(--eo-imp-gap); }
+.eo-imp-sec + :is(.eo-imp-p, .eo-imp-li, .eo-imp-h) { margin-top: var(--eo-imp-gap); }
+.eo-imp-voice { margin-top: var(--eo-imp-gap); }
+.eo-imp-voice:first-child { margin-top: 0; }
+.eo-imp-num::before { content: attr(data-n); position: absolute; left: 0; min-width: 1.3em; text-align: right; color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); font-variant-numeric: tabular-nums; }
+.eo-imp-voice > summary.eo-imp-sec { cursor: pointer; list-style: none; }
+.eo-imp-voice > summary.eo-imp-sec::-webkit-details-marker { display: none; }
+.eo-imp-voice > summary.eo-imp-sec::before { content: '▸'; display: inline-block; width: 1.2em; }
+.eo-imp-voice[open] > summary.eo-imp-sec::before { content: '▾'; }
+.eo-imp-voice > .eo-imp-p { margin-top: 0.35em; }
+.eo-imp-h + .eo-imp-li, .eo-imp-text > .eo-imp-li:first-child { margin-top: 0.1em; }
+[data-eo-imp="ready"] :is(.eo-imp-text, [data-eo-imp-tg]) { cursor: pointer; }
+/* — не строкой под текстом, а подсказкой у значка
+   «Улучшено» (наведение, фокус с клавиатуры); «выключить» — подчёркнутым словом внутри. Цвета — переменными страницы
+   (светлая тема подхватывает сама), как меню тем, без тени (храповик п. 9: цвет — только токеном). Между значком и
+   подсказкой 6 px — курсор переходит, не гася её. Слой и появление — токенами (храповик п. 9), как --eo-z-redge. */
+:root { --eo-z-imp-tip: 2147483000; --eo-imp-tip-in: 0.12s; }
+.eo-imp-tip { position: fixed; z-index: var(--eo-z-imp-tip); max-width: min(480px, calc(100vw - 16px)); padding: 7px 10px; box-sizing: border-box;
+  background: var(--cds-surface-popover, #303030); color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9));
+  border: 0.5px solid var(--cds-border-line, var(--cds-border-line-muted, rgba(128, 128, 128, 0.3))); border-radius: 10px;
+  font: 400 12px/1.45 var(--cds-font-sans, system-ui, sans-serif); white-space: normal; animation: eo-menu-in var(--eo-imp-tip-in) ease-out; }
+.eo-imp-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .eo-imp-tip { animation: none; } }
+.eo-imp-off { border: 0; padding: 0; margin: 0; white-space: nowrap; background: none; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.eo-imp-off:hover { color: var(--cds-text-primary, inherit); }
+.eo-imp-off:focus-visible { outline: 2px solid #3b7be8; outline-offset: 1px; border-radius: 2px; }
+.eo-imp-badge {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; margin: -2px 4px 0; padding: 1px 8px 1px 7px;
+  border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+  color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); font: 400 11.5px/18px var(--cds-font-sans, system-ui, sans-serif);
+  transition: background-color 0.15s, color 0.15s;
+}
+.eo-imp-badge[data-st="load"] { font-variant-numeric: tabular-nums; } /* «Улучшаю… 40 с» — цифры не прыгают */
+.eo-imp-badge:hover { background: rgba(128, 128, 128, 0.16); color: var(--cds-text-primary, inherit); }
+.eo-imp-badge::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+.eo-imp-badge[data-st="load"]::before { background: #3b7be8; opacity: 1; animation: eo-imp-pulse 1s ease-in-out infinite alternate; }
+.eo-imp-badge[data-st="better"]::before { background: #3b7be8; opacity: 1; }
+.eo-imp-badge[data-st="err"] { color: #d97757; }
+.eo-imp-badge[data-st="err"]::before { opacity: 1; }
+@keyframes eo-imp-pulse { from { opacity: 0.25; transform: scale(0.8); } to { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .eo-imp-badge[data-st="load"]::before { animation: none; } }
+

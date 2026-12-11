@@ -1,0 +1,17 @@
+/* ── 37. «Запуск сессии» — лента и поле во всю ширину ──
+   После отправки с «Новой сессии» адрес ещё /code (html.eo-new, ставит content.js), а claude.ai уже держит справа
+   пустое место под панель — лента и поле сужаются, потом появляется панель. Пока мы на /code, это место убираем:
+   лента и поле остаются во всю ширину, а сожмутся, только когда появится наша панель. */
+html.eo-new .tiles-slot[data-eo-chatslot] ~ :not(span) { display: none !important; }
+/* «Поделиться» в шапке нового чата — «здесь она нафиг не нужна»; в сессии остаётся. */
+html.eo-new .epitaxy-titlebar :is([aria-label^="Share"], [aria-label^="Поделиться"]) { display: none !important; }
+/* 0.6.66: сразу после отправки (html.eo-predock, content.js раздел 1) колонка чата уже узкая — на ширину будущей
+   правой панели; шапка и поле ввода стоят в этой «панели». */
+html.eo-predock [data-eo-chat-slot] { margin-right: var(--eo-pre-gap, 0px) !important; }
+/* 0.6.95: настоящей панели ещё нет — под шапкой был виден фон ленты (полоса другого цвета до поля ввода).
+   Фон шапки (он же фон панели по теме) тянем до низа окна; поле ввода идёт позже в DOM и лежит поверх. */
+html.eo-predock.eo-dock .epitaxy-chat-panel .epitaxy-titlebar::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100vh;
+  background: inherit; pointer-events: none; z-index: -1; /* под текстом названия: он сдвинут ниже коробки шапки */
+}
+

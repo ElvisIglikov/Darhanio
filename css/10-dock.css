@@ -1,0 +1,145 @@
+/* ── 11. «Панель активности» открыта, но спрятана (её держит открытой content.js, раздел 6) ──
+   Видна, только когда html.eo-rail-show (кнопка с числом токенов или «Панель активности» в шапке). */
+html:not(.eo-rail-show) [data-session-rail-flat] {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+/* Колонкой в чате (docked) — ещё и убираем из раскладки, чтобы не отнимала место у ленты.
+   Всплывающую поверх (raised, при открытой правой панели) просто не видно. */
+html:not(.eo-rail-show) [data-session-rail-flat="docked"] {
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  height: 100% !important;
+}
+
+/* ── 12. Правая сторона такая же спокойная, как левое меню ──
+   0.6.13: фон правой панели — как у центра (#191919), всё одним цветом; см. раздел 28. */
+/* 0.6.82–0.6.85: цвет правой панели — пункт «Правая панель» в меню тем (html[data-eo-right], content.js
+   раздел 18; цвета — раздел 34). «По умолчанию» (нет атрибута) — фон claude.ai как есть: 0.6.87 убрано
+   правило, которое и без атрибута красило панель в цвет чата, — из-за него «По умолчанию» в меню не возвращало вид Claude.
+   Шапка с названием чата — это .epitaxy-titlebar колонки чата: content.js ставит её position: fixed над правой панелью
+   (свой фон у неё --cds-surface-1, раздел 2), поэтому красим её вместе с панелью (0.6.83: «верх с названием светлее»). */
+html.eo-dock[data-eo-right="darkest"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-darkest) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-darkest) !important; }
+html.eo-dock[data-eo-right="darkest"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
+html.eo-dock[data-eo-right="dark"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-dark) !important; }
+html.eo-dock[data-eo-right="dark"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
+html.eo-dock[data-eo-right="medium"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; --pane-tabs-ground: color-mix(in srgb, var(--eo-tone-dark) 95%, #fff) !important; }
+html.eo-dock[data-eo-right="medium"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
+html.eo-dock[data-eo-right="light"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-light) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-light) !important; }
+html.eo-dock[data-eo-right="light"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
+/*
+   Шапка чата, верх правой панели («+» и значок панели), поле ввода и строка «Opus 5.5 · Высокий»:
+   приглушённый цвет вместо яркого белого. Текст в поле ввода — как в левом меню: 12px, тот же серый. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar,
+html.eo-dock [data-perf-region="side_pane"],
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt {
+  --cds-text-primary: var(--cds-text-secondary) !important;
+}
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .text-primary:not(.epitaxy-titlebar-end *),
+html.eo-dock [data-perf-region="side_pane"] .text-primary,
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .text-primary:not([data-size][data-touch-size] *),
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:not(.epitaxy-titlebar-end button),
+html.eo-dock [data-perf-region="side_pane"] button,
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button:not([data-size][data-touch-size] button),
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button.eo-tokens:not([aria-pressed="true"]) {
+  color: var(--cds-text-secondary) !important;
+}
+/* кнопки справа в шапке чата («Оформление», «Ещё»…) — как вне dock: тусклые --eo-dim (css/57-themes.css),
+   при наведении, фокусе, нажатой и открытой — настоящий яркий цвет (--cds-text-primary выше подменён на серый). */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar-end button:is(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--eo-text-default); /* без пометки важности: правило тусклости 57-themes на эти состояния не действует */
+}
+/* Строка «Opus 5.5 · Высокий · Авто» — цвета как в обычном claude.ai:
+   «Opus 5.5» и «Авто» яркие (#efefef, снято со скриншота claude.ai), «Высокий» тусклый — у него свой класс
+   text-secondary/tertiary (на кнопке или внутри неё), его не трогаем. Число токенов — тусклое (выше). */
+html.eo-dock:not([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] { --cds-text-primary: #efefef !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button:not(.eo-tokens):not([class*="text-secondary"]):not([class*="text-tertiary"]),
+html.eo-dock:not([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .text-primary { color: #efefef !important; }
+/* Светлая тема: «Opus 5.5» и «Авто» — чёткие тёмные, как у claude.ai
+   в светлой (#000000e6 — его text-primary), «Высокий» остаётся серым (правило ниже). */
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] { --cds-text-primary: #000000e6 !important; }
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button:not(.eo-tokens):not([class*="text-secondary"]):not([class*="text-tertiary"]),
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .text-primary { color: #000000e6 !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button :is([class*="text-secondary"], [class*="text-tertiary"]) {
+  color: var(--cds-text-secondary) !important;
+}
+/* Число токенов — серое, как «Высокий»; цветное только от 200 тыс. (раздел 16).
+   Текст внутри кнопки берёт цвет кнопки, а не яркий text-primary строки. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button.eo-tokens.eo-tokens * { color: inherit !important; }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button.eo-tokens.eo-tokens:not([data-eo-level]) {
+  color: var(--cds-text-secondary) !important;
+}
+/* Текст в поле: 12px, цвет — обычный claude.ai.
+   Ниже по дереву --cds-text-primary мы подменили на серый, поэтому настоящий берём с <html>. */
+html.eo-dock { --eo-text-default: var(--cds-text-primary); }
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .ProseMirror {
+  /* --eo-pf-scale — размер текста панели, раздел 43б; не мельче 11px (при 12 вышло бы 8px — не читается) */
+  font-size: max(11px, calc(12px * var(--eo-pf-scale, 1))) !important;
+  line-height: max(16.5px, calc(18px * var(--eo-pf-scale, 1))) !important;
+  color: var(--eo-text-default) !important;
+}
+/* поле внизу (не в панели) — 14px, в тон строке модели (13px) и
+   левой панели; было родное, крупнее. Подсказка claude.ai — тем же размером. Без «important»: утилиты claude.ai в @layer. */
+html:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt :is(.ProseMirror, [data-composer-placeholder]) { font-size: 14px; line-height: 20px; }
+/* Название сессии в шапке — как «Создать» в левом меню: 12px. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] {
+  font-size: 12px !important;
+  line-height: 18px !important;
+}
+/* Название — шрифтом правой панели (раздел 43б; «Как в чате» — anthropic-sans). 03.12 засечки снимали: у «7% week»
+   кириллица была из Georgia и мельче латиницы; с засечки — Source Serif 4 из пакета, кириллица своя.
+   18px — умножается на размер панели. Цвет прежний. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] {
+  font-family: var(--cds-font-sans) !important;
+  font-size: calc(18px * var(--eo-pf-scale, 1)) !important;
+  line-height: calc(24px * var(--eo-pf-scale, 1)) !important;
+}
+
+/* Эфорт и режим по-английски (content.js, раздел 10, rowEnglish): родной текст прячем, слово рисуем своё — той же
+   высоты и цвета. Шрифт — как у кнопки строки (или подобранный --eo-row-fs).
+   Высота строки у кнопок claude.ai абсолютная (text-body — 17 px): у span с нулевым шрифтом она раздувала строку вниз,
+   кнопка центрировала блок, и слово стояло на 2–3 px выше соседей. Поэтому у span 0, у слова своя — 1.3
+   (13 × 1.3 ≤ 17: рядом с родным текстом строка не вырастет). */
+html.eo-dock.eo-dock.eo-dock.eo-dock [data-eo-en][data-eo-en][data-eo-en] { font-size: 0 !important; line-height: 0 !important; }
+html.eo-dock.eo-dock.eo-dock.eo-dock [data-eo-en][data-eo-en][data-eo-en]::after {
+  content: attr(data-eo-en); font-size: var(--eo-row-fs, var(--eo-row-base, 12.5px)); line-height: 1.3;
+}
+/* Без дока — только «Bypass» (content.js fitRow). */
+html:not(.eo-dock) [data-eo-en][data-eo-en][data-eo-en] { font-size: 0 !important; line-height: 0 !important; }
+html:not(.eo-dock) [data-eo-en][data-eo-en][data-eo-en]::after { content: attr(data-eo-en); font-size: var(--eo-row-fs, var(--eo-row-base, 12.5px)); line-height: 1.3; }
+/* ── 21. Строка «Opus 5.5 · High · 153 тыс. · Auto» без многоточий ──
+   content.js уменьшает шрифт строки (data-eo-fit и --eo-row-fs), пока всё не влезет (не меньше 8px). С — и без дока.
+   WF2 09.12 (Г2а): метки и переменные — на самой строке (fitRow, rowNeed), не на <html>: перемена на <html> — пересчёт
+   стилей всего документа. «html » в начале — та же специфичность, что была у «html.eo-fit …»: правила соседей с important не
+   перевешивают по-новому. */
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-fit],
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-fit] * {
+  font-size: var(--eo-row-fs) !important;
+  line-height: 1.4 !important;
+}
+/* Замер «сколько нужно строке» (content.js rowNeed): на миг — без ужатия и сокращений. */
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-row-need] { width: max-content !important; max-width: none !important; }
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-row-need] * { flex-shrink: 0 !important; max-width: none !important; overflow: visible !important; }
+/* волна диктовки claude.ai (content.js rowWaves) — в замер строки не входит; в строке берёт только остаток места
+   (max-width ставит fitRow) и ужимается, а не строка мельчает. */
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-row-need] [data-eo-dwave] { display: none !important; }
+.epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] [data-eo-dwave] { min-width: 0 !important; flex-shrink: 1 !important; overflow: hidden !important; }
+.epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] [data-eo-dwave] > * { flex-shrink: 0 !important; } /* полоски обрезаются, а не сплющиваются в ноль */
+/* колонки модели и режима у claude.ai ужимаются до нуля (auto-cols minmax(0, max-content)) — тогда «Opus …» и
+   «Aut» рисует сам браузер. Колонке — всегда полная ширина: не влезло — строка шире своего места, это видит подбор шрифта
+   (content.js fitRow, rowCut/rowOver — scrollWidth), а не многоточие. Только у строки, которую ведёт fitRow (data-eo-fitrow), и
+   не на пределе шрифта (там — «min», колонка родная). */
+.epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-fitrow="1"] [data-cds-part="chin-trailing"] > .grid { grid-auto-columns: max-content !important; }
+html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-fit] button:not([data-cds-icon-only]) { /* кольцо — значок 14px в кнопке 24px: с отступом от шрифта «обрезалось» и строка не росла больше 13px */
+  padding-inline: calc(var(--eo-row-fs) * 0.4) !important;
+}
+
+/* ── 13. Подсказка «⌘⏎ — поставить в очередь» неверна (Cmd+Enter у нас — новая строка): прячем ── */
+.epitaxy-prompt [data-composer-placeholder][data-eo-hide] { visibility: hidden !important; }
+/* Своя серая подсказка в пустом поле (вариант А). Работает ли Claude — видно по подсказке
+   claude.ai у самого поля (aria-placeholder «⌘⏎ — поставить в очередь» бывает только во время ответа).
+   Подсказку claude.ai в правой панели прячем всегда. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder] { visibility: hidden !important; }
+/* 0.6.14: подсказки не было совсем; 0.6.21 — вернули «Спросить Claude» (раздел 32). */
+

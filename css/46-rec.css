@@ -1,0 +1,25 @@
+/* ── 47. Запись экрана правее «⌄» (content.js раздел 47): копия «+» — её вид, размер и подложка
+   под мышью; значок — глиф шрифта claude.ai. Цвет — как у значков шапки и под мышью тоже (кнопка лежит в body). ── */
+.eo-rec { position: fixed !important; z-index: 20; width: var(--eo-rec-w) !important; height: var(--eo-rec-h) !important;
+  display: inline-flex !important; align-items: center; justify-content: center; margin: 0 !important; transform: none !important; inset: auto; }
+.eo-rec[hidden] { display: none !important; }
+.eo-rec { color: var(--eo-rec-c, inherit); }
+/* Идёт запись: красный стоп и время справа (только если влезает до кнопок шапки — data-tfit). */
+.eo-rec.eo-rec[data-rec] { color: #ff3b30; } /* сильнее, чем aria-pressed:text-accent у классов «+» */
+.eo-rec[data-rec][data-tfit]::after { content: attr(data-t); position: absolute; left: calc(100% + 4px); top: 50%; translate: 0 -50%;
+  font: 12px/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; color: #ff3b30; pointer-events: none; }
+.eo-rec[aria-busy="true"] { cursor: progress; }
+/* в режиме Dictator — зелёная точка у кнопки микрофона (меню выбора — движок kit/menu.js, галочка слева). */
+button[data-eo-mic-dict] { position: relative; }
+button[data-eo-mic-dict]::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
+  background: #34c759; box-shadow: 0 0 0 1.5px var(--cds-surface-primary, #1f1e1d); pointer-events: none; }
+/* плашка под кнопкой записи — звука не будет (крупно красным, почему) или Chrome сейчас спросит микрофон. */
+.eo-rec-note { position: fixed; left: 50%; top: 56px; z-index: 2147483001; display: flex; align-items: flex-start; gap: 10px;
+  max-width: min(520px, calc(100vw - 16px)); padding: 12px 10px 12px 16px; border-radius: 12px; box-sizing: border-box;
+  background: rgba(28, 28, 28, 0.97); color: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  font: 600 15px/21px var(--cds-font-sans, system-ui, sans-serif); }
+.eo-rec-note-err { border: 2px solid #ff3b30; color: #ff4d42; font-size: 18px; line-height: 25px; font-weight: 700; }
+.eo-rec-note-text { flex: 1; min-width: 0; }
+.eo-rec-note-x { flex: none; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; font-size: 15px; padding: 2px 4px; }
+.eo-rec-note-x:hover { opacity: 1; }
+

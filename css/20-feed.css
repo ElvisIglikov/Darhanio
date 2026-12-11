@@ -1,0 +1,29 @@
+/* ── 25. Лёгкие тёмные фейды сверху и снизу ленты ответов ──
+   Текст у краёв не обрывается, а уходит в фон. Не до конца: у самого края остаётся 35 %.
+   Средний фейд (28px/35 %) — из трёх: сильный (40px/25 %, 0.6.12) «давит», без фейда «жёстко».
+   фейд — во всех режимах, не только с полем
+   сбоку, и кончается там, где лента уходит под поле ввода и под шапку (--eo-fade-b / --eo-fade-t меряет content.js,
+   lentaFade). Снизу длиннее (64px), сверху короче (36px); кривая плавная (без ступеньки у края), у края текст уходит
+   в фон целиком. Маска, а не накладка: клики и фон темы под лентой не трогаем —
+   в фейде просвечивает то, что за лентой, в любой теме. Под полем и шапкой ленты не видно — там маска пустая.
+   снизу 24px (было 64), сверху 14px (было 36),
+   у края текст не пропадает целиком — 20 % (было 0): короткий и мягкий. Тема на маску не влияет — во всех темах одинаково. */
+.epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
+  --eo-fade-tl: 14px; --eo-fade-bl: 24px;
+  --eo-fade-mask: linear-gradient(to bottom,
+    transparent var(--eo-fade-t, 0px),
+    rgba(0, 0, 0, 0.2) var(--eo-fade-t, 0px),
+    rgba(0, 0, 0, 0.62) calc(var(--eo-fade-t, 0px) + var(--eo-fade-tl) * 0.45),
+    #000 calc(var(--eo-fade-t, 0px) + var(--eo-fade-tl)),
+    #000 calc(100% - var(--eo-fade-b, 0px) - var(--eo-fade-bl)),
+    rgba(0, 0, 0, 0.62) calc(100% - var(--eo-fade-b, 0px) - var(--eo-fade-bl) * 0.45),
+    rgba(0, 0, 0, 0.2) calc(100% - var(--eo-fade-b, 0px)),
+    transparent calc(100% - var(--eo-fade-b, 0px)));
+  -webkit-mask-image: var(--eo-fade-mask);
+  mask-image: var(--eo-fade-mask);
+}
+/* Прокручено до конца — последняя строка над фейдом, а не в нём: отступ в конце ленты на высоту нижнего фейда. */
+.epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"]::after {
+  content: ''; display: block; flex: none; height: var(--eo-fade-bl); pointer-events: none;
+}
+

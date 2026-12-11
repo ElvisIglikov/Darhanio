@@ -1,0 +1,115 @@
+// core/loop-2.js — общий цикл: update, schedule, scheduleFeed, watch, главный наблюдатель; общая уборка darhanio:stop.
+// Пила (tools/pila) из content.js: «Общий цикл». Часть 2 из 3: порядок действий при загрузке (п. 2.3).
+//
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: — (своих разделов CSS нет).
+// Опоры: D.html, D.onStart, D.signal, core/loop.js (D.loop.guard, D.loop.chatSlotMark, D.loop.scheduleFeed +4),
+//   feat/nav.js (D.nav.attnT, D.nav.attnIcons, D.nav.navExtras +1),
+//   feat/nav-newtab.js (D.newtab.rowMenuItem, D.newtab.chevMenuItems, D.newtab.chevRareItems),
+//   feat/bm-manager.js (D.bmMan.bmNextCheck, D.bmMan.navBookmarks),
+//   feat/limits.js (D.limits.ownWordmark, D.limits.weekUsage), feat/dock.js (D.dock.sideOpen, D.dock.layout),
+//   feat/tiles.js (D.tiles.attachOrder), feat/viewer-7.js (D.viewer.lightboxEnter),
+//   feat/files.js (D.files.cardMenuItem), feat/ext-api.js (D.ext.extMenuItems),
+//   feat/nav-own.js (D.navOrder.extRailButtons), feat/header-2.js (D.header.chevLookMenu),
+//   feat/modes.js (D.modes.bypassMenuItem), feat/limits-days.js (D.limits.weekDays),
+//   feat/fullview.js (D.fullview.toggleLayout).
+// Зовут: core/loop-3.js ×1.
+// Отдаёт D.loop: mo.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+(() => {
+  const D = globalThis.Darhanio;
+  const { html, signal } = D;
+  /* WF1 09.12 (разведка H1: на 1000 ходах путь наблюдателя — 2,3 мс на каждую дописку ответа, до троттлинга).
+     Один проход по записям пачки: где перемена — лента, редактор поля или другое; в том же проходе флаги (токены,
+     сбор плиток). Дальше по месту:
+     - только лента (пишется ответ, строки приходят при прокрутке) — лёгкий путь: флаги, attnT, attachOrder,
+       bmNextCheck, кадр ленты. Меню, панели, надпись слева, поле, лайтбокс, строки навигации — узлы вне ленты (меню
+       и лайтбокс claude.ai ставит в body), их пачка сюда не попадает. attachOrder оставлен: номера скринов на плитках
+       ушедшего сообщения ставит он, до отрисовки (строка с ними приходит в ленту отдельной пачкой);
+     - только редактор поля (набор) — короткий проход шагов поля, полный кадр реже (schedulePole, core/loop.js);
+     - остальное — полный путь, как был; каждый вызов под своей защитой: исключение в любом раньше обрывало пачку до
+       schedule() — страница оставалась без кадра и без сторожа. */
+  const FEED = '[data-perf-region="transcript"]', FIELD = '.epitaxy-prompt [contenteditable="true"]';
+  // Зона — через ?. у вызова: файл не загрузился — TypeError внутри защиты, с именем вызова, а не до неё. Защита и
+  // учёт ошибок — guard цикла (core/loop.js): ошибка держится у сторожа, пока тот же вызов не пройдёт чисто.
+  const call = (name, fn) => D.loop.guard(`mo: ${name}`, fn);
+  const mo = new MutationObserver((list) => {
+    let feedOnly = true, fieldOnly = true, fieldLines = false, flagsOk = false;
+    call('флаги', () => {
+      // Флаги — как раньше: по самому узлу-цели (текстовый узел их не ставит), «ход ленты» — по его родителю.
+      // Зоны context и nav — через ?. (доводка Г1): файла нет — флаги не ставим, путь пачки тот же, а не полный путь и
+      // ошибка на каждую мутацию ленты.
+      const ctx = D.context;
+      let dirty = !ctx || ctx.peeking || ctx.dirty, harvest = !ctx || ctx.harvestDirty;
+      for (const m of list) {
+        const el = m.target.nodeType === 1 ? m.target : null;
+        const t = el || m.target.parentElement;
+        const inFeed = !!t?.closest(FEED);
+        if (!inFeed) {
+          feedOnly = false;
+          if (fieldOnly && !t?.closest(FIELD)) fieldOnly = false;
+          // В редакторе встал или ушёл узел — новая или убранная строка: высота поля другая уже в этом кадре.
+          else if (fieldOnly && !fieldLines && m.type === 'childList') fieldLines = [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1);
+        } else fieldOnly = false;
+        // Чат поменялся (не наша кнопка и не «Панель активности») — число токенов стоит перечитать.
+        if (!dirty && el && inFeed && !el.closest('.eo-tokens, [data-session-rail-flat]')) dirty = ctx.dirty = true;
+        if (!harvest && el?.closest('.epitaxy-chat-panel')) harvest = ctx.harvestDirty = true;
+        if (!feedOnly && !fieldOnly && dirty && harvest) break; // путь и флаги ясны — дальше не смотрим
+      }
+      // Цвет метки меняет класс (его наблюдатель не видит) — перепроверяем на любое изменение, но не чаще раза в 0.5 с.
+      if (D.nav) D.nav.attnT ||= setTimeout(() => { D.nav.attnT = 0; call('attnIcons', D.nav.attnIcons); }, 500);
+      flagsOk = true;
+    });
+    if (!flagsOk) feedOnly = fieldOnly = false; // проход сорвался — путь пачки неясен, идём полным
+    // Метка слота чата — до отрисовки: слот без метки — кадр с колонкой не во всю ширину. WF2 09.12: после флагов и не
+    // на пачках только из ленты — колонка чата вне ленты, от строк ответа она не появляется и не уходит (на lenta-4000
+    // вызов на каждую дописку стоил 357 мс за поток). Поле — только сверка своего списка, полный путь — полный проход.
+    if (!feedOnly) call('chatSlotMark', () => D.loop.chatSlotMark(!fieldOnly));
+    if (feedOnly) {
+      call('attachOrder', D.tiles?.attachOrder);
+      call('bmNextCheck', D.bmMan?.bmNextCheck); // переход к закладке другого чата — строка пришла в ленту
+      D.loop.scheduleFeed(); // перемены только в ленте — проход реже
+      return;
+    }
+    // Новая строка поля — полный кадр сразу (шаги, меряющие поле, — в том же кадре, что и рост; core/loop.js, FIELD_GAP).
+    if (fieldOnly) { if (fieldLines) D.loop.schedule(); else D.loop.schedulePole(); return; }
+    try {
+      call('watch', D.loop.watch);
+      call('lightboxEnter', D.viewer?.lightboxEnter);
+      call('rowMenuItem', D.newtab?.rowMenuItem); // пункт «Открыть в новой вкладке» — до отрисовки меню
+      call('cardMenuItem', D.files?.cardMenuItem); // «Скачать» в меню карточки файла — тоже до отрисовки
+      call('chevMenuItems', D.newtab?.chevMenuItems);
+      call('chevRareItems', D.newtab?.chevRareItems); // редкие пункты меню сессии — в подменю «Ещё ›»
+      call('extMenuItems', D.ext?.extMenuItems); // «Калькулятор» и «Моё расширение» вверху меню «…» (раздел 68)
+      call('extRailButtons', D.navOrder?.extRailButtons); // расширения, закреплённые справа, — кнопками в шапке перед «Оформлением» (раздел 70)
+      call('chevLookMenu', D.header?.chevLookMenu); // под меню ⌄ и «Новая вкладка» — шрифт, размер, папка, заголовок
+      call('bypassMenuItem', D.modes?.bypassMenuItem); // пункт Bypass в меню режима
+      call('navExtras', D.nav?.navExtras); call('navMoreItems', D.nav?.navMoreItems); // строки навигации прячем и ставим в «Ещё» до отрисовки
+      call('navBookmarks', D.bmMan?.navBookmarks); call('bmNextCheck', D.bmMan?.bmNextCheck); // строки «Закладки» и своё «Ещё» (раздел 66), переход к закладке другого чата
+      call('attachOrder', D.tiles?.attachOrder); // новая плитка встаёт на своё место до отрисовки, а не через кадр
+      // Надпись слева вверху создана заново (показали левую панель) — «7% week» и чёрточки ставим сразу, до отрисовки,
+      // а не в следующем кадре: иначе на миг видны «Code» и надпись не на месте.
+      call('ownWordmark', D.limits?.ownWordmark); // своя надпись в узком меню — до проверки ниже, чтобы встала сразу
+      if (document.querySelector('[data-app-wordmark] > span.font-voice:not([data-eo-week])') ||
+          document.querySelector('[data-app-wordmark]:not(:has(> .eo-days)) > span[data-eo-week]')) {
+        call('weekUsage', () => { D.limits.weekUsage(); D.limits.weekDays(); }); // weekDays — только после weekUsage, как было
+      }
+      // настоящая панель появилась при «предварительной» — снять её до отрисовки, а не в следующем кадре:
+      // иначе кадр с колонкой чата, сжатой отступом --eo-pre-gap, и сжатой родной панелью.
+      call('layout', () => { if (html.classList.contains('eo-predock') && D.dock.sideOpen()) D.dock.layout(); });
+    } catch (err) { D.loop.stepErr('mo', err); } finally { D.loop.schedule(); }
+  });
+  // aria-label — чтобы «5% week» менялся вместе с подписью кольца внизу. inert — выехало «подглядывание» (peekSbFit).
+  D.onStart(() => { mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'aria-expanded', 'inert'] }); });
+  addEventListener('resize', D.loop.schedule, { signal });
+
+  addEventListener('keydown', (e) => {
+    if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyE') {
+      D.fullview.toggleLayout(); // то же, что кнопка 3 (раздел 53)
+      e.preventDefault();
+    }
+  }, { capture: true, signal });
+  Object.defineProperties(D.loop, Object.getOwnPropertyDescriptors({
+    mo,
+  }));
+})();

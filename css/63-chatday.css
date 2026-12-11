@@ -1,0 +1,29 @@
+/* ── 67. Карточка «Продолжить» на новой сессии (content.js, раздел 67) ── */
+.eo-cont {
+  position: fixed; left: 50%; top: 14vh; transform: translate(-50%, 0); z-index: 40; box-sizing: border-box;
+  width: min(560px, calc(100vw - 48px)); padding: 14px 14px 10px; border-radius: 16px;
+  background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent), 0 14px 40px rgba(0, 0, 0, 0.35);
+  font: 14px/1.3 var(--cds-font-sans, system-ui, -apple-system, sans-serif);
+}
+.eo-cont-go {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'lab arr' 'name arr' 'when arr'; align-items: center; gap: 2px 14px;
+  width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none;
+}
+.eo-cont-go:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 11%, transparent); }
+.eo-cont-lab { grid-area: lab; font-size: 12px; letter-spacing: 0.02em; opacity: 0.6; }
+.eo-cont-name { grid-area: name; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 22px; line-height: 30px; font-weight: 600; }
+.eo-cont-when { grid-area: when; font-size: 12px; opacity: 0.55; }
+.eo-cont-arr { grid-area: arr; font-size: 24px; opacity: 0.7; }
+.eo-cont-go:hover .eo-cont-arr { opacity: 1; color: var(--eo-accent, #d97757); }
+.eo-cont-x {
+  position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--cds-surface-popover, #262626); color: inherit; font: 18px/1 inherit; opacity: 0.8; cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.eo-cont-x:is(:hover, :focus-visible) { opacity: 1; outline: none; }
+.eo-cont-never { display: inline-flex; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: 12px; opacity: 0.6; cursor: pointer; user-select: none; }
+.eo-cont-never:hover { opacity: 0.9; }
+.eo-cont-never input { margin: 0; accent-color: var(--eo-accent, #d97757); cursor: pointer; }
+

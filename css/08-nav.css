@@ -1,0 +1,9 @@
+/* ── 8. Значки статуса у сессий в левом меню (ноутбук, облако, ⚠ и т. п.) — едва заметные ──
+   При наведении на строку и у открытого меню «…» становятся видны нормально. */
+/* Значки — шрифтовые (span[data-cds="Icon"]), не svg. Почти не видны; при наведении на строку — заметнее. */
+aside.dframe-sidebar [data-row-key^="code:"] :is(svg, [data-cds="Icon"]) { opacity: 0.12 !important; transition: opacity 0.15s; }
+aside.dframe-sidebar [data-row-key^="code:"]:hover :is(svg, [data-cds="Icon"]),
+aside.dframe-sidebar [data-row-key^="code:"] [aria-expanded="true"] :is(svg, [data-cds="Icon"]) { opacity: 0.7 !important; }
+/* Жёлтая метка «нужно действие» — всегда видна; data-eo-attn ставит content.js по цвету значка. */
+aside.dframe-sidebar [data-row-key^="code:"] [data-eo-attn] { opacity: 1 !important; }
+

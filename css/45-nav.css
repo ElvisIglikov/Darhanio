@@ -1,0 +1,75 @@
+/* ── 46. ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто (content.js раздел 46): столбик под кнопкой
+   «Показать боковую панель», того же вида и размера (классы кнопки берёт content.js). Меню открыто — «+» справа от
+   ряда шапки меню, по центру ряда. ── */
+.eo-uz { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: var(--eo-uz-g, 6px); pointer-events: none; }
+/* ── 46б.: меню свёрнуто (/code) — полоса слева (кнопка панели, лупы, закладки, номера HTML и их плашки) своего
+   стандартного размера и на месте при любом масштабе вкладки, как полоса вкладок Chrome: zoom = стандартный / текущий
+   (content.js раздел 6, html.eo-strip-k). Места в content.js — в единицах полосы. */
+html.eo-strip-k :is(.eo-uz, .eo-hvt, .eo-hvt-tip, .eo-bmc, .eo-bm-ui, aside.dframe-sidebar[data-eo-rail]),
+html.eo-strip-k button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]):not(aside.dframe-sidebar[data-eo-rail] *) {
+  zoom: var(--eo-strip-k, 1);
+}
+/* «подглядывание»
+   (#frame-peek-popover = .dframe-sidebar-body) — ребёнок свёрнутого aside и получал zoom полосы: панель мельче вкладки,
+   ниже окна (100vh × zoom), сдвиги надписи «N% week» (px страницы) — не в её единицах. Обратный zoom — панель как
+   закреплённая: во всю высоту окна, в масштабе вкладки; кнопка панели и полоса — своего размера. */
+html.eo-strip-k aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body { zoom: calc(1 / var(--eo-strip-k, 1)); }
+/* Подсказка «Левая панель ⌘B» у свёрнутой кнопки ложилась на первую строку выехавшей панели («Создать»): панель открыта —
+   подсказка не нужна. Шторка узкого окна закрыта (inert) — подсказка как была. */
+/* :has() на html, body и слоте чата не ставим перед потомком или соседом («html:has(…) X»): тогда каждая вставка
+   строки ленты пересчитывала стили всей страницы (на 1000 ходах ~35 мс — фризы прокрутки и подгрузки). Здесь и ниже
+   :has только ставит переменную на html или body, правило — в @container style(); слот чата метит content.js. */
+html:has(aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert])):has([data-testid="sidebar-compact-trigger"]:hover) { --eo-q-railtip: 1; }
+@container style(--eo-q-railtip: 1) { [role="tooltip"] { visibility: hidden !important; } }
+/* ── 46в. Снимок 293: кнопка панели с числом недели — на
+   оси колонки луп, закладок и номеров (content.js uzSbDx: сдвиг колонки на середину поля). ── */
+html.eo-sb-dx button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) {
+  translate: var(--eo-sb-dx, 0) 0 !important;
+}
+/* (снимок 104: «первая панель… размером таким же, как вторая»): полный просмотр — кнопка панели размером с кнопки
+   столбика шапки справа (content.js uzSbZ); от левого верхнего угла — её место и сдвиг (translate) те же. Лупы, номера
+   HTML и плитки закладок — размер, шаг (--eo-uz-g) и значок (--eo-uz-i) тех же кнопок. */
+html.eo-sb-z button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) {
+  scale: var(--eo-sb-z, 1); transform-origin: 0 0;
+}
+/* (снимок 112: «66… мелкая и не выравнивается… как вторые должна быть по размеру»): «подглядывание» — кнопка панели
+   размером с кнопки переключателя «чат | код» и по их середине по высоте (content.js peekSbFit: --eo-sb-pz, --eo-sb-pdy).
+   Только пока панель выехала; :has — лишь переменная на html, правило — в @container. */
+html:has(aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert])) { --eo-q-peek: 1; }
+@container style(--eo-q-peek: 1) {
+  html.eo-sb-pk button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) {
+    /* Сдвиг по высоте — transform (идёт после scale, поэтому делим на него): translate занят сдвигом eo-sb-dx. */
+    scale: var(--eo-sb-pz, 1); transform: translateY(calc(var(--eo-sb-pdy, 0px) / var(--eo-sb-pz, 1))); transform-origin: 0 0;
+  }
+}
+/* Значки колонки луп и колонки закладок — размером --eo-uz-i, пока он задан (пишут uiZoomButtons и bookmarks.js в style
+   колонки; кнопка наследует — она ближайший контейнер стилей значка). WF2 09.12 (лупы, доводка): признак — @container
+   style(), не [style*="--eo-uz-i"]: селектор по атрибуту style на каждую запись в style любого узла (и <html>) объявлял
+   негодными стили всех svg страницы. Писателей не меняем (план WF2: запись bookmarks.js — прежняя). */
+@container style(--eo-uz-i) { :is(.eo-uz, .eo-bmc) > :is(.eo-uz-btn, .eo-bmt) > svg { width: var(--eo-uz-i); height: var(--eo-uz-i); } }
+/* Ось колонки — середина кнопки:
+   плашка недели в кнопке панели, лупы и «Открытые HTML» (значки в сетке 24 ровно по центру, feat/uizoom.js) стоят на одной
+   вертикальной оси. Плашку центрирует раздел 9б (css/09-limits.css: left 50 %, translate −50 %); прежний сдвиг к краю круга
+   лупы («по левому краю все», left: 50 % − 7,75 px) снят — лупа теперь не торчит за края плашки. */
+/* Расчёт выше — значок своего размера ровно по оси кнопки: отступы и сжатие значка из классов кнопки (их берёт content.js
+   у кнопки панели) его ломали — значок сжимался, лупа уезжала на 1–2 px правее номеров («плавают», снимок 296). */
+:is(.eo-uz, .eo-bmc) > :is(.eo-uz-btn, .eo-bmt) { padding: 0 !important; }
+:is(.eo-uz, .eo-bmc) > :is(.eo-uz-btn, .eo-bmt) > svg { flex: none !important; }
+.eo-uz[hidden] { display: none; }
+.eo-uz > .eo-uz-btn { width: var(--eo-uz-w) !important; height: var(--eo-uz-h) !important; display: inline-flex !important;
+  position: relative !important; inset: auto !important; margin: 0 !important; transform: none !important; flex: none !important;
+  align-items: center; justify-content: center; background: transparent; box-shadow: none; pointer-events: auto; }
+.eo-uz > .eo-uz-btn:not(:hover) { color: var(--eo-uz-c, inherit); }
+/* лупа с минусом всегда на месте под плюсом (раньше выезжала при наведении, номера под
+   ней прыгали вниз и обратно). */
+.eo-uz > .eo-uz-btn:disabled { opacity: 0.35; cursor: default; }
+/* меню открыто — «+» справа от ряда шапки меню; название сессии, если наезжает, сдвинуто правее лупы
+   (--eo-uz-pad и признак data-eo-uz-pad на шапке чата ставит uiZoomPad, feat/uizoom-2.js; без наезда их нет — правило не
+   действует). Отступ, а не translate: длинное название сужается и кончается многоточием, как без лупы, а не уезжает под
+   кнопки справа. В режиме eo-full не нужен. WF2 09.12: признак — свой атрибут на шапке, не html[style*=…] (селектор по
+   style объявлял негодными стили h2 всей страницы на каждую запись в style <html>). */
+html:not(.eo-full) .epitaxy-chat-panel .epitaxy-titlebar[data-eo-uz-pad] :is(h2, h1) { margin-inline-start: var(--eo-uz-pad) !important; }
+/* обычный чат, меню скрыто — поле колонки (--rim claude.ai: лента и поле ввода) шире лупы, текст не уходит под
+   неё (content.js uzRim). [data-turns] ставит --rim себе сам при [data-rows-over] — ему тоже. */
+html.eo-uz-rim main[data-page], html.eo-uz-rim main[data-page] [data-turns] { --rim: var(--eo-uz-rim) !important; }
+

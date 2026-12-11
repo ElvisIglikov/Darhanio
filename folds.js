@@ -1,0 +1,382 @@
+// folds.js — свёртки <details> в ответах Claude: вход и ядро — стоп старой копии, свой CSS, имена атрибутов, память выбора, разбор сырых тегов.
+// Перенос под claude.ai/code.
+//
+// Части (порядок манифеста — после core/start.js): folds.js — ядро; feat/folds-whole.js — «Развернуть / Свернуть»,
+// «Свернуть ответ», копия «Ждёт тебя»; feat/folds-ans.js — ответы щелчком «да / нет»; feat/folds-feed.js — ответ-точка,
+// волнистая линия, цены в таблицах; feat/folds-paint.js — проход разметки paint; feat/folds-start.js — наблюдатель,
+// нажатия, Esc, запуск и стоп. Вид — folds.css.
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: folds.css.
+// Опоры: —.
+// Зовут: feat/folds-paint.js ×35, feat/folds-whole.js ×29, feat/folds-feed.js ×23, feat/folds-start.js ×19,
+//   feat/folds-ans.js ×12.
+// Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN,
+//   WHOLE, LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX,
+//   ANS, ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
+//   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
+//   set, valueOf, textOf, rawOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
+//   (`<p>&lt;details&gt;&lt;summary&gt;…&lt;/summary&gt;</p>`, `<p>&lt;/details&gt;</p>`), а без пустой строки
+//   перед тегом — строкой соседнего абзаца или пункта после <br>: `<p>текст<br>&lt;/details&gt;</p>`,
+//   `<li>пункт<br>&lt;/details&gt;</li>`, `<p>&lt;details&gt;<br>&lt;summary&gt;…</p>`.
+//   Узлы React не переносим и не пересоздаём (лента дописывается по частям): перед открытием встаёт свой заголовок
+//   role=button (подпись — из атрибута, в копию не идёт), сырые теги прячутся (целый <p> — атрибутом, строка абзаца —
+//   пустым текстом узла, при снятии текст возвращается), узлы между тегами — меткой closed|open. По умолчанию закрыто,
+//   `<details open>` — открыто. Вложенные — стеком. Ответ ещё пишется — свёртка встаёт сразу на открытии и прячет
+//   всё после него; в законченном ответе тег без пары не трогаем. Нажатие, Enter, пробел — открыть/закрыть,
+//   ⌥-нажатие — все свёртки ответа, Esc — закрыть открытую под фокусом.
+//   Выбор человека держится, пока он сам не переключит: ключ — id хода Claude в строке ленты + подпись + номер свёртки с этой подписью в ответе (тело в
+//   ключ не входит — дописывание и перерисовка его не меняют), запасной — по началу текста ответа; выбор лежит в
+//   sessionStorage по пути чата — переживает перерисовку, виртуальную ленту, смену чата туда-обратно и перезапуск
+//   folds.js при автообновлении расширения.
+//   Ответ Claude, весь видимый текст которого — «·» (служебный молчаливый ход), не виден: строка ленты на месте, высота 0.
+//   Ответы Claude делит жёлтая волнистая линия с временем посередине: свой узел перед итоговым текстом хода, время — только в атрибуте (в копию
+//   не идёт). Абзац-заготовка главного чата «〰〰〰 15:28 〰〰〰» прячется, линия встаёт с его временем; иначе у законченного
+//   хода — время конца хода из данных страницы (fiber.js, «darhanio:fiber-time»); серая полоска <hr> первой строкой
+//   ответа прячется — линия встаёт вместо неё. У пишущегося хода и ответа-точки линии нет.
+//   - распил-2 (10.12): 1613 строк одной обёртки разнесены по подсистемам (части выше), переносом без правок.
+//     Здесь — то, на что опираются все части: словарь атрибутов, st, разбор тегов и поиск свёрток (find). Файл в
+//     корне под прежним именем: его знают background.js (список автообновления), shared/consts.js (протокол
+//     darhanio:folds-stop) и тесты; новичок ищет «свёртки» по имени.
+//   - связь частей — D.folds (здесь «D.folds ??= {}»), в каждой части — «const {…} = D.folds; // <файл>».
+// Камни:
+//   - свой стоп и свой signal: новая копия шлёт darhanio:folds-stop первой строкой, старая (feat/folds-start.js)
+//     снимает всё своё. Это не D.signal — свёртки исторически жили без D и гасятся отдельно.
+//   - свой CSS: folds.css грузится fetch в свой <style id="darhanio-folds-css">, не через core/css.js.
+//   - опоры claude.ai (ANSWER, ROW, ENTRY, LIVE, STOP, PROSE, ACTIONS) — здесь, не в D.SEL.
+//   - узлы React не переносим и не пересоздаём: свои узлы и атрибуты, текст строки-тега — пустым nodeValue.
+// Проверка: tools/test/zones/lenta/svertki.js, tools/test/zones/zakladki/prevyu.js; снимки зон lenta и zakladki.
+(() => {
+  const D = globalThis.Darhanio;
+  D.folds ??= {}; // место частей свёрток (feat/folds-*.js) — в одной копии скрипта
+  // Копия от прошлой загрузки расширения (автообновление разработчика) выключается — работает новая.
+  document.dispatchEvent(new CustomEvent('darhanio:folds-stop'));
+  const ac = new AbortController();
+  const signal = ac.signal;
+
+  fetch(chrome.runtime.getURL('folds.css'))
+    .then((r) => r.text())
+    .then((css) => {
+      if (signal.aborted) return;
+      document.getElementById('darhanio-folds-css')?.remove();
+      const st = document.createElement('style');
+      st.id = 'darhanio-folds-css';
+      st.textContent = css;
+      document.documentElement.append(st);
+    })
+    .catch(() => {});
+
+  const HEAD = 'data-eo-fold-head';   // свой заголовок: closed | open
+  const LABEL = 'data-eo-fold-label'; // подпись заголовка (::after)
+  const RAW = 'data-eo-fold-raw';     // абзац сырого тега — спрятан
+  const BODY = 'data-eo-fold-body';   // узел тела: closed (спрятан) | open
+  const FLAT = 'data-eo-fold-flat';   // тело свёртки со вложенными — без своей полосы
+  const LONG = 'data-eo-fold-long';   // узел под кнопкой свёрнутого ответа: closed (спрятан)
+  const ATTRS = [RAW, BODY, FLAT, LONG];
+
+  // Пустая свёртка — «— 0» в подписи («❗ ЖДЁТ ТЕБЯ — 0», «💬 ОТВЕЧАЮ — 0»): всегда открыта, без ▸/▾ и без отклика на
+  // нажатие и клавиши; строку «Развернуть / Свернуть» не считает.
+  const EMPTY = 'data-eo-fold-empty';
+  const EMPTY_RE = /\s[—–-]\s*0$/u;
+  const emptyOf = (f) => EMPTY_RE.test(f.title);
+  // Строка «Развернуть · Свернуть» сверху и снизу ответа с двумя свёртками и больше (
+  // ): bar — строка, open | close — её кнопки; ALL_END — нижняя.
+  const ALL = 'data-eo-fold-all';
+  const ALL_END = 'data-eo-fold-all-end';
+  const ALL_MIN = 2;
+  // «Свернуть ответ»: у ответа выше двух
+  // экранов под первым абзацем — кнопка вида свёрток «▾ Свернуть ответ / ▸ Развернуть ответ»; по умолчанию НЕ свёрнут;
+  // раз появившись, держится с запасом KEEP (у порога не мигает). Развернуть — сразу весь ответ, без шага сводки
+  // Копия «Ждёт тебя» (12ф³: «все места, которые от меня требовались, были сразу сверху показаны»):
+  // раздел «Ждёт тебя» / «…сделай» попал в спрятанное — его заголовок и пункты (ссылки — ссылками) над первым абзацем;
+  // нажатие мимо ссылки — весь ответ.
+  const WHOLE = 'data-eo-fold-whole'; // кнопка ответа: open | closed (у неё и HEAD — вид и клавиши как у свёрток)
+  const LONG_SCREENS = 2;
+  const LONG_KEEP = 0.9;
+  const WAITS = 'data-eo-asum';            // копия «Ждёт тебя»
+  const WAITS_HEAD = 'data-eo-asum-head';  // её первая строка — заголовок
+  const WAIT_RE = /^[^\p{L}\p{N}]*Жд[её]т\s+тебя(?![\p{L}])/iu;
+  const WAIT_DO_RE = /^[^\p{L}\p{N}]*(?:\p{L}+[,\s]+)?сделай(?![\p{L}])/iu;
+  const WAIT_MAX = 200;
+  const WAITS_LINES = 12;
+  const WAITS_LINE_MAX = 240;
+  // Ответы щелчком: свои кнопки «да» / «нет» пункта, голова-свёртка пункта с ними, вариант пункта (li ответа).
+  const ANS = 'data-eo-ans';
+  const ANS_ITEM = 'data-eo-ans-item';
+  const ANS_OPT = 'data-eo-ans-opt';
+  const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+  const WAVES = '[data-eo-wave],[data-eo-wave-raw]'; // линия между ответами стоит первой — строка под ней
+  // Ответ Claude — внешний из совпадений; реплика человека и поле ввода — мимо. Копия ленты в превью закладки и в
+  // миниатюре окна закладок (.eo-bm-prev-live, feat/bookmarks.js bmFragNode) — тоже мимо: в ней уже наши головы и строка
+  // «Развернуть».
+  const ANSWER = '[data-cds="AssistantMessage"],[data-testid="transcript-row"][data-perf-row^="assistant"],[data-testid="assistant-message"],.font-claude-response';
+  const NOT_ANSWER = '.epitaxy-user-turn,.epitaxy-prompt,[contenteditable="true"],.eo-bm-prev-live';
+  const LIVE = '[data-is-streaming="true"]';
+  const STOP = '[data-testid="code-prompt-stop"],[data-testid="chat-input-stop"]';
+  const LINE = 'p,li';
+  const KEY_CHARS = 60;
+  const ROW = '[data-testid="transcript-row"]';
+  const ENTRY = '[data-epitaxy-entry],[data-turn-key]'; // id хода (msg_…) на строке ленты
+  const PROSE = '[data-cds="Prose"]';
+  const ACTIONS = '[data-cds="MessageActions"]';
+  const MEDIA = 'img,video,canvas,iframe,audio,svg';
+  const DOT = 'data-eo-dot'; // ответ-точка: row (строка целиком) | text (текст, панель хода остаётся)
+  const DOT_TEXT = '·';
+  const WAVE = 'data-eo-wave';         // свой узел: волнистая линия с временем
+  const WAVE_RAW = 'data-eo-wave-raw'; // абзац-заготовка «〰… ЧЧ:ММ 〰…» или <hr> первой строкой — спрятан
+  const WAVE_CHAR = '〰';
+  const WAVE_RE = /^(?:〰\ufe0f?){3,}\s*(\d{1,2}:\d{2})\s*(?:〰\ufe0f?){3,}$/;
+  const WAVE_BLOCK = 'p,ul,ol,pre,hr,h1,h2,h3,h4,h5,h6,table,blockquote';
+  const STORE = 'darhanio-folds-open:';
+  const STORE_MAX = 400;
+
+  const OPEN_RE = /^<details(\s+open(?:\s*=\s*["']?[^"'>]*["']?)?)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?$/i;
+  const SUMMARY_RE = /^<summary>([\s\S]*?)<\/summary>$/i;
+  const CLOSE_RE = /^<\/details>$/i;
+
+  // Выбор человека: ключ → открыта ли; по пути чата в sessionStorage вкладки (перезапуск folds.js его не теряет).
+  const load = (path) => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(STORE + path) || '[]');
+      return new Map((Array.isArray(raw) ? raw : []).filter((e) => Array.isArray(e) && typeof e[0] === 'string').map(([k, v]) => [k, Boolean(v)]));
+    } catch { return new Map(); }
+  };
+  const st = { path: location.pathname, open: load(location.pathname), heads: new Map(), marked: new Set(), blank: new Map(), pending: 0, dots: new Map(), waves: new Map(), waveRaw: new Set(), waveWant: new Map(), waveTurns: new Map(), dotTurns: new Map() };
+  const save = () => {
+    try { sessionStorage.setItem(STORE + st.path, JSON.stringify([...st.open].slice(-STORE_MAX))); } catch { /* полно или запрещено — живёт в памяти */ }
+  };
+  const remember = (f, value) => {
+    for (const k of [f.key, f.alias]) { st.open.delete(k); st.open.set(k, value); }
+  };
+  const known = (f) => st.open.has(f.key) || st.open.has(f.alias);
+  const chosen = (f) => (st.open.has(f.key) ? st.open.get(f.key) : st.open.get(f.alias));
+  // Поля сверх литерала st — отдельно от него (литерал правит и main: слияние без конфликта).
+  st.bars = new Map(); st.ends = new Map(); // ответ → верхняя / нижняя строка «Развернуть · Свернуть»
+  st.wholes = new Map(); st.sums = new Map(); st.tall = new WeakMap(); // ответ → кнопка «Свернуть ответ» / копия «Ждёт тебя» / высота
+  st.ans = new Map(); st.ansOpt = new Set(); st.ansWait = false; // пункт → кнопки «да / нет»; варианты; раздел в пишущемся ответе
+  const norm = (v) => String(v ?? '').replace(/[\u200b\ufeff]/g, '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  const own = (n) => Boolean(n?.hasAttribute?.(HEAD) || n?.hasAttribute?.(WAVE) || n?.hasAttribute?.(ALL) || n?.hasAttribute?.(WAITS) || n?.hasAttribute?.(ANS));
+  const set = (n, name, value) => {
+    if (value == null) { if (n.hasAttribute(name)) n.removeAttribute(name); }
+    else if (n.getAttribute(name) !== value) n.setAttribute(name, value);
+  };
+
+  const tagOf = (value) => {
+    const text = norm(value);
+    if (!text.startsWith('<')) return null;
+    let hit = OPEN_RE.exec(text);
+    if (hit) return { kind: 'open', start: Boolean(hit[1]), title: hit[2] ?? null };
+    hit = SUMMARY_RE.exec(text);
+    if (hit) return { kind: 'summary', title: hit[1] };
+    return CLOSE_RE.test(text) ? { kind: 'close' } : null;
+  };
+  // Текст узла, как его дал React: спрятанный нами — по оригиналу.
+  const valueOf = (n) => (n.nodeValue === '' && st.blank.has(n) ? st.blank.get(n) : String(n.nodeValue ?? ''));
+  const blanked = (n) => st.blank.size > 0 && [...n.childNodes].some((k) => k.nodeType === 3 && k.nodeValue === '' && st.blank.has(k));
+  const textOf = (n) => {
+    if (n?.nodeType === 3) return valueOf(n);
+    if (n?.nodeType === 1 && n.hasAttribute(WAITS)) return ''; // копия «Ждёт тебя» — не текст ответа (ключи свёрток не едут)
+    const sums = st.sums.size > 0 && Boolean(n?.querySelector?.(`[${WAITS}]`));
+    if (!sums && (!st.blank.size || ![...st.blank.keys()].some((t) => n?.contains?.(t)))) return n?.textContent ?? '';
+    let out = '';
+    for (const k of n.childNodes) out += k.nodeType === 1 || k.nodeType === 3 ? textOf(k) : '';
+    return out;
+  };
+  // Сырой <p>: весь текст — тег, без кода внутри (`<details>` в строке кода — не тег).
+  const rawOf = (n) => {
+    if (n?.tagName !== 'P' || n.querySelector('code') || blanked(n)) return null;
+    return tagOf(n.textContent);
+  };
+  // Строки абзаца (пункта) — прямые дети между прямыми <br>.
+  const linesOf = (p) => {
+    const lines = [{ nodes: [], br: null }];
+    for (const n of p.childNodes) {
+      if (n.nodeType === 1 && n.tagName === 'BR') lines.push({ nodes: [], br: n });
+      else if (n.nodeType === 3 || (n.nodeType === 1 && !own(n))) lines[lines.length - 1].nodes.push(n);
+    }
+    return lines;
+  };
+  const lineTag = (line) => {
+    let text = '';
+    for (const n of line.nodes) {
+      if (n.nodeType === 3) { text += valueOf(n); continue; }
+      if (n.tagName === 'CODE' || n.querySelector('code')) return null;
+      text += n.textContent ?? '';
+    }
+    return line.nodes.length ? tagOf(text) : null;
+  };
+  // Строки-теги в начале (голова) и в конце (хвост) абзаца; все строки — теги — всё хвостом.
+  const edgesOf = (p) => {
+    if ((p?.tagName !== 'P' && p?.tagName !== 'LI') || ![...p.childNodes].some((n) => n.tagName === 'BR') || rawOf(p)) return null;
+    const lines = linesOf(p);
+    if (lines.length < 2) return null;
+    const tags = lines.map(lineTag);
+    let head = 0;
+    while (head < tags.length && tags[head]) head += 1;
+    const all = head === tags.length;
+    if (all) head = 0;
+    let tail = tags.length;
+    while (tail > head && tags[tail - 1]) tail -= 1;
+    if (!head && tail === tags.length) return null;
+    const group = [];
+    const item = (i, side) => {
+      const line = lines[i];
+      const hide = side === 'head' ? [...line.nodes, lines[i + 1]?.br] : [line.br, ...line.nodes];
+      const at = side === 'head' ? line.nodes[0] : line.br ?? line.nodes[0];
+      const e = { edge: true, side, p, all, group, at, hide: hide.filter(Boolean), ...tags[i] };
+      group.push(e);
+      return e;
+    };
+    const heads = [];
+    for (let i = 0; i < head; i += 1) heads.push(item(i, 'head'));
+    const tails = [];
+    for (let i = tail; i < tags.length; i += 1) tails.push(item(i, 'tail'));
+    return { head: heads, tail: tails };
+  };
+  // Хозяин строк края: от абзаца вверх через пункт, список, цитату, пока узел — последний (хвост) / первый (голова).
+  const UP = new Set(['LI', 'UL', 'OL', 'BLOCKQUOTE']);
+  const ownerOf = (p, last) => {
+    let n = p;
+    while (n.parentElement && UP.has(n.parentElement.tagName)) {
+      const kids = [...n.parentElement.children].filter((k) => !own(k));
+      if ((last ? kids[kids.length - 1] : kids[0]) !== n) break;
+      n = n.parentElement;
+    }
+    return n;
+  };
+  const within = (fold, outer) => { for (let up = fold?.up; up; up = up.up) if (up === outer) return true; return false; };
+  const titleOf = (raw) => norm(String(raw ?? '').replace(/<[^>]*>/g, '')) || 'Подробнее';
+
+  const answers = () => {
+    const list = [...document.querySelectorAll(ANSWER)].filter((n) => !n.closest(NOT_ANSWER));
+    // верхние — без предка из списка; был обход всего списка на каждый ответ (1000 ответов — миллион
+    // contains на каждую догрузку ленты сверху, ~150 мс кадр).
+    const set = new Set(list);
+    return list.filter((n) => { for (let p = n.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
+  };
+  // Ответ ещё пишется: метка Claude у сообщения; меток нет — последний ответ, пока видна кнопка «Стоп».
+  const liveOf = (list) => {
+    let marks = null;
+    return (answer) => () => {
+      marks ??= [...document.querySelectorAll(LIVE)];
+      if (marks.length) return marks.some((m) => m === answer || m.contains(answer) || answer.contains(m));
+      return answer === list[list.length - 1] && Boolean(document.querySelector(STOP));
+    };
+  };
+
+  // Свёртки одного ответа: по каждому родителю сырых тегов — проход стеком.
+  const find = (answer, live) => {
+    const folds = [];
+    const parents = new Set();
+    const edges = new Map();
+    const lay = (owner, side, items) => {
+      if (!edges.has(owner)) edges.set(owner, { head: [], tail: [] });
+      edges.get(owner)[side].push(...items);
+      if (owner.parentElement) parents.add(owner.parentElement);
+    };
+    for (const p of answer.querySelectorAll(LINE)) {
+      if (!p.parentElement) continue;
+      if (rawOf(p)) { parents.add(p.parentElement); continue; }
+      const edge = edgesOf(p);
+      if (!edge) continue;
+      for (const it of edge.head) it.owner = ownerOf(p, false);
+      for (const it of edge.tail) it.owner = ownerOf(p, true);
+      if (edge.head.length) lay(edge.head[0].owner, 'head', edge.head);
+      if (edge.tail.length) lay(edge.tail[0].owner, 'tail', edge.tail);
+    }
+    for (const parent of parents) {
+      const kids = [...parent.children].filter((k) => !own(k));
+      const seq = kids.flatMap((k) => [...(edges.get(k)?.head ?? []), k, ...(edges.get(k)?.tail ?? [])]);
+      const tag = (it) => (it?.edge ? it : rawOf(it));
+      const stack = [];
+      const made = [];
+      for (let i = 0; i < seq.length; i += 1) {
+        const raw = tag(seq[i]);
+        if (raw?.kind === 'open') {
+          const e = { open: raw.edge ? raw.at : seq[i], title: raw.title, start: raw.start, from: i + 1, at: i, answer, parent, up: stack[stack.length - 1] ?? null, tags: [seq[i]] };
+          const next = raw.title == null ? tag(seq[i + 1]) : null;
+          if (next?.kind === 'summary') { e.tags.push(seq[i + 1]); e.title = next.title; e.from = i + 2; i += 1; }
+          e.title = titleOf(e.title);
+          stack.push(e);
+        } else if (raw?.kind === 'close' && stack.length) {
+          const e = stack.pop();
+          e.tags.push(seq[i]);
+          e.to = i;
+          made.push(e);
+        }
+      }
+      // Без пары — только пока ответ пишется: тело — всё после тега.
+      while (stack.length && live()) {
+        const e = stack.pop();
+        e.pending = true;
+        e.to = seq.length;
+        made.push(e);
+      }
+      // Абзац из одних строк-тегов, все в деле, — прячется целиком и в тело не входит.
+      const used = new Set(made.flatMap((e) => e.tags));
+      const spent = new Set();
+      for (const it of used) if (it.edge && it.all && it.group.every((o) => used.has(o))) spent.add(it.p);
+      for (const e of made) {
+        e.hide = [];
+        for (const t of e.tags) {
+          if (!t.edge) e.hide.push(t);
+          else if (!spent.has(t.p)) e.hide.push(...t.hide);
+          else if (!e.hide.includes(t.p)) e.hide.push(t.p);
+        }
+        e.body = seq.slice(e.from, e.to).filter((n) => !n.edge && !spent.has(n));
+        // Куда встаёт заголовок: перед сырым <p>; строка головы — перед хозяином; строка хвоста — перед следующим
+        // настоящим ребёнком, нет его — в конец.
+        const first = seq[e.at];
+        e.before = !first.edge ? first : first.side === 'head' ? first.owner : seq.slice(e.at + 1).find((n) => !n.edge) ?? null;
+        delete e.tags;
+        folds.push(e);
+      }
+    }
+    keys(answer, folds);
+    return folds;
+  };
+  // Ключи свёрток ответа: ход + подпись + номер среди свёрток с той же подписью по порядку в ответе (порядок
+  // массива не трогаем — вложенные идут раньше внешних). Запасной ключ — начало текста ответа вместо id хода.
+  const turnKey = (answer) => {
+    const row = answer.closest(ROW) ?? answer;
+    const entry = row.matches(ENTRY) ? row : row.querySelector(ENTRY);
+    return { id: entry?.getAttribute('data-epitaxy-entry') || entry?.getAttribute('data-turn-key') || '',
+      index: entry?.getAttribute('data-epitaxy-item-index') ?? row.getAttribute('data-epitaxy-item-index') ?? '' };
+  };
+  const keys = (answer, folds) => {
+    if (!folds.length) return;
+    const { id, index } = turnKey(answer);
+    const prose = [...answer.querySelectorAll(PROSE)].filter((n) => !n.parentElement?.closest(PROSE));
+    const base = norm((prose.length ? prose : [answer]).map(textOf).join(' ')).slice(0, KEY_CHARS);
+    const order = [...folds].sort((a, b) => (a.open === b.open ? 0 : a.open.compareDocumentPosition(b.open) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const twins = new Map();
+    for (const e of order) {
+      const n = twins.get(e.title) ?? 0;
+      twins.set(e.title, n + 1);
+      e.alias = `t|${base}|${e.title}|${n}`;
+      e.key = id ? `id|${id}|${index}|${e.title}|${n}` : e.alias;
+    }
+  };
+
+  const makeHead = () => {
+    const h = document.createElement('div');
+    h.setAttribute(HEAD, 'closed');
+    h.setAttribute('role', 'button');
+    h.setAttribute('tabindex', '0');
+    return h;
+  };
+  const place = (h, parent, before) => {
+    if (h.parentNode === parent && h.nextElementSibling === before) return true;
+    try { parent.insertBefore(h, before); return true; } catch { return false; }
+  };
+
+  Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
+    ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WHOLE,
+    LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX, ANS,
+    ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
+    DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
+    valueOf, textOf, rawOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place,
+  }));
+})();

@@ -1,0 +1,85 @@
+/* Токены цвета: литералы цвета живут здесь (храповик check.js п. 9 считает их вне этого файла).
+   градиентные темы-туннели — свои цвета (--eo-g-… для --cds-… claude.ai, правило в css/31-themes.css;
+   --eo-tun-… — картина туннеля, раздел «туннель» там же) и кружки меню «Цвета» (--eo-sw-<id>, D.themes.themeSwatch). */
+:root {
+  --eo-sw-t-ocean: radial-gradient(circle at 50% 12%, #99f6e4, #0aa5c2 42%, #092733 92%);
+  --eo-sw-t-midnight: radial-gradient(circle at 50% 12%, #9db1ff, #3d5ce0 42%, #121b33 92%);
+  --eo-sw-t-graphite: radial-gradient(circle at 50% 12%, #ffffff, #aec3de 42%, #282a2e 92%);
+  --eo-sw-t-sunset: radial-gradient(circle at 50% 12%, #ffd3a8, #ee7a45 42%, #2a1226 92%);
+  --eo-sw-t-dusk: radial-gradient(circle at 50% 12%, #f5c2e7, #9b6be8 42%, #1c173d 92%);
+  --eo-sw-t-amethyst: radial-gradient(circle at 50% 12%, #e2ceff, #8b5cf6 42%, #22113d 92%);
+  --eo-sw-t-sakura: radial-gradient(circle at 50% 12%, #ffd6e8, #e46aa6 42%, #2e1429 92%);
+  --eo-sw-t-amber: radial-gradient(circle at 50% 12%, #ffe9a3, #dba12a 42%, #281c09 92%);
+  --eo-sw-t-emerald: radial-gradient(circle at 50% 12%, #b4f5d6, #14b886 42%, #08281e 92%);
+  --eo-sw-t-aurora: radial-gradient(circle at 50% 12%, #8ff2c0, #6b5cd6 42%, #0a1c29 92%);
+  --eo-sw-t-arctic: radial-gradient(circle at 50% 12%, #f2fbff, #7cc8f0 42%, #172636 92%);
+  --eo-sw-t-neon: radial-gradient(circle at 50% 12%, #5eead4, #d946ef 42%, #120b24 92%);
+  --eo-sw-t-copper: radial-gradient(circle at 50% 12%, #ffd5b5, #c8743c 42%, #152225 92%);
+}
+html[data-eo-theme="t-midnight"] { --eo-g-s0: #05070d; --eo-g-s1: #132149; --eo-g-s2: #19264e; --eo-g-pop: #2e3b61; --eo-g-acc: #d97757; }
+html[data-eo-theme="t-graphite"] { --eo-g-s0: #0c0d0f; --eo-g-s1: #1d1f23; --eo-g-s2: #222428; --eo-g-pop: #37393e; --eo-g-acc: #aec3de; }
+html[data-eo-theme="t-ocean"] { --eo-g-s0: #030f17; --eo-g-s1: #04394b; --eo-g-s2: #0a3e50; --eo-g-pop: #205263; --eo-g-acc: #5eead4; }
+html[data-eo-theme="t-sunset"] { /* Закат */ --eo-g-s0: #0f0709; --eo-g-s1: #3b1a30; --eo-g-s2: #421f36; --eo-g-pop: #583549; --eo-g-acc: #ffb48a;
+  --eo-tun-c1: #3a1b31; --eo-tun-c2: #271223; --eo-tun-core: #ffd3a8; --eo-tun-glow: #ee7a45; --eo-tun-text: #fbeee8;
+  --eo-tun-g1: .14; --eo-tun-g2: .26; --eo-tun-g3: .10; --eo-tun-sp: .10; --eo-tun-lamp: .40; --eo-tun-dim: .32; }
+html[data-eo-theme="t-dusk"] { /* Сумерки */ --eo-g-s0: #07060f; --eo-g-s1: #261f52; --eo-g-s2: #2c2558; --eo-g-pop: #433b6e; --eo-g-acc: #f0a6ca;
+  --eo-tun-c1: #29225a; --eo-tun-c2: #1c173d; --eo-tun-core: #f5c2e7; --eo-tun-glow: #9b6be8; --eo-tun-text: #efeaf8;
+  --eo-tun-g1: .14; --eo-tun-g2: .28; --eo-tun-g3: .09; --eo-tun-sp: .11; --eo-tun-lamp: .42; --eo-tun-dim: .32; }
+html[data-eo-theme="t-amethyst"] { /* Аметист */ --eo-g-s0: #0a0612; --eo-g-s1: #311856; --eo-g-s2: #371e5c; --eo-g-pop: #4e3672; --eo-g-acc: #c9adff;
+  --eo-tun-c1: #321a56; --eo-tun-c2: #22113d; --eo-tun-core: #e2ceff; --eo-tun-glow: #8b5cf6; --eo-tun-text: #f1ecfb;
+  --eo-tun-g1: .14; --eo-tun-g2: .28; --eo-tun-g3: .09; --eo-tun-sp: .11; --eo-tun-lamp: .42; --eo-tun-dim: .32; }
+html[data-eo-theme="t-sakura"] { /* Сакура */ --eo-g-s0: #100710; --eo-g-s1: #431e3b; --eo-g-s2: #492441; --eo-g-pop: #5f3b57; --eo-g-acc: #ffb3d1;
+  --eo-tun-c1: #421e3b; --eo-tun-c2: #2e1429; --eo-tun-core: #ffd6e8; --eo-tun-glow: #e46aa6; --eo-tun-text: #fbecf3;
+  --eo-tun-g1: .13; --eo-tun-g2: .24; --eo-tun-g3: .08; --eo-tun-sp: .10; --eo-tun-lamp: .38; --eo-tun-dim: .32; }
+html[data-eo-theme="t-amber"] { /* Янтарь */ --eo-g-s0: #0d0904; --eo-g-s1: #38270d; --eo-g-s2: #3e2d12; --eo-g-pop: #554329; --eo-g-acc: #fbbf24;
+  --eo-tun-c1: #3a2910; --eo-tun-c2: #281c09; --eo-tun-core: #ffe9a3; --eo-tun-glow: #dba12a; --eo-tun-text: #fbf3e2;
+  --eo-tun-g1: .12; --eo-tun-g2: .20; --eo-tun-g3: .07; --eo-tun-sp: .08; --eo-tun-lamp: .32; --eo-tun-dim: .32; }
+html[data-eo-theme="t-emerald"] { /* Изумруд */ --eo-g-s0: #03100b; --eo-g-s1: #0a3a2c; --eo-g-s2: #104032; --eo-g-pop: #285647; --eo-g-acc: #34d399;
+  --eo-tun-c1: #0d3a2c; --eo-tun-c2: #08281e; --eo-tun-core: #b4f5d6; --eo-tun-glow: #14b886; --eo-tun-text: #e8f7f0;
+  --eo-tun-g1: .13; --eo-tun-g2: .22; --eo-tun-g3: .08; --eo-tun-sp: .09; --eo-tun-lamp: .34; --eo-tun-dim: .32; }
+html[data-eo-theme="t-aurora"] { /* Аврора */ --eo-g-s0: #040c12; --eo-g-s1: #0d2c3a; --eo-g-s2: #13323f; --eo-g-pop: #2a4855; --eo-g-acc: #6ee7b7;
+  --eo-tun-c1: #10293a; --eo-tun-c2: #0a1c29; --eo-tun-core: #8ff2c0; --eo-tun-glow: #6b5cd6; --eo-tun-text: #e6f5f2;
+  --eo-tun-g1: .16; --eo-tun-g2: .26; --eo-tun-g3: .09; --eo-tun-sp: .10; --eo-tun-lamp: .40; --eo-tun-dim: .32; }
+html[data-eo-theme="t-arctic"] { /* Арктика */ --eo-g-s0: #05090d; --eo-g-s1: #1d3144; --eo-g-s2: #23374a; --eo-g-pop: #3a4e61; --eo-g-acc: #bae6fd;
+  --eo-tun-c1: #22374b; --eo-tun-c2: #172636; --eo-tun-core: #f2fbff; --eo-tun-glow: #7cc8f0; --eo-tun-text: #eef6fb;
+  --eo-tun-g1: .13; --eo-tun-g2: .22; --eo-tun-g3: .08; --eo-tun-sp: .09; --eo-tun-lamp: .36; --eo-tun-dim: .30; }
+html[data-eo-theme="t-neon"] { /* Неон */ --eo-g-s0: #05040b; --eo-g-s1: #1c1135; --eo-g-s2: #22163b; --eo-g-pop: #392c53; --eo-g-acc: #f472b6;
+  --eo-tun-c1: #1e1238; --eo-tun-c2: #120b24; --eo-tun-core: #5eead4; --eo-tun-glow: #d946ef; --eo-tun-text: #f3ecfb;
+  --eo-tun-g1: .14; --eo-tun-g2: .26; --eo-tun-g3: .10; --eo-tun-sp: .11; --eo-tun-lamp: .44; --eo-tun-dim: .34; }
+html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #1c2d31; --eo-g-s2: #223337; --eo-g-pop: #39494d; --eo-g-acc: #f0a36b;
+  --eo-tun-c1: #1f3034; --eo-tun-c2: #152225; --eo-tun-core: #ffd5b5; --eo-tun-glow: #c8743c; --eo-tun-text: #eef2f1;
+  --eo-tun-g1: .13; --eo-tun-g2: .22; --eo-tun-g3: .08; --eo-tun-sp: .09; --eo-tun-lamp: .36; --eo-tun-dim: .30; }
+/* Р2.8: токены оформления — только переменные, значения — самые частые в нынешнем CSS, поэтому ввод токена
+   ничего не сдвигает. Что каким токеном задавать и сколько литералов он заменит — docs/TOKENS.md. Литералы на токены
+   меняют владельцы зон в волне 3, в своих файлах (храповик check.js п. 9 считает цвет, z-index и время вне этого файла). */
+:root {
+  /* Второстепенное — один приглушённый цвет: доля основного цвета текста, так в любой теме. То же значение
+     сейчас и в css/57-themes.css — тот, что ниже по каскаду, перекрывает этот без разницы; копию там убирает зона temy. */
+  --eo-dim: color-mix(in srgb, var(--cds-text-primary, #ececea) 55%, transparent);
+  /* Линия места при перетаскивании (kit/drag.js, тянущаяся строка «Настроить панель»): синяя, как у закладок (решение 10.12). */
+  --eo-drag-mark: #4c8dff;
+  /* Полоса в родном меню claude.ai (запасная .eo-mi-sep, kit/menu-inject.js; .eo-navx-sep в «Ещё»): цвет линии claude.ai, как у
+     родных полос, без прозрачности сверху (r6-razdel). */
+  --eo-sep-line: var(--cds-border-line, color-mix(in srgb, currentColor 12%, transparent));
+  /* Шаги отступов (padding, margin, gap). */
+  --eo-sp-1: 2px; --eo-sp-2: 4px; --eo-sp-3: 6px; --eo-sp-4: 8px; --eo-sp-5: 10px; --eo-sp-6: 12px; --eo-sp-7: 14px; --eo-sp-8: 16px;
+  /* Скругления. */
+  --eo-r-xs: 4px; --eo-r-s: 6px; --eo-r-m: 8px; --eo-r-l: 10px; --eo-r-xl: 12px; --eo-r-round: 50%; --eo-r-pill: 999px;
+  /* Время: появление (меню, подсказки, плашки), затухание и полупрозрачность кнопок, смена цвета при наведении,
+     задержка показа по наведению («задержка небольшая перед тем, как они появляются»). */
+  --eo-dur-in: 0.12s; --eo-dur-fade: 0.2s; --eo-dur-hover: 0.15s; --eo-hover-delay: 0.38s;
+  --eo-dur-wait: 1.2s; /* мерцание заготовки «Загружаю…» (листы PDF, кадр ролика) */
+  /* Тени: всплывающее (меню, окна), малая плашка, кольцо выделения цветом акцента. */
+  --eo-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  --eo-shadow-s: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --eo-ring-accent: inset 0 0 0 1px var(--cds-fill-accent, #d97757);
+  --eo-accent-fill: var(--cds-fill-accent, #d97757); /* заливка главной кнопки (окно «Установить модуль») */
+  /* Медиа (кадр и плеер ролика в ленте, r6-video): подложка кадра, знаки и полупрозрачная плашка поверх кадра (▶,
+     длительность, кнопки плеера) — в любой теме одинаковые, кадр тёмный. */
+  --eo-media-bg: #000; --eo-media-ink: #fff; --eo-media-veil: rgba(0, 0, 0, 0.55); --eo-media-veil-hi: rgba(0, 0, 0, 0.8);
+  /* Шкала слоёв z-index снизу вверх: над соседями в своём блоке, панели и колонки поверх ленты, полосы полного
+     просмотра, плавающие окна и полосы выбора, просмотр картинок, поверх всего (оверлеи на весь экран), линия места
+     при перетаскивании (kit/drag.js) — над оверлеями. */
+  --eo-z-raise: 2; --eo-z-panel: 30; --eo-z-bar: 50; --eo-z-float: 60; --eo-z-viewer: 140; --eo-z-top: 2147483000;
+  --eo-z-drag: 2147483600;
+}

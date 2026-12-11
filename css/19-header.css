@@ -1,0 +1,49 @@
+/* ── 23. Кнопки шапки — во второй строке правой панели, название — на всю ширину (content.js, раздел 11) ── */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-end] {
+  position: absolute !important;
+  top: var(--eo-tb-y, 66px) !important;
+  right: var(--eo-tb-r, 52px) !important;
+  transform: translateY(-50%);
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  margin: 0 !important;
+}
+/* 0.6.81: строка вкладок панели не заходит под «⌄» и кнопки шапки (отступ считает content.js, раздел 11). */
+html.eo-dock [data-perf-region="side_pane"] [data-pane-first-header] [data-side-panel-strip] { margin-inline-end: var(--eo-strip-end, 0px) !important; }
+/* «+» (Новая вкладка) — правее галочки ⌄: сдвиг на её ширину + 4px (0.6.60, content.js раздел 11). */
+html.eo-dock [data-eo-tb-plus] { transform: translateX(var(--eo-plus-dx, 0px)) !important; }
+/* «+» и «Поделиться» в шапке не видны — они пунктами вверху меню «⌄» (content.js, chevMenuItems).
+   «+» скрыта без смены раскладки: по её месту встают «⌄» и запись экрана; её меню открывается тут же. */
+html.eo-dock [data-eo-tb-plus] { visibility: hidden !important; }
+html.eo-dock .epitaxy-titlebar [data-eo-tb-end] :is([aria-label^="Share"], [aria-label^="Поделиться"]) { display: none !important; }
+/* свой × выбранной вкладки панели (content.js, раздел 11б) — в ряду кнопок шапки; вкладок нет — скрыт. */
+.eo-tabx[hidden] { display: none !important; }
+/* палитра «Оформления» — всегда; «Не засыпать» — своя кружка рядом (feat/theme-menu.js, themeCup). */
+.eo-cup [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }
+/* Галочка ⌄ у названия — тоже во второй строке, левее остальных кнопок (координаты ставит content.js). */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev] {
+  position: fixed !important;
+  left: var(--eo-chev-x) !important;
+  top: var(--eo-chev-y) !important;
+  transform: translateY(-50%);
+  margin: 0 !important;
+  z-index: 51;
+}
+
+/* ── 24. Без полосы под названием сессии ──
+   Полосу рисует ::after у панели инструментов шапки (border-bottom 0.8px). Правило было только для поля сбоку
+   (html.eo-dock); с полем внизу (обычное поле) полоса вернулась — Теперь — при любом положении поля. */
+.epitaxy-chat-panel .epitaxy-titlebar [data-cds="Toolbar"]::before,
+.epitaxy-chat-panel .epitaxy-titlebar [data-cds="Toolbar"]::after,
+.epitaxy-chat-panel .epitaxy-titlebar[data-cds="Toolbar"]::before,
+.epitaxy-chat-panel .epitaxy-titlebar[data-cds="Toolbar"]::after { display: none !important; }
+/* То же у строки вкладок правой панели: её линия (inset-тень [data-pane-strip-ground]) лежала под названием и была не видна;
+   название скрыто (html.eo-tnone — шапка в ноль) — линия встала под ⌄ и кнопками шапки на всю ширину панели
+   */
+html.eo-dock [data-perf-region="side_pane"] [data-pane-strip-ground] { box-shadow: none !important; }
+/* Галочка ⌄ — того же размера, что значки рядом («+», «Поделиться»): 1.25rem вместо 1rem. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev] [data-cds="Icon"] {
+  font-size: calc(1.25rem * var(--cds-rem-scale, 1)) !important;
+}
+

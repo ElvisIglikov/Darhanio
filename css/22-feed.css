@@ -1,0 +1,39 @@
+/* ── 27. Полосы прокрутки — тонкие и тихие, как в ChatGPT ──
+   claude.ai ставит scrollbar-width: thin и цвет 35 % белого — видно жирно и ярко. Стандартные свойства сбрасываем,
+   чтобы Chrome взял ::-webkit-scrollbar: полоса 8px, бегунок 4px (рамка 2px прозрачная), 18 % цвета текста. */
+html *, html *::before, html *::after { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+html ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+html ::-webkit-scrollbar-track, html ::-webkit-scrollbar-corner { background: transparent; }
+/* claude.ai меряет ширину жёлоба полосы сам (--gutter на body; на Маке с накладными полосами — 0) и по ней
+   растягивает шапку обычного чата. Наша полоса — 8 px всегда (строка выше): говорим это его вёрстке. */
+main[data-page] { --gutter: 8px !important; }
+/* Бегунок виден, пока крутишь (data-eo-scrolling ставит content.js, раздел 14), потом за 0,6 с гаснет.
+   Прозрачность — через --eo-sb: число, которое анимируется у самого элемента; бегунок наследует его. */
+@property --eo-sb { syntax: "<number>"; inherits: true; initial-value: 0; }
+@keyframes eo-sb-out { from { --eo-sb: 1; } to { --eo-sb: 0; } }
+html * { --eo-sb: 0; }
+/* Свойство animation заменяет и анимации claude.ai: у ленты вложений (.scroll-fade-x) так пропадал фейд по краям
+   («там ещё что-то есть»). У таких элементов свою анимацию не ставим (0.6.21). */
+html [data-eo-scrolled]:not([class*="scroll-fade-x"], [class*="scroll-fade-y"]) { animation: eo-sb-out 0.6s ease-out 0.1s both; }
+html [data-eo-scrolling]:not([class*="scroll-fade-x"], [class*="scroll-fade-y"]) { --eo-sb: 1; animation: none; }
+/* А у них полоса так и не загоралась. Включаем
+   без animation; гасит content.js (раздел 14) через element.animate — она не заменяет анимации claude.ai. */
+html [data-eo-scrolling]:is([class*="scroll-fade-x"], [class*="scroll-fade-y"]) { --eo-sb: 1; }
+html ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor calc(var(--eo-sb) * 18%), transparent) padding-box;
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+/* Навёл на сам бегунок или тянешь его — виден. */
+html ::-webkit-scrollbar-thumb:hover, html ::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, currentColor 32%, transparent); }
+html ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+/* Полоса в поле ввода — у самого края поля (4px), а не в 12px от него: прокрутку растягиваем вправо
+   на отступ поля, текст остаётся где был. */
+html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {
+  box-sizing: border-box !important;
+  width: calc(100% + 10px) !important;
+  margin-inline-end: -10px !important;
+  padding-inline-end: 2px !important;
+  scrollbar-gutter: stable !important; /* место под полосу всегда, чтобы текст не прыгал, когда она появляется */
+}
+

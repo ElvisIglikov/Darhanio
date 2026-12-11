@@ -1,0 +1,7 @@
+/* ── 3б.: поле ввода под лентой — рамка по краям колонки сообщений (content.js promptAlign: --eo-pa-x — от края
+   содержимого родителя, --eo-pa-w — ширина). Прижато к левому краю родителя — место не зависит от его центровки. */
+html.eo-pa:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt {
+  margin-left: var(--eo-pa-x) !important; margin-right: 0 !important; width: var(--eo-pa-w) !important; max-width: none !important;
+  align-self: flex-start !important; justify-self: start !important; box-sizing: border-box !important;
+}
+

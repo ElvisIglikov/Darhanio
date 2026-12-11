@@ -1,0 +1,8 @@
+/* ── 16. Число токенов: цвет по размеру контекста ── */
+/* в строке «Opus · Авто» (html.eo-dock) кнопка числа несёт класс модели
+   text-primary, и правило «.text-primary — #efefef» (раздел выше) было сильнее; поле в правой панели — вне
+   .epitaxy-chat-panel, правило не срабатывало вовсе. Теперь без .epitaxy-chat-panel и сильнее. */
+html .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="warn"] { color: #e8d48b !important; }
+html .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="high"] { color: #e8918b !important; }
+html .epitaxy-prompt button.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens.eo-tokens[data-eo-level="max"] { color: #ff3b30 !important; font-weight: 600; }
+

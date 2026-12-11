@@ -1,0 +1,65 @@
+/* ── 17. Редактор скриншотов: фигуры отдельными кнопками (content.js, раздел 9) ── */
+/* И в копиях панели (просмотр чата .eo-vw-bar, завеса перехода, родной просмотрщик) — панель та же, что у редактора. */
+:is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button[data-eo-hidden] { display: none !important; }
+/* Без «Сохранить», «Очистить всё» и ✕ внизу: закрыть = сохранить. Кнопки на странице, но не видны. */
+[data-image-annotator-popup] [data-eo-gone] { display: none !important; }
+/* Серые копии «Отменить / Повторить / Очистить всё», пока настоящих нет (content.js, раздел 9) — панель не прыгает. */
+:is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) [data-eo-ghost] { opacity: 0.35; pointer-events: none; }
+html.eo-menu-quiet [role="menu"] { opacity: 0 !important; pointer-events: none !important; }
+/* Липкая фигура в покое: claude.ai на указателе и над пустым местом ставит стрелку, а следующее нажатие там
+   рисует фигуру — показываем крестик. Над контуром и ручками остаются его grab и стрелки размера. */
+[data-image-annotator-popup]:has(.eo-shape[aria-pressed="true"]) canvas[style*="cursor: default"] { cursor: crosshair !important; }
+/* Тонкие разделители между группами кнопок (их вставляет content.js). */
+:is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) .eo-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: rgba(255, 255, 255, 0.16);
+}
+/* «Сохранить» — голубая, цветом «Возобновить подписку на Ultra» из меню claude.ai (#6aabf1). */
+[data-image-annotator-popup] button[data-eo-save] {
+  background: #6aabf1 !important;
+  color: #0f2236 !important;
+  border-color: transparent !important;
+  font-weight: 500;
+}
+[data-image-annotator-popup] button[data-eo-save]:hover:not(:disabled) { background: #85bbf4 !important; }
+[data-image-annotator-popup] button[data-eo-save]:disabled { opacity: 0.45; }
+/* Редактор только открыт (html.eo-ann-fresh, content.js): инструменты не выглядят выбранными, «Сохранить» серая. */
+/* Выбранный инструмент — заметно. Светлая подложка с тонкой рамкой, как у выбранных кнопок claude.ai, значок белый. И в копии панели в чате. */
+:is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button[aria-pressed="true"]:not(:disabled),
+:is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button[data-state="on"]:not(:disabled) {
+  color: #fff !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22) !important;
+}
+/* 0.6.83: подложка у выбранного — плотнее, синяя, как
+   у включённого переключателя в меню тем (#3b7be8), скруглённый прямоугольник; значок белый. «Шаг» (①) теперь выбран
+   сразу при открытии (content.js, shapeButtons), поэтому подложка видна с первого кадра.
+   подложка непрозрачная — полупрозрачная
+   на светлой панели давала бледно-голубую пастель, и белый значок на ней терялся. */
+html:not(.eo-ann-fresh) :is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button:is([aria-pressed="true"], [data-state="on"]):not(:disabled):not([data-eo-mute]) {
+  background: #3b7be8 !important;
+  box-shadow: inset 0 0 0 1px rgba(110, 160, 245, 0.9) !important;
+  border-radius: 8px !important;
+}
+html.eo-ann-fresh [data-image-annotator-popup] button[aria-pressed="true"],
+html.eo-ann-fresh [data-image-annotator-popup] button[data-state="on"],
+[data-image-annotator-popup] button[data-eo-mute][data-eo-mute][data-eo-mute] {
+  color: var(--cds-text-secondary) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.eo-ann-fresh [data-image-annotator-popup] button[data-eo-save] {
+  background: var(--cds-alpha-2, rgba(255, 255, 255, 0.1)) !important;
+  color: var(--cds-text-secondary) !important;
+}
+
+/* Кнопка токенов без числа (нет данных или 0) не видна вовсе. */
+.epitaxy-prompt button.eo-tokens[data-eo-empty] { display: none !important; }
+
+/* Название сдвигается на отступ, равный остальным (content.js, раздел 1); сама шапка стоит от верха панели. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] { translate: 0 var(--eo-tt-y, 0px); }
+

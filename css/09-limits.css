@@ -1,0 +1,96 @@
+/* ── 9. Слева вверху «5% week» вместо «Code» ──
+   Текст ставит content.js в атрибут data-eo-week. Нет атрибута — видна обычная надпись «Code».
+   Ссылка и текст для экранного диктора остаются прежними. */
+[data-app-wordmark] > span.font-voice[data-eo-week] { font-size: 0 !important; }
+[data-app-wordmark] > span.font-voice[data-eo-week]::after { content: attr(data-eo-week); font-size: 16px; white-space: nowrap; }
+/* шрифт надписи — из меню правой кнопки (content.js, wmLook); «Скрыть» — пустое место: прозрачное, но мышь ловит
+   (правой кнопкой надпись возвращают). Вместе с текстом прячутся чёрточки, полоса 5 часов и маскот. */
+html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week]::after { font-family: var(--eo-wm-font); }
+html[data-eo-wm-off] [data-app-wordmark] > :is(span.font-voice[data-eo-week], span.font-voice[data-eo-week] ~ *, :has(~ span.font-voice[data-eo-week])) { opacity: 0 !important; }
+/* 9б (снова с):
+   в значке боковой панели (оба состояния) вместо полоски — число недели (data-eo-wpct ставит content.js, weekCorner).
+   Глиф прячем, место и подложка наведения — родные. */
+button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"]) [data-cds="Icon"] { visibility: hidden; }
+button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"])::after {
+  content: attr(data-eo-wpct); position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box;
+  min-width: 19px; height: 15px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 4px; display: grid; place-items: center;
+  font: 600 9px/1 var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums; letter-spacing: -0.2px; pointer-events: none;
+}
+/* 7 чёрточек-дней под надписью (content.js, раздел 13): ширина ряда = ширина надписи, top ставит content.js.
+   --f у каждого дня — доля прошедшего: 1 — светлый, 0 — тусклый, между — сегодняшний. */
+[data-app-wordmark]:has(> .eo-days) { position: relative; cursor: pointer; }
+/* Блок логотипа обрезает всё, что ниже надписи (overflow: clip), а чёрточки стоят ниже — по низу переключателя. */
+.df-titlebar-brand:has(.eo-days) { overflow: visible !important; }
+/* «6% week» — по центру между рамкой кнопки боковой панели слева и рамкой переключателя справа (сдвиг ставит feat/limits.js). */
+:is(.df-titlebar, .df-top-row) [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-x, 0px) var(--eo-wm-y, 0px); } /* сдвиги на самой надписи, их ставит feat/limits.js (weekDaysFor, память wmSh) */
+/* То же в «подглядывании» (наведение на скрытую панель): свой сдвиг, пока его нет — сдвиг шапки. */
+.df-peek-wordmark [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-px, var(--eo-wm-x, 0px)) var(--eo-wm-py, var(--eo-wm-y, 0px)); }
+/* в узком окне (≤ 700 px) claude.ai надписи в выезжающем меню не создаёт — ставим свою заготовку (content.js,
+   ownWordmark). 44 px — где стоит родная надпись до сдвига: левее кнопка меню. */
+.eo-wm-own { position: absolute; left: 44px; top: 0; height: 45px; display: flex; align-items: center; }
+/* Блок df-peek-wordmark у claude.ai не ловит мышь (pointer-events: none) — надпись ловит, чтобы нажатие открывало «Использование». */
+.eo-wm-own [data-app-wordmark] { pointer-events: auto; }
+/* Своя надпись и шапка шторки (200 %) — свои сдвиги, без запасного сдвига шапки. */
+.eo-wm-own [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-ox, 0px) var(--eo-wm-oy, 0px); }
+.df-phone-sheet-header [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-sx, 0px) var(--eo-wm-sy, 0px); }
+/* Кнопка боковой панели слева — в такой же рамке, как переключатель справа. */
+/* С рельсом надпись — в соседней .df-top-row той же aside, кнопка — в .df-titlebar (r9-shapka2). */
+:is(.df-titlebar:has(.eo-days), aside:has(.df-top-row .eo-days) > .df-titlebar) .df-sidebar-hover-reveal button[data-cds-icon-only] {
+  background-color: var(--cds-segmented-control-track, rgba(255, 255, 255, 0.05)) !important;
+}
+[data-app-wordmark] > .eo-days {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  height: 2px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+/* Полоса 5-часового лимита над надписью (content.js раздел 13): той же толщины, сплошная; top ставит content.js. */
+[data-app-wordmark] > .eo-five {
+  position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; pointer-events: none;
+  background: linear-gradient(to right,
+    color-mix(in srgb, currentColor 45%, transparent) calc(var(--f, 0) * 100%),
+    color-mix(in srgb, currentColor 13%, transparent) 0);
+}
+/* Маскот над полосой (content.js раздел 13): 12×11 px, слева на доле прошедшего 5-часового окна (--t),
+   data-state — walk | type | sleep. Два кадра (m-fa / m-fb) сменяются шагом; цвета свои, одинаковые в обеих темах,
+   «z» — от цвета надписи. Без свечения и теней; мышь сквозь него — к надписи. */
+[data-app-wordmark] > .eo-five > .eo-mascot {
+  position: absolute; bottom: calc(100% + 1px); left: calc(var(--t, 0) * (100% - 12px));
+  width: 12px; height: 11px; line-height: 0; pointer-events: none; transition: left 1s linear;
+}
+.eo-mascot > svg { display: block; }
+/* Шапка низкая (content.js, data-tight): «z» убраны, рамка на 3 верхних ряда ниже — верх в шапке; места нет — маскота нет. */
+[data-app-wordmark] > .eo-five > .eo-mascot[data-tight] { height: 8px; overflow: hidden; }
+.eo-mascot[data-tight] > svg { margin-top: -3px; }
+.eo-mascot[data-tight] .m-z { display: none; }
+[data-app-wordmark] > .eo-five > .eo-mascot[data-tight="none"] { display: none; }
+.eo-mascot:not([data-state="walk"]) .m-walk,
+.eo-mascot:not([data-state="type"]) .m-type,
+.eo-mascot:not([data-state="sleep"]) .m-sleep { display: none; }
+.eo-mascot .m-b { fill: #d87656; }
+.eo-mascot .m-e { fill: #1f1a17; }
+.eo-mascot .m-l { fill: #8b8b8b; }
+.eo-mascot .m-z { fill: color-mix(in srgb, currentColor 45%, transparent); }
+.eo-mascot .m-fb { opacity: 0; }
+.eo-mascot .m-fa { animation: eo-mascot-a var(--eo-m-d, 0.4s) steps(1, end) infinite; }
+.eo-mascot .m-fb { animation: eo-mascot-b var(--eo-m-d, 0.4s) steps(1, end) infinite; }
+.eo-mascot[data-state="type"] { --eo-m-d: 0.3s; }
+.eo-mascot[data-state="sleep"] { --eo-m-d: 3s; }
+@keyframes eo-mascot-a { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes eo-mascot-b { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-app-wordmark] > .eo-five > .eo-mascot { transition: none; }
+  .eo-mascot .m-fa, .eo-mascot .m-fb { animation: none; }
+}
+[data-app-wordmark] > .eo-days > i {
+  flex: 1;
+  border-radius: 1px;
+  background: linear-gradient(to right,
+    color-mix(in srgb, currentColor 45%, transparent) calc(var(--f, 0) * 100%),
+    color-mix(in srgb, currentColor 13%, transparent) 0);
+}
+
