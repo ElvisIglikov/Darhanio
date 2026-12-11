@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darhanio — формат тем</title>
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+  :root { --bg: #f7f5f2; --fg: #1d1b19; --mute: #6b655e; --line: #e4dfd8; --acc: #c8613f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #16181d; --fg: #ece9e4; --mute: #a39d95; --line: #2e323b; } }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 800px; margin: 0 auto; padding: 20px 20px 48px; }
+  header { display: flex; align-items: center; gap: 10px; }
+  header img { width: 32px; height: 32px; }
+  header a { color: var(--fg); text-decoration: none; font-weight: 700; font-size: 18px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 24px 0 8px; }
+  h2 { margin-top: 32px; }
+  a { color: var(--acc); }
+  code, pre { font-size: .9em; }
+  pre { background: rgba(127,127,127,.12); padding: 12px 14px; border-radius: 10px; overflow-x: auto; }
+  li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<main>
+<header><img src="../img/icon128.png" alt=""><a href="../index.html">Darhanio</a></header>
+<!-- Источник правды — content.js (temaClean, temaText). Списки ниже — THEMES, AREA_COLORS, FONS на 0.8.10x. -->
+<h1>Формат тем Darhanio</h1>
+<p>Тема меняет только оформление: цвет, тона панелей, вид просмотра картинок и живой фон. В ней нет кода, ссылок и
+стилей — поэтому чужой темой можно пользоваться спокойно.</p>
+
+<h2>Как создать</h2>
+<p>Палитра → «Создать свою тему». В поле ввода ляжет просьба к Claude — допишите, какую тему хотите, и отправьте.
+Claude ответит блоком кода, под ним появится кнопка «Добавить тему». Тема встанет в «Мои темы» и сразу наденется.</p>
+
+<h2>Как поделиться</h2>
+<p>«Мои темы» → значок «Поделиться» у темы: тема скопируется. Перешлите текст другу — у него палитра → «Вставить тему».</p>
+
+<h2>Формат</h2>
+<pre>{
+  "darhanio-theme": 1,
+  "name": "Ночной океан",
+  "base": "t-ocean",
+  "areas": { "left": "darkest", "chat": "dark", "right": "darkest", "input": "medium" },
+  "viewer": { "tone": "dark", "dim": 35, "blur": 20, "shadow": 50 },
+  "fon": "blue-1"
+}</pre>
+<ul>
+  <li><code>name</code> — название, до 40 знаков. Тема с тем же названием заменяет прежнюю.</li>
+  <li><code>base</code> — цвет темы: <code>claude</code>, <code>t-ocean</code> (Океан), <code>black</code> (Чёрная),
+    <code>t-graphite</code> (Тёмный графит), <code>graphite</code> (Какао), <code>coffee</code> (Кофейная),
+    <code>green</code> (Зелёная), <code>blue</code> (Синяя), <code>violet</code> (Фиолетовая), <code>purple</code> (Пурпурная),
+    <code>berry</code> (Ягодная), <code>red</code> (Красная), <code>t-midnight</code> (Полночь), <code>glass</code> (Стекло),
+    <code>light</code> (Светлая).</li>
+  <li><code>areas</code> — тон левой панели, чата, правой панели и поля ввода: <code>default</code>, <code>darkest</code>,
+    <code>dark</code>, <code>medium</code>, <code>light</code>.</li>
+  <li><code>viewer</code> — просмотр картинок: <code>tone</code> — <code>dark</code> или <code>light</code>; <code>dim</code> —
+    затемнение 0–100; <code>blur</code> — размытие 0–24; <code>shadow</code> — тень 0–100. Необязательно.</li>
+  <li><code>fon</code> — живой фон: <code>""</code> (без фона), <code>blue2-1</code> (Растр), <code>blue2-2</code> (Сонар),
+    <code>blue2-3</code> (Шёлк), <code>blue2-4</code> (Течение), <code>blue2-5</code> (Глубина), <code>blue-1</code> (Океан),
+    <code>blue-2</code> (Полночь), <code>blue-3</code> (Лагуна), <code>blue-4</code> (Космос), <code>dark2-3</code> (Нефть),
+    <code>own-2</code> (Сияние). Необязательно.</li>
+</ul>
+<p>Незнакомые значения Darhanio заменяет на значения по умолчанию.</p>
+</main>
+</body>
+</html>

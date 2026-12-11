@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darhanio — расширение Chrome для claude.ai/code</title>
+<meta name="description" content="Darhanio — бесплатное неофициальное расширение Chrome: удобнее интерфейс claude.ai/code. Unofficial Chrome extension for claude.ai/code.">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root { --bg: #f7f5f2; --fg: #1d1b19; --mute: #6b655e; --card: #fff; --line: #e4dfd8; --acc: #c8613f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181d; --fg: #ece9e4; --mute: #a39d95; --card: #1f2229; --line: #2e323b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+  header img { width: 40px; height: 40px; }
+  header b { font-size: 20px; }
+  .lang { margin-left: auto; display: flex; gap: 4px; }
+  .lang button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+    border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
+  .hero { padding: 36px 0 28px; }
+  h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; }
+  .lead { font-size: 18px; color: var(--mute); max-width: 720px; margin: 0 0 22px; }
+  .btn { display: inline-block; background: var(--acc); color: #fff; text-decoration: none; padding: 12px 20px;
+    border-radius: 10px; font-weight: 600; }
+  .btn[aria-disabled="true"] { opacity: .85; cursor: default; }
+  .gh { margin-left: 14px; color: var(--acc); font-weight: 600; }
+  .note { color: var(--mute); font-size: 14px; margin-top: 10px; }
+  h2 { font-size: 24px; margin: 40px 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card img { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; border-bottom: 1px solid var(--line); }
+  .card p { margin: 0; padding: 12px 16px 16px; }
+  .card p b { display: block; margin-bottom: 2px; }
+  ol.steps { padding-left: 22px; max-width: 760px; }
+  ol.steps li { margin-bottom: 8px; }
+  footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 20px 0 36px; color: var(--mute); font-size: 14px; }
+  footer a, .lead a { color: var(--acc); }
+  [data-lang] { display: none; }
+  html[lang="ru"] [data-lang="ru"], html[lang="en"] [data-lang="en"] { display: revert; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="img/icon128.png" alt="">
+    <b>Darhanio</b>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set="ru" aria-pressed="true">RU</button>
+      <button type="button" data-set="en" aria-pressed="false">EN</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div data-lang="ru">
+      <h1>Удобнее claude.ai/code — прямо в Chrome</h1>
+      <p class="lead">Darhanio — расширение Chrome, которое переставляет и дополняет интерфейс claude.ai/code: лента во всю
+        высоту, просмотр и рисование на картинках, файлы рядом с чатом, темы, недельный лимит. Бесплатно и дорабатывается.
+        Неофициальное, не связано с Anthropic. Интерфейс расширения — на русском.</p>
+      <a class="btn store-link" href="#" aria-disabled="true">Chrome Web Store — скоро</a>
+      <a class="gh" href="https://github.com/ElvisIglikov/Darhanio">Исходный код на GitHub</a>
+      <p class="note">Страница в магазине появится после проверки Google.</p>
+    </div>
+    <div data-lang="en">
+      <h1>A better claude.ai/code, right in Chrome</h1>
+      <p class="lead">Darhanio is a Chrome extension that rearranges and extends the claude.ai/code interface: full-height
+        conversation, image viewer with drawing, local files next to the chat, themes, weekly usage. Free and actively
+        improved. Unofficial, not affiliated with Anthropic. The extension's interface is in Russian for now.</p>
+      <a class="btn store-link" href="#" aria-disabled="true">Chrome Web Store — coming soon</a>
+      <a class="gh" href="https://github.com/ElvisIglikov/Darhanio">Source code on GitHub</a>
+      <p class="note">The store page will appear after Google's review.</p>
+    </div>
+  </section>
+
+  <h2><span data-lang="ru">Что умеет</span><span data-lang="en">What it does</span></h2>
+  <div class="grid">
+    <div class="card"><img src="img/01-raskladka.png" alt="" loading="lazy">
+      <p data-lang="ru"><b>Больше места для чтения</b>Лента во всю высоту окна, шапка и высокое поле ввода — в правой
+        панели. Слева вверху — «N% week», под полем — токены контекста и кольцо.</p>
+      <p data-lang="en"><b>More room to read</b>Full-height conversation; the chat title and a tall prompt box live in the
+        right panel. "N% week" in the top-left corner, context tokens and a ring under the prompt.</p></div>
+    <div class="card"><img src="img/02-kartinki.png" alt="" loading="lazy">
+      <p data-lang="ru"><b>Картинки: просмотр и рисование</b>Нажал плитку — крупный просмотр и сразу рисование: стрелка,
+        рамка, текст, шаг. Листание жестом, «Поделиться» — в буфер.</p>
+      <p data-lang="en"><b>Images: view and draw</b>Click a tile to view it large and draw right away: arrow, box, text,
+        step. Swipe to flip, "Share" copies to the clipboard.</p></div>
+    <div class="card"><img src="img/03-fayl-ryadom.png" alt="" loading="lazy">
+      <p data-lang="ru"><b>Файлы рядом с чатом</b>Локальные HTML, Markdown, PDF и картинки из ответа открываются слева от
+        ленты, а не кодом. Полные пути в ответах кликабельны.</p>
+      <p data-lang="en"><b>Files next to the chat</b>Local HTML, Markdown, PDF and image files from an answer open to the
+        left of the conversation instead of as source code. Full paths are clickable.</p></div>
+    <div class="card"><img src="img/04-temy.png" alt="" loading="lazy">
+      <p data-lang="ru"><b>14 тем и свои</b>Claude, Чёрная, Графит, Кофейная, Зелёная, Синяя и другие; цвета панелей по
+        отдельности, «Сохранить тему».</p>
+      <p data-lang="en"><b>14 themes and your own</b>Claude, Black, Graphite, Coffee, Green, Blue and more; separate panel
+        colors and "Save theme".</p></div>
+    <div class="card"><img src="img/05-svertki.png" alt="" loading="lazy">
+      <p data-lang="ru"><b>Свёртки в ответах</b>Блоки <code>&lt;details&gt;</code> показываются раскрывающимися, а не сырыми
+        тегами.</p>
+      <p data-lang="en"><b>Folds in answers</b><code>&lt;details&gt;</code> blocks render as collapsible sections, not raw
+        tags.</p></div>
+    <div class="card">
+      <p data-lang="ru"><b>И ещё</b>Папка проекта у названия чата, свой плеер видео в ленте, «Открыть в новой вкладке»
+        у чатов, «Не засыпать».</p>
+      <p data-lang="en"><b>And more</b>Project folder next to the chat title, a video player in the conversation, "Open in
+        new tab" for chats, "Keep awake".</p></div>
+  </div>
+
+  <h2><span data-lang="ru">Как пользоваться</span><span data-lang="en">How to use</span></h2>
+  <ol class="steps" data-lang="ru">
+    <li>Установите Darhanio из Chrome Web Store (страница — скоро).</li>
+    <li>Откройте или перезагрузите вкладку <b>claude.ai/code</b> — новый вид включится сам.</li>
+    <li>Чтобы открывать локальные файлы рядом с чатом: <code>chrome://extensions</code> → Darhanio → «Подробнее» →
+      «Разрешить доступ к URL файлов». Не понравилось — выключите расширение и обновите страницу.</li>
+  </ol>
+  <ol class="steps" data-lang="en">
+    <li>Install Darhanio from the Chrome Web Store (page coming soon).</li>
+    <li>Open or reload a <b>claude.ai/code</b> tab — the new look turns on by itself.</li>
+    <li>To open local files next to the chat: <code>chrome://extensions</code> → Darhanio → Details → "Allow access to
+      file URLs". Don't like it — turn the extension off and reload the page.</li>
+  </ol>
+
+  <footer>
+    <p data-lang="ru">Darhanio ничего не отправляет ни разработчику, ни кому-либо ещё: нет серверов, аналитики и трекеров.
+      <a href="privacy/index.html">Политика конфиденциальности</a> · <a href="https://github.com/ElvisIglikov/Darhanio">GitHub</a> · Контакт: <a href="mailto:eiglikov@gmail.com">eiglikov@gmail.com</a>
+      · Неофициальное, не связано с Anthropic. Claude — товарный знак Anthropic.</p>
+    <p data-lang="en">Darhanio sends nothing to the developer or anyone else: no servers, analytics or trackers.
+      <a href="privacy/index.html">Privacy policy</a> · <a href="https://github.com/ElvisIglikov/Darhanio">GitHub</a> · Contact: <a href="mailto:eiglikov@gmail.com">eiglikov@gmail.com</a>
+      · Unofficial, not affiliated with Anthropic. Claude is a trademark of Anthropic.</p>
+    <p>© 2026 Elvis Iglikov · MIT</p>
+  </footer>
+</div>
+<script>
+  // Адрес страницы в Chrome Web Store — одно место: появится после проверки, вписать сюда (STORE_URL).
+  const STORE_URL = '';
+  for (const a of document.querySelectorAll('.store-link')) {
+    if (STORE_URL) { a.href = STORE_URL; a.removeAttribute('aria-disabled'); a.textContent = 'Chrome Web Store'; }
+    else a.addEventListener('click', (e) => e.preventDefault());
+  }
+  const setLang = (l) => {
+    document.documentElement.lang = l;
+    for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', String(b.dataset.set === l));
+  };
+  for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', () => {
+    setLang(b.dataset.set); history.replaceState(null, '', b.dataset.set === 'en' ? '#en' : '#');
+  });
+  setLang(location.hash === '#en' || (!location.hash && !/^ru|^kk/i.test(navigator.language)) ? 'en' : 'ru');
+</script>
+</body>
+</html>
