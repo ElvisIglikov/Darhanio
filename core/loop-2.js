@@ -30,10 +30,17 @@
      - остальное — полный путь, как был; каждый вызов под своей защитой: исключение в любом раньше обрывало пачку до
        schedule() — страница оставалась без кадра и без сторожа. */
   const FEED = '[data-perf-region="transcript"]', FIELD = '.epitaxy-prompt [contenteditable="true"]';
+  /* Свои покадровые анимации (Clawd в строке работы — feat/clawd-work.js, Clawd в окошке лимитов — feat/limits-sys.js)
+     меняют узлы 12 раз в секунду: страница от них не меняется, шагам цикла делать нечего. Без этого фильтра Clawd,
+     пока идёт фоновая задача, будил полный проход каждые 150 мс бесконечно (в окошке лимитов — каждый кадр), и на
+     большом чате вкладка переставала отвечать на нажатия. */
+  const OWN_ANIM = '.eo-cwk, .eo-clawd';
+  const ownAnim = (m) => !!(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest(OWN_ANIM);
   // Зона — через ?. у вызова: файл не загрузился — TypeError внутри защиты, с именем вызова, а не до неё. Защита и
   // учёт ошибок — guard цикла (core/loop.js): ошибка держится у сторожа, пока тот же вызов не пройдёт чисто.
   const call = (name, fn) => D.loop.guard(`mo: ${name}`, fn);
   const mo = new MutationObserver((list) => {
+    if (list.every(ownAnim)) return;
     let feedOnly = true, fieldOnly = true, fieldLines = false, flagsOk = false;
     call('флаги', () => {
       // Флаги — как раньше: по самому узлу-цели (текстовый узел их не ставит), «ход ленты» — по его родителю.

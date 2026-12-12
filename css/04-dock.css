@@ -24,7 +24,7 @@ html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.
 html.eo-tall .epitaxy-chat-panel .epitaxy-prompt .ProseMirror { min-height: 100% !important; box-sizing: border-box !important; }
 /* Тянулка: ручка на верхней кромке поля — серая чёрточка в тон значкам, ярче при наведении и тяге. */
 .eo-grip { display: none; }
-html.eo-dock:not(.eo-predock) .eo-grip {
+html.eo-dock:not(.eo-predock) .eo-grip, .eo-grip[data-eo-pole] {
   display: block; position: fixed; z-index: 51; left: var(--eo-grip-x); width: var(--eo-grip-w);
   top: calc(var(--eo-grip-y) - 5px); height: 10px; cursor: ns-resize; touch-action: none;
 }
@@ -33,7 +33,11 @@ html.eo-dock:not(.eo-predock) .eo-grip {
   content: ''; position: absolute; left: 50%; top: 4px; width: 64px; height: 2px; margin-left: -32px; border-radius: 2px;
   background: rgba(150, 150, 150, 0.35); transition: background-color 0.15s, top 0.15s, height 0.15s;
 }
-.eo-grip:hover::before, html.eo-grip-drag .eo-grip::before { top: 3px; height: 4px; background: rgba(150, 150, 150, 0.75); }
+.eo-grip:hover::before, .eo-grip:focus-visible::before, html.eo-grip-drag .eo-grip::before { top: 3px; height: 4px; background: rgba(150, 150, 150, 0.75); }
+/* r21-poloska: ручка — кнопка «свернуть/развернуть» (Tab, Enter, пробел; фокус — как наведение). Тянуть нечего (вне дока,
+   свёрнутое поле) — курсор «рука». */
+.eo-grip:focus-visible { outline: none; }
+html.eo-pline:not(.eo-predock) .eo-grip, .eo-grip[data-eo-pole] { cursor: pointer; }
 html.eo-grip-drag, html.eo-grip-drag * { cursor: ns-resize !important; user-select: none !important; }
 /* низкое поле (открыт файл), вытянутое ручкой, — редактор не ниже --eo-low-h; текст длиннее — растёт дальше. */
 html.eo-dock.eo-lowh:not(.eo-tall) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] { min-height: var(--eo-low-h) !important; }

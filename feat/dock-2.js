@@ -94,15 +94,46 @@
     return out;
   }
   const inWave = (e) => !!e.closest('[data-eo-dwave]');
+  /* r20-stroka (12.12, съёмка кадров 1.0.1): в облачной сессии строка «Облако · Haiku · тыс.» ужималась до 8 px при любом
+     месте — и в ступени «строка» (⌘.), и в доке. Кнопка среды claude.ai держит невидимый замерщик «Облако…» (invisible
+     absolute w-max) в блоке overflow-hidden, а значок — с отрицательным полем (-ms-1 / -me-1): scrollWidth > clientWidth
+     и «…» в textContent при любом шрифте. Обрезкой считаем только видимое: текст видимых узлов и потомков в потоке по
+     внешнему краю (отрицательное поле — замысел claude.ai), невидимые и absolute — не в счёт. */
+  const shown = (e) => e.checkVisibility({ visibilityProperty: true });
+  const flowKids = (e) => [...e.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flowKids(c) : [c]));
+  /* r20-stroka2 (12.12, съёмка кадров 1.0.1, правая панель 270): подпись «Облако» — line-clamp 1 с break-all. Не хватило
+     доли пикселя (строке нужно 256,3 из 256 — меньше допуска rowNeed 0,5) — флекс ужал подпись, она переломилась на вторую
+     строку, а line-clamp нарисовал «Обла…». Ширина при этом не выходит (scrollWidth = clientWidth), «…» в тексте нет —
+     обрезка по высоте: свой видимый текст под line-clamp выше своего бокса. */
+  const clamped = (e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).webkitLineClamp !== 'none' && !!ownText(e) && shown(e);
+  function boxOver(e) {
+    if (clamped(e)) return true;
+    if (e.scrollWidth <= e.clientWidth) return false;
+    if (e.hasAttribute('data-eo-en') || (ownText(e) && shown(e))) return true; // слово ::after или свой текст не влез
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    const L = r.left + parseFloat(cs.borderLeftWidth), R = r.right - parseFloat(cs.borderRightWidth);
+    return flowKids(e).some((c) => {
+      const s = getComputedStyle(c);
+      if (s.position === 'absolute' || s.position === 'fixed' || !shown(c)) return false;
+      const b = c.getBoundingClientRect();
+      return b.right + parseFloat(s.marginRight) > R + 0.5 || b.left - parseFloat(s.marginLeft) < L - 0.5;
+    });
+  }
+  function shownText(row) {
+    let t = '';
+    const w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (n.parentElement && shown(n.parentElement)) t += n.textContent;
+    return t;
+  }
   // Обрезано ли что-то в строке: целые пиксели для всех + дробно по тексту у элементов с собственным текстом.
   function rowCut(row) {
     if (row.scrollWidth > row.clientWidth) return true;
-    if (/…|\.\.\./.test(row.textContent)) return true; // claude.ai сам сократил подпись («Opus …»)
+    if (/…|\.\.\./.test(shownText(row))) return true; // claude.ai сам сократил подпись («Opus …»)
     if (rowNeed(row) > row.getBoundingClientRect().width + 0.5) return true;
     const rg = document.createRange();
     for (const e of row.querySelectorAll('*')) {
       if (e.clientWidth <= 4 || inWave(e)) continue;
-      if (e.scrollWidth > e.clientWidth) return true;
+      if (boxOver(e)) return true;
       if (!ownText(e) || e.hasAttribute('data-eo-en')) continue;
       rg.selectNodeContents(e);
       const cs = getComputedStyle(e);
@@ -124,7 +155,7 @@
   }
   let fitSig = '';
   // Дёшево, без перекладки: кто-то в строке шире своего бокса (обрезан).
-  const rowOver = (row) => row.scrollWidth > row.clientWidth || [...row.querySelectorAll('span, button, div')].some((e) => e.clientWidth > 4 && e.scrollWidth > e.clientWidth && !inWave(e));
+  const rowOver = (row) => row.scrollWidth > row.clientWidth || [...row.querySelectorAll('span, button, div')].some((e) => e.clientWidth > 4 && !inWave(e) && boxOver(e));
   Object.defineProperties(D.dock, Object.getOwnPropertyDescriptors({
     railShown, railOpen, get lastOpen() { return lastOpen; }, set lastOpen(v$) { lastOpen = v$; }, queueHint, ROW_EN,
     ownText, rowEnglish, rowWaves, rowCut, rowNeed, get fitSig() { return fitSig; }, set fitSig(v$) { fitSig = v$; },

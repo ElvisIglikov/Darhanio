@@ -1,19 +1,20 @@
 // feat/nav-own.js — левая панель, наши строки и меню: «Оформление», «Расширения», закреплённые расширения, правая кнопка.
-//   Строки после «Закладок», меню «Расширения» с булавкой, меню места, меню строки, кнопки расширений справа.
+//   Строки после «Создать» и «Поиска», меню «Расширения» с булавкой, меню места, меню строки, кнопки расширений справа.
 // Пила (tools/pila) из content.js: «70. Левая панель: «Оформление», «Расшир…». Распил-2: часть 2 из 3 —
 //   строки и меню; порядок и хранилище — feat/nav-order.js, режим «Настроить панель» — feat/nav-edit.js.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/66-nav.css.
-// Опоры: D.menu, D.signal, feat/bm-manager.js (D.bmMan.navBookmarks, D.bmMan.navRowMake, D.bmMan.navOwnEls +4),
+// Опоры: D.SEL, D.menu, D.signal, D.t,
 //   feat/nav-order.js (D.navOrder.extPins, D.navOrder.navTopIn, D.navOrder.navLayout +2),
+//   feat/bm-manager.js (D.bmMan.navBookmarks, D.bmMan.navRowMake, D.bmMan.navOwnEls),
+//   feat/nav-notes.js (D.navNotes.toggle, D.navNotes.apply, D.navNotes.on),
 //   feat/nav.js (D.nav.NAVX_RU, D.nav.navMoreRow, D.nav.setNavShown),
 //   feat/ext-api.js (D.ext.extOpen, D.ext.extAddOwn),
 //   feat/themes-menu.js (D.svoy.toggleThemeMenu, D.svoy.mainThemeMenu), feat/ext.js (D.ext.EXT_LIST, D.ext.extRu),
 //   feat/html-win.js (D.hvw.extWins), feat/ext-wbar.js (D.ext.wbarPlace), feat/html.js (D.hv.hvIcon),
-//   feat/bookmarks.js (D.bm.BM_SVG), feat/nav-edit.js (D.navOrder.navEditOpen),
-//   feat/context.js (D.context.activityButton).
-// Зовут: feat/nav-2.js ×3, feat/ext.js ×3, feat/bm-manager.js ×2, feat/nav.js ×1, core/loop-2.js ×1,
+//   feat/nav-edit.js (D.navOrder.navEditOpen), feat/context.js (D.context.activityButton).
+// Зовут: feat/ext.js ×3, feat/nav-2.js ×2, feat/bm-manager.js ×2, feat/nav.js ×1, core/loop-2.js ×1,
 //   feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/nav-order.js ×1, feat/nav-edit.js ×1.
 // Отдаёт D.navOrder: pinRows, extToggle, extWinsChanged, navOwnRows, navOwnHidden, extPinMenu, navRowMenu,
 //   navRowItems, navMenuBack, railBtns, extRailButtons.
@@ -28,29 +29,29 @@
 //     открытые имена (extPinMenu зовёт feat/ext.js для кнопок шапки окна).
 //   - правая кнопка по кнопке расширения справа — D.menu.context 'nav-extrail' (4031); по строке панели — 'nav-row'
 //     (4030, feat/nav-2.js). Shift или Alt — меню Chrome.
-//   - разметка пунктов — как у прежнего D.ext.extMenu: у пункта без галочки впереди пустое место под неё
-//     (svg.eo-ctx-mark), классы eo-cols-ctx eo-xw-ctx. У меню по правой кнопке (D.menu.context) классы — полем cls в
+//   - место под галочку (svg.eo-ctx-mark) — от движка, только у меню с галочками (меню места); классы — как у
+//     прежнего D.ext.extMenu: eo-cols-ctx eo-xw-ctx. У меню по правой кнопке (D.menu.context) классы — полем cls в
 //     add(): маршрутизатор передаёт его с пачки r-menu-vladelec, до неё меню правой кнопки — просто .eo-ctx (в CSS
 //     этих классов нет; feat/ext.js и ext/notes.js ищут .eo-xw-ctx только у меню своих кнопок шапки окна).
 //   - фокус после закрытия меню строки и места — туда, где был до меню (navMenuBack), как у прежнего D.ext.extMenu:
 //     якорь строки — обёртка без фокуса, без этого строка гаснет (:focus-within), а правка «Настроить панель…»
 //     теряет рамку фокуса первой строки (:focus-visible идёт от прежнего фокуса).
 // Камни:
-//   - пункт меню — фрагмент «место под галочку + значок» и подпись с булавкой и меткой места: D.menu кладёт их в кнопку
+//   - пункт меню — значок и подпись с булавкой и меткой места: D.menu кладёт их в кнопку
 //     как есть; булавка гасит pointerdown и click — меню не закрывается, пункт не срабатывает.
 //   - подсветка «Расширения» — только от .eo-extlist-menu: у меню строки (правая кнопка) тот же якорь.
 //   - правая кнопка по пункту открытого меню «Расширения» — свой слушатель на пункте: маршрутизатор .eo-ctx пропускает.
 // Проверка: tools/test/zones/levaya/r3-menu.js, tools/test/zones/rasshireniya/glaza-calc-knopki.js; подробно —
 //   docs/resheniya/rasshireniya.md.
 // Образец вызова:
-//   D.navOrder.navOwnRows(box, proto);                      // из D.bmMan.navBookmarks: строки после «Закладок»
+//   D.navOrder.navOwnRows(box, proto);                      // из D.bmMan.navBookmarks: строки после «Создать» и «Поиска»
 //   D.navOrder.extPinMenu('calc', e.clientX, e.clientY, btn); // меню места расширения у точки
 (() => {
   const D = globalThis.Darhanio;
   const { signal } = D;
 
-  // ── Наши строки после «Закладок»: «Оформление», «Расширения», закреплённые слева расширения (зовёт navBookmarks). ──
-  let lookNav = null, extNav = null;
+  // ── Наши строки после «Создать» и «Поиска»: «Оформление», «Расширения», закреплённые слева расширения (зовёт navBookmarks). ──
+  let notesNav = null, lookNav = null, extNav = null;
   const pinRows = new Map(); // id → строка
   const navOn = (r, on) => {
     if (!r || on === r.hasAttribute('data-eo-on')) return;
@@ -76,27 +77,30 @@
     try { D.bmMan.navBookmarks(); extRailButtons(); D.ext.wbarPlace(); } catch {} // wbarPlace: точка «свёрнуто» и нажатость кнопок шапки — сразу
   }
   function navOwnRows(box, proto) {
-    const ru = D.nav.NAVX_RU();
-    lookNav ||= D.bmMan.navRowMake(proto, ru ? 'Оформление' : 'Appearance', D.hv.hvIcon('palette', 20), 'data-eo-looknav', (row) => D.svoy.toggleThemeMenu(row, { from: 'left' }), { menu: true, drag: true });
-    extNav ||= D.bmMan.navRowMake(proto, ru ? 'Расширения' : 'Extensions', D.hv.hvIcon('puzzle', 20), 'data-eo-extnav', navExtMenu, { menu: true, drag: true });
+    // строка зовётся «Оформление» (была «Darhanio»); строки «Закладки» и просьбы к Claude убраны: просьба —
+    // «Настроить под себя» в меню оформления, список закладок — его «Ещё ›» и правая кнопка по закладке.
+    // «Заметки» — на месте прежних «Закладок»; нажата — заметки на месте списка «Недавние» (feat/nav-notes.js).
+    notesNav ||= D.bmMan.navRowMake(proto, D.t('Заметки', 'Notes'), D.hv.hvIcon('note', 20), 'data-eo-notesnav', () => D.navNotes.toggle(), { pressed: true, drag: true });
+    lookNav ||= D.bmMan.navRowMake(proto, D.t('Оформление', 'Appearance'), D.hv.hvIcon('palette', 20), 'data-eo-looknav', (row) => D.svoy.toggleThemeMenu(row, { from: 'left' }), { menu: true, drag: true });
+    extNav ||= D.bmMan.navRowMake(proto, D.t('Расширения', 'Extensions'), D.hv.hvIcon('puzzle', 20), 'data-eo-extnav', navExtMenu, { menu: true, drag: true });
     const pins = D.navOrder.extPins();
     const want = D.ext.EXT_LIST.filter((x) => pins[x.id] === 'left');
     for (const [id, r] of pinRows) if (!want.some((x) => x.id === id)) { r.remove(); D.bmMan.navOwnEls.delete(r); pinRows.delete(id); }
     for (const x of want) {
       if (pinRows.has(x.id)) continue;
-      const r = D.bmMan.navRowMake(proto, ru ? x.ru : x.en, D.hv.hvIcon(x.icon, 20), 'data-eo-extpin', () => extToggle(x.id), { pressed: true });
+      const r = D.bmMan.navRowMake(proto, D.t(x.ru, x.en), D.hv.hvIcon(x.icon, 20), 'data-eo-extpin', () => extToggle(x.id), { pressed: true });
       r.setAttribute('data-eo-extpin', x.id);
       pinRows.set(x.id, r);
     }
-    // Место в DOM (порядок по умолчанию): сразу после «Закладок» (её нет — первыми).
-    let prev = D.bmMan.bmNav?.parentElement === box ? D.bmMan.bmNav : D.navOrder.navTopIn(box).at(-1) || null;
-    for (const r of [lookNav, extNav, ...want.map((x) => pinRows.get(x.id))]) {
+    // Место в DOM (порядок по умолчанию): сразу после родных «Создать» и «Поиск» (их нет — первыми).
+    let prev = D.navOrder.navTopIn(box).at(-1) || null;
+    for (const r of [notesNav, lookNav, extNav, ...want.map((x) => pinRows.get(x.id))]) {
       if (prev ? prev.nextElementSibling !== r : box.firstElementChild !== r) { if (prev) prev.after(r); else box.prepend(r); }
       prev = r;
     }
     // Спрятанные наши строки; в режиме настройки — бледные, на месте.
     const hid = D.navOrder.navLayout().hidden, { navEd } = D.navOrder; // navEd — режим «Настроить панель», feat/nav-edit.js
-    for (const [r, key] of [[D.bmMan.bmNav, 'eo:bookmarks'], [lookNav, 'eo:look'], [extNav, 'eo:ext']]) {
+    for (const [r, key] of [[notesNav, 'eo:notes'], [lookNav, 'eo:look'], [extNav, 'eo:ext']]) {
       if (!r) continue;
       const off = hid.includes(key);
       if ((off && !navEd) !== r.hasAttribute('data-eo-navhid')) r.toggleAttribute('data-eo-navhid', off && !navEd);
@@ -104,6 +108,12 @@
     }
     const tm = D.svoy.mainThemeMenu();
     navOn(lookNav, !!tm && tm.eoBtn === lookNav);
+    // «Заметки» без подсветки: режим и так виден — заметки под
+    // «Недавние». Фон, наведение, фокус — как у соседей; чтецу — aria-pressed (пишем только смену: запись того же
+    // значения — тоже мутация, наблюдатель левой панели позвал бы нас снова, и так по кругу).
+    D.navNotes.apply(); // панель заметок под «Недавними»: claude.ai перерисовал список (или свернул его) — встать заново
+    const np = notesNav.querySelector(D.SEL.navRowFocus) || notesNav, nv = String(D.navNotes.on());
+    if (np.getAttribute('aria-pressed') !== nv) np.setAttribute('aria-pressed', nv);
     navOn(extNav, document.querySelector('.eo-extlist-menu')?.eoToggle === extNav); // только своё меню: у меню строки (правая кнопка) якорь тот же
     for (const [id, r] of pinRows) navOn(r, extShown(id));
   }
@@ -113,9 +123,8 @@
     if (!hid.length) return [];
     const ru = D.nav.NAVX_RU();
     const at = () => D.nav.navMoreRow(); // меню открываем у «Ещё»: сама строка спрятана
-    const bmIcon = () => { const s = document.createElement('span'); s.innerHTML = D.bm.BM_SVG(false, 16); return s.firstElementChild; };
     return [
-      ['eo:bookmarks', ru ? 'Закладки' : 'Bookmarks', bmIcon, () => (D.bmMan.bmmEl ? D.bmMan.bmmClose() : D.bmMan.bmmOpen())],
+      ['eo:notes', ru ? 'Заметки' : 'Notes', () => D.hv.hvIcon('note', 16), () => D.navNotes.toggle()],
       ['eo:look', ru ? 'Оформление' : 'Appearance', () => D.hv.hvIcon('palette', 16), () => D.svoy.toggleThemeMenu(at() || lookNav, { from: 'left' })],
       ['eo:ext', ru ? 'Расширения' : 'Extensions', () => D.hv.hvIcon('puzzle', 16), () => extListMenu(at() || extNav)],
     ].filter(([k]) => hid.includes(k)).map(([key, label, icon, run]) => ({ key, label, icon, run }));
@@ -125,17 +134,13 @@
   // Меню — движок D.menu (kit/menu.js, Р3.3): стрелки, Esc, щелчок мимо и посадка у края — как у всех наших меню;
   // повторное нажатие на строку закрывает (якорь). Классы и разметка пунктов — прежние, как у D.ext.extMenu.
   const XW = 'eo-cols-ctx eo-xw-ctx';
-  // Пункт старого вида ({ label, icon: имя hvIcon, fn, checked, sep }) — в пункт D.menu. У пункта без галочки — пустое
-  // место под неё (svg.eo-ctx-mark, скрыт css/41-themes.css), как у extMenu: значки в одном столбике с отмеченными.
+  // Пункт старого вида ({ label, icon: имя hvIcon, fn, checked, sep }) — в пункт D.menu. Место под галочку ставит движок
+  // (kit/menu.js, fill): есть в меню пункт с галочкой — у всех, нет — ни у кого, как у родных меню без галочек.
   function menuItem(it) {
     if (it.sep) return { sep: true };
     const icon = D.hv.hvIcon(it.icon || '', 16);
     if (typeof it.checked === 'boolean') return { icon, label: it.label, check: it.checked, run: it.fn };
-    const mark = D.hv.hvIcon('check', 16);
-    mark.classList.add('eo-ctx-mark');
-    const f = document.createDocumentFragment();
-    f.append(mark, icon);
-    return { icon: f, label: it.label, tip: it.tip, run: it.fn };
+    return { icon, label: it.label, tip: it.tip, run: it.fn };
   }
   function navExtMenu(row) {
     extListMenu(row);
@@ -156,7 +161,7 @@
       const pinLook = () => {
         const on = D.navOrder.extPins()[e.id] === 'left';
         pin.setAttribute('aria-pressed', String(on));
-        pin.title = on ? (ru ? 'Открепить' : 'Unpin') : (ru ? 'Закрепить слева' : 'Pin to sidebar');
+        pin.dataset.eoTip = on ? (ru ? 'Открепить' : 'Unpin') : (ru ? 'Закрепить слева' : 'Pin to sidebar');
         pin.setAttribute('aria-label', pin.title);
         const w = D.navOrder.extPins()[e.id];
         n.textContent = w === 'left' ? (ru ? 'слева' : 'left') : w === 'right' ? (ru ? 'справа' : 'right') : '';
@@ -248,7 +253,6 @@
     for (const [id, b] of railBtns) if (!want.some((x) => x.id === id)) { b.remove(); railBtns.delete(id); }
     if (!want.length) return;
     const proto = D.context.activityButton() || theme;
-    const ru = D.ext.extRu();
     const seq = want.map((x) => {
       let b = railBtns.get(x.id);
       if (b) return b;
@@ -257,8 +261,8 @@
       b.classList.remove('eo-theme');
       b.classList.add('eo-extrail');
       b.setAttribute('data-eo-extrail', x.id);
-      b.setAttribute('aria-label', ru ? x.ru : x.en);
-      b.title = ru ? x.ru : x.en;
+      b.setAttribute('aria-label', D.t(x.ru, x.en));
+      b.dataset.eoTip = D.t(x.ru, x.en);
       const icon = b.querySelector('[data-cds="Icon"]');
       if (icon) icon.replaceChildren(D.hv.hvIcon(x.icon, 18)); else b.replaceChildren(D.hv.hvIcon(x.icon, 18));
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); extToggle(x.id); });

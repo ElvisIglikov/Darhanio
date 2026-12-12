@@ -10,8 +10,9 @@
 //   feat/video.js (D.video.VID_NAME, D.video.videoSrcOf, D.video.vidOpen +1),
 //   feat/html.js (D.hv.HV_MODES, D.hv.hvIcon, D.hv.HV_TEXT +1), feat/html-panel.js (D.hv.hvOpen, D.hv.hvCopyTab),
 //   feat/nav-newtab.js (D.newtab.rareSub, D.newtab.rareClose), feat/limits.js (D.limits.orgId),
-//   kit/toast.js (D.ui.toast), feat/rec.js (D.rec.fmtMB), feat/tiles.js (D.tiles.shotUndoArm),
-//   feat/viewer-3.js (D.viewer.vwBarEl), feat/viewer-6.js (D.viewer.lbIndex), feat/viewer-7.js (D.viewer.lbz).
+//   feat/select-3.js (D.select.selShare), kit/toast.js (D.ui.toast), feat/rec.js (D.rec.fmtMB),
+//   feat/tiles.js (D.tiles.shotUndoArm), feat/viewer-3.js (D.viewer.vwBarEl), feat/viewer-6.js (D.viewer.lbIndex),
+//   feat/viewer-7.js (D.viewer.lbz).
 // Зовут: feat/viewer-7.js ×3, feat/viewer-3.js ×2, feat/html-menu.js ×2, feat/video.js ×2, feat/attach-menu.js ×2,
 //   feat/viewer.js ×1, feat/viewer-2.js ×1, feat/viewer-4.js ×1, feat/bookmarks-3.js ×1.
 // Отдаёт D.viewer: ATT_TILE, attShare, numBadge, numPlace, numSet, numMenu, numVw, numLbPick, numPick, numLb,
@@ -88,11 +89,8 @@
       // Ролик без расширения в имени («видео-3» из меню ленты) — расширение по типу, как у «Скачать» (attach-menu.js).
       const ext = a.kind === 'video' && !/\.\w{2,5}$/.test(a.name || '') ? `.${((blob.type || 'video/mp4').split('/')[1] || 'mp4').split(/[;+]/)[0].replace('quicktime', 'mov')}` : '';
       const file = new File([blob], (a.name || (a.kind === 'video' ? D.t('видео', 'video') : 'file')) + ext, { type: blob.type || 'application/octet-stream' });
-      const allowed = document.featurePolicy?.allowsFeature?.('web-share') !== false;
-      if (allowed && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-      }
-      D.ui.toast(D.t(`Поделиться ${a.kind === 'video' ? 'роликом' : 'файлом'} Chrome здесь не даёт — «Скачать» и отправьте файл из Загрузок`, `Chrome can’t share this ${a.kind === 'video' ? 'video' : 'file'} here — download it and send it from Downloads`), 4500);
+      // Меню Мака со страницы claude.ai не открывается (web-share, 08c4113) — окно «Поделиться» расширения (share.html).
+      await D.select.selShare([{ data: URL.createObjectURL(file), name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
     } catch { D.ui.toast(D.t('Не вышло открыть «Поделиться…»', 'Couldn’t open “Share…”')); }
   }
   async function attDownload(a, base) {
@@ -104,7 +102,7 @@
       t.download = a.kind === 'image' ? `${base}.${((blob.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg')}` : a.name || base;
       t.click();
       setTimeout(() => URL.revokeObjectURL(t.href), 60000);
-      D.ui.toast(D.t(`${t.download} · ${D.rec.fmtMB(blob.size)} — в Загрузках`, `${t.download} · ${D.rec.fmtMB(blob.size)} — in Downloads`), 3000);
+      D.ui.toast(D.t(`${t.download} · ${D.rec.fmtMB(blob.size, true)} — в Загрузках`, `${t.download} · ${D.rec.fmtMB(blob.size, false)} — in Downloads`), 3000);
     } catch { D.ui.toast(D.t('Не вышло скачать', 'Couldn’t download')); }
   }
   // Значки старого набора (D.menu.SVG) — строки разметки; движку — узлом (как в feat/attach-menu.js).
@@ -151,7 +149,7 @@
           D.ui.toast(D.t('Текст файла скопирован: ⌘V', 'File text copied: ⌘V'));
         } catch { D.ui.toast(D.t('Не вышло скопировать', 'Couldn’t copy')); }
       }, !text ? D.t(`${a.kind === 'video' ? 'Ролик' : 'Файл'} в буфер не копируется`, `${a.kind === 'video' ? 'Video' : 'File'} can’t be copied`) : noSrc),
-      a.kind === 'image' ? item('share', C.share, D.t('Поделиться…', 'Share…'), () => D.viewer.shareImage(src, document.createElement('button')))
+      a.kind === 'image' ? item('share', C.share, D.t('Поделиться…', 'Share…'), () => D.viewer.shareImage(src, document.createElement('button'), a.name))
         : item('share', C.share, D.t('Поделиться…', 'Share…'), () => attShare(a), noSrc),
       item('save', C.save, D.t('Скачать', 'Download'), () => attDownload(a, n ? D.t(`скрин-${n}`, `screenshot-${n}`) : a.kind === 'image' ? D.t('картинка', 'image') : D.t('файл', 'file')), noSrc),
       // Скрыл кругляш — вернуть здесь. Номера — у скринов и роликов.
@@ -352,7 +350,7 @@
     };
     pair(where === 'view' ? 'view' : 'list');
     pair(where === 'view' ? 'list' : 'view');
-    const tog = (label, key, hint) => ({ id: key, label, check: !!D.cn.numCfg[key], run: () => {
+    const tog = (label, key, hint) => ({ id: key, icon: D.hv.hvIcon('off', 16), label, check: !!D.cn.numCfg[key], run: () => {
       const off = !D.cn.numCfg[key];
       numSet({ [key]: off });
       if (off) D.ui.toast(hint, 4500);

@@ -5,7 +5,7 @@
 // Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
 // Опоры: D.SEL, D.feedRows, D.html, D.qsAll, D.signal, D.t,
 //   feat/bookmarks.js (D.bm.BM_KEY, D.bm.BM_SVG, D.bm.BM_NUM +11),
-//   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.uzMidR +6),
+//   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.feedOff +10),
 //   feat/bookmarks-5.js (D.bm.bmGo, D.bm.bmWheelFwd, D.bm.bmZr +3),
 //   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +1),
 //   feat/bookmarks-2.js (D.bm.bmHoverPlace, D.bm.bmMenu), feat/html-panel.js (D.hv.hv, D.hv.HIDE_SB),
@@ -68,12 +68,21 @@
      (посередине между текстом и краем). Теперь текст отступает сам: справа от текста до колонки — тот же зазор, что слева
      от колонки луп до текста (bmPadFit — поле справа у панели чата, как --eo-hvt-pad слева). */
   function bmAxis() {
-    if (!D.uizoom.uz || D.uizoom.uz.box.hidden || !D.dock.onCode()) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); return null; }
+    if (!D.uizoom.uz || D.uizoom.uz.box.hidden || !D.dock.onCode()) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); D.uizoom.feedOff(); return null; }
     const p = document.querySelector(D.hv.HV_SCOPE)?.getBoundingClientRect(), c = D.uizoom.uz.in.getBoundingClientRect();
     if (!p?.width || !c.width) return null;
     const cx = c.left + c.width / 2;
     let x = cx >= p.left ? p.right - (cx - p.left) : null;
+    // r11-lenta: колонка закладок справа — только при закладках (или столбике кнопок шапки в полном просмотре); нет —
+    // поля ленты (feedFit) справа без неё, текст шире, поле под закладки (bmPadFit) не ставим.
+    // r20-masshtab: колонки скрыты (масштаб от 140 % или выбор человека, D.uizoom.colsOff) — колонки закладок в поле нет:
+    // плитки плавают поверх края посередине узкого поля (как значок «добавить закладку» без колонки), поле под них не ставим.
+    const bmCol = (bmList().length > 0 || !!headEnd()) && !D.uizoom.colsOff();
+    if (x != null && !html.classList.contains('eo-hv-side')) D.uizoom.feedFit(p, c.width, bmCol); else D.uizoom.feedOff();
+    // Без колонки значок «добавить закладку» по наведению — на зеркале луп; правое поле уже колонки — посередине поля.
+    if (x != null && !bmCol && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
     if (x == null) { x = ((D.uizoom.uzMidR ?? p.right - 2 * c.width) + p.right) / 2; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — как было
+    else if (!bmCol) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); }
     else {
       /* зазор слева — от того, что стоит левее текста. При просмотре HTML рядом это край
          панели, а не колонка луп: мерили от луп через всю панель, и поле справа (зеркало) съедало ленту до нуля. */
@@ -225,7 +234,7 @@
     const x = document.createElement('span');
     x.className = 'eo-hvt-x';
     x.setAttribute('role', 'button');
-    x.title = D.t('Удалить закладку', 'Delete bookmark');
+    x.dataset.eoTip = D.t('Удалить закладку', 'Delete bookmark');
     x.textContent = '✕';
     x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); bmDelUndo(b.dataset.id, b); });
     b.append(x);
@@ -270,7 +279,7 @@
         const n = String(num.get(bm.id));
         if (btn.dataset.n !== n) { btn.dataset.n = n; btn.firstChild.outerHTML = BM_NUM(+n, 18); }
         const tip = D.t(`Закладка: ${bm.name}`, `Bookmark: ${bm.name}`);
-        if (btn.title !== tip) { btn.title = tip; btn.setAttribute('aria-label', tip); }
+        if (btn.dataset.eoTip !== tip) { btn.dataset.eoTip = tip; btn.setAttribute('aria-label', tip); }
         const y = bmY(f.el);
         const box = bmBox(f.s);
         if (y >= box.t + 12 && y <= box.b - 32 && !head.some((r) => r.height && y + 14 > r.top && y - 14 < r.bottom && x + 14 > r.left && x - 14 < r.right)) at.set(bm.id, y);
@@ -304,7 +313,7 @@
     }
     for (const [id, btn] of bmIcons) if (!seen.has(id)) { btn.remove(); bmIcons.delete(id); }
     const fs = D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER); // первая лента со строками (память core/ns.js)
-    D.bm.bmZr = D.bm.bmZone(fs, ax);
+    D.bm.bmZr = list.length ? D.bm.bmZone(fs, ax) : null; // r11-lenta: без закладок полосы и приглашений справа нет
     if (D.bm.bmZon) D.bm.bmZdraw();
     bmHoverPlace();
   }
@@ -393,7 +402,7 @@
     const x = document.createElement('span');
     x.className = 'eo-hvt-x';
     x.setAttribute('role', 'button');
-    x.title = D.t('Удалить закладку', 'Delete bookmark');
+    x.dataset.eoTip = D.t('Удалить закладку', 'Delete bookmark');
     x.textContent = '✕';
     x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); bmDelUndo(b.eoBm.id, b); });
     b.append(x);

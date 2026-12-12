@@ -6,10 +6,10 @@
 // Опоры: feat/themes.js (D.themes.VIEWER_LOOK_KEY, D.themes.LOOK_KEYS, D.themes.lookDrop),
 //   core/store.js (D.store.LOOK_PANELS), feat/context.js (D.context.sessionId), core/loop.js (D.loop.schedule).
 // Зовут: feat/themes-menu.js ×11, feat/themes-2.js ×3, feat/dock.js ×2, feat/limits.js ×2, feat/uizoom.js ×2,
-//   feat/header.js ×2, feat/viewer.js ×2, core/store.js ×2, feat/themes-more.js ×2, feat/html-panel.js ×2,
-//   feat/header-2.js ×2, feat/fonts.js ×2, feat/viewer-3.js ×1, feat/viewer-7.js ×1, feat/themes.js ×1,
-//   feat/themes-svoy.js ×1, feat/themes-cveta.js ×1, feat/html.js ×1, feat/html-menu.js ×1, feat/video.js ×1,
-//   feat/fullview.js ×1, feat/dock-6.js ×1, feat/chatday.js ×1, feat/ext-dock.js ×1.
+//   feat/header.js ×2, feat/viewer.js ×2, core/store.js ×2, feat/themes-more.js ×2, feat/themes-first.js ×2,
+//   feat/html-panel.js ×2, feat/header-2.js ×2, feat/fonts.js ×2, feat/viewer-3.js ×1, feat/viewer-7.js ×1,
+//   feat/themes.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1, feat/html.js ×1, feat/html-menu.js ×1,
+//   feat/video.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1, feat/chatday.js ×1, feat/ext-dock.js ×1.
 // Отдаёт D.store: LOOK_SHARED, LOOK_PUSH, LOOK_PING, TAB_KEY, TAB_ID, jsonGet, lookOk, look, lookGet, lookSnap,
 //   lookSave, lookPut, lookSet, lookChatSync.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

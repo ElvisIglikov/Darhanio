@@ -27,6 +27,11 @@ html ::-webkit-scrollbar-thumb {
 /* Навёл на сам бегунок или тянешь его — виден. */
 html ::-webkit-scrollbar-thumb:hover, html ::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, currentColor 32%, transparent); }
 html ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+/* Наши меню с прокруткой (r21-hvosty3, правило 08.12: отступы слева и справа одинаковые): полоса 8 px встаёт справа
+   внутри рамки — строки «Значка расширения» стояли в 7 px от левого края и в 15 от правого. Пока список крутится
+   (data-eo-scroll ставит хозяин: панели «Оформления» — feat/themes-menu.js, журнал скачиваний — feat/select-3.js),
+   отступ — 8 px слева и 0 справа, за полосой: строки в 8 px от обоих краёв. */
+html [data-eo-scroll] { padding-inline: 8px 0; }
 /* Полоса в поле ввода — у самого края поля (4px), а не в 12px от него: прокрутку растягиваем вправо
    на отступ поля, текст остаётся где был. */
 html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {

@@ -3,11 +3,12 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.el, D.menu, D.ru, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmAt +8),
+// Опоры: D.el, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmAt +8),
 //   feat/bookmarks-3.js (D.bm.bmLayerEl, D.bm.bmAxis, D.bm.bmBusy +2),
-//   feat/sync.js (D.sync.rowId, D.sync.SYNC_SCROLLER), kit/toast.js (D.ui.toast), feat/files.js (D.files.miTop),
-//   feat/nav-newtab.js (D.newtab.NEWTAB_SVG), feat/html-tiles-view.js (D.hv.HVT_DELAY),
-//   feat/uizoom.js (D.uizoom.stripK), feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
+//   feat/sync.js (D.sync.rowId, D.sync.SYNC_SCROLLER), feat/uizoom.js (D.uizoom.stripK, D.uizoom.colsItem),
+//   kit/toast.js (D.ui.toast), feat/files.js (D.files.miTop), feat/nav-newtab.js (D.newtab.NEWTAB_SVG),
+//   feat/uizoom-2.js (D.uizoom.zoomMenuItems), feat/html-tiles-view.js (D.hv.HVT_DELAY),
+//   feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
 // Зовут: feat/bookmarks-3.js ×2, core/ns.js ×1, feat/viewer-2.js ×1, feat/attach-menu.js ×1, feat/feed-3.js ×1.
 // Отдаёт D.bm: bmCtxOn, bmCtxAdd, bmHoverPlace, bmMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -152,8 +153,8 @@
     e.preventDefault();
     bmFeedMenu(e, c);
   }, { signal });
-  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z"/><path d="M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
-  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
+  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
+  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8 M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
   const bmCopyText = (t) => navigator.clipboard.writeText(t).then(() => D.ui.toast(D.t('Скопировано', 'Copied'), 1200), () => D.ui.toast(D.t('Не скопировать: нет доступа к буферу', 'Can’t copy: no clipboard access'), 2200));
   async function bmCopyImg(img) {
     try {
@@ -188,6 +189,9 @@
       items: [
         had ? { id: 'bm', icon: bmIcon(BM_SVG(true)), label: D.t('Снять закладку', 'Remove bookmark'), run: () => bmDelUndo(had.id) }
           : { id: 'bm', icon: bmIcon(BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: () => bmAdd(id, bmName(c.el)) },
+        { sep: true },
+        // r20-masshtab: «Масштаб ›» — как в родном меню сообщения (feat/uizoom-2.js): масштаб и колонки
+        { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
         rest.length && { sep: true },
         ...rest,
       ],
@@ -258,8 +262,8 @@
     if (bmRowMark(row)) { if (!b.hidden) b.hidden = true; return; }
     if (!b.firstChild) {
       b.innerHTML = BM_SVG(false, 18);
-      b.title = D.ru() ? 'Добавить закладку' : 'Add bookmark'; // подсказка — до трёх слов (стандарт, правило 1)
-      b.setAttribute('aria-label', b.title);
+      b.dataset.eoTip = D.t('Добавить закладку', 'Add bookmark'); // подсказка — до трёх слов (стандарт, правило 1)
+      b.setAttribute('aria-label', b.dataset.eoTip);
     }
     const k = D.uizoom.stripK(); // слой значков — в полосе с zoom: его единицы
     // WF2 (Г5а): место и показ — только при перемене: запись того же значения — всё равно запись атрибута style
@@ -293,7 +297,7 @@
   function bmMenu(anchor, only) {
     D.bm.bmPeek(null);
     const side = (left) => ({ id: left ? 'left' : 'right', label: left ? D.t('Закладки слева', 'Bookmarks on left') : D.t('Закладки справа', 'Bookmarks on right'), check: () => D.bm.bmLeft() === left, run: () => D.bm.bmSideSet(left),
-      icon: bmIcon(D.menu.svg(`<rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
+      icon: bmIcon(D.menu.svg(`<path d="M5 3.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
     const a = anchor.getBoundingClientRect();
     const { el: m } = D.menu.open({
       id: 'bm-tile', at: { x: a.left, y: a.top }, anchor,
@@ -302,6 +306,7 @@
         { sep: true },
         // где колонка — справа (под кнопками шапки) или слева (под лупами); выбранная — с галочкой.
         side(false), side(true),
+        D.uizoom.colsItem(), // r20-masshtab: «Скрыть / Показать колонки» — луп и закладок (feat/uizoom.js)
         { sep: true },
         { id: 'del', icon: bmIcon(D.menu.SVG.del), label: D.t('Удалить', 'Delete'), danger: true, run: () => bmDelUndo(only, anchor) },
       ],

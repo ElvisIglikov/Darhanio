@@ -6,13 +6,13 @@
 // Опоры: D.signal, D.t, feat/bookmarks-3.js (D.bm.bmLeft, D.bm.bmFragIdx),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/bookmarks.js (D.bm.bmFind),
 //   feat/html-2.js (D.hv.hvpPopCol), feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/uizoom.js (D.uizoom.stripK).
-// Зовут: feat/bm-manager.js ×7, feat/bookmarks-5.js ×3, feat/bookmarks.js ×2, feat/bookmarks-3.js ×2,
+// Зовут: feat/bm-manager.js ×8, feat/bookmarks-5.js ×3, feat/bookmarks.js ×2, feat/bookmarks-3.js ×2,
 //   feat/viewer-2.js ×1, feat/bookmarks-2.js ×1.
 // Отдаёт D.bm: bmShotMem, bmWhen, bmCapNo, bmFragMem, bmFragOf, bmFragNode, bmPeek, bmTip, bmShotGet, bmFragSave,
-//   bmFragGet.
+//   bmFragGet, bmBlob.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
-//   - превью и его хранилища (bmfrag:<id>, bmshot:<id> в chrome.storage.local) — отдельно: своих слушателей при
+//   - превью и его хранилища (bmfrag:<id>, bmshot:<id> в IndexedDB расширения через фон, bg/blobs.js) — отдельно: своих слушателей при
 //     загрузке нет, а окно закладок (feat/bm-manager.js) берёт отсюда bmPeek, bmFragNode, bmWhen. Ищешь «нет превью
 //     при наведении», «в превью задвоились свёртки», «превью не той высоты» — здесь.
 //   - место в DOM этого чата — превью строится из ленты сейчас (клон места с соседями); нет — сохранённый фрагмент,
@@ -72,6 +72,7 @@
       bmTipEl.className = 'eo-hvt-tip eo-bm-tip';
       bmTipEl.setAttribute('aria-hidden', 'true');
       bmTipEl.append(document.createElement('b'));
+      bmTipEl.firstChild.translate = false; // имя закладки — данные: смена языка его не переводит (kit/text.js)
       document.body.append(bmTipEl);
       signal.addEventListener('abort', () => bmTipEl?.remove());
     }
@@ -85,13 +86,14 @@
     bmTipEl.classList.add('eo-on');
   }
   const bmShotMem = new Map();
+  /* r17-hranenie: снимки и фрагменты — в IndexedDB расширения через фон (bg/blobs.js), не в chrome.storage.local:
+     10 МБ на всё расширение они забивали, и молча не записывались заметки и настройки. Ответ фона — объект или null. */
+  const bmBlob = (msg) => new Promise((ok) => {
+    try { chrome.runtime.sendMessage({ type: 'darhanio:blob', ...msg }, (r) => { void chrome.runtime.lastError; ok(r || null); }); } catch { ok(null); }
+  });
   function bmShotGet(id) {
     if (bmShotMem.has(id)) return Promise.resolve(bmShotMem.get(id));
-    return new Promise((ok) => {
-      try {
-        chrome.storage.local.get(`bmshot:${id}`, (r) => { void chrome.runtime.lastError; const d = r?.[`bmshot:${id}`]?.d || ''; if (d) bmShotMem.set(id, d); ok(d); });
-      } catch { ok(''); }
-    });
+    return bmBlob({ get: [`bmshot:${id}`] }).then((r) => { const d = r?.v?.[`bmshot:${id}`]?.d || ''; if (d) bmShotMem.set(id, d); return d; });
   }
   const bmWhen = (t) => {
     const d = new Date(t), now = new Date();
@@ -104,7 +106,7 @@
   /* Снимок экрана (captureVisibleTab) Chrome даёт только с activeTab (нажатие пункта расширения в меню Chrome, значка
      расширения) или <all_urls>; права на claude.ai мало — со своего меню и значка у сообщения снимков не было, превью
      показывало одно имя. Поэтому место хранится ещё и фрагментом ленты (bmFrag): разметка строки вокруг места (код — с
-     теневым DOM), в превью рисуется стилями claude.ai, как в ленте. «bmfrag:<id>» в chrome.storage.local, до 150. */
+     теневым DOM), в превью рисуется стилями claude.ai, как в ленте. «bmfrag:<id>» в IndexedDB расширения (bmBlob), до 150. */
   let bmCapNo = false; // снимок экрана не дали (нет activeTab) — до пункта в меню Chrome не просим, окна не прячем
   const BMFRAG_MAX = 150, BMFRAG_SIZE = 300000;
   const bmFragMem = new Map();
@@ -156,18 +158,14 @@
         const idx = [...(r?.['bmfrag-index'] || []).filter((x) => x !== id), id];
         const drop = idx.splice(0, Math.max(0, idx.length - BMFRAG_MAX));
         for (const x of drop) D.bm.bmFragIdx?.delete(x);
-        if (drop.length) chrome.storage.local.remove(drop.map((x) => `bmfrag:${x}`), () => void chrome.runtime.lastError);
-        chrome.storage.local.set({ [`bmfrag:${id}`]: f, 'bmfrag-index': idx }, () => void chrome.runtime.lastError);
+        bmBlob({ put: { [`bmfrag:${id}`]: f }, del: drop.map((x) => `bmfrag:${x}`) });
+        chrome.storage.local.set({ 'bmfrag-index': idx }, () => void chrome.runtime.lastError);
       });
     } catch {}
   }
   function bmFragGet(id) {
     if (bmFragMem.has(id)) return Promise.resolve(bmFragMem.get(id));
-    return new Promise((ok) => {
-      try {
-        chrome.storage.local.get(`bmfrag:${id}`, (r) => { void chrome.runtime.lastError; const f = r?.[`bmfrag:${id}`] || null; if (f) bmFragMem.set(id, f); ok(f); });
-      } catch { ok(null); }
-    });
+    return bmBlob({ get: [`bmfrag:${id}`] }).then((r) => { const f = r?.v?.[`bmfrag:${id}`] || null; if (f) bmFragMem.set(id, f); return f; });
   }
   // Узел превью из фрагмента: без скриптов, рамок и обработчиков; inert — мышь и фокус мимо.
   function bmFragNode(f) {
@@ -250,6 +248,6 @@
   }
   Object.defineProperties(D.bm, Object.getOwnPropertyDescriptors({
     bmShotMem, bmWhen, get bmCapNo() { return bmCapNo; }, set bmCapNo(v$) { bmCapNo = v$; }, bmFragMem, bmFragOf,
-    bmFragNode, bmPeek, bmTip, bmShotGet, bmFragSave, bmFragGet,
+    bmFragNode, bmPeek, bmTip, bmShotGet, bmFragSave, bmFragGet, bmBlob,
   }));
 })();

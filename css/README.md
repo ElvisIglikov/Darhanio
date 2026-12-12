@@ -6,7 +6,7 @@
 
 <!-- karta-papok: начало (пишет tools/karta-papok.js — руками не править) -->
 
-Файлов: 70. Порядок строк — порядок загрузки.
+Файлов: 71. Порядок строк — порядок загрузки.
 
 | Файл | Зона | Разделы | Код (JS) |
 |---|---|---|---|
@@ -41,7 +41,7 @@
 | `28-header.css` | header | 31. Название сессии в две строки вместо многоточия | `feat/header.js`, `feat/header-2.js`, `feat/header-3.js`, `feat/header-4.js`, `feat/dock.js` |
 | `29-dock.css` | dock | 32. Подсказка «Спросить Claude» в пустом поле | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `30-viewer.css` | viewer | 33. Картинки поля ввода: просмотр = редактор с лентой | `feat/viewer.js`, `feat/viewer-2.js`, `feat/viewer-3.js`, `feat/viewer-4.js`, `feat/viewer-5.js`, `feat/viewer-6.js`, `feat/viewer-7.js`, `feat/viewer-8.js` |
-| `31-themes.css` | themes | 34. Темы (content.js, раздел 18) | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-svoy.js`, `feat/themes-cveta.js`, `feat/themes-more.js`, `feat/themes-menu.js` |
+| `31-themes.css` | themes | 34. Темы (content.js, раздел 18) | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-svoy.js`, `feat/themes-cveta.js`, `feat/themes-more.js`, `feat/themes-menu.js`, `feat/themes-first.js` |
 | `32-dock.css` | dock | 35. Кнопка «Скрыть / Показать боковую панель» слева вве… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `33-themes.css` | themes | 36. Одно выделение везде — цветом пузыря сообщения; 36б. Блок кода в Светлой теме | `feat/themes.js`, `feat/themes-2.js` |
 | `34-dock.css` | dock | 37. «Запуск сессии» — лента и поле во всю ширину | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
@@ -49,9 +49,9 @@
 | `36-watchdog.css` | watchdog | 39. Сторож: точка внизу слева — красная, если что-то сл… | `feat/watchdog.js` |
 | `37-nav.css` | nav | 40. «Открыть в новой вкладке» в меню «⋯» у чата (conten… | `feat/nav.js`, `feat/nav-2.js`, `feat/nav-newtab.js` |
 | `38-toast.css` | toast | 41. Короткая подсказка внизу по центру («Картинка скопи… | `kit/toast.js`, `feat/viewer.js`, `feat/viewer-8.js` |
-| `39-html.css` | html | 42. Просмотр HTML рядом с чатом; 42б. Превью HTML в ленте и у плиток, плавающие окна | `feat/html.js`, `feat/html-2.js`, `feat/html-3.js`, `feat/bookmarks.js`, `feat/html-panel.js`, `feat/html-tiles-view.js`, `feat/html-menu.js`, `feat/html-win.js`, `feat/bookmarks-3.js`, `feat/bookmarks-4.js`, `feat/bookmarks-5.js` |
+| `39-html.css` | html | 42. Просмотр HTML рядом с чатом; 42б. Превью HTML в ленте и у плиток, плавающие окна | `feat/html.js`, `feat/html-2.js`, `feat/html-3.js`, `feat/bookmarks.js`, `feat/html-panel.js`, `feat/html-tiles-view.js`, `feat/html-menu.js`, `feat/html-win.js`, `feat/html-monitor.js`, `feat/bookmarks-3.js`, `feat/bookmarks-4.js`, `feat/bookmarks-5.js` |
 | `40-header.css` | header | 43. Папка проекта у названия чата | `feat/header.js`, `feat/header-2.js`, `feat/header-3.js`, `feat/header-4.js` |
-| `41-themes.css` | themes | 43б. Шрифт и размер текста правой панели | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-menu.js` |
+| `41-themes.css` | themes | 43б. Шрифт и размер текста правой панели | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-cveta.js`, `feat/themes-more.js`, `feat/themes-menu.js` |
 | `42-nav.css` | nav | 20б. Меню чата в списке слева | `feat/nav.js`, `feat/nav-2.js`, `feat/nav-newtab.js` |
 | `43-files.css` | files | 44. Карточка «Создано N файлов / Посмотреть изменения»… | `feat/files.js` |
 | `44-viewer.css` | viewer | 45. Плеер видео из ленты и поля ввода; 45б. Ролик плашкой файла — превью под рядом, плеер на м… | `feat/viewer.js`, `feat/viewer-2.js`, `feat/viewer-3.js`, `feat/viewer-4.js`, `feat/viewer-5.js`, `feat/viewer-6.js`, `feat/viewer-7.js`, `feat/viewer-8.js`, `feat/video.js`, `feat/video-feed.js` |
@@ -71,14 +71,15 @@
 | `58-context.css` | context | 6б. Виджет контекста по нажатию на число и кольцо | `feat/context.js`, `feat/context-2.js` |
 | `59-bookmarks.css` | bookmarks | 62. Закладки в ленте: значок-ленточка напротив места —… | `feat/bookmarks.js`, `feat/bookmarks-2.js`, `feat/bookmarks-3.js`, `feat/bookmarks-4.js`, `feat/bookmarks-5.js` |
 | `60-header.css` | header | 63. Окно-приложение без полосы заголовка: Chrome скрыл… | `feat/header.js`, `feat/header-2.js`, `feat/header-3.js`, `feat/header-4.js` |
-| `61-themes.css` | themes | 65. Шрифты. Шрифт claude.ai — | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-cveta.js`, `feat/themes-more.js`, `feat/themes-menu.js` |
+| `61-themes.css` | themes | 65. Шрифты. Шрифт claude.ai — | `feat/themes.js`, `feat/themes-2.js`, `feat/themes-cveta.js`, `feat/themes-more.js`, `feat/themes-menu.js`, `feat/themes-first.js` |
 | `62-bookmarks.css` | bookmarks | 66. «Закладки» в левой панели и менеджер закладок | `feat/bookmarks.js`, `feat/bookmarks-2.js`, `feat/bookmarks-3.js`, `feat/bookmarks-4.js`, `feat/bookmarks-5.js`, `feat/bm-manager.js` |
 | `63-chatday.css` | chatday | 67. Карточка «Продолжить» на новой сессии | `feat/chatday.js` |
 | `64-ext.css` | ext | — (токены, заглушка) | `feat/ext.js`, `feat/ext-2.js`, `feat/ext-api.js` |
 | `65-files.css` | files | 63. Выделение файлов и пакетное сохранение; 69. Больше 20 вложений — отправка частями | `feat/files.js`, `feat/select.js`, `feat/ovf.js`, `feat/select-2.js`, `feat/select-3.js` |
-| `66-nav.css` | nav | 70. Левая панель: «Оформление», «Расширения», порядок с… | `feat/nav.js`, `feat/nav-2.js`, `feat/nav-order.js`, `feat/nav-newtab.js`, `feat/nav-own.js`, `feat/nav-edit.js` |
+| `66-nav.css` | nav | 70. Левая панель: «Оформление», «Расширения», порядок с… | `feat/nav.js`, `feat/nav-2.js`, `feat/nav-order.js`, `feat/nav-newtab.js`, `feat/nav-own.js`, `feat/nav-notes.js`, `feat/nav-edit.js` |
 | `67-ext.css` | ext | — (токены, заглушка) | `feat/ext.js`, `feat/ext-2.js`, `feat/ext-dock.js`, `feat/ext-wbar.js` |
 | `68-dock.css` | dock | 71. Линия правой панели — как у левой. Панель скрыта —… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `69-win.css` | win | — (токены, заглушка) | `kit/win.js` |
+| `70-feed.css` | feed | — (токены, заглушка) | `feat/feed.js`, `feat/feed-2.js`, `feat/feed-3.js`, `feat/feed-align.js` |
 
 <!-- karta-papok: конец -->

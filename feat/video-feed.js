@@ -4,7 +4,7 @@
 //   Кадр-превью: по очереди, только у экрана; Вид: полоска под рядом, элемент ролика; Плеер на месте;
 //   Скачать и «Показать в Finder»; Меню: правая кнопка по кадру и плееру, наши пункты в меню плашки; Мышь и клавиши.
 // Стили: css/44-viewer.css.
-// Опоры: D.SEL, D.el, D.feedN, D.feedRows, D.icon, D.menu, D.onStart, D.signal, D.step, D.t,
+// Опоры: D.SEL, D.el, D.feedN, D.feedRows, D.icon, D.menu, D.onStart, D.signal, D.step, D.t, D.unit,
 //   feat/html.js (D.hv.hvFind, D.hv.hvOnMac, D.hv.hvRel +3),
 //   feat/files.js (D.files.fileDlOfFeed, D.files.fileShared, D.files.fileCards +1),
 //   feat/attach-menu.js (D.attach.mediaAt, D.attach.mediaFile, D.attach.mediaAllIcon +1),
@@ -48,7 +48,7 @@
   const VF_ERR = {
     get noaccess() { return D.t('Нет доступа к файлам', 'No file access'); },
     get missing() { return D.t('Файла нет на этом Маке', 'File isn’t on this Mac'); },
-    get big() { return D.t('Ролик больше 4 ГБ', 'Video is over 4 GB'); },
+    get big() { return D.t(`Ролик больше ${D.unit(4, 'ГБ')}`, `Video is over ${D.unit(4, 'GB')}`); },
     get decode() { return D.t('Chrome не играет этот ролик', 'Chrome can’t play this video'); },
     get time() { return D.t('Ролик не открылся', 'Video didn’t open'); },
     get ext() { return D.t('Darhanio обновился — обнови страницу', 'Darhanio updated — reload the page'); },

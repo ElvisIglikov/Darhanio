@@ -25,7 +25,7 @@
 //     ), вход (lightboxEnter: прятать родной перелёт, свой из миниатюры) и «слева / на весь экран»
 //     (lightboxMode). «Нет закладки или масштаба у картинки чата, окно открылось рывком, «слева» поехало» — здесь.
 //   - масштаб чата — своё состояние lbz, но математика общая с полем (zMaxOf, zoomStep, zoomTween, zoomUi — viewer-4).
-//   - «Поделиться» — копия в буфер: claude.ai запрещает web-share (08c4113).
+//   - «Поделиться» — окно «Поделиться» расширения (D.viewer.shareImage → share.html; web-share на claude.ai нет, 08c4113).
 // Камни:
 //   - перелёт claude.ai `body > .rr-block`: с 07.12 claude.ai открывает своим перелётом — его копию прячем (9d89efc).
 //     lightboxEnter — из MutationObserver до отрисовки, окно скрыто 300 мс (aeb87d7): в requestAnimationFrame не

@@ -2,7 +2,8 @@
 // Пила (tools/pila) из content.js: «51. Полные пути в ответах — кликабельные», «59. Волнистые разделители — скрыть и ве…». Часть 2 из 3: порядок действий при загрузке (п. 2.3).
 //
 // Разделы: 59. Волнистые разделители — скрыть и вернуть.
-// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/24-tiles.css, css/49-feed.css, folds.css.
+// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/24-tiles.css, css/49-feed.css, css/70-feed.css,
+//   folds.css.
 // Опоры: D.html, D.pct, D.signal, D.t, feat/feed.js (D.feed.pathCode), feat/html-menu.js (D.hv.hvNewTab),
 //   feat/html.js (D.hv.hvFileUrl).
 // Зовут: feat/feed-3.js ×12, feat/themes-more.js ×6, feat/glass.js ×1.
@@ -11,7 +12,8 @@
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - волнистые разделители можно скрыть правой кнопкой и в «Дополнительно», по умолчанию видны.
-//   - цвет и прозрачность линии — по слову: по умолчанию жёлтая, есть белая, золотая, серая.
+//   - цвет и прозрачность линии — по слову: есть золотая, белая, серо-голубая, серая; по умолчанию
+//     серо-голубая (золотая слишком яркая), выбранный руками цвет не меняется.
 //   - правая кнопка по линии: «Добавить закладку» сверху, ниже — оформление линии.
 // Камни:
 //   - здесь только метка html[data-eo-waves-off] и переменные на <html>; прячет и красит folds.css.
@@ -67,7 +69,7 @@
     try { if (on) localStorage.removeItem(WAVES_OFF_KEY); else localStorage.setItem(WAVES_OFF_KEY, '1'); } catch {}
     wavesSync();
   }
-  /* цвет линии — жёлтый (по умолчанию, ключа нет), белый, серо-голубой. Метка html[data-eo-waves-color],
+  /* цвет линии — жёлтый (тогда по умолчанию; теперь — WAVE_DEF ниже), белый, серо-голубой. Метка html[data-eo-waves-color],
      цвета — folds.css; выбор — меню тем → «Дополнительно» → «Разделители» и правая кнопка по линии.
 
      жёлтый зовётся «Золотой», добавлен «Серый, едва заметный»; под цветами два ползунка — «Прозрачность» (10–100 %,
@@ -78,16 +80,20 @@
   const WAVES_HUE_KEY = 'darhanio.waves.hue';
   const WAVE_COLORS = [['yellow', 'Золотой', '#fbb315'], ['white', 'Белый', '#f2f2f2'], ['blue', 'Серо-голубой', '#8fa3c2'], ['gray', 'Серый, едва заметный', '#8a8a8a']];
   const WAVE_HUE = { yellow: 41, blue: 216 }; // где стоит ползунок оттенка, пока свой не выбран
+  /* без ключа линия серо-голубая (была золотая — слишком яркая). Выбор руками пишем всегда, и золотой тоже:
+     раньше золотой стирал ключ, и выбранный руками золотой не отличить от «не выбирал» — у таких линия стала
+     серо-голубой. Золотой — основной стиль folds.css без метки, остальные — по метке html[data-eo-waves-color]. */
+  const WAVE_DEF = 'blue';
   function wavesColor() {
     let c = null;
     try { c = localStorage.getItem(WAVES_COLOR_KEY); } catch {}
-    return WAVE_COLORS.some(([id]) => id === c) ? c : 'yellow';
+    return WAVE_COLORS.some(([id]) => id === c) ? c : WAVE_DEF;
   }
   function wavesAlpha() { let n = NaN; try { n = parseInt(localStorage.getItem(WAVES_ALPHA_KEY), 10); } catch {} return n >= 10 && n <= 100 ? n : 100; }
   function wavesHue() { let n = NaN; try { n = parseInt(localStorage.getItem(WAVES_HUE_KEY), 10); } catch {} return n >= 0 && n <= 360 ? n : null; }
   function setWavesColor(id) {
     try {
-      if (id === 'yellow') localStorage.removeItem(WAVES_COLOR_KEY); else localStorage.setItem(WAVES_COLOR_KEY, id);
+      localStorage.setItem(WAVES_COLOR_KEY, id);
       localStorage.removeItem(WAVES_HUE_KEY);
     } catch {}
     wavesSync();

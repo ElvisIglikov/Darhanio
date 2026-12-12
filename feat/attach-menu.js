@@ -8,8 +8,8 @@
 //   feat/viewer-6.js (D.viewer.startChatSession, D.viewer.isLightbox, D.viewer.lbThumbNow),
 //   feat/viewer-2.js (D.viewer.shareImage, D.viewer.sess), feat/viewer-8.js (D.viewer.attShare, D.viewer.numMenu),
 //   feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmFeed), feat/select.js (D.select.selEnter, D.select.selSet),
-//   feat/imgf.js (D.imgf.imgfAt), kit/toast.js (D.ui.toast), feat/bookmarks-2.js (D.bm.bmCtxAdd),
-//   feat/file-nums.js (D.cn.numCfg).
+//   feat/imgf.js (D.imgf.imgfAt), kit/toast.js (D.ui.toast), feat/html-monitor.js (D.hvMon.items),
+//   feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/file-nums.js (D.cn.numCfg).
 // Зовут: feat/files.js ×4, feat/video-feed.js ×4.
 // Отдаёт D.attach: mediaAllIcon, mediaFile, mediaAt, mediaSaveAll.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -117,10 +117,10 @@
       D.ui.toast(D.t('Картинка скопирована: ⌘V', 'Image copied: ⌘V'));
     } catch { D.ui.toast(D.t('Не вышло скопировать картинку', 'Couldn’t copy the image')); }
   }
-  /* «Поделиться…» — как у плитки поля: картинка — shareImage (нет окна Chrome — в буфер, «вставь в Telegram»), ролик —
-     attShare (нет окна — подсказка «Скачать»; расширение имени — по типу, viewer-2.js). */
+  /* «Поделиться…» — как у плитки поля: картинка — shareImage, ролик — attShare (расширение имени — по типу); оба —
+     окном «Поделиться» расширения (share.html). */
   function mediaShare(f) {
-    if (f.kind !== 'V') { D.viewer.shareImage(f.href, document.createElement('button')); return; }
+    if (f.kind !== 'V') { D.viewer.shareImage(f.href, document.createElement('button'), f.name); return; }
     D.viewer.attShare({ kind: 'video', src: f.href, name: f.name || D.t(`видео${f.n ? `-${f.n}` : ''}`, `video${f.n ? `-${f.n}` : ''}`) });
   }
   async function mediaSaveAll(list) {
@@ -164,8 +164,11 @@
        «Открыть» — только в ленте (в плеере и просмотре картинка уже открыта); ролик в буфер не копируется, файл только
        в среде сессии (native, адреса нет) не скопировать и не отдать — пункты погашены с подсказкой, как в поле. */
     const noSrc = self.href ? '' : D.t('Файл ещё не готов', 'File not ready yet');
+    // картинка — «Второй экран» первым, как в меню файла.
+    const mon = !isV && self.href ? D.hvMon.items({ img: self.href }).filter(Boolean) : [];
     const items = [
-      opt.bm && item(D.bm.BM_SVG(false), D.t('Добавить закладку', 'Add bookmark'), D.bm.bmCtxAdd), opt.bm && { sep: true },
+      ...mon,
+      opt.bm && item(D.bm.BM_SVG(false), D.t('Добавить закладку', 'Add bookmark'), D.bm.bmCtxAdd), (opt.bm || mon.length) && { sep: true },
       opt.open && item(C.open, D.t('Открыть', 'Open'), opt.open),
       item(C.copy, D.t('Копировать', 'Copy'), () => mediaCopy(self), isV ? D.t('Ролик в буфер не копируется', 'Videos can’t be copied') : noSrc),
       item(C.share, D.t('Поделиться…', 'Share…'), () => mediaShare(self), noSrc),
@@ -179,7 +182,7 @@
     const { el } = D.menu.open({ id: 'media', at: { x, y }, head, items });
     // Пункты без id: data-eo-item поменял бы ключи снимков (вид тот же). Метка закладки (первый пункт) — по ней bmCtxItem
     // (feat/bookmarks.js) не ставит второй, files.js ставит наши пункты под ним.
-    if (opt.bm) el.querySelector('.eo-ctx-item')?.setAttribute('data-eo-bm-item', '');
+    if (opt.bm) el.querySelector('.eo-ctx-item:not([data-eo-item="hmon"])')?.setAttribute('data-eo-bm-item', ''); // «Второй экран» — над ней
   }
   /* Правую кнопку по ролику и картинке в сообщении claude.ai теперь берёт сам: у ролика — меню сообщения без
      сохранения, у картинки — «Copy image / Save image»; наше меню ниже до них не доходит. Наши пункты — сверху родного
@@ -197,10 +200,14 @@
       if (self?.kind !== 'V' && self?.kind !== 'I') return null;
       let sel = hit.el.closest('[data-eo-sel]') || hit.el.querySelector('[data-eo-sel]');
       if (sel?.getAttribute('data-eo-sel') === 'na') sel = null;
-      return { self, all: hit.all.map(mediaFile).filter(Boolean), sel };
+      // меню карточки файла (плашка): «Скачать» ставит feat/video-feed.js, «Скачать все» и «Выбрать» — feat/files.js
+      // (cardMenuItem); здесь их второй раз не ставим — в меню плашки ролика были повторы (r17-makety)
+      const card = !hit.el.matches(MEDIA_ATT); // плашка карточки, не вложение сообщения
+      return { self, all: card ? [] : hit.all.map(mediaFile).filter(Boolean), sel: card ? null : sel, card };
     },
-    items: ({ self, all, sel }) => [
-      self.kind === 'V' && { id: 'save', icon: svgOf(D.menu.SVG.save), label: D.t('Скачать', 'Download'), run: () => mediaSave(self).then((ok) => { if (!ok) D.ui.toast(D.t('Не вышло скачать', 'Couldn’t download'), 2500); }) },
+    items: ({ self, all, sel, card }) => [
+      ...(self.kind === 'I' && self.href ? D.hvMon.items({ img: self.href }) : []), // «Второй экран» — первым
+      self.kind === 'V' && !card && { id: 'save', icon: svgOf(D.menu.SVG.save), label: D.t('Скачать', 'Download'), run: () => mediaSave(self).then((ok) => { if (!ok) D.ui.toast(D.t('Не вышло скачать', 'Couldn’t download'), 2500); }) },
       { id: 'share', icon: svgOf(D.menu.SVG.share), label: D.t('Поделиться…', 'Share…'), run: () => mediaShare(self), disabled: !self.href, tip: self.href ? undefined : D.t('Файл ещё не готов', 'File not ready yet') },
       all.length > 1 && { id: 'save-all', icon: mediaAllIcon(), label: D.t(`Скачать все (${all.length})`, `Download all (${all.length})`), run: () => mediaSaveAll(all) },
       sel && { id: 'select', icon: svgOf(D.menu.svg('<path d="M4.5 10.5 8 14l7.5-8"/>')), label: D.t('Выбрать', 'Select'), run: () => { D.select.selEnter(); D.select.selSet(sel, true); } },

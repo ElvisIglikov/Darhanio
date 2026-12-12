@@ -4,10 +4,14 @@
    иначе она сжимается в 0 (контейнер не берёт ширину по содержимому). html.eo-open — поле родное, растёт вверх само. */
 html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposer"] { flex-direction: row !important; align-items: center !important; }
 html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part="composer-card"] {
-  flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; padding-top: 2px !important; padding-bottom: 2px !important;
+  flex: 1 1 0 !important; min-width: min(var(--eo-pmin-w, 0px), 100%) !important; width: auto !important; padding-top: 2px !important; padding-bottom: 2px !important;
 }
+/* r21-ramka: --eo-pmin-w — «+ ^ 🖼 N», 120 px текста и ↵ 🎙 (fullview.js pminView); строка модели уступает. */
+/* r20-stroka (12.12): ширина max-content у Chrome выходит на 0,08 px уже содержимого (округление вложенных flex) — подпись
+   «Облако» (line-clamp, break-all) переносилась и становилась «Обла…» при любом месте. +1 px запаса (calc-size — Chrome 129+, им пользуется и сам claude.ai). */
 html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] {
-  flex: 0 1 auto !important; min-width: 0 !important; width: max-content !important; container-type: normal !important;
+  flex: 0 1 auto !important; min-width: 0 !important; width: calc-size(max-content, size + 1px) !important;
+  container-type: normal !important;
   margin: 0 !important; padding: 0 !important; overflow: visible !important;
 }
 html.eo-row:not(.eo-open) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] [data-touch-size] { margin-top: 0 !important; }

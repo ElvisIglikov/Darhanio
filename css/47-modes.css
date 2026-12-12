@@ -1,11 +1,13 @@
 /* ── 48. «Не засыпать» (content.js раздел 48): переключатель в меню 🎨; включено — значок 🎨 сам чашка. ── */
 /* включённый переключатель — синий, как у «Тёмной» темы, а не оранжевый. */
 /* «Улучшать мои тексты» (раздел 55) — тот же переключатель. */
-/* «Разделители» → «Показывать» (раздел 59) — тот же переключатель. */
+/* «Разделители» → «Показывать» (раздел 59) — тот же переключатель: «Стоп двойным Esc» — тоже. */
 .eo-awake[aria-checked="true"] .eo-switch, .eo-improve-sw[aria-checked="true"] .eo-switch, .eo-waves-sw[aria-checked="true"] .eo-switch,
-.eo-chatday-sw[aria-checked="true"] .eo-switch, .eo-cont-sw[aria-checked="true"] .eo-switch { background: #3b7be8; }
+.eo-chatday-sw[aria-checked="true"] .eo-switch, .eo-cont-sw[aria-checked="true"] .eo-switch,
+.eo-escguard-sw[aria-checked="true"] .eo-switch { background: #3b7be8; }
 .eo-awake[aria-checked="true"] .eo-switch > span, .eo-improve-sw[aria-checked="true"] .eo-switch > span, .eo-waves-sw[aria-checked="true"] .eo-switch > span,
-.eo-chatday-sw[aria-checked="true"] .eo-switch > span, .eo-cont-sw[aria-checked="true"] .eo-switch > span { translate: 14px 0; }
+.eo-chatday-sw[aria-checked="true"] .eo-switch > span, .eo-cont-sw[aria-checked="true"] .eo-switch > span,
+.eo-escguard-sw[aria-checked="true"] .eo-switch > span { translate: 14px 0; }
 
 /* Режим Manual — подсказка про Auto (content.js раздел 48). */
 .eo-manual-hint, .eo-health-pop { position: fixed; z-index: 2147483000; width: 300px; box-sizing: border-box; padding: 12px 14px; border-radius: 12px;

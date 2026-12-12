@@ -10,12 +10,13 @@
 //   feat/dock.js (D.dock.paneBox, D.dock.sideButton, D.dock.onCode +1),
 //   feat/uizoom.js (D.uizoom.uiZoomAsk, D.uizoom.hvZoom, D.uizoom.hvZoomShow),
 //   feat/html-tiles.js (D.hv.hvTileSave, D.hv.hvTileList, D.hv.hvTileAdd),
-//   core/store-2.js (D.store.lookPut, D.store.lookSet), feat/html-win.js (D.hvw.hvTear),
-//   feat/html-tiles-view.js (D.hv.hvTiles), kit/toast.js (D.ui.toast), feat/select.js (D.select.selCool),
-//   core/loop.js (D.loop.schedule), feat/mods-chat.js (D.modsChat.viewSync).
-// Зовут: feat/html-menu.js ×10, feat/html-tiles-view.js ×4, feat/html-2.js ×3, feat/html-win.js ×3, feat/uizoom.js ×2,
-//   feat/viewer-8.js ×2, feat/bookmarks-3.js ×2, feat/limits.js ×1, feat/html.js ×1, feat/html-3.js ×1,
-//   feat/fullview.js ×1, feat/dock-tablet.js ×1, feat/mods-chat.js ×1.
+//   core/store-2.js (D.store.lookPut, D.store.lookSet), feat/html-monitor.js (D.hvMon.panelBtn),
+//   feat/html-win.js (D.hvw.hvTear), feat/html-tiles-view.js (D.hv.hvTiles), kit/toast.js (D.ui.toast),
+//   feat/select.js (D.select.selCool), core/loop.js (D.loop.schedule), feat/bookmarks-5.js (D.bm.bmBottom),
+//   feat/mods-chat.js (D.modsChat.viewSync).
+// Зовут: feat/html-menu.js ×10, feat/html-tiles-view.js ×4, feat/html-2.js ×3, feat/html-win.js ×3,
+//   feat/html-monitor.js ×3, feat/uizoom.js ×2, feat/viewer-8.js ×2, feat/bookmarks-3.js ×2, feat/limits.js ×1,
+//   feat/html.js ×1, feat/html-3.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1, feat/mods-chat.js ×1.
 // Отдаёт D.hv: hv, hvCopyTab, hvOpen, hvClose, hvPost, HIDE_SB, hvLayout, HV_MAC, hvForeign, hvLeave, hvAsk, hvSave.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -57,6 +58,7 @@
     bar.className = 'eo-hv-bar';
     const name = document.createElement('span');
     name.className = 'eo-hv-name';
+    name.translate = false; // имя файла — данные: смена языка его не переводит (kit/text.js)
     const btns = document.createElement('div');
     btns.className = 'eo-hv-btns';
     const btn = (id, label, fn) => {
@@ -99,7 +101,7 @@
       hvPost({ cmd: 'cols', n });
     }, hv?.fit);
     tool('print', HV_TEXT.print, () => D.hv.hvPrint());
-    tool('share', HV_TEXT.share, () => D.hv.hvShare(hv?.found));
+    const share = tool('share', HV_TEXT.share, () => D.hv.hvShare(hv?.found));
     const more = tool('more', HV_TEXT.more, () => D.hv.hvMoreToggle(more)); // видна только в узком просмотре (CSS)
     /* места
        просмотра — одной кнопкой со значком нынешнего места, выбор — меню с подписями (hvPlaceMenu). */
@@ -110,6 +112,7 @@
     // «Править» скрыта.
     btn('save', HV_TEXT.save, () => hvSave());
     btn('cancel', HV_TEXT.cancel, () => hvLeave());
+    D.hvMon.panelBtn(btn); // «Второй экран» (feat/html-monitor.js)
     btn('tab', HV_TEXT.tab, () => (hv?.copy && hv.found?.dl ? hvCopyTab(hv.found) : D.hv.hvNewTab(hv?.found)));
     btn('close', HV_TEXT.close, () => hvClose());
     // Несохранённая правка при выходе: «Сохранить / Не сохранять / Отмена» — строкой вместо кнопок.
@@ -174,7 +177,7 @@
     box.append(bar, body, rail);
     document.body.append(box);
     box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
-    return { box, frame, msg, name, bar, pct };
+    return { box, frame, msg, name, bar, pct, share };
   }
   // Состояние: loading — «Открываю…»; ok — страница; error — строка, у ссылки и карточки — ещё «Показать страницу справа».
   function hvState(state, text) {
@@ -279,7 +282,8 @@
     if (mode) D.store.lookSet(HV_MODE_KEY, mode);
     // В колонке — только файлы: сайт номера не несёт, его порядковый
     // номер путался с номерами документов (круг 3 проверки: rfc2616 и github плитками 5 и 6).
-    if (found.url && found.kind === 'file') D.hv.hvTileAdd(found, true);
+    // r17: облачный файл (копия dl, без пути) — тоже в колонку и «просмотрен» (ключ — D.hv.hvTileKey).
+    if ((found.url || found.dl) && found.kind === 'file') D.hv.hvTileAdd(found, true);
     if (same && hv.state === 'ok') {
       hv.found = found;
       hvLayout();
@@ -301,6 +305,10 @@
     hv.id = String(++hvSeq);
     hv.name.textContent = found.name || hvBase(found.path || found.url);
     hv.name.title = found.path || found.url || found.raw || '';
+    // «Поделиться» — файлом или ссылкой (hvShare); родная «Share» claude.ai в шапке чата — сессией, подсказки разные.
+    const shareTip = found.kind === 'web' ? HV_TEXT.shareLink : HV_TEXT.share;
+    hv.share.title = shareTip;
+    hv.share.setAttribute('aria-label', shareTip);
     hvLayout();
     D.hv.hvTiles();
     const copy = hvPdfCopy(found);
@@ -464,8 +472,10 @@
       if (!(q.width > 0 && q.width < 80 && q.left < a.L + 60 && q.right > a.L)) continue;
       if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       // Справа от плиток до карточки просмотра (поле .eo-hv-body — 8 px) — тот же зазор, что слева от них до края
+      // r21-hvosty2: у кнопок колонки (кнопка панели, лупы, «Файлы
+      // чата») — до края окна просмотра (его фон темнее полосы колонки): было «+ 6» — 12 слева, 6 справа.
       const t = e.classList.contains('eo-hvt') && e.querySelector('.eo-hvt-tile')?.getBoundingClientRect();
-      g = Math.max(g, t ? Math.round(t.right + Math.max(6, t.left - a.L) - 8) : q.right + 6);
+      g = Math.max(g, t ? Math.round(t.right + Math.max(6, t.left - a.L) - 8) : Math.round(q.right + Math.max(6, q.left - a.L)));
     }
     a.P = Math.max(0, a.L); // край чата: отступ текста (--eo-hv-pad) — от него
     if (g) a.L = g;
@@ -551,6 +561,7 @@
     const d = e.data;
     if (!hv || !hvExt || e.origin !== hvExt || d?.darhanio !== 'hv' || d.id !== hv.id) return;
     if (d.state === 'esc') return hv.then ? hvAsk(null) : hv.edit ? hvLeave() : hvClose();
+    if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'dirty') { if (hv.edit) { hv.dirty = true; hv.box.setAttribute('data-dirty', ''); } return; }
     if (d.state === 'text') return hv.textWait?.(typeof d.text === 'string' ? d.text : null);
     if (d.state === 'save') return hvSave();

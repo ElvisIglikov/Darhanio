@@ -9,12 +9,12 @@
 //   feat/watchdog.js (D.wd.wdRender, D.wd.wdRetried, D.wd.wdReady),
 //   feat/viewer-3.js (D.viewer.markTile, D.viewer.layoutViewer, D.viewer.syncLane),
 //   feat/viewer-6.js (D.viewer.lbFlyOut, D.viewer.chatBusy), core/css.js (D.css.cssReady), kit/toast.js (D.ui.toast),
-//   feat/bookmarks-4.js (D.bm.bmCapNo), feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/annot.js (D.annot.q),
-//   kit/overlay.js (D.overlay.closeOtherViewers), feat/viewer-4.js (D.viewer.zoomReset),
+//   feat/bookmarks-4.js (D.bm.bmCapNo), feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/select-3.js (D.select.selShare),
+//   feat/annot.js (D.annot.q), kit/overlay.js (D.overlay.closeOtherViewers), feat/viewer-4.js (D.viewer.zoomReset),
 //   feat/dock-4.js (D.dock.SEND_BTN), feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
 // Зовут: feat/viewer-3.js ×15, feat/viewer-5.js ×9, feat/viewer-6.js ×9, feat/watchdog.js ×8, feat/viewer-8.js ×5,
 //   feat/viewer-7.js ×4, feat/viewer-4.js ×2, feat/themes-menu.js ×2, feat/attach-menu.js ×2, feat/uizoom.js ×1,
-//   feat/annot.js ×1, feat/annot-panel.js ×1, feat/tiles.js ×1, feat/viewer.js ×1.
+//   feat/annot.js ×1, feat/annot-panel.js ×1, feat/annot-mark.js ×1, feat/tiles.js ×1, feat/viewer.js ×1.
 // Отдаёт D.viewer: STORE, VERSION, updPending, updOrphan, markReload, checkUpdate, sess, editorEl, showPending,
 //   orphanPending, shareImage, toPng, tiles, tileSrcs, realImg, previewDialog, rectOf, fixedAt, drawn, toolbarRow,
 //   swiper, downSwiper, startSession, endSession, sentJust, keepAfterSend.
@@ -32,8 +32,8 @@
 //     в прежнем порядке (п. 2.3); файл с чужими слушателями того же события выше или ниже не переставлять.
 //   - обновления (updPending, checkUpdate, markReload) здесь по истории пилы: их зовут сторож, меню оформления и лупа
 //     как D.viewer.*; своя зона — правка тех файлов.
-//   - «Поделиться» — копия в буфер: claude.ai запрещает web-share (08c4113). shareImage зовут просмотр поля,
-//     просмотрщик чата (viewer-7) и меню вложения (attach-menu.js).
+//   - «Поделиться» — окно «Поделиться» расширения (D.select.selShare, share.html): со страницы claude.ai меню Мака
+//     не открывается (web-share, 08c4113). shareImage зовут просмотр поля, просмотрщик чата (viewer-7) и меню вложения.
 //   - после правки — к той же картинке, а не в список: endSession снова открывает
 //     просмотр ленты на той же «N из M».
 //   - ↓ не закрывает просмотр: это прокрутка, спорит с видео и документами; закрыть — жест вниз, Esc, ✕, щелчок мимо.
@@ -134,24 +134,19 @@
     im.onerror = no;
     im.src = URL.createObjectURL(blob);
   }));
-  async function shareImage(src, btn) {
+  async function shareImage(src, btn, name) {
     if (!src || btn.disabled) return;
     btn.disabled = true;
     try {
       const blob = await fetch(src).then((r) => r.blob());
       const type = blob.type || 'image/png';
-      const file = new File([blob], `image.${(type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type });
-      const allowed = document.featurePolicy?.allowsFeature?.('web-share') !== false;
-      if (allowed && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-      }
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng(blob) })]);
-      btn.setAttribute('data-eo-done', '');
-      setTimeout(() => btn.removeAttribute('data-eo-done'), 1800);
-      D.ui.toast(D.t('Картинка скопирована — вставь в Telegram или WhatsApp: ⌘V', 'Image copied — paste into Telegram or WhatsApp: ⌘V'));
+      // Имя — вложения, если есть (меню вложения); иначе «image» с расширением по типу.
+      const ext = (type.split('/')[1] || 'png').split(/[;+]/)[0].replace('jpeg', 'jpg');
+      const file = new File([blob], /\.\w{2,5}$/.test(name || '') ? name : `${name || 'image'}.${ext}`, { type });
+      await D.select.selShare([{ data: URL.createObjectURL(file), name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
     } catch (err) {
       console.warn('Darhanio: поделиться не вышло', err);
-      D.ui.toast(D.t('Не вышло скопировать картинку', 'Couldn’t copy the image'));
+      D.ui.toast(D.t('Не вышло открыть «Поделиться…»', 'Couldn’t open “Share…”'));
     } finally {
       btn.disabled = false;
     }
@@ -271,7 +266,7 @@
 
   /* Лента
      скриншотов в поле ввода крутится только вбок, а claude.ai колесо над полем дублирует в ленту ответов. Курсор над
-     переполненной лентой скриншотов, жест вверх-вниз — двигаем ленту вбок (вниз — к следующим), ленту ответов не
+     переполненной лентой скриншотов, жест вверх-вниз — двигаем ленту вбок (вверх — к следующим), ленту ответов не
      трогаем (и на краю ленты скриншотов тоже). Стоит после гасителя хвоста: тот видит событие первым. */
   addEventListener('wheel', (e) => {
     if (!e.isTrusted || e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
@@ -281,7 +276,7 @@
     if (!row) return;
     e.preventDefault();
     e.stopPropagation();
-    row.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    row.scrollLeft -= e.deltaY * (e.deltaMode === 1 ? 40 : 1); // вверх — вперёд, к следующим
   }, { capture: true, passive: false, signal });
 
   function startSession(idx) {

@@ -3,19 +3,27 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/47-modes.css.
-// Опоры: D.signal, feat/modes.js (D.modes.AWAKE_KEY, D.modes.awakeSync, D.modes.awakeOn +1).
+// Опоры: D.signal, feat/modes.js (D.modes.awakeSync, D.modes.AWAKE_KEY, D.modes.awakeSend),
+//   core/store.js (D.store.get, D.store.del).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
-//   - «Не засыпать» — одно на все вкладки и переживает перезагрузку: событие storage синхронизирует, при загрузке
-//     включённое сразу шлётся заново.
+//   - «Не засыпать» — одно на все вкладки и переживает перезагрузку: состояние — у фона (bg/life.js, chrome.storage),
+//     вкладка при загрузке спрашивает, дальше фон сам рассылает darhanio:awake-state (r20-son2).
 // Камни:
-//   - e.key === null — хранилище очищено целиком: тоже синхронизируем.
+//   - localStorage darhanio.awake — флаг прежних версий: только перенос в фон один раз (фон берёт его, если своего
+//     флага нет) и удаление; по нему вид не строить — очистка данных сайта прятала включённое.
 // Проверка: tools/test/zones/rezhimy/; подробно — docs/resheniya/rezhimy.md.
 (() => {
   const D = globalThis.Darhanio;
   const { signal } = D;
-  addEventListener('storage', (e) => { if (e.key === D.modes.AWAKE_KEY || e.key === null) D.modes.awakeSync(); }, { signal });
-  if (D.modes.awakeOn()) D.modes.awakeSend(true);
+  const onBg = (m) => { if (m?.type === 'darhanio:awake-state' && !signal.aborted) D.modes.awakeSync(!!m.on); };
+  chrome.runtime.onMessage.addListener(onBg); // остановленная копия (signal.aborted) молчит сама — снимать не нужно
+  const old = D.store.get(D.modes.AWAKE_KEY);
+  D.modes.awakeSend(old === '1' ? { old: true } : {}).then((r) => {
+    if (!r || signal.aborted) return;
+    D.modes.awakeSync(!!r.on);
+    if (old !== null) D.store.del(D.modes.AWAKE_KEY);
+  });
 })();

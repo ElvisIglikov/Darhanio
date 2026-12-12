@@ -3,7 +3,7 @@
 //
 // Разделы: 47. Запись экрана — кнопка правее «⌄».
 // Стили: css/46-rec.css.
-// Опоры: D.html, D.menu, D.sidePane, D.signal, D.t, kit/toast.js (D.ui.toast).
+// Опоры: D.html, D.menu, D.ru, D.sidePane, D.signal, D.t, D.unit, kit/toast.js (D.ui.toast).
 // Зовут: feat/viewer-8.js ×1.
 // Отдаёт D.rec: fmtMB, recButton.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -60,23 +60,25 @@
     if (recAsking) rec.setAttribute('aria-busy', 'true'); else rec.removeAttribute('aria-busy');
     const t = on ? recLen(Date.now() - recNow.t0) : '';
     if (on) rec.dataset.t = t; else delete rec.dataset.t;
-    rec.title = on ? D.t(`Остановить запись (${t}, ${recNow.sound})`, `Stop recording (${t}, ${recNow.sound})`) : REC_TITLE();
+    rec.title = on ? D.t(`Остановить запись (${t}, ${recNow.sound[0]})`, `Stop recording (${t}, ${recNow.sound[1]})`) : REC_TITLE();
   }
-  // Служебные имена ошибок — человеческими словами (Chrome отдаёт только имя).
+  // Служебные имена ошибок — человеческими словами (Chrome отдаёт только имя). Причины (REC_ERR, recMicWhy) — парой
+  // [ru, en]: их вставляют внутрь пары D.t, строка D.t дала бы обоим вариантам язык момента (r21-hvosty4).
   const REC_ERR = {
-    get NotReadableError() { return D.t('экран сейчас недоступен для записи', 'the screen can’t be recorded right now'); },
-    get NotFoundError() { return D.t('нечего записывать — Chrome не нашёл экран или окно', 'nothing to record — Chrome found no screen or window'); },
-    get NotSupportedError() { return D.t('Chrome не умеет записывать видео в этом окне', 'Chrome can’t record video in this window'); },
-    get OverconstrainedError() { return D.t('не подошёл размер или частота кадров — выберите другие правой кнопкой', 'size or frame rate not supported — right-click to pick others'); },
-    get InvalidStateError() { return D.t('нажмите кнопку записи ещё раз', 'press the record button again'); },
+    NotReadableError: ['экран сейчас недоступен для записи', 'the screen can’t be recorded right now'],
+    NotFoundError: ['нечего записывать — Chrome не нашёл экран или окно', 'nothing to record — Chrome found no screen or window'],
+    NotSupportedError: ['Chrome не умеет записывать видео в этом окне', 'Chrome can’t record video in this window'],
+    OverconstrainedError: ['не подошёл размер или частота кадров — выберите другие правой кнопкой', 'size or frame rate not supported — right-click to pick others'],
+    InvalidStateError: ['нажмите кнопку записи ещё раз', 'press the record button again'],
   };
+  const REC_ELSE = ['что-то пошло не так, попробуйте ещё раз', 'something went wrong, try again'];
   function recFail(err) {
     if (signal.aborted) return;
     const m = String(err?.message || '');
     if (/system/i.test(m)) recNote(D.t('Экран и окна программ Chrome записать не может: macOS не дала ему права. Системные настройки → Конфиденциальность и безопасность → Запись экрана и системного звука → включите Google Chrome и перезапустите его. Вкладку можно записать и без этого', 'Chrome can’t record the screen or app windows: macOS hasn’t given it permission. System Settings → Privacy & Security → Screen & System Audio Recording → turn on Google Chrome and restart it. A tab can be recorded without this'), 'err', 15000);
     else if (/permissions? policy/i.test(m)) D.ui.toast(D.t('claude.ai запретил запись экрана на этой странице', 'claude.ai blocks screen recording on this page'), 6000);
     else if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') return; // «Отмена» в окне выбора Chrome — молча
-    else D.ui.toast(D.t(`Запись не началась: ${REC_ERR[err?.name] || 'что-то пошло не так, попробуйте ещё раз'}`, `Recording didn’t start: ${REC_ERR[err?.name] || 'something went wrong, try again'}`), 6000);
+    else { const w = REC_ERR[err?.name] || REC_ELSE; D.ui.toast(D.t(`Запись не началась: ${w[0]}`, `Recording didn’t start: ${w[1]}`), 6000); }
   }
   /* Плашка под кнопкой записи: 'err' — крупно красным
      (звука не будет и почему), 'info' — подсказка (Chrome сейчас спросит микрофон). ms = 0 — висит до ✕ или до конца записи. */
@@ -109,27 +111,27 @@
   }
   // размер — всегда в МБ,
   // как в Finder (1 МБ = 10⁶ байт), десятые через запятую; меньше 0,1 — «0,1 МБ», от 100 — целыми.
-  function fmtMB(bytes) {
+  function fmtMB(bytes, ru = D.ru()) { // ru — язык варианта пары D.t, где размер стоит (r21-hvosty3)
     const mb = Math.max(0.1, (bytes || 0) / 1e6);
     const n = mb >= 100 ? String(Math.round(mb)) : (Math.round(mb * 10) / 10).toFixed(1);
-    return D.t(`${n.replace('.', ',')} МБ`, `${n} MB`);
+    return D.unit(ru ? n.replace('.', ',') : n, ru ? 'МБ' : 'MB');
   }
   // Почему микрофона нет — словами (getUserMedia отдаёт только имя и короткое сообщение).
   function recMicWhy(err) {
     const m = String(err?.message || '');
-    if (err?.name === 'NotAllowedError' && /system/i.test(m)) return D.t('macOS не даёт Chrome микрофон: Системные настройки → Конфиденциальность и безопасность → Микрофон → включите Google Chrome', 'macOS blocks the microphone for Chrome: System Settings → Privacy & Security → Microphone → turn on Google Chrome');
-    if (err?.name === 'NotAllowedError' && /dismiss/i.test(m)) return D.t('вопрос Chrome о микрофоне закрыт без ответа — в следующий раз нажмите «Разрешить»', 'Chrome’s microphone prompt was dismissed — next time click “Allow”');
-    if (/permissions? policy/i.test(m)) return D.t('claude.ai запретил микрофон на этой странице', 'claude.ai blocks the microphone on this page');
-    if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') return D.t('микрофон для claude.ai запрещён — значок слева от адреса → Микрофон → Разрешить, потом запишите снова', 'microphone is blocked for claude.ai — icon left of the address → Microphone → Allow, then record again');
-    if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') return D.t('микрофон не найден — подключите его (Системные настройки → Звук → Вход)', 'no microphone found — connect one (System Settings → Sound → Input)');
-    if (err?.name === 'NotReadableError' || err?.name === 'AbortError') return D.t('микрофон не отвечает — другая программа держит его только для себя', 'microphone not responding — another app is using it exclusively');
-    return D.t('микрофон не включился', 'microphone did not start');
+    if (err?.name === 'NotAllowedError' && /system/i.test(m)) return ['macOS не даёт Chrome микрофон: Системные настройки → Конфиденциальность и безопасность → Микрофон → включите Google Chrome', 'macOS blocks the microphone for Chrome: System Settings → Privacy & Security → Microphone → turn on Google Chrome'];
+    if (err?.name === 'NotAllowedError' && /dismiss/i.test(m)) return ['вопрос Chrome о микрофоне закрыт без ответа — в следующий раз нажмите «Разрешить»', 'Chrome’s microphone prompt was dismissed — next time click “Allow”'];
+    if (/permissions? policy/i.test(m)) return ['claude.ai запретил микрофон на этой странице', 'claude.ai blocks the microphone on this page'];
+    if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') return ['микрофон для claude.ai запрещён — значок слева от адреса → Микрофон → Разрешить, потом запишите снова', 'microphone is blocked for claude.ai — icon left of the address → Microphone → Allow, then record again'];
+    if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') return ['микрофон не найден — подключите его (Системные настройки → Звук → Вход)', 'no microphone found — connect one (System Settings → Sound → Input)'];
+    if (err?.name === 'NotReadableError' || err?.name === 'AbortError') return ['микрофон не отвечает — другая программа держит его только для себя', 'microphone not responding — another app is using it exclusively'];
+    return ['микрофон не включился', 'microphone did not start'];
   }
   /* Микрофон — параллельно с другими программами (на macOS вход общий: 🟢 Dictator пишет через AVAudioEngine без
      монопольного захвата, Chrome берёт тот же микрофон рядом). autoGainControl выключен: иначе Chrome сам крутит
      громкость входа в системе — и диктовке тоже. Спросить разрешение — подсказка заранее, что и зачем. */
   async function recMic() {
-    if (!navigator.mediaDevices?.getUserMedia) return { why: D.t('этот Chrome не даёт странице микрофон', 'this Chrome doesn’t give pages a microphone') };
+    if (!navigator.mediaDevices?.getUserMedia) return { why: ['этот Chrome не даёт странице микрофон', 'this Chrome doesn’t give pages a microphone'] };
     let st = '';
     try { st = (await navigator.permissions.query({ name: 'microphone' })).state; } catch {}
     if (st === 'denied') return { why: recMicWhy({ name: 'NotAllowedError' }) };
@@ -214,7 +216,7 @@
     try { stream = await ask; } catch (err) { recAsking = false; recView(); recFail(err); return; }
     // Голос — с микрофона, рядом с экраном; запись начинается после ответа о микрофоне — дорожку звука
     // MediaRecorder добавить потом не даёт.
-    const mic = o.mic ? await recMic() : { why: '' };
+    const mic = o.mic ? await recMic() : { why: null };
     recAsking = false;
     const stopAll = () => { stream.getTracks().forEach((t) => t.stop()); mic.s?.getTracks().forEach((t) => t.stop()); };
     if (signal.aborted) { stopAll(); return; }
@@ -235,12 +237,13 @@
       const sys = stream.getAudioTracks().filter((t) => t.readyState === 'live');
       const micTr = mic.s?.getAudioTracks().filter((t) => t.readyState === 'live') || [];
       mix = await recMix([...micTr, ...sys]);
-      const voice = micTr.length && mix ? (mix.lost ? D.t('микрофон', 'mic') : sys.length ? D.t('микрофон + звук экрана', 'mic + screen audio') : D.t('микрофон', 'mic')) : '';
-      const sound = voice || (mix && sys.length ? D.t('звук экрана', 'screen audio') : '');
+      // Что пишется и почему без голоса — парой [ru, en], как причины выше: их вставляют внутрь пары D.t.
+      const voice = micTr.length && mix ? (mix.lost ? ['микрофон', 'mic'] : sys.length ? ['микрофон + звук экрана', 'mic + screen audio'] : ['микрофон', 'mic']) : null;
+      const sound = voice || (mix && sys.length ? ['звук экрана', 'screen audio'] : null);
       // Звука не будет или будет без голоса — крупно красным, почему; висит всю запись.
-      const why = mix?.lost ? D.t('микрофон и звук экрана не смешались', 'mic and screen audio didn’t mix') : mic.why;
-      if (!sound) recNote(D.t(`Ролик пишется БЕЗ ЗВУКА: ${why || 'микрофон выключен (правая кнопка по камере → Звук)'}${sys.length ? '' : '. Звук экрана или вкладки — галочкой «Звук» в окне выбора Chrome'}`, `Recording WITHOUT SOUND: ${why || 'mic is off (right-click the camera → Sound)'}${sys.length ? '' : '. For screen or tab audio, check “Share audio” in Chrome’s picker'}`), 'err');
-      else if (o.mic && !micTr.length || mix?.lost) recNote(D.t(`Голос не пишется: ${why}. В ролике — только ${sound}`, `Voice isn’t recorded: ${why}. The video has only ${sound}`), 'err');
+      const why = mix?.lost ? ['микрофон и звук экрана не смешались', 'mic and screen audio didn’t mix'] : mic.why;
+      if (!sound) recNote(D.t(`Ролик пишется БЕЗ ЗВУКА: ${why?.[0] || 'микрофон выключен (правая кнопка по камере → Звук)'}${sys.length ? '' : '. Звук экрана или вкладки — галочкой «Звук» в окне выбора Chrome'}`, `Recording WITHOUT SOUND: ${why?.[1] || 'mic is off (right-click the camera → Sound)'}${sys.length ? '' : '. For screen or tab audio, check “Share audio” in Chrome’s picker'}`), 'err');
+      else if (o.mic && !micTr.length || mix?.lost) recNote(D.t(`Голос не пишется: ${why?.[0]}. В ролике — только ${sound[0]}`, `Voice isn’t recorded: ${why?.[1]}. The video has only ${sound[1]}`), 'err');
       const au = mix ? [mix.track] : [];
       const mime = (au.length
         ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
@@ -249,14 +252,14 @@
       const gen = recScale(tr, o, (err) => {
         const r = recNow;
         if (!r || r.gen !== gen || r.stopping) return; // обычный стоп сам рвёт цепочку
-        r.broke = REC_ERR[err?.name] || D.t('кадры перестали идти', 'frames stopped coming');
+        r.broke = REC_ERR[err?.name] || ['кадры перестали идти', 'frames stopped coming'];
         recStop(true);
       });
       const mr = new MediaRecorder(new MediaStream([gen || tr, ...au]), { mimeType: mime, videoBitsPerSecond: o.kbps * 1000, ...(au.length ? { audioBitsPerSecond: 96000 } : {}) });
-      const r = { stream, mic: mic.s, mix, sound: sound || D.t('без звука', 'no sound'), silent: !sound, gen, mr, mime, chunks: [], t0: Date.now(), ac: new AbortController(), keep: true };
+      const r = { stream, mic: mic.s, mix, sound: sound || ['без звука', 'no sound'], silent: !sound, gen, mr, mime, chunks: [], t0: Date.now(), ac: new AbortController(), keep: true };
       mr.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
       mr.onstop = () => recDone(r);
-      mr.onerror = (e) => { r.keep = false; D.ui.toast(D.t(`Запись оборвалась: ${REC_ERR[e.error?.name] || 'что-то пошло не так, попробуйте ещё раз'}`, `Recording stopped: ${REC_ERR[e.error?.name] || 'something went wrong, try again'}`), 6000); };
+      mr.onerror = (e) => { r.keep = false; const w = REC_ERR[e.error?.name] || REC_ELSE; D.ui.toast(D.t(`Запись оборвалась: ${w[0]}`, `Recording stopped: ${w[1]}`), 6000); };
       tr.addEventListener('ended', () => recStop(true)); // «Закрыть доступ» в полосе Chrome
       // Перезагрузка вкладки оборвёт запись — Chrome переспросит «Покинуть сайт?».
       addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = ''; }, { signal: r.ac.signal });
@@ -265,7 +268,7 @@
       recNow = r;
       // Что пишется — для проверки и подсказки: экран/окно/вкладка и звук.
       rec.dataset.surface = n.displaySurface || '';
-      rec.dataset.sound = r.sound;
+      rec.dataset.sound = D.t(...r.sound);
       /* Выбрана вкладка — подсказать, откуда берутся экран и окна (на Маке человека у Chrome нет права «Запись
          экрана» — тогда окно выбора Chrome даёт только вкладки). Красное «без звука» важнее — его не перекрываем. */
       if (n.displaySurface === 'browser' && !document.querySelector('.eo-rec-note')) {
@@ -301,15 +304,16 @@
     if (recNow === r) recNow = null;
     recView();
     if (!signal.aborted) recButton();
-    const why = r.broke ? D.t(`Запись оборвалась: ${r.broke}. `, `Recording stopped: ${r.broke}. `) : '';
-    if (!r.keep || !r.chunks.length) { if (why) D.ui.toast(why.trim(), 6000); return; }
+    // why и size — парой, каждый вариант на своём языке: внутри пары D.t строка D.t дала бы обоим язык момента (r21-hvosty3)
+    const why = r.broke ? [`Запись оборвалась: ${r.broke[0]}. `, `Recording stopped: ${r.broke[1]}. `] : ['', ''];
+    if (!r.keep || !r.chunks.length) { if (r.broke) D.ui.toast(D.t(why[0].trim(), why[1].trim()), 6000); return; }
     const mp4 = r.mime.startsWith('video/mp4');
     const type = mp4 ? 'video/mp4' : 'video/webm';
     const blob = new Blob(r.chunks, { type });
     const d = new Date(r.t0);
     const hms = [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, '0')).join('.');
     const file = new File([blob], D.t(`Запись экрана ${hms}.${mp4 ? 'mp4' : 'webm'}`, `Screen recording ${hms}.${mp4 ? 'mp4' : 'webm'}`), { type });
-    const size = `${fmtMB(blob.size)} · ${r.silent ? D.t('без звука', 'no sound') : D.t('со звуком', 'with sound')}`;
+    const size = [`${fmtMB(blob.size, true)} · ${r.silent ? 'без звука' : 'со звуком'}`, `${fmtMB(blob.size, false)} · ${r.silent ? 'no sound' : 'with sound'}`];
     const input = document.querySelector('.epitaxy-prompt input[type="file"]');
     if (input) {
       const dt = new DataTransfer();
@@ -317,14 +321,14 @@
       input.files = dt.files;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
-      D.ui.toast(D.t(`${why}Ролик ${recLen(ms)} · ${size} — в поле ввода`, `${why}Video ${recLen(ms)} · ${size} — added to the message`), why ? 6000 : 3500);
+      D.ui.toast(D.t(`${why[0]}Ролик ${recLen(ms)} · ${size[0]} — в поле ввода`, `${why[1]}Video ${recLen(ms)} · ${size[1]} — added to the message`), r.broke ? 6000 : 3500);
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(file);
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      D.ui.toast(D.t(`${why}Поля ввода нет — ролик ${recLen(ms)} · ${size} сохранён в Загрузки`, `${why}No message box — video ${recLen(ms)} · ${size} saved to Downloads`), why ? 6000 : 5000);
+      D.ui.toast(D.t(`${why[0]}Поля ввода нет — ролик ${recLen(ms)} · ${size[0]} сохранён в Загрузки`, `${why[1]}No message box — video ${recLen(ms)} · ${size[1]} saved to Downloads`), r.broke ? 6000 : 5000);
     }
   }
   function recClick(e) {
@@ -358,10 +362,11 @@
     const p = plus?.getBoundingClientRect();
     const c = chev?.getBoundingClientRect();
     const g = document.querySelector('[data-eo-tb-end]');
-    const gl = g ? Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left)) : Infinity;
+    // r20-papka2: «⌄» — первой в правой группе (feat/header.js, раздел 11) — граница справа и она.
+    const gl = Math.min(g ? Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left)) : Infinity, c?.width ? c.left : Infinity);
     // «+» скрыта (её место правее «⌄», CSS 23) — запись встаёт на её место; места до кнопок справа нет — не показываем.
     // Идёт запись — кнопку не прячем: остаётся на прежнем месте, ею запись и останавливают.
-    const x = p ? (c?.width ? c.right + 4 : p.left) : 0;
+    const x = p ? p.left : 0;
     if (!p?.width || x + p.width > gl - 4) { if (rec && !rec.hidden && !recNow) rec.hidden = true; return; }
     if (!rec) {
       // Копия «+», как «Темы» (раздел 17): её подложка под мышью и размер, значок — глиф того же шрифта.

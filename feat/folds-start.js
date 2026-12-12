@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: folds.js (D.folds.ac, D.folds.signal, D.folds.st +16),
+// Опоры: D.on, folds.js (D.folds.ac, D.folds.signal, D.folds.st +16),
 //   feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +12),
 //   feat/folds-paint.js (D.folds.paint, D.folds.safePaint, D.folds.ro +3),
 //   feat/folds-ans.js (D.folds.ansWordAt, D.folds.ansHotSet, D.folds.ansOf +1).
@@ -228,6 +228,9 @@
   safeDots();
   safeWaves();
   safeTables();
+  // Подписи свёрток — наши слова в строках ленты («▸ Развернуть ответ», «Свернуть» над ответом) в data-eo-fold-label:
+  // общий перевод (kit/text.js) их не трогает — смена языка claude.ai перерисовывает их сразу (r21-yazyk2).
+  ac.signal.addEventListener('abort', D.on('lang', safePaint));
 
   document.addEventListener('darhanio:folds-stop', () => {
     ac.abort();

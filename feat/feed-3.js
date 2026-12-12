@@ -2,7 +2,8 @@
 // Пила (tools/pila) из content.js: «59. Волнистые разделители — скрыть и ве…», «61. Плавное появление сообщений и карти…». Часть 3 из 3: порядок действий при загрузке (п. 2.3).
 //
 // Разделы: 61. Плавное появление сообщений и картинок.
-// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/24-tiles.css, css/49-feed.css, folds.css.
+// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/24-tiles.css, css/49-feed.css, css/70-feed.css,
+//   folds.css.
 // Опоры: D.SEL, D.el, D.html, D.menu, D.onStart, D.signal, D.t,
 //   feat/feed-2.js (D.feed.setWaves, D.feed.wavesOn, D.feed.waveAt +9), feat/bookmarks.js (D.bm.bmAt, D.bm.BM_SVG),
 //   feat/bookmarks-2.js (D.bm.bmCtxAdd), kit/toast.js (D.ui.undoToast).
@@ -55,7 +56,7 @@
     const bm = !!D.bm.bmAt(e.clientX, e.clientY, e.target); // то же условие, что у bmCtxOn (feat/bookmarks-2.js)
     const { el: m } = D.menu.open({ id: 'waves', at: { x: e.clientX, y: e.clientY }, head: D.t('Линия со временем', 'Time line'), checkSpace: true, items: [
       bm && { id: 'bm', icon: svgOf(D.bm.BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: D.bm.bmCtxAdd }, bm && { sep: true },
-      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14"/><path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
+      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14 M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
         label: on ? D.t('Скрыть линии', 'Hide lines') : D.t('Показать линии', 'Show lines'), run: () => {
         if (!on) { wavesBack(wv, (wv.nextElementSibling || wv.parentElement).getBoundingClientRect().top); return; }
         const at = wv?.getBoundingClientRect() || new DOMRect(e.clientX, e.clientY, 1, 1);
@@ -84,10 +85,12 @@
   D.feed.wavesSync();
 
   /* ───────────── 61. Плавное появление сообщений и картинок ─────────────
-     Новая строка ленты (сообщение человека, ответ, инструмент) проявляется и
-     чуть всплывает: 180 мс, opacity и translateY 4 px через Web Animations — раскладку не трогает, после анимации на
-     элементе ничего не остаётся. Пока ответ пишется, новый абзац, пункт, код, картинка в нём — проявляются (opacity,
-     150 мс); картинка новой строки, догрузившись позже, — тоже. Без анимации: история при открытии чата (новая лента или
+     ответы «как с пистолета стреляют» — проявление дольше и без
+     всплытия. Новая строка ленты (сообщение человека, ответ, инструмент) проявляется: AN_ROW_MS, только opacity через
+     Web Animations — раскладку и прокрутку не трогает, после анимации на элементе ничего не остаётся; правки наших
+     модулей внутри строки (свёртки, закладки) её не перезапускают — анимация на самой строке, а заменённую строку
+     claude.ai (тот же ключ) не проявляем. Пока ответ пишется, новый абзац, пункт, код, картинка в нём — проявляются
+     (AN_PART_MS); картинка новой строки, догрузившись позже, — тоже. Без анимации: история при открытии чата (новая лента или
      другой чат — первые 1,5 с и первая пачка; больше трёх строк разом), строки, которые виртуальная лента снова вставляет
      при прокрутке (ключ уже видели или ниже неё есть виденные), перерисовка куска (в той же пачке в этом родителе что-то
      удалено, узел переставлен, тот же текст новым узлом), «уменьшить движение». */
@@ -96,6 +99,8 @@
   const AN_PART = 'p, ul, ol, li, pre, .epitaxy-codeblock, h1, h2, h3, h4, h5, h6, table, tr, blockquote, img, details, hr';
   const AN_QUIET_MS = 1500; // после открытия чата — история, не новое
   const AN_FRESH_MS = 120e3; // столько живёт «новая» строка: внутри неё проявляем куски ответа и картинки
+  const AN_ROW_MS = 240; // проявление новой строки (150–250 мс, заметно, но не тянется)
+  const AN_PART_MS = 200; // проявление нового куска пишущегося ответа и догрузившейся картинки
   const AN_BATCH = 3; // больше новых строк одной пачкой — это история (открыли чат, догрузилось), не новое сообщение
   const anCalm = matchMedia('(prefers-reduced-motion: reduce)');
   const anFeeds = new WeakMap(); // лента → { chat, t0, seen: ключи строк, уже бывших в ней }
@@ -113,7 +118,7 @@
   }
   function anImg(img) {
     if (img.complete) return;
-    img.addEventListener('load', () => { if (!anCalm.matches) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); }, { once: true });
+    img.addEventListener('load', () => { if (!anCalm.matches) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_PART_MS, easing: 'ease-out' }); }, { once: true });
   }
   function anRows(list) {
     const calm = anCalm.matches;
@@ -145,7 +150,7 @@
         if (calm || gone.has(n) || goneIn.has(m.target) || !anLive(row) || !n.matches(AN_PART)) continue;
         const t = n.textContent?.trim();
         if (t && goneText.has(t)) continue;
-        n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+        n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_PART_MS, easing: 'ease-out' });
         if (n.tagName === 'IMG') anImg(n); else n.querySelectorAll('img').forEach(anImg);
       }
     }
@@ -160,7 +165,7 @@
         const old = i >= 0 && all.slice(i + 1).some((x) => !anMarker(x) && !rows.has(x) && st.seen.has(anKey(x)));
         if (i >= 0 && !old && !anMarker(r)) {
           anFresh.set(r, Date.now());
-          r.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
+          r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_ROW_MS, easing: 'ease-in-out' });
           r.querySelectorAll('img').forEach(anImg);
         }
         if (!anMarker(r)) st.seen.add(k);

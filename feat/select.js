@@ -11,7 +11,7 @@
 //   feat/html.js (D.hv.hvBase), feat/dock.js (D.dock.onCode), feat/select-3.js (D.select.selLogBtn),
 //   kit/toast.js (D.ui.toast), kit/overlay.js (D.overlay.ESC_BUSY).
 // Зовут: feat/select-2.js ×7, feat/select-3.js ×6, core/ns.js ×3, feat/viewer-7.js ×2, feat/files.js ×2,
-//   feat/attach-menu.js ×2, feat/html-panel.js ×1, feat/html-win.js ×1.
+//   feat/attach-menu.js ×2, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1.
 // Отдаёт D.select: sel, selStamp, selSync, selSet, selEnter, selDown, selClick, selKey, selCool, selList, selExit,
 //   selPicked, selContOf, selClean, selFileName, selFiles, selFolder, selNum.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -56,7 +56,10 @@
   const selNameOf = new WeakMap(); // ряд-группа → подпись (начало текста над ней)
   let selList = []; // отрисованные карточки, по порядку ленты
   const selRu = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many; };
-  const selFiles = (n) => D.t(`${n} ${selRu(n, 'файл', 'файла', 'файлов')}`, `${n} ${n === 1 ? 'file' : 'files'}`);
+  const selFiles = (n, ru) => { // ru — язык варианта пары D.t, где число стоит (r21-hvosty3); без него — пара
+    const r = `${n} ${selRu(n, 'файл', 'файла', 'файлов')}`, en = `${n} ${n === 1 ? 'file' : 'files'}`;
+    return ru === undefined ? D.t(r, en) : ru ? r : en;
+  };
   const selClean = (s, max = 80) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f~]+/g, ' ').replace(/\s+/g, ' ').slice(0, max).replace(/^[.\s]+|[.\s]+$/g, ''); // точка в конце — Chrome не сохранит
   const SEL_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'text/html': 'html', 'text/plain': 'txt' };
   function selFileName(it, type) {
@@ -419,7 +422,7 @@
       if (t instanceof Element && t.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return;
       e.preventDefault(); e.stopImmediatePropagation();
       for (const x of selList) if (!x.na) selSet(x.el, true);
-      D.ui.toast(D.t(`Выделено на экране: ${selFiles(selList.filter((x) => !x.na).length)} — лента подгружается по мере прокрутки`, `Selected on screen: ${selFiles(selList.filter((x) => !x.na).length)} — more load as you scroll`), 3000);
+      D.ui.toast(D.t(`Выделено на экране: ${selFiles(selList.filter((x) => !x.na).length, true)} — лента подгружается по мере прокрутки`, `Selected on screen: ${selFiles(selList.filter((x) => !x.na).length, false)} — more load as you scroll`), 3000);
     }
   }
   // Наведение: какая группа под мышью (полоска «Скачать все» над ней).

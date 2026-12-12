@@ -30,8 +30,9 @@
   const msg = (kanal, shlyot, prinimaet, chto) => Object.freeze({ kanal, shlyot: Object.freeze(shlyot), prinimaet: Object.freeze(prinimaet), chto });
   const MSG = Object.freeze({
     // ── Страница → фон (chrome.runtime.sendMessage) ──
-    'darhanio:awake': msg('runtime', ['feat/modes.js'], ['bg/life.js'], 'не давать Маку уснуть: { on }'),
+    'darhanio:awake': msg('runtime', ['feat/modes.js'], ['bg/life.js'], '«Не засыпать»: { on } — переключить, {} или { old } — спросить → { ok, on }'),
     'darhanio:bm-menu': msg('runtime', ['feat/bookmarks-2.js'], ['bg/sys.js'], 'пункт «Добавить закладку» в меню Chrome: { on, title }'),
+    'darhanio:blob': msg('runtime', ['feat/bookmarks-4.js'], ['bg/blobs.js'], 'большие данные закладок в IndexedDB: { get: [ключи] } → { v } | { put: { ключ: значение }, del: [ключи] } → { ok } | { move } → { moved, left }'),
     'darhanio:bm-shot': msg('runtime', ['feat/bm-manager.js'], ['bg/sys.js'], 'снимок места закладки: { id, vw, rect }'),
     'darhanio:check-update': msg('runtime', ['feat/viewer-2.js'], ['bg/life.js'], 'проверить обновление сейчас'),
     'darhanio:displays': msg('runtime', ['feat/html-win.js'], ['bg/tabs.js'], 'список экранов → { ok, list }'),
@@ -49,7 +50,8 @@
     'darhanio:mods-do': msg('tabs', ['bg/mods.js'], ['feat/mods.js'], 'вызов модуля во вкладку: { id, op: float|close|title|size|menu|toast, arg } → { ok }'),
     'darhanio:find-file': msg('runtime', ['feat/ovf.js'], ['bg/disk.js'], 'путь большого файла по имени и размеру: { files: [{ name, size }], cwd } → { paths }'),
     'darhanio:focus-tab': msg('runtime', ['feat/html-menu.js'], ['bg/tabs.js'], 'перейти на вкладку: { tabId }'),
-    'darhanio:icon-list': msg('runtime', ['feat/themes-more.js'], ['bg/icon.js'], 'варианты значка в панели Chrome → { ok, cur, list: [{ id, name, group, src }] }: { lang }'),
+    'darhanio:html-monitor': msg('runtime', ['feat/html-monitor.js', 'monitor.js'], ['bg/monitor.js'], '«Второй экран»: { cmd: on | off | show | place, url, viewer, copy, page, area, ext }'),
+    'darhanio:icon-list': msg('runtime', ['feat/themes-more.js'], ['bg/icon.js'], 'варианты значка в панели Chrome → { ok, cur, list: [{ id, name, group, names: [ru, en], groups: [ru, en], src }] }: { lang }'),
     'darhanio:icon-set': msg('runtime', ['feat/themes-more.js'], ['bg/icon.js'], 'выбрать значок в панели Chrome: { id }'),
     'darhanio:kt-limits': msg('runtime', ['feat/limits.js'], ['bg/sys.js'], 'лимиты недели для KlodTray: { at, usage }'),
     'darhanio:open-file': msg('runtime', ['feat/html-panel.js', 'feat/html-menu.js'], ['bg/tabs.js'], 'открыть файл во вкладке: { url, viewer, copy, page, focusOnly }'),
@@ -63,6 +65,7 @@
     'darhanio:zoom': msg('runtime', ['feat/uizoom.js'], ['bg/life.js'], 'масштаб вкладки шагом: { step, fine }'),
     'darhanio:zoom-tab': msg('runtime', ['zoom.js'], ['bg/life.js'], 'масштаб вкладки, заданный страницей: { z }'),
     // ── Фон → вкладка (chrome.tabs.sendMessage) ──
+    'darhanio:awake-state': msg('tabs', ['bg/life.js'], ['feat/modes-2.js'], '«Не засыпать» сменилось: { on } — всем вкладкам claude.ai'),
     'darhanio:bm-add': msg('tabs', ['bg/sys.js'], ['feat/viewer-2.js'], 'пункт «Добавить закладку» нажат в меню Chrome'),
     'darhanio:ping': msg('tabs', ['bg/life.js'], ['feat/viewer-2.js'], 'жива ли копия скрипта во вкладке → { ok }'),
     'darhanio:update-ready': msg('tabs', ['bg/life.js'], ['feat/viewer-2.js'], 'обновление готово: { version }'),
@@ -76,11 +79,13 @@
     'darhanio:fiber-cwd': msg('dom', ['feat/html.js'], ['fiber.js'], 'папка сессии из React'),
     'darhanio:fiber-diag': msg('dom', [], ['fiber.js'], 'разбор узла для отладки — шлют руками из консоли'),
     'darhanio:fiber-file': msg('dom', ['feat/html.js', 'feat/viewer-8.js'], ['fiber.js'], 'файл карточки из React'),
+    'darhanio:fiber-steps': msg('dom', ['feat/annot-mark.js'], ['fiber.js'], 'фигуры редактора картинок из React'),
     'darhanio:fiber-mode': msg('dom', ['feat/modes.js'], ['fiber.js'], 'режим чата из React'),
     'darhanio:fiber-path': msg('dom', ['feat/html.js'], ['fiber.js'], 'путь ссылки из React'),
     'darhanio:fiber-session': msg('dom', ['feat/header.js'], ['fiber.js'], 'сессия чата из React'),
     'darhanio:fiber-time': msg('dom', ['feat/folds-feed.js'], ['fiber.js'], 'время ответа из React'),
     // ── Внутри мира расширения (CustomEvent) ──
+    'darhanio:notes-side': msg('dom', ['ext/notes.js'], ['feat/nav-notes.js'], 'заметку из окна — в левую панель: { id }'),
     'darhanio:folds-stop': msg('dom', ['folds.js'], ['feat/folds-start.js'], 'новая копия свёрток гасит старую'),
     'darhanio:predock': msg('dom', [], ['feat/dock-4.js'], 'поле на место правой панели — для проверки руками'),
     'darhanio:stop': msg('dom', ['core/ns.js'], ['core/loop-3.js'], 'новая копия скрипта гасит старую (D.signal)'),
@@ -93,6 +98,7 @@
     'hv-copy': msg('post', ['viewer.js'], ['copy.js'], 'текст для копии: { text, z }'),
     'hv-copy-ok': msg('post', ['copy.js'], ['viewer.js'], 'копия показана'),
     'hv-copy-ready': msg('post', ['copy.js'], ['viewer.js'], 'рамка копии готова'),
+    'hv-down': msg('post', ['hvframe.js', 'copy.js'], ['viewer.js'], 'Shift+↓ в рамке — лента на дно'),
     'hv-esc': msg('post', ['hvframe.js', 'copy.js'], ['viewer.js'], 'Esc в рамке'),
     'hv-fit': msg('post', ['hvframe.js'], ['viewer.js'], 'вписать: { fit, cols }'),
     'hv-hi': msg('post', ['hvframe.js'], ['viewer.js'], 'рамка загрузилась'),

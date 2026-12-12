@@ -6,7 +6,7 @@
 // Опоры: D.SEL, D.feedN, D.feedRows, D.feedTouched, D.html, D.signal, D.t,
 //   feat/themes.js (D.themes.themeId, D.themes.THEMES, D.themes.DEFAULT_THEME +5),
 //   feat/themes-2.js (D.themes.lookClean, D.themes.setViewerLook, D.themes.applyTheme +2),
-//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY),
+//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
 //   feat/glass.js (D.glass.REPO, D.glass.svoyText, D.glass.promptInsert), core/store-2.js (D.store.lookPut),
 //   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast).
 // Зовут: feat/themes-menu.js ×3.
@@ -69,7 +69,8 @@
       vals[D.themes.areaKey(id)] = c && c !== 'default' && D.themes.AREA_COLORS.some((x) => x.id === c) ? c : null;
     }
     if (ct.viewer) D.themes.setViewerLook(ct.viewer); // старые темы без вида просмотра его не трогают
-    if (ct.wm) Object.assign(vals, { [D.limits.WM_TEXT_KEY]: ct.wm.text ?? null, [D.limits.WM_CUSTOM_KEY]: ct.wm.custom ?? null, [D.limits.WM_FONT_KEY]: ct.wm.font ?? null }); // надпись; старые темы её не трогают
+    if (ct.wm) Object.assign(vals, { [D.limits.WM_TEXT_KEY]: ct.wm.text ?? null, [D.limits.WM_CUSTOM_KEY]: ct.wm.custom ?? null, [D.limits.WM_FONT_KEY]: ct.wm.font ?? null,
+      [D.limits.WM_SIZE_KEY]: ct.wm.size ?? null, [D.limits.WM_PCT_KEY]: ct.wm.pct ?? null }); // надпись; старые темы её не трогают
     D.store.lookPut(vals);
     D.themes.applyTheme();
     D.loop.schedule();
@@ -159,7 +160,7 @@
     const text = D.glass.svoyText();
     if (await D.glass.promptInsert(text)) {
       // Прототип svoy-5/svoy-6: плашка с терракотовой точкой 4,2 с и подсветка рамки поля 1,6 с — «допиши и отправь».
-      D.ui.toast(/^ru/.test(html.lang || navigator.language) ? D.t('Промт в поле ввода. Допишите своё и отправьте', 'Prompt is in the message box. Add your text and send') : 'Prompt added. Add what you want and send', 4200);
+      D.ui.toast(D.t('Промт в поле ввода. Допишите своё и отправьте', 'Prompt is in the message box. Add your text and send'), 4200);
       document.querySelector('.eo-toast')?.setAttribute('data-eo-toast-dot', '');
       const S = 'inset 0 0 0 1px rgba(217,119,87,.55), 0 0 0 4px rgba(217,119,87,.10)';
       document.querySelector('.epitaxy-prompt .bg-surface-popover')?.animate([{ boxShadow: S }, { boxShadow: S, offset: 0.7 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1600, easing: 'ease-out' });

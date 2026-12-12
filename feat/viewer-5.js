@@ -3,14 +3,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/25-menu.css, css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.SEL, D.html, D.pct, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.pct, D.signal, D.t, D.unit,
 //   feat/viewer-2.js (D.viewer.sess, D.viewer.drawn, D.viewer.endSession +6),
 //   feat/viewer.js (D.viewer.SLIDERS, D.viewer.SLIDE_MS, D.viewer.applyViewMode +3),
 //   feat/themes-2.js (D.themes.setViewerLook, D.themes.LOOK_PRESETS, D.themes.LOOK_MAX +2),
 //   feat/viewer-4.js (D.viewer.zoomReset, D.viewer.PAN_KEY, D.viewer.arrowPan +2),
 //   feat/viewer-3.js (D.viewer.layoutViewer, D.viewer.relayout, D.viewer.attachOverlay),
-//   feat/themes.js (D.themes.CUSTOM_ACTIVE), feat/annot.js (D.annot.q), feat/viewer-7.js (D.viewer.lbz),
-//   feat/video.js (D.video.vid).
+//   feat/themes.js (D.themes.CUSTOM_ACTIVE), feat/annot.js (D.annot.q), feat/fullview.js (D.fullview.turnBusy),
+//   feat/viewer-7.js (D.viewer.lbz), feat/video.js (D.video.vid).
 // Зовут: feat/viewer-3.js ×6, feat/viewer-7.js ×2, kit/overlay.js ×1, feat/viewer.js ×1, feat/viewer-2.js ×1,
 //   feat/themes-2.js ×1, feat/watchdog.js ×1.
 // Отдаёт D.viewer: lookFill, goViewer, saveBtn, closeViewer, zoomBar, lookBlock, showReal, switchTo.
@@ -51,7 +51,7 @@
       return b;
     };
     const out = zb(D.t('Отдалить', 'Zoom out'), '−', () => by(-1));
-    const label = zb(D.t(`Масштаб ${D.pct(100)} — вписать`, `Zoom ${D.pct(100)} — fit`), D.pct(100), fit);
+    const label = zb(D.t('Масштаб 100\u00a0% — вписать', 'Zoom 100% — fit'), D.pct(100), fit);
     label.classList.add('eo-vw-zlabel');
     const inn = zb(D.t('Приблизить', 'Zoom in'), '+', () => by(1));
     box.append(out, label, inn);
@@ -60,7 +60,7 @@
   }
   const LOOK_ROWS = [
     { k: 'dim', get name() { return D.t('Затемнение', 'Dim'); }, get unit() { return D.pct(''); } }, // знак процента по языку: « %» / «%»
-    { k: 'blur', get name() { return D.t('Размытие', 'Blur'); }, unit: ' px' },
+    { k: 'blur', get name() { return D.t('Размытие', 'Blur'); }, get unit() { return D.unit('', D.t('пкс', 'px')); } }, // единица по языку, как МБ (D.unit)
     { k: 'shadow', get name() { return D.t('Тень', 'Shadow'); }, unit: '' },
   ];
   function lookBlock(s) {
@@ -190,7 +190,12 @@
     if (saveAndClose()) return;
     const own = D.annot.q(s.ed, ['Закрыть', 'Close']);
     if (own) own.click();
-    else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    else {
+      // Esc на document закрывает редактор, но «остановить ответ» claude.ai слушает его дальше (document без захвата или
+      // window): при идущем ходе — последний слушатель захвата document гасит Esc после слушателей claude.ai.
+      if (D.fullview.turnBusy()) document.addEventListener('keydown', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    }
   }
   async function saveThenGo(i) {
     const s = D.viewer.sess;
@@ -280,8 +285,14 @@
     const ghost = lane.querySelectorAll('.eo-vw-img')[i];
     // Обёртка — пустая копия той, в которой живёт редактор (.cds-root с data-mode…): без неё у копии панели нет цветов.
     const root = s.ed.parentElement?.classList.contains('cds-root') ? s.ed.parentElement.cloneNode(false) : document.createElement('div');
-    const barCopy = bar.cloneNode(true);
-    D.viewer.fixedAt(barCopy, D.viewer.rectOf(bar));
+    /* копия — вся панель (подложка EditorToolbar) в обёртке .eo-chat-veil-bar, как у завесы из чата: на ней те же
+       правила, что у редактора (разделители, нажатая, скрытые «Сохранить» и ✕). Копия одной строки была без подложки и
+       разделителей, с «Сохранить ✕» — на время листания панель менялась и вставала со сдвигом на 4–8 px. */
+    const tbEl = bar.parentElement?.getAttribute('data-cds') === 'EditorToolbar' ? bar.parentElement : bar; // строка — прямой ребёнок панели
+    const barCopy = document.createElement('div');
+    barCopy.className = 'eo-chat-veil-bar';
+    barCopy.append(tbEl.cloneNode(true));
+    D.viewer.fixedAt(barCopy, D.viewer.rectOf(tbEl));
     root.append(barCopy);
     veil.append(root);
     // После «Сохранить» у копии ленты картинка ещё без рисунка — кладём поверх снимок холстов редактора.
@@ -309,7 +320,7 @@
       await D.viewer.until(() => {
         ed = D.viewer.editorEl();
         const im = D.viewer.realImg(ed);
-        if (!im?.complete || !im.getBoundingClientRect().width || !ed.querySelector('.eo-shape')) return false;
+        if (!im?.complete || !im.getBoundingClientRect().width || !ed.hasAttribute('data-eo-tb')) return false; // панель собрана (feat/annot.js) — до неё прозрачна, завеса держит прежнюю
         const key = Object.values(D.viewer.rectOf(im)).map(Math.round).join() + '|' + Object.values(D.viewer.rectOf(D.viewer.toolbarRow(ed))).map(Math.round).join();
         const same = key === last;
         last = key;

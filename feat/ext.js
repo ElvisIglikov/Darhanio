@@ -2,11 +2,12 @@
 //
 // Разделы: 68. Расширения Darhanio: «Калькулятор» и «Добавить своё расширение».
 // Стили: css/64-ext.css, css/67-ext.css.
-// Опоры: D.html, D.menu, D.signal, feat/html-win.js (D.hvw.hvwRaise, D.hvw.hvwPlace, D.hvw.hvwArea +4),
+// Опоры: D.T, D.html, D.menu, D.motion, D.on, D.popIn, D.ru, D.signal, D.t,
+//   feat/html-win.js (D.hvw.hvwRaise, D.hvw.hvwPlace, D.hvw.hvwArea +4),
 //   feat/nav-own.js (D.navOrder.railBtns, D.navOrder.pinRows, D.navOrder.extWinsChanged),
 //   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), kit/toast.js (D.ui.toast).
-// Зовут: feat/ext-api.js ×5, feat/mods.js ×5, feat/mods-okno.js ×4, feat/ext-dock.js ×2, feat/ext-wbar.js ×2,
-//   feat/mods-chat.js ×2, feat/nav-order.js ×2, feat/nav-own.js ×2, feat/improve.js ×1, feat/ext-2.js ×1.
+// Зовут: feat/ext-api.js ×5, feat/mods.js ×5, feat/mods-okno.js ×4, feat/ext-wbar.js ×2, feat/mods-chat.js ×2,
+//   feat/nav-order.js ×2, feat/nav-own.js ×2, feat/improve.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1.
 // Отдаёт D.ext: EXT_LIST, EXT_OPEN_KEY, extRu, extFloat, extMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -55,7 +56,7 @@
     { id: 'calc', ru: 'Калькулятор', en: 'Calculator', icon: 'calc', files: ['ext/calc-schet.js', 'ext/calc.js'] },
   ];
   const EXT_OPEN_KEY = 'darhanio.ext.open';
-  const extRu = () => /^ru/.test(html.lang || navigator.language);
+  const extRu = () => D.ru();
   Object.assign(D.hv.HV_ICONS, {
     calc: ['M7 2h10a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3z', 'M8 6h8v3.5H8z', 'M8.5 13.5h.01', 'M12 13.5h.01', 'M15.5 13.5h.01', 'M8.5 17.5h.01', 'M12 17.5h.01', 'M15.5 17.5h.01'],
     // Пазл — значок «своего расширения» (рисунок lucide «puzzle», лицензия ISC).
@@ -90,7 +91,7 @@
     const k = Math.max(0.04, Math.min(b.width / r.width, b.height / r.height));
     const far = { opacity: 0.15, transform: `translate(${Math.round(b.left + b.width / 2 - (r.left + r.width / 2))}px, ${Math.round(b.top + b.height / 2 - (r.top + r.height / 2))}px) scale(${k})` };
     const near = { opacity: 1, transform: 'none' };
-    return w.box.animate(on ? [near, far] : [far, near], { duration: 220, easing: on ? 'cubic-bezier(0.4, 0, 1, 1)' : 'cubic-bezier(0, 0, 0.2, 1)' });
+    return w.box.animate(on ? [near, far] : [far, near], { duration: D.motion('fly').duration, easing: on ? 'cubic-bezier(0.4, 0, 1, 1)' : 'cubic-bezier(0, 0, 0.2, 1)' });
   }
   function extMin(w, on) {
     if (w.min === on) return;
@@ -99,13 +100,13 @@
     const t = extMinTarget(w.id);
     if (on) {
       if (w.box.contains(document.activeElement)) document.activeElement.blur();
-      const a = t ? extMinFly(w, t, true) : w.box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)' }], { duration: 140, easing: 'ease-in' });
+      const a = t ? extMinFly(w, t, true) : w.box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)' }], { duration: D.motion('win').duration, easing: 'ease-in' });
       a.finished.then(() => { if (w.min) w.box.hidden = true; }, () => { if (w.min) w.box.hidden = true; });
       if (!t) { const e = EXT_LIST.find((x) => x.id === w.id), ru = extRu(); D.ui.toast(ru ? `Свёрнуто. Вернуть — «Расширения» → «${e?.ru}»` : `Minimized. Restore: Extensions → ${e?.en}`, 3500); }
     } else {
       w.box.hidden = false;
       D.hvw.hvwRaise(w);
-      if (t) extMinFly(w, t, false); else w.box.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
+      if (t) extMinFly(w, t, false); else D.popIn(w.box, 'win');
     }
   }
   function extMax(w) {
@@ -114,14 +115,25 @@
     D.hvw.hvwRaise(w);
     w.save();
   }
-  function extFloat({ id, title, rect, lim, onClose, onMenu, buttons = [], noMax = false }) {
+  /* Кружки шапки (r21-yazyk2): подписи — свои пары окна (Minimize, Maximize), ставятся заново по событию lang — у
+     «Свернуть» и «Развернуть» есть и другие английские пары (поле ввода: Collapse, Expand), общий перевод (kit/text.js)
+     взял бы последнюю записанную. Как у D.win (kit/win.js). */
+  const XW_LIGHT = { close: () => D.t('Закрыть (Esc)', 'Close (Esc)'), min: () => D.T.minimize };
+  let nameSeq = 0;
+  D.on('lang', () => {
+    for (const w of D.hvw.extWins.values()) {
+      for (const b of w.lights.children) { const t = XW_LIGHT[b.dataset.eoHvw]?.(); if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); } }
+      if (!w.maxBtn.disabled) D.hvw.hvwMaxSync(w);
+    }
+  });
+  // titleData — заголовок не наша подпись, а данные (имя своего модуля): translate="no", смена языка его не переводит.
+  function extFloat({ id, title, titleData = false, rect, lim, onClose, onMenu, buttons = [], noMax = false }) {
     const old = D.hvw.extWins.get(id);
     if (old) { D.hvw.hvwRaise(old); return old.api; }
     const box = document.createElement('div');
     box.className = 'eo-hvw eo-xw';
     box.dataset.eoExt = id;
     box.setAttribute('role', 'region');
-    box.setAttribute('aria-label', title);
     const head = document.createElement('div');
     head.className = 'eo-hvw-head';
     const lights = document.createElement('div');
@@ -129,12 +141,15 @@
     const name = document.createElement('span');
     name.className = 'eo-hvw-name';
     name.textContent = title;
+    // Данные: имя окна — из подписи (translate="no" действует и на него); наша подпись — aria-label (переводит kit/text.js;
+    // подпись в шапке хозяин может занять своим — у календаря там «Нед Мес Год»).
+    if (titleData) { name.id = `eo-xw-name-${++nameSeq}`; name.translate = false; box.setAttribute('aria-labelledby', name.id); } else box.setAttribute('aria-label', title);
     const body = document.createElement('div');
     body.className = 'eo-hvw-body eo-xw-body';
     head.append(lights, name);
     box.append(head, body);
     const ac2 = new AbortController();
-    const w = { id, ext: true, box, rect: { l: 0, t: 0, w: 300, h: 420 }, max: null, min: false, lim: lim || D.hvw.HVW_MIN };
+    const w = { id, ext: true, box, lights, rect: { l: 0, t: 0, w: 300, h: 420 }, max: null, min: false, lim: lim || D.hvw.HVW_MIN };
     w.save = () => { if (w.max) return; try { localStorage.setItem(extRectKey(id), JSON.stringify(w.rect)); } catch {} }; // развёрнутое не пишем — после F5 прежний размер
     /* Кружки как у окон HTML: красный — закрыть, жёлтый — свернуть (окно прячется со всем набранным; вернуть — тем же
        пунктом меню «…»), зелёный и двойной щелчок по шапке — на всё окно браузера и обратно. */
@@ -144,25 +159,24 @@
       b.className = 'eo-hvw-light';
       b.dataset.eoHvw = bid;
       b.textContent = sym;
-      b.title = label;
+      b.dataset.eoTip = label; // подсказка как у родных (kit/toast.js)
       b.setAttribute('aria-label', label);
       b.addEventListener('pointerdown', (e) => e.preventDefault(), { signal: ac2.signal }); // фокус остаётся в строке окна
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { signal: ac2.signal });
       lights.append(b);
       return b;
     };
-    const ru = extRu();
-    light('close', ru ? 'Закрыть (Esc)' : 'Close (Esc)', '×', () => w.close());
-    light('min', ru ? 'Свернуть' : 'Minimize', '−', () => extMin(w, true));
-    w.maxBtn = light('max', ru ? 'Развернуть' : 'Zoom', '+', () => extMax(w));
+    light('close', XW_LIGHT.close(), '×', () => w.close());
+    light('min', XW_LIGHT.min(), '−', () => extMin(w, true));
+    w.maxBtn = light('max', '', '+', () => extMax(w));
     /* noMax — окно не разворачивается (калькулятор): зелёный кружок серый и не нажимается — как у окон macOS без «развернуть»; двойной щелчок по шапке — тоже. */
-    if (noMax) { w.maxBtn.disabled = true; w.maxBtn.dataset.off = ''; w.maxBtn.removeAttribute('title'); w.maxBtn.setAttribute('aria-hidden', 'true'); }
+    if (noMax) { w.maxBtn.disabled = true; w.maxBtn.dataset.off = ''; delete w.maxBtn.dataset.eoTip; w.maxBtn.setAttribute('aria-hidden', 'true'); } else D.hvw.hvwMaxSync(w);
     for (const bt of buttons) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'eo-hv-btn';
       b.dataset.eoHv = bt.id;
-      b.title = bt.label;
+      b.dataset.eoTip = bt.label;
       b.setAttribute('aria-label', bt.label);
       b.append(D.hv.hvIcon(bt.icon, 16));
       // Кнопка меню — как кнопки меню шапки: повторное нажатие закрывает меню (m.eoToggle — общий «щелчок
@@ -210,7 +224,7 @@
       try { onClose?.(why || 'user'); } catch {}
       if (why !== 'stop') D.navOrder.extWinsChanged();
     };
-    w.api = { box, body, head, close: () => w.close(), raise: () => (w.min ? extMin(w, false) : D.hvw.hvwRaise(w)), hidden: () => w.min, setTitle: (t) => { name.textContent = t; box.setAttribute('aria-label', t); },
+    w.api = { box, body, head, close: () => w.close(), raise: () => (w.min ? extMin(w, false) : D.hvw.hvwRaise(w)), hidden: () => w.min, setTitle: (t) => { name.textContent = t; if (!titleData) box.setAttribute('aria-label', t); },
       // Размер по кнопке модуля (три размера калькулятора): правый верхний угол на месте, окно — в экране.
       // lim — новый нижний предел (калькулятор без клавиш ниже, чем с ними).
       size: (ww, hh, nlim) => {
@@ -226,7 +240,7 @@
     D.hvw.hvwPlace(w, r0);
     D.hvw.hvwRaise(w);
     document.body.append(box);
-    box.animate([{ opacity: 0, transform: 'scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
+    D.popIn(box, 'win');
     extOpenList(id, true);
     D.navOrder.extWinsChanged();
     return w.api;
@@ -260,7 +274,7 @@
           b.className = 'eo-ctx-opt';
           b.setAttribute('role', 'menuitemradio');
           b.setAttribute('aria-label', tip);
-          b.title = tip;
+          b.dataset.eoTip = tip;
           b.textContent = txt;
           b.setAttribute('aria-checked', String(!!it.on(v)));
           b.addEventListener('click', (e) => {
@@ -313,8 +327,8 @@
     const r = m.getBoundingClientRect();
     m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
     m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
-    m.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
-    m.querySelector('.eo-ctx-item:not(:disabled)')?.focus({ preventScroll: true });
+    D.popIn(m);
+    { const l = [...m.children].filter((x) => x.classList.contains('eo-ctx-item') && !x.disabled && x.checkVisibility()); (l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0])?.focus({ preventScroll: true }); } // как у движка: пункты своего уровня (не закрытых подменю) — выбранный, иначе первый
     return m;
   }
 

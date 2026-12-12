@@ -9,7 +9,7 @@
 //   feat/dock.js (D.dock.onCode), feat/bookmarks-3.js (D.bm.bmPlace).
 // Зовут: feat/bookmarks-3.js ×14, feat/bm-manager.js ×12, feat/bookmarks-2.js ×11, feat/bookmarks-5.js ×11,
 //   feat/viewer-7.js ×7, feat/attach-menu.js ×2, feat/feed-3.js ×2, feat/html-2.js ×1, feat/bookmarks-4.js ×1,
-//   feat/bookmarks-send.js ×1, feat/select-2.js ×1, feat/nav-own.js ×1.
+//   feat/bookmarks-send.js ×1, feat/select-2.js ×1.
 // Отдаёт D.bm: BM_KEY, BM_SVG, BM_NUM, BM_X, bmCache, bmAll, bmList, bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind,
 //   bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmAt, bmName, bmDelUndo, bmBoxMem.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -224,7 +224,8 @@
   function bmFeed(x, y, target) {
     if (!D.dock.onCode()) return null;
     const hit = target instanceof Element ? target : document.elementFromPoint(x, y);
-    if (!hit || hit.closest('.epitaxy-prompt, .epitaxy-titlebar, .eo-ctx, .eo-uz, .eo-bmc, .eo-hvt, .eo-bm-ui, [role="menu"], [role="dialog"]')) return null;
+    // r21-hvosty2: панель над полем (.eo-wdock: заметки, календарь) — не лента: закладки на неё нет, как в окне и карточке
+    if (!hit || hit.closest('.epitaxy-prompt, .epitaxy-titlebar, .eo-ctx, .eo-uz, .eo-bmc, .eo-hvt, .eo-bm-ui, .eo-wdock, [role="menu"], [role="dialog"]')) return null;
     const s = hit.closest(D.sync.SYNC_SCROLLER) || hit.closest('.epitaxy-chat-panel')?.querySelector(D.sync.SYNC_SCROLLER);
     if (!s) return null;
     const box = bmBox(s);

@@ -5,17 +5,19 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.signal, feat/html.js (D.hv.HV_TILES_KEY, D.hv.HV_TILES_OFF, D.hv.HV_TILES_MAX +4),
 //   feat/html-tiles-view.js (D.hv.hvTiles), feat/context-2.js (D.context.harvestDirty),
-//   core/loop.js (D.loop.schedule).
-// Зовут: feat/html-tiles-view.js ×8, feat/html-panel.js ×3, feat/uizoom.js ×1, feat/html-2.js ×1, feat/html-win.js ×1.
+//   core/loop.js (D.loop.schedule), feat/select.js (D.select.selList).
+// Зовут: feat/html-tiles-view.js ×11, feat/html-panel.js ×3, feat/html-2.js ×2, feat/uizoom.js ×1,
+//   feat/html-win.js ×1, feat/html-monitor.js ×1.
 // Отдаёт D.hv: hvTileList, hvTileAdd, hvTileHarvest, hvLs, hvTileSave, hvTileOff, hvTileTitle, hvTileDup, hvTileUniq,
-//   hvTileNum.
+//   hvTileNum, hvTileState, hvTileCheckAll, hvTileKey.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от вида: «плитка не появилась, двоится, не тот номер или заголовок» — здесь; «не так выглядит, не
 //     раскрывается, нет меню» — feat/html-tiles-view.js.
 //   - HTML из любых чатов копятся номерами в левой колонке: один список на все чаты и вкладки (localStorage
 //     claude.ai, другие вкладки ловят storage), HTML из ответа попадает в него сам (hvTileHarvest); заголовок — title
-//     или h1, иначе имя файла; номер на плитке — номер документа (hvTileNum).
+//     или h1, иначе имя файла; номер на плитке — номер документа до 3 цифр (hvTileNum), иначе наименьший свободный
+//     (hvTileFree, r21-nomera2).
 //   - тот же файл дважды не показываем (hvTileDup, hvTileUniq).
 // Камни:
 //   - плитка не ждёт чужой перемены страницы: карточка без пути — повтор раз в 1 с до 10 раз, заголовок — через 3,1 с
@@ -62,28 +64,42 @@
   }
   // opened — файл открыли (hvOpen); пришёл в ответе и не нажат (hvTileHarvest) — без него.
   const hvTileOff = () => { try { const v = JSON.parse(localStorage.getItem(HV_TILES_OFF) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  /* r17 («все файлы чата слева»): облачный файл (карточка SendUserFile без пути на этом Маке — только копия на
+     claude.ai, dl) — ключ «dl:<чат>#<имя>»: тот же файл, присланный снова, — та же плитка. Отпечатка содержимого у него
+     нет (файл не прочитать с Мака) — версия по размеру с карточки («277 байт»): размер сменился — новая версия; правка,
+     не сменившая размера, не подсветится. */
+  const hvTileKey = (f) => f?.url || (f?.kind === 'file' && f.dl && /^\/code\//.test(location.pathname) ? `dl:${location.pathname}#${f.dlName || f.name}` : '');
   function hvTileAdd(found, opened) {
+    const url = hvTileKey(found);
+    if (!url) return;
+    const cloud = !found.url;
+    const sz = cloud && found.size ? `sz:${found.size}` : '';
     const list = hvTileList();
-    const old = list.find((t) => t.url === found.url);
+    const old = list.find((t) => t.url === url);
     // Копия на claude.ai — чтобы облачный PDF открывался и с плитки; тот же путь из другой сессии — свежая копия.
     if (old) {
       let ch = false;
       if (found.dl && old.dl !== found.dl) { old.dl = found.dl; old.dlName = found.dlName; ch = true; }
       if (opened && !old.opened) { old.opened = true; ch = true; }
+      // Открыли — просмотрен (vh '?' — до чтения отпечатка); снова пришёл в ленте или открыт — прочитать, не новая ли версия.
+      if (sz && old.h !== sz) { if (old.h) old.ver = (old.ver || 1) + 1; old.h = sz; ch = true; }
+      if (cloud ? opened && old.vh !== (old.h || '?') : opened && old.vh !== '?') { old.vh = cloud ? old.h || '?' : '?'; ch = true; }
       if (ch) hvTileSave(list);
+      hvTileStale(old.url);
+      hvTileTitle(old);
       return;
     }
     // Закрытую человеком плитку возвращает только его же открытие файла, не проход по ленте.
     const off = hvTileOff();
-    if (off.includes(found.url)) {
+    if (off.includes(url)) {
       if (!opened) return;
-      try { localStorage.setItem(HV_TILES_OFF, JSON.stringify(off.filter((u) => u !== found.url))); } catch {}
+      try { localStorage.setItem(HV_TILES_OFF, JSON.stringify(off.filter((u) => u !== url))); } catch {}
     }
     // seq — постоянный порядковый номер для файла без своего номера: позиция в списке сдвигается с каждым новым файлом.
-    const seq = list.reduce((m, t) => Math.max(m, t.seq || 0), 0) + 1;
-    const t = { url: found.url, name: found.name || hvBase(found.path || found.url), path: found.path || '', kind: found.kind, seq,
-      ...(found.dl ? { dl: found.dl, dlName: found.dlName } : {}) };
-    if (opened) t.opened = true;
+    const seq = hvTileFree(list);
+    const t = { url, name: found.name || found.dlName || hvBase(found.path || found.url), path: found.path || '', kind: found.kind, seq,
+      ...(found.dl ? { dl: found.dl, dlName: found.dlName } : {}), ...(sz ? { h: sz } : {}) };
+    if (opened) { t.opened = true; t.vh = sz || '?'; }
     list.unshift(t);
     hvTileSave(list);
     hvtAdded.set(t.url, { t, at: Date.now() });
@@ -119,20 +135,49 @@
      Пока заголовка нет — номер из имени или порядковый. Прежде url запоминался до ответа
      навсегда, а пустой ответ писался в список как '' во всех вкладках — «47 ·» в заголовке, на плитке «1». */
   const hvtAsked = new Map(); // url → { at, tries, busy }
-  const hvtTitles = new Map(); // url → заголовок из ответа ok
+  const hvtTitles = new Map(); // url → { title, h } из ответа ok
   let hvtRetry = 0;
-  // tV — версия чтения заголовка: до 2 фон брал «<title>» из комментария заготовки — такие спросить заново.
-  const HVT_TV = 2;
+  // tV — версия чтения заголовка: до 2 фон брал «<title>» из комментария заготовки, до 3 не было отпечатка h —
+  // такие спросить заново.
+  const HVT_TV = 3;
+  /* Версии и «просмотрено» — механически, по содержимому файла: h — отпечаток (bg/sys.js), vh — отпечаток на момент
+     последнего открытия ('?' — открыли, отпечаток ещё не прочитан), ver — сколько раз содержимое менялось. Новая версия
+     место в списке не меняет. Перечитываем, когда файл снова пришёл в ленте или его открыли (hvTileStale), и все файлы
+     колонки при открытии её списка, не чаще раза в минуту (hvTileCheckAll). */
+  const hvtStale = new Set(); // url — перечитать, хоть заголовок и прочитан
+  function hvTileStale(url) {
+    hvtStale.add(url);
+    const a = hvtAsked.get(url);
+    if (a && !a.busy && a.tries >= 5) a.tries = 0;
+  }
+  let hvtAllAt = 0;
+  function hvTileCheckAll() {
+    if (Date.now() - hvtAllAt < 60000) return;
+    hvtAllAt = Date.now();
+    for (const t of hvTileList()) { hvTileStale(t.url); hvTileTitle(t); }
+  }
+  // Состояние плитки: new — не открывали (ни одну версию), seen — открыт и с тех пор не менялся, changed — изменился
+  // после просмотра.
+  const hvTileState = (t) => (t.vh && t.vh !== '?' && t.h && t.vh !== t.h ? 'changed' : t.vh || t.opened ? 'seen' : 'new');
   function hvTileTitle(t, done) {
-    if (((t.tOk || t.title) && t.tV === HVT_TV) || !hvOnMac(t.url) || !chrome.runtime?.id) return; // '' без tOk — прежние версии: спросить
-    const put = (title) => {
-      hvTileSave(hvTileList().map((y) => (y.url === t.url ? { ...y, title, tOk: true, tV: HVT_TV } : y)));
-      t.title = title;
-      t.tOk = true;
-      t.tV = HVT_TV;
+    const stale = hvtStale.has(t.url);
+    if (((t.tOk || t.title) && t.tV === HVT_TV && !stale) || !hvOnMac(t.url) || !chrome.runtime?.id) return; // '' без tOk — прежние версии: спросить
+    const upd = (y, title, h) => {
+      const n = { ...y, title, tOk: true, tV: HVT_TV };
+      if (!h) return n;
+      if (y.h && y.h !== h) n.ver = (y.ver || 1) + 1;
+      n.h = h;
+      // Открыт с отпечатком в пути — этот и просмотрен; открытый прежними версиями — просмотрен тот, что прочитан первым.
+      if (y.vh === '?' || (!y.vh && y.opened && !y.h)) n.vh = h;
+      return n;
+    };
+    const put = (title, h) => {
+      let got = null;
+      hvTileSave(hvTileList().map((y) => (y.url === t.url ? (got = upd(y, title, h)) : y)));
+      Object.assign(t, got || upd(t, title, h));
       done?.(title);
     };
-    if (hvtTitles.has(t.url)) { put(hvtTitles.get(t.url)); return; }
+    if (hvtTitles.has(t.url) && !stale) { const c = hvtTitles.get(t.url); put(c.title, c.h); return; }
     const a = hvtAsked.get(t.url) || { at: 0, tries: 0, busy: false };
     if (a.busy || a.tries >= 5 || Date.now() - a.at < 3000) return;
     Object.assign(a, { at: Date.now(), tries: a.tries + 1, busy: true });
@@ -146,9 +191,11 @@
       chrome.runtime.sendMessage({ type: 'darhanio:title', url: t.url }).then((res) => {
         if (!res?.ok) { fail(); return; }
         hvtAsked.delete(t.url);
+        hvtStale.delete(t.url);
         const title = String(res.title || '');
-        hvtTitles.set(t.url, title);
-        put(title);
+        const h = String(res.h || '');
+        hvtTitles.set(t.url, { title, h });
+        put(title, h);
         D.hv.hvTiles();
       }, fail);
     } catch { fail(); }
@@ -165,15 +212,29 @@
     const seen = new Set();
     return list.filter((t) => { const k = hvTileDup(t); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
   }
+  /* r21-nomera2: свой номер файла —
+     только короткий, до 3 цифр (сквозная нумерация макетов проекта); 4 цифры и больше — номер задачи, вписанный
+     автором файла, — не номер файла: плитка получает свой порядковый. */
   const hvTileNum = (t) => {
-    const m = /^\s*(\d{1,5})\s*[·.\-–—:]/.exec(t.title || '') || /^(\d{1,5})[\s._-]/.exec(t.name || '')
-      || /[-_ ](\d{1,5})(?:[-_]red\d+)?\.[a-z]+$/i.exec(t.name || '');
+    const m = /^\s*(\d{1,3})\s*[·.\-–—:]/.exec(t.title || '') || /^(\d{1,3})[\s._-]/.exec(t.name || '')
+      || /[-_ ](\d{1,3})(?:[-_]red\d+)?\.[a-z]+$/i.exec(t.name || '');
     return m ? m[1].replace(/^0+(?=\d)/, '') : String(t.seq || '·');
   };
+  /* Порядковый номер новой плитки — наименьший, которого нет на плитках колонки (r21-nomera2): колонка одна на все чаты
+     «наибольший + 1» рос без конца; свой счёт у чата дал бы два «1» в одной колонке. Занят и номер на плитке, и
+     её порядковый (заголовок не прочитался — плитка покажет его). Закрытая (✕) или ушедшая с переполнением плитка
+     освобождает номер — номера остаются короткими, без «сбросить». */
+  function hvTileFree(list) {
+    const busy = new Set(list.flatMap((t) => [hvTileNum(t), String(t.seq || '')]));
+    let n = 1;
+    while (busy.has(String(n))) n += 1;
+    return n;
+  }
   /* HTML, присланный в ответе, — в колонку сам, без клика. «Выведена для меня» — только присланное файлом:
      ссылка (a[href]), ссылка со своим текстом (file-ref-link), карточка файла (CardLink), ссылка на файл вне папки
-     сессии (code в [data-cds-disabled-reason-wrapper]). Простой текст и code с именем «….html» — не плитка (hvFind без
-     режима меню). Только HTML (PDF — когда откроют, как раньше), только допечатанные ответы — не поле ввода и не
+     сессии (code в [data-cds-disabled-reason-wrapper]). Простой текст и code с именем «….html» здесь не плитка (hvFind без
+     режима меню) — но всё, что показано превью в ленте (путь в code, строка инструмента), кладёт в колонку hvpScan
+     (feat/html-2.js). Только HTML (PDF — когда откроют, как раньше), только допечатанные ответы — не поле ввода и не
      сообщение человека. Обход дешёвый: один запрос кандидатов на всю ленту, разобранный узел помним (WeakMap по его
      адресу) — в длинном чате каждый раз разбираются только новые и изменившиеся ссылки, текст строк не считается.
      Файлы — по порядку ленты: последний в ответе встаёт выше. Ограничение: собираем с ленты на экране — HTML из чата,
@@ -193,7 +254,51 @@
   let hvHarvestLater = 0;
   let hvHarvestHref = '';
   const hvHarvestSoon = () => { D.context.harvestDirty = true; hvHarvestLater ||= setTimeout(() => { hvHarvestLater = 0; D.loop.schedule(); }, 1000); };
+  /* Картинки Claude — в колонку пачкой: все картинки одного ряда карточек в ответе — одна плитка, не по одной. Ряды и
+     подписи — те же, что у выделения файлов (D.select.selList, feat/select.js: группа — ряд карточек строки, подпись —
+     абзац над ним); картинки человека — мимо. Ключ — чат и ряд; у картинки — адрес превью (https), ссылка-загрузка и
+     номер «К…». Ряд ещё пишется — ждём. Есть уже — место не меняется, меняется только состав. */
+  const HV_IMG = /\.(?:png|jpe?g|gif|webp|avif|heic|bmp)$/i;
+  // Строка ленты и «ответ ещё пишется»: метка у строки (data-perf-row-streaming) или внутри (data-is-streaming) — как folds.js.
+  const HV_ROW = '[data-testid="transcript-row"]', HV_STREAM = '[data-is-streaming="true"]';
+  const hvRowBusy = (row) => row.getAttribute('data-perf-row-streaming') === 'true' || row.matches(HV_STREAM) || !!row.querySelector(HV_STREAM);
+  let hvImgSeen = null;
+  function hvTileImgs() {
+    const all = D.select?.selList;
+    if (!all || all === hvImgSeen) return;
+    hvImgSeen = all;
+    const groups = new Map();
+    for (const it of all) {
+      if (it.um || !it.el?.isConnected) continue;
+      const im = it.el.querySelector('img');
+      if (!im && !HV_IMG.test(it.name || '')) continue;
+      const row = it.el.closest(HV_ROW);
+      if (!row || hvRowBusy(row)) continue;
+      const src = im ? im.currentSrc || im.src : '';
+      const pic = { src: /^https:/.test(src) ? src : '', href: it.href || '', name: it.name || '',
+        n: it.el.getAttribute('data-eo-cn') || it.el.querySelector('[data-eo-cn]')?.getAttribute('data-eo-cn') || '' };
+      if (!pic.src && !pic.href) continue;
+      if (!groups.has(it.group)) groups.set(it.group, { name: it.gname || '', pics: [] });
+      groups.get(it.group).pics.push(pic);
+    }
+    if (!groups.size) return;
+    const list = hvTileList();
+    const off = hvTileOff();
+    let ch = false;
+    for (const [k, g] of groups) {
+      const url = `imgs:${location.pathname}#${k}`;
+      const old = list.find((t) => t.url === url);
+      const sig = (l) => (l || []).map((p) => p.src || p.href).join('\n');
+      if (old) { if (sig(old.imgs) !== sig(g.pics)) { old.imgs = g.pics; ch = true; } continue; }
+      if (off.includes(url)) continue;
+      const seq = hvTileFree(list);
+      list.unshift({ url, kind: 'imgs', name: g.name, imgs: g.pics, chat: location.pathname, seq });
+      ch = true;
+    }
+    if (ch) { hvTileSave(list); D.hv.hvTiles(); }
+  }
   function hvTileHarvest() {
+    hvTileImgs(); // свой признак перемены — новый список выделения (ряд картинок мог прийти без перемены ссылок)
     // Лента не менялась (наблюдатель mo, harvestDirty) и чат тот же — обхода нет: update() зовётся на любую перемену
     // страницы, а не только ленты (проверяющий, круг 2: раньше запрос по всей ленте шёл раз в секунду всегда).
     if (!D.context.harvestDirty && location.href === hvHarvestHref) return;
@@ -209,10 +314,9 @@
       const key = `${n.getAttribute('href') || ''}|${n.getAttribute('title') || ''}|${n.getAttribute('download') || ''}|${n.textContent.length < 300 ? n.textContent : ''}`;
       const was = hvHarvested.get(n);
       if (was?.done && was.key === key) continue;
-      const row = n.closest('[data-testid="transcript-row"]');
+      const row = n.closest(HV_ROW);
       if (!rowOk.has(row)) {
-        // Ответ ещё пишется: метка у строки (data-perf-row-streaming) или внутри (data-is-streaming) — как folds.js.
-        const streaming = row.getAttribute('data-perf-row-streaming') === 'true' || row.matches('[data-is-streaming="true"]') || !!row.querySelector('[data-is-streaming="true"]');
+        const streaming = hvRowBusy(row);
         // Брать — всё, кроме сообщения человека: карточка файла (SendUserFile) бывает в строке инструмента, а не текста
         // ответа (data-perf-row не обязательно «assistant…»), и строка без признаков ответа её прятала.
         const human = row.getAttribute('data-perf-row') === 'human' || row.matches('.epitaxy-user-turn') || !!row.querySelector('.epitaxy-user-turn, [data-testid="user-message"]');
@@ -225,12 +329,17 @@
       if (ok === null) { again = true; continue; }
       const done = () => hvHarvested.set(n, { key, done: true });
       if (!ok || n.closest('.epitaxy-user-turn, pre') || !(n.matches('[data-cds="CardLink"]') || n.closest('[data-cds="Prose"]'))) { done(); continue; }
-      if (!n.matches('[data-testid="file-ref-link"]') && !/\.htm/i.test(`${n.getAttribute('href') || ''} ${n.getAttribute('title') || ''} ${n.getAttribute('download') || ''} ${n.textContent.slice(0, 300)}`)) { done(); continue; }
-      const f = hvFind(n, false);
+      // r17: все файлы чата, не только HTML — кандидат: имя с расширением (ссылка на сайт hvFind вернёт как web — мимо).
+      if (!n.matches('[data-testid="file-ref-link"]') && !/\.[a-z0-9]{1,8}\b/i.test(`${n.getAttribute('href') || ''} ${n.getAttribute('title') || ''} ${n.getAttribute('download') || ''} ${n.textContent.slice(0, 300)}`)) { done(); continue; }
+      const cl = n.tagName === 'A' && n.dataset.cds === 'CardLink' && n.hasAttribute('download') ? n : null;
+      // Облачная карточка любого типа (.md, .zip…): hvFind открывает копией только текст, PDF и HTML — плитка всё равно
+      // нужна, открывается копией (hvOpen → hvCopyOpen) и обычным меню файла.
+      const f = hvFind(n, false) || (cl ? { node: n, kind: 'file', name: cl.getAttribute('download'), raw: cl.getAttribute('download'), path: '', url: '', dl: cl.href, dlName: cl.getAttribute('download') } : null);
+      if (f && cl) f.size = /(\d[\d\s.,]*\s?(?:байт|[КМГ]Б|bytes?|[KMG]B|B))\s*$/i.exec(cl.textContent.trim())?.[1].replace(/\s+/g, ' ') || '';
       // Ссылка разбирается по своим атрибутам — null у неё итог; карточке без ссылки, file-ref-link и code путь даёт мостик.
       if (!f && n.matches('a[href]')) { done(); continue; }
       const path = (f?.path || f?.url || '').split(/[?#]/)[0];
-      if (!f?.url) {
+      if (!f?.url && !(f?.dl && cl)) {
         // Пути нет (мостик fiber.js не готов, папка сессии ещё не известна) — не итог: ещё раз позже.
         const tries = (was?.key === key ? was.tries || 0 : 0) + 1;
         hvHarvested.set(n, { key, tries, done: tries >= HV_HARVEST_TRIES });
@@ -238,13 +347,16 @@
         continue;
       }
       done();
-      if (f.kind !== 'file' || !/\.html?$/i.test(path) || seen.has(f.url)) continue;
-      seen.add(f.url);
+      // Картинки — пачкой (hvTileImgs), не по одной.
+      const tk = hvTileKey(f);
+      if (f.kind !== 'file' || !tk || HV_IMG.test(path || f.dlName || '') || seen.has(tk)) continue;
+      seen.add(tk);
       hvTileAdd(f);
     }
     if (again) hvHarvestSoon();
   }
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
      hvTileList, hvTileAdd, hvTileHarvest, hvLs, hvTileSave, hvTileOff, hvTileTitle, hvTileDup, hvTileUniq, hvTileNum,
+     hvTileState, hvTileCheckAll, hvTileKey,
   }));
 })();

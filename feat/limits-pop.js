@@ -2,7 +2,7 @@
 //
 // Разделы: 53. Окошко лимитов по наведению на «N% week».
 // Стили: css/09-limits.css, css/52-fullview.css, css/56-limits.css.
-// Опоры: D.SEL, D.pct, D.ru, D.signal, D.t,
+// Опоры: D.SEL, D.on, D.onStart, D.ru, D.signal, D.t,
 //   feat/limits-sys.js (D.limits.limHead, D.limits.clawdDraw, D.limits.clawdNext +6),
 //   feat/limits.js (D.limits.weekFetch, D.limits.openUsage, D.limits.weekApi +1), feat/limits-days.js (D.limits.DAY),
 //   feat/context.js (D.context.ctxSync).
@@ -69,7 +69,7 @@
   const LIM_WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
   const pad2 = (n) => String(n).padStart(2, '0');
   // StatusIcon.resetClock: «сб 06:00».
-  const limClock = (t) => { const d = new Date(Math.round(t / 60e3) * 60e3); return `${(D.ru() ? LIM_WD : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])[d.getDay()]} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  const limClock = (t, ru = D.ru()) => { const d = new Date(Math.round(t / 60e3) * 60e3); return `${(ru ? LIM_WD : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])[d.getDay()]} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
   // PanelShort.heroParts / left: минуты до сброса, при днях минут нет.
   const limSplit = (t, now) => { const m = Math.max(0, Math.round((t - now) / 60e3)); return [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60]; };
   const limHero = (t, now) => {
@@ -92,7 +92,7 @@
   const limResetText = (t, now) => {
     if (!t || t <= now) return '';
     const s = (t - now) / 1e3;
-    if (s >= 86400) return D.t(`сброс ${limClock(t)}`, `resets ${limClock(t)}`);
+    if (s >= 86400) return D.t(`сброс ${limClock(t, true)}`, `resets ${limClock(t, false)}`);
     const min = Math.max(1, Math.ceil(s / 60));
     // Срок не рвётся посередине — перенос только после «через».
     if (min < 60) return D.t(`сброс через ${min}\u00a0мин`, `resets in ${min}\u00a0min`);
@@ -131,11 +131,11 @@
     const fable = api ? (api.fable || 'none') : null;
     const label = (name, open) => `<div class="eo-lim-l"><span>${name}</span>${open ? LIM_DOWN : LIM_RIGHT}`;
     const row = (r, extra, name, value) => `<div class="eo-lim-c eo-lim-r eo-lim-${r}${extra}" data-row="${r}">${label(name, false)}</div><span class="eo-lim-v">${value}</span></div>`;
-    const v = (x) => (x === 'none' ? D.t('нет', 'none') : x ? D.pct(limPct(x.pct)) : '');
+    const v = (x) => (x === 'none' ? D.t('нет', 'none') : x ? `${limPct(x.pct)}%` : ''); // проценты подписки — слитно на обоих языках
     const parts = [];
     const wide = reset ? '' : ' eo-lim-wide';
     if (fold.top) {
-      parts.push(row('top', wide, D.t('Неделя', 'Week'), Number.isFinite(wPct) ? D.pct(limPct(wPct)) : ''));
+      parts.push(row('top', wide, D.t('Неделя', 'Week'), Number.isFinite(wPct) ? `${limPct(wPct)}%` : ''));
       if (reset) parts.push(row('top', '', D.t('Сброс', 'Reset'), limShort(reset, now)));
     } else {
       parts.push(`<div class="eo-lim-c eo-lim-top${wide}" data-row="top">${label(D.t('Неделя', 'Week'), true)}</div>`
@@ -279,6 +279,9 @@
     limPinned = false;
     popIdle();
   }
+  // Смена языка (r21-hvosty4): окошко и виджет контекста — заново, как «Мои модули» (feat/mods-okno.js): день сброса
+  // (limClock) и сроки (limShort, limHero) собраны вне пары D.t — relabel их не переводит, до перерисовки стоял старый язык.
+  D.onStart(() => D.on('lang', () => { limSync(); D.context.ctxSync(); }));
   addEventListener('click', (e) => {
     const wm = e.target.closest?.('[data-app-wordmark]');
     if (!wm || !e.isTrusted || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

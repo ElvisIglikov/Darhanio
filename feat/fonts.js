@@ -3,12 +3,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.html, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
+// Опоры: D.KEYS, D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon).
-// Зовут: feat/themes-more.js ×6, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2, feat/ext-api.js ×2,
-//   feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
-// Отдаёт D.fonts: PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelScale, pfFace, pfFaceState,
-//   panelFontLoad, applyPanelLook, UI_FONTS, FONT_AREAS, fontOf, fontHere, setFont, applyFonts, panelLookItems.
+// Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×5, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
+//   feat/ext-api.js ×2, feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
+// Отдаёт D.fonts: PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelSizeStep, PANEL_SIZE_MIN,
+//   PANEL_SIZE_MAX, PANEL_SIZE_DEFAULT, panelScale, pfFace, pfFaceState, panelFontLoad, applyPanelLook, UI_FONTS,
+//   FONT_AREAS, fontOf, fontHere, setFont, applyFonts, panelLookItems, FS_MIN, FS_MAX, FS_STEP, FS_DEFAULT, sizeOf,
+//   setSize, sizeStep, LOOK, LOOK_AREAS, lookOf, lookSet, lookStep, lookText.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 (() => {
   const D = globalThis.Darhanio;
@@ -50,6 +52,12 @@
     if (D.store.lookGet(PANEL_FONT_KEY) === 'source') D.store.lookSet(PANEL_FONT_KEY, null);
     if (String(D.store.lookGet(PANEL_SIZE_KEY) ?? '') === '18') D.store.lookSet(PANEL_SIZE_KEY, null);
     D.store.set('darhanio.title.def', '2');
+  }
+  // Шаг размера: d = −1 / +1, 0 — вернуть 20; в границах 12…28. Общий у меню папки и меню поля ввода (feat/pole-menu.js).
+  function panelSizeStep(d) {
+    const s = d ? Math.max(PANEL_SIZE_MIN, Math.min(PANEL_SIZE_MAX, panelSize() + d)) : PANEL_SIZE_DEFAULT;
+    D.store.lookSet(PANEL_SIZE_KEY, s === PANEL_SIZE_DEFAULT ? null : String(s));
+    return s;
   }
   const panelScale = () => Math.round((panelSize() / PANEL_SIZE_BASE) * 10000) / 10000;
   // Файл шрифта — один раз, лениво (выбран или открыто меню). Не @font-face в content.css: стили вставлены текстом на
@@ -131,8 +139,68 @@
     applyFonts();
     D.loop.schedule(); // буквы сменились — строку модели и шапку перемерить
   }
+  /* Размер шрифта по областям: «Дополнительно → Шрифты» — под областями ползунки «Размер шрифта»;
+     поле ввода — ещё «Размер − 100 % +» в меню поля (feat/pole-menu.js), та же настройка. Выбор — darhanio.fontsize.<область>
+     (проценты от обычного, шаг 5, 70…150; 100 — ключа нет), общий для всех вкладок, как шрифт области. На <html> —
+     data-eo-fs-<область> и --eo-fs-<область> (доля: 1.1), CSS — css/61-themes.css. */
+  D.KEYS.add('temy', { 'darhanio.fontsize.': { where: 'local' } });
+  const FS_MIN = 70;
+  const FS_MAX = 150;
+  const FS_STEP = 5;
+  const FS_DEFAULT = 100;
+  const sizeKey = (area) => `darhanio.fontsize.${area}`;
+  const sizeOf = (area) => { const v = String(D.store.get(sizeKey(area)) ?? ''); const n = +v; return /^\d+$/.test(v) && n >= FS_MIN && n <= FS_MAX ? n : FS_DEFAULT; };
+  function setSize(area, pct) {
+    const n = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(pct / FS_STEP) * FS_STEP));
+    D.store.set(sizeKey(area), n === FS_DEFAULT ? null : String(n));
+    applyFonts();
+    D.loop.schedule(); // буквы сменились — строку модели и шапку перемерить
+    return n;
+  }
+  // Шаг: d = −1 / +1 (по 5 %), 0 — вернуть 100 %.
+  const sizeStep = (area, d) => setSize(area, d ? sizeOf(area) + d * FS_STEP : FS_DEFAULT);
+  /* Отступ и яркость текста (r20-pole, ~). Только у ленты и поля ввода (LOOK_AREAS), раскладка у обеих одна: «Размер»,
+     «Отступ», «Яркость». Отступ поля — от краёв поля, px (0…32, шаг 4; 0 — как было); отступ ленты — межстрочный, % от
+     обычного (100…180, шаг 10): поля колонки ленты — не тут, feat/uizoom-2.js. Яркость — непрозрачность текста, %
+     (40…100, шаг 10, как «Яркость» номеров скринов 100 / 70 / 40; 100 — как было). Ключи darhanio.fontpad.<область> и
+     darhanio.fontbright.<область> (нет ключа — по умолчанию), общие для всех вкладок, как размер; на <html> —
+     data-eo-fpad-<область> / --eo-fpad-<область> и data-eo-fbr-… / --eo-fbr-…, CSS — css/61-themes.css. */
+  D.KEYS.add('temy', { 'darhanio.fontpad.': { where: 'local' }, 'darhanio.fontbright.': { where: 'local' } });
+  const LOOK_AREAS = ['chat', 'input'];
+  const LOOK_KEY = { pad: 'darhanio.fontpad.', bright: 'darhanio.fontbright.' };
+  const LOOK_ATTR = { pad: 'fpad', bright: 'fbr' };
+  // hint — подсказка строки (1–3 слова): что именно двигает ступень.
+  const BRIGHT = { min: 40, max: 100, step: 10, def: 100, get hint() { return D.t('Яркость текста', 'Text brightness'); } };
+  const LOOK = {
+    pad: {
+      chat: { min: 100, max: 180, step: 10, def: 100, get hint() { return D.t('Между строками', 'Line spacing'); } },
+      input: { min: 0, max: 32, step: 4, def: 0, px: true, get hint() { return D.t('От краёв поля', 'From box edges'); } },
+    },
+    bright: { chat: BRIGHT, input: BRIGHT },
+  };
+  const lookOf = (kind, area) => {
+    const s = LOOK[kind][area];
+    const v = String(D.store.get(LOOK_KEY[kind] + area) ?? ''); const n = +v;
+    return /^\d+$/.test(v) && n >= s.min && n <= s.max ? n : s.def;
+  };
+  function lookSet(kind, area, val) {
+    const s = LOOK[kind][area];
+    const n = Math.max(s.min, Math.min(s.max, s.min + Math.round((val - s.min) / s.step) * s.step));
+    D.store.set(LOOK_KEY[kind] + area, n === s.def ? null : String(n));
+    applyFonts();
+    D.loop.schedule(); // строки сменили высоту — шапку и колонки перемерить
+    return n;
+  }
+  // Шаг: d = −1 / +1, 0 — вернуть по умолчанию. Подпись значения: px — «12 пкс», иначе проценты.
+  const lookStep = (kind, area, d) => lookSet(kind, area, d ? lookOf(kind, area) + d * LOOK[kind][area].step : LOOK[kind][area].def);
+  const lookText = (kind, area, n) => (LOOK[kind][area].px ? `${n}${D.t(' пкс', ' px')}` : D.pct(n));
   function applyFonts() {
     for (const { id } of FONT_AREAS) {
+      const n = sizeOf(id);
+      const sa = `data-eo-fs-${id}`;
+      const sv = `--eo-fs-${id}`;
+      if (n === FS_DEFAULT) { if (html.hasAttribute(sa)) { html.removeAttribute(sa); html.style.removeProperty(sv); } }
+      else if (html.getAttribute(sa) !== String(n)) { html.setAttribute(sa, String(n)); html.style.setProperty(sv, String(n / 100)); }
       const f = fontOf(id);
       const attr = `data-eo-font-${id}`;
       const v = `--eo-font-${id}`;
@@ -140,8 +208,17 @@
       if (f.file) panelFontLoad();
       if (html.getAttribute(attr) !== f.id || html.style.getPropertyValue(v) !== f.css) { html.setAttribute(attr, f.id); html.style.setProperty(v, f.css); }
     }
+    for (const kind of ['pad', 'bright']) {
+      for (const id of LOOK_AREAS) {
+        const s = LOOK[kind][id], n = lookOf(kind, id);
+        const a = `data-eo-${LOOK_ATTR[kind]}-${id}`;
+        const v = `--eo-${LOOK_ATTR[kind]}-${id}`;
+        if (n === s.def) { if (html.hasAttribute(a)) { html.removeAttribute(a); html.style.removeProperty(v); } }
+        else if (html.getAttribute(a) !== String(n)) { html.setAttribute(a, String(n)); html.style.setProperty(v, s.px ? `${n}px` : String(n / 100)); }
+      }
+    }
   }
-  addEventListener('storage', (e) => { if (e.key === null || e.key?.startsWith('darhanio.font.')) { applyFonts(); D.loop.schedule(); } }, { signal }); // выбор в другой вкладке
+  addEventListener('storage', (e) => { if (e.key === null || /^darhanio\.font(size|pad|bright)?\./.test(e.key || '')) { applyFonts(); D.loop.schedule(); } }, { signal }); // выбор в другой вкладке
   // Дописывает в меню m строки «Шрифт ›» (список шрифтов — сбоку) и «Размер − 18 +». Щелчки по ним меню не закрывают.
   function panelLookItems(m) {
     if (!html.classList.contains('eo-dock')) return;
@@ -160,14 +237,14 @@
     const go = D.hv.hvIcon('right', 14);
     go.classList.add('eo-ctx-go');
     const word = (t) => { const s = document.createElement('span'); s.textContent = t; return s; };
-    row.append(mark(), D.hv.hvIcon('fontA', 16), word(D.t('Шрифт заголовка', 'Title font')), val, go); // ясно, чей шрифт
-    row.title = D.t('Шрифт названия чата', 'Chat title font');
+    row.append(mark(), D.hv.hvIcon('fontA', 16), word(D.t('Шрифт названия', 'Name font')), val, go); // ясно, чей шрифт
+    row.title = D.t('Шрифт названия чата', 'Chat name font');
     m.append(row);
     // Строка «Размер»: − число + (число — px названия; щелчок по числу — вернуть 20).
     const size = document.createElement('div');
     size.className = 'eo-ctx-item eo-pf-size';
     size.setAttribute('role', 'group');
-    size.setAttribute('aria-label', D.t('Размер заголовка', 'Title size'));
+    size.setAttribute('aria-label', D.t('Размер названия', 'Name size'));
     const step = document.createElement('span');
     step.className = 'eo-pf-step';
     const sizes = {};
@@ -181,25 +258,24 @@
       b.addEventListener('click', (e) => {
         stop(e);
         if (b.getAttribute('aria-disabled') === 'true') return;
-        const s = d ? Math.max(PANEL_SIZE_MIN, Math.min(PANEL_SIZE_MAX, panelSize() + d)) : PANEL_SIZE_DEFAULT;
-        D.store.lookSet(PANEL_SIZE_KEY, s === PANEL_SIZE_DEFAULT ? null : String(s));
+        panelSizeStep(d);
         done();
       });
       sizes[id] = b;
       step.append(b);
     }
-    size.append(mark(), D.hv.hvIcon('sizeA', 16), word(D.t('Размер заголовка', 'Title size')), step);
-    size.title = D.t('Размер названия', 'Title size');
+    size.append(mark(), D.hv.hvIcon('sizeA', 16), word(D.t('Размер названия', 'Name size')), step);
+    size.title = D.t('Размер названия', 'Name size');
     m.append(size);
     // Список шрифтов — внутри узла меню (не второй .eo-ctx в body: общие закрывалки раздела 16 берут первый .eo-ctx).
     const sub = document.createElement('div');
     sub.className = 'eo-pf-sub';
     sub.setAttribute('role', 'menu');
-    sub.setAttribute('aria-label', D.t('Шрифт заголовка', 'Title font'));
+    sub.setAttribute('aria-label', D.t('Шрифт названия', 'Name font'));
     sub.hidden = true;
     const head = document.createElement('div');
     head.className = 'eo-ctx-head';
-    head.textContent = D.t('Шрифт заголовка', 'Title font');
+    head.textContent = D.t('Шрифт названия', 'Name font');
     sub.append(head);
     const fonts = [];
     for (const f of PANEL_FONTS) {
@@ -268,7 +344,7 @@
         row.setAttribute('aria-expanded', 'true');
         row.classList.add('eo-open');
         m.eoPlaceSub();
-        sub.animate([{ opacity: 0, transform: `translateX(${m.eoSubSide() === 'left' ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+        D.popIn(sub, 'sub', m.eoSubSide() === 'left' ? 1 : -1);
       }
       if (focus) (sub.querySelector('[aria-checked="true"]') || fonts[0]).focus({ preventScroll: true });
     };
@@ -296,8 +372,9 @@
     refresh();
   }
   D.fonts = {
-    PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelScale, get pfFace() { return pfFace; },
+    PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelSizeStep, PANEL_SIZE_MIN, PANEL_SIZE_MAX, PANEL_SIZE_DEFAULT, panelScale, get pfFace() { return pfFace; },
     get pfFaceState() { return pfFaceState; }, panelFontLoad, applyPanelLook, UI_FONTS, FONT_AREAS, fontOf, fontHere,
-    setFont, applyFonts, panelLookItems,
+    setFont, applyFonts, panelLookItems, FS_MIN, FS_MAX, FS_STEP, FS_DEFAULT, sizeOf, setSize, sizeStep,
+    LOOK, LOOK_AREAS, lookOf, lookSet, lookStep, lookText,
   };
 })();

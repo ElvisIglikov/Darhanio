@@ -3,7 +3,7 @@
 //
 // Разделы: 67. Чат дня и карточка «Продолжить».
 // Стили: css/63-chatday.css.
-// Опоры: D.signal, D.t, feat/bm-manager.js (D.bmMan.bmChatTitleNow), core/store-2.js (D.store.jsonGet),
+// Опоры: D.ru, D.signal, D.t, feat/bm-manager.js (D.bmMan.bmChatTitleNow), core/store-2.js (D.store.jsonGet),
 //   kit/toast.js (D.ui.toast), kit/prompt.js (D.prompt.onSent), feat/dock-4.js (D.dock.promptHasContent).
 // Зовут: feat/themes-more.js ×5.
 // Отдаёт D.chatday: CONT_OFF, CHATDAY_KEY, chatDayOn, contOn, dayName, chatDay.
@@ -35,7 +35,7 @@
   const chatDayOn = () => { try { return localStorage.getItem(CHATDAY_KEY) === '1'; } catch { return false; } };
   const contOn = () => { try { return localStorage.getItem(CONT_OFF) !== '1'; } catch { return true; } };
   const RU_MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const dayName = (d = new Date()) => (/^ru/.test(document.documentElement.lang || navigator.language)
+  const dayName = (d = new Date(), ru = D.ru()) => (ru // ru — язык варианта пары D.t (r21-hvosty3)
     ? `${d.getDate()} ${RU_MONTHS[d.getMonth()]} ${d.getFullYear()}`
     : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
   const sessApi = (id, init = {}) => fetch(`/v1/code/sessions/${encodeURIComponent(id)}`, {
@@ -69,16 +69,17 @@
     if (a) a.click(); else location.assign(p);
   };
   function contShow(rec, title) {
-    const ru = /^ru/.test(document.documentElement.lang || navigator.language);
+    const ru = D.ru();
     const box = document.createElement('div');
     box.className = 'eo-cont';
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', ru ? 'Продолжить последний чат' : 'Continue your last chat');
+    box.setAttribute('aria-label', D.t('Продолжить последний чат', 'Continue your last chat'));
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'eo-cont-go';
-    const lab = document.createElement('span'); lab.className = 'eo-cont-lab'; lab.textContent = ru ? 'Продолжить' : 'Continue';
+    const lab = document.createElement('span'); lab.className = 'eo-cont-lab'; lab.textContent = D.t('Продолжить', 'Continue');
     const nm = document.createElement('span'); nm.className = 'eo-cont-name'; nm.textContent = title || (ru ? 'Последний чат' : 'Last chat');
+    if (title) nm.translate = false; // имя чата — данные (kit/text.js)
     const when = document.createElement('span'); when.className = 'eo-cont-when';
     const d = new Date(rec.at);
     const today = d.toDateString() === new Date().toDateString();
@@ -89,7 +90,7 @@
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'eo-cont-x';
-    x.title = ru ? 'Скрыть (Esc)' : 'Hide (Esc)';
+    x.dataset.eoTip = D.t('Скрыть (Esc)', 'Hide (Esc)');
     x.setAttribute('aria-label', x.title);
     x.textContent = '×';
     x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); contClose(); });
@@ -98,7 +99,7 @@
     const cb = document.createElement('input'); cb.type = 'checkbox';
     cb.addEventListener('change', () => {
       try { if (cb.checked) localStorage.setItem(CONT_OFF, '1'); else localStorage.removeItem(CONT_OFF); } catch {}
-      if (cb.checked) { D.ui.toast(ru ? 'Карточки не будет. Вернуть — меню тем → «Дополнительно»' : 'Hidden. Turn back on in the theme menu → More', 3500); contClose(); }
+      if (cb.checked) { D.ui.toast(ru ? 'Карточки не будет. Вернуть — «Оформление» → «Ещё» → «Дополнительно»' : 'Hidden. Turn back on: Appearance → More → Advanced', 3500); contClose(); }
     });
     never.append(cb, document.createTextNode(ru ? 'Больше не показывать' : 'Don’t show again'));
     box.append(go, x, never);

@@ -3,17 +3,17 @@
 //
 // Разделы: 4. «5% week» вместо надписи «Code» слева вверху; Меню надписи «Текст / Шрифт».
 // Стили: css/09-limits.css, css/17-limits.css, css/56-limits.css.
-// Опоры: D.T, D.html, D.menu, D.qsAll, D.signal, D.t,
+// Опоры: D.T, D.html, D.menu, D.popIn, D.qsAll, D.signal, D.t,
 //   feat/fonts.js (D.fonts.pfById, D.fonts.panelFontLoad, D.fonts.PANEL_FONTS),
 //   core/store-2.js (D.store.lookGet, D.store.lookPut), core/loop.js (D.loop.schedule),
 //   feat/context.js (D.context.ringButton), feat/uizoom.js (D.uizoom.SHOW_SB), feat/html-panel.js (D.hv.HIDE_SB),
 //   feat/limits-pop.js (D.limits.limClose), feat/themes.js (D.themes.CUSTOM_ACTIVE), kit/toast.js (D.ui.undoToast),
 //   feat/html.js (D.hv.hvIcon).
-// Зовут: feat/limits-pop.js ×4, feat/themes.js ×3, feat/themes-svoy.js ×3, feat/themes-menu.js ×3,
+// Зовут: feat/themes.js ×5, feat/themes-svoy.js ×5, feat/themes-menu.js ×5, feat/limits-pop.js ×4,
 //   feat/watchdog.js ×3, feat/context.js ×2, feat/limits-days.js ×2, feat/themes-more.js ×2, core/loop-2.js ×2,
 //   feat/viewer-8.js ×1, feat/html.js ×1.
 // Отдаёт D.limits: WEEKLY, weekFromMeters, week, weekApi, orgId, weekFetch, ownWordmark, wmAll, WM_TEXT_KEY,
-//   WM_CUSTOM_KEY, WM_FONT_KEY, weekUsage, openUsage.
+//   WM_CUSTOM_KEY, WM_FONT_KEY, WM_SIZE_KEY, WM_PCT_KEY, weekUsage, openUsage.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - распил-2 (10.12): лимиты — четыре файла по подсистемам, подряд в манифесте. Здесь — число недели
@@ -238,16 +238,27 @@
     }
     body.append(el);
   }
-  /* что пишет надпись и каким шрифтом — меню правой кнопки (wmMenu, раздел 53). Ключи — вид вкладки и
+  /* что пишет надпись, каким шрифтом и размером — меню правой кнопки (wmMenu, раздел 53). Ключи — вид вкладки и
      своих тем (LOOK_THEME, «Сохранить тему», раздел 18). Нет ключа — «N% week» родным шрифтом надписи. «Скрыть» — место
      пустое (CSS, раздел 9), но мышь его ловит: правой кнопкой надпись можно вернуть. */
-  const WM_TEXT_KEY = 'darhanio.wm.text'; // 'claude' | 'custom' | 'off'; нет — «N% week»
+  /* надпись — всегда «N% week» по-английски на обоих языках, проценты слитно («73%»); вариантов текста нет —
+     только свой текст (с числом недели справа, если включено «Показывать проценты») и «Скрыть»; размер — шагами (px). */
+  const WM_TEXT_KEY = 'darhanio.wm.text'; // 'custom' | 'off'; нет (и прежнее 'claude') — «N% week»
   const WM_CUSTOM_KEY = 'darhanio.wm.custom';
   const WM_FONT_KEY = 'darhanio.wm.font'; // id из PANEL_FONTS (раздел 43), кроме «Как в чате»; нет — родной
+  const WM_SIZE_KEY = 'darhanio.wm.size'; // px надписи; нет — 16
+  const WM_PCT_KEY = 'darhanio.wm.pct'; // 'on' — у своего текста справа число недели («мой 73%»); нет — без числа
   const WM_MAX = 24;
+  const WM_SIZE_DEFAULT = 16;
+  const WM_SIZE_MIN = 12;
+  const WM_SIZE_MAX = 22;
   const wmCustom = () => String(D.store.lookGet(WM_CUSTOM_KEY) || '').trim().slice(0, WM_MAX);
-  const wmMode = () => { const v = D.store.lookGet(WM_TEXT_KEY); return v === 'claude' || v === 'off' || (v === 'custom' && wmCustom()) ? v : 'week'; };
+  const wmMode = () => { const v = D.store.lookGet(WM_TEXT_KEY); return v === 'off' || (v === 'custom' && wmCustom()) ? v : 'week'; };
   const wmFont = () => { const f = D.fonts.pfById(D.store.lookGet(WM_FONT_KEY)); return f?.css ? f : null; };
+  const wmSize = () => { const v = String(D.store.lookGet(WM_SIZE_KEY) ?? ''); const n = +v; return /^\d+$/.test(v) && n >= WM_SIZE_MIN && n <= WM_SIZE_MAX ? n : WM_SIZE_DEFAULT; };
+  const wmPct = () => D.store.lookGet(WM_PCT_KEY) === 'on';
+  // Текст надписи: p — число недели (нет — null: свой текст стоит и без него, «N% week» — нет).
+  const wmText = (mode, p) => (mode === 'custom' ? `${wmCustom()}${wmPct() && p != null ? ` ${p}%` : ''}` : p == null ? null : `${p}% week`);
   function wmLook() {
     const off = wmMode() === 'off';
     if (html.hasAttribute('data-eo-wm-off') !== off) html.toggleAttribute('data-eo-wm-off', off);
@@ -255,8 +266,11 @@
     if (f?.file) D.fonts.panelFontLoad();
     if (!f) { if (html.hasAttribute('data-eo-wm-font')) { html.removeAttribute('data-eo-wm-font'); html.style.removeProperty('--eo-wm-font'); } }
     else if (html.dataset.eoWmFont !== f.id || html.style.getPropertyValue('--eo-wm-font') !== f.css) { html.dataset.eoWmFont = f.id; html.style.setProperty('--eo-wm-font', f.css); }
+    const s = wmSize();
+    const sz = s === WM_SIZE_DEFAULT ? '' : `${s}px`;
+    if (html.style.getPropertyValue('--eo-wm-size') !== sz) { if (sz) html.style.setProperty('--eo-wm-size', sz); else html.style.removeProperty('--eo-wm-size'); }
   }
-  signal.addEventListener('abort', () => { html.removeAttribute('data-eo-wm-off'); html.removeAttribute('data-eo-wm-font'); html.style.removeProperty('--eo-wm-font'); });
+  signal.addEventListener('abort', () => { html.removeAttribute('data-eo-wm-off'); html.removeAttribute('data-eo-wm-font'); html.style.removeProperty('--eo-wm-font'); html.style.removeProperty('--eo-wm-size'); });
   function weekUsage() {
     const marks = wmAll().flatMap((w) => [...w.children].filter((e) => e.matches('span.font-voice'))); // шапка и «подглядывание»
     week = weekInfo();
@@ -264,13 +278,18 @@
     if (week) week.five = fiveInfo();
     if (week) week.fiveAt = fiveResetAt();
     wmLook();
-    const wt = week ? `${week.pct}% week` : null;
     const mode = wmMode();
-    // Свой текст и «Claude» от недели не зависят; «Скрыть» держит надпись на месте (её ловит правая кнопка).
-    const text = mode === 'claude' ? 'Claude' : mode === 'custom' ? wmCustom() : mode === 'off' ? wt || 'Code' : wt;
+    // Свой текст стоит и без недели (без числа); «Скрыть» держит надпись на месте (её ловит правая кнопка).
+    const text = mode === 'off' ? wmText('week', week ? week.pct : null) || 'Code' : wmText(mode, week ? week.pct : null);
+    // Свой текст с числом: текст и число — раздельно (CSS 9: «…» режет только текст, «73%» видно всегда).
+    const split = mode === 'custom' && text !== wmCustom() ? { 'data-eo-wm-t': wmCustom(), 'data-eo-wm-n': ` ${week.pct}%` } : null;
     for (const wordmark of marks) {
       if (text && wordmark.getAttribute('data-eo-week') !== text) wordmark.setAttribute('data-eo-week', text);
       if (!text && wordmark.hasAttribute('data-eo-week')) wordmark.removeAttribute('data-eo-week');
+      for (const a of ['data-eo-wm-t', 'data-eo-wm-n']) {
+        if (split && wordmark.getAttribute(a) !== split[a]) wordmark.setAttribute(a, split[a]);
+        if (!split && wordmark.hasAttribute(a)) wordmark.removeAttribute(a);
+      }
     }
     weekCorner();
   }
@@ -315,9 +334,10 @@
     D.limits.limClose(); // feat/limits-pop.js
     wmMenu(wm, e.clientX, e.clientY);
   }, { capture: true, signal });
-  /* Меню надписи: «Текст ›» — «N% week», «Claude», свой текст (поле, Enter или ✓), «Скрыть»; «Шрифт ›» — шрифты
-     Darhanio (PANEL_FONTS без «Как в чате»; «Родной» — как у claude.ai). Размера нет — слово человека. Подменю, стрелки,
-     Esc, щелчок мимо — как у меню шапки чата (подменю D.menu.sub, раздел 16). */
+  /* Меню надписи: «Текст ›» — «N% week», свой текст (поле, Enter или ✓), «Показывать проценты» (число
+     недели справа от своего текста; меняет сразу, меню не закрывает), «Скрыть»; «Шрифт ›» — шрифты Darhanio (PANEL_FONTS
+     без «Как в чате»; «Родной» — как у claude.ai); «Размер» — шаги «− число +», как «Размер заголовка» (feat/fonts.js).
+     Подменю, стрелки, Esc, щелчок мимо — как у меню шапки чата (подменю D.menu.sub, раздел 16). */
   function wmSet(vals) {
     D.store.lookPut({ ...vals, [D.themes.CUSTOM_ACTIVE]: null }); // своя тема изменена — галочка с неё снимается, как при смене цвета
     weekUsage();
@@ -342,12 +362,10 @@
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', D.t('Надпись', 'Label'));
     const mode = wmMode();
-    const wt = week ? `${week.pct}% week` : 'N% week';
-    const NAMES = { week: wt, claude: 'Claude', custom: wmCustom(), off: D.t('Скрыта', 'Hidden') };
-    const txt = D.menu.subRow(m, { id: 'wm-text', icon: ic('edit'), label: D.t('Текст', 'Text'), value: () => NAMES[mode],
+    const wt = wmText('week', week ? week.pct : 'N'); // недели ещё нет — буква на месте числа
+    const txt = D.menu.subRow(m, { id: 'wm-text', icon: ic('edit'), label: D.t('Текст', 'Text'), value: () => (mode === 'off' ? D.t('Скрыта', 'Hidden') : mode === 'custom' ? wmText('custom', week ? week.pct : null) : wt),
       sub: [
-        { icon: ic('open'), label: wt, check: () => mode === 'week', run: () => wmSet({ [WM_TEXT_KEY]: null }) },
-        { icon: ic('chat'), label: 'Claude', check: () => mode === 'claude', run: () => wmSet({ [WM_TEXT_KEY]: 'claude' }) },
+        { icon: ic('percent'), label: wt, check: () => mode === 'week', run: () => wmSet({ [WM_TEXT_KEY]: null }) },
         { icon: ic('off'), label: D.T.hide, check: () => mode === 'off', run: () => wmHide(wm) },
       ] });
     // Свой текст — поле в том же списке, перед «Скрыть»: Enter или ✓ — записать; пустое — не записываем.
@@ -389,6 +407,31 @@
     own.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === own || e.target === mk) inp.focus(); });
     own.append(mk, D.hv.hvIcon('edit', 16), inp, ok);
     txt.sub.lastElementChild.before(own);
+    /* Число недели у своего текста: «Показывать проценты» — «мой 73%» или «мой». Меняет сразу и меню не
+       закрывает (как ряд «Размер» у плитки); текст набран или уже задан — надпись переходит на него. */
+    const mark = () => { const s = D.hv.hvIcon('check', 16); s.classList.add('eo-ctx-mark'); return s; };
+    const show = document.createElement('button');
+    show.type = 'button';
+    show.className = 'eo-ctx-item';
+    show.setAttribute('role', 'menuitemcheckbox');
+    show.setAttribute('aria-checked', String(wmPct()));
+    show.append(mark(), ic('open'), D.t('Показывать проценты', 'Show percent'));
+    show.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const on = !wmPct();
+      const vals = { [WM_PCT_KEY]: on ? 'on' : null };
+      const v = inp.value.trim().slice(0, WM_MAX);
+      if (v) {
+        Object.assign(vals, { [WM_TEXT_KEY]: 'custom', [WM_CUSTOM_KEY]: v });
+        for (const b of txt.sub.children) if (b.getAttribute('role') === 'menuitemradio') b.setAttribute('aria-checked', String(b === own));
+      }
+      wmSet(vals);
+      show.setAttribute('aria-checked', String(on));
+      const shown = [...txt.row.children].find((c) => c.classList.contains('eo-ctx-val')); // значение у строки «Текст» — вслед за надписью
+      if (shown && wmMode() === 'custom') shown.textContent = wmText('custom', week ? week.pct : null);
+    });
+    own.after(show);
     const fontId = wmFont()?.id || '';
     const fonts = [{ id: '', name: D.t('Родной', 'Native'), css: 'var(--cds-font-voice)' }, ...D.fonts.PANEL_FONTS.filter((f) => f.css)];
     D.menu.subRow(m, { id: 'wm-font', icon: ic('fontA'), label: D.t('Шрифт', 'Font'), value: () => fonts.find((f) => f.id === fontId)?.name || D.t('Родной', 'Native'),
@@ -399,12 +442,50 @@
         nm.style.fontFamily = f.css; // подпись — самим шрифтом
         return { icon: ic(''), label: nm, check: () => fontId === f.id, run: () => wmSet({ [WM_FONT_KEY]: f.id || null }) };
       }) });
+    // Строка «Размер»: − число + (число — px надписи; щелчок по числу — вернуть 16) — как «Размер заголовка» (feat/fonts.js).
+    const size = document.createElement('div');
+    size.className = 'eo-ctx-item eo-pf-size';
+    size.setAttribute('role', 'group');
+    size.setAttribute('aria-label', D.t('Размер надписи', 'Label size'));
+    const step = document.createElement('span');
+    step.className = 'eo-pf-step';
+    const sizes = {};
+    const sizeSync = () => {
+      const s = wmSize();
+      sizes.num.textContent = String(s);
+      sizes.num.setAttribute('aria-label', D.t(`Размер ${s} — вернуть ${WM_SIZE_DEFAULT}`, `Size ${s}: reset to ${WM_SIZE_DEFAULT}`));
+      sizes.minus.setAttribute('aria-disabled', String(s <= WM_SIZE_MIN));
+      sizes.plus.setAttribute('aria-disabled', String(s >= WM_SIZE_MAX));
+    };
+    for (const [id, aria, title, d] of [['minus', D.t('Мельче', 'Smaller'), D.t('Мельче', 'Smaller'), -1], ['num', '', D.t(`Вернуть ${WM_SIZE_DEFAULT}`, `Reset to ${WM_SIZE_DEFAULT}`), 0], ['plus', D.t('Крупнее', 'Larger'), D.t('Крупнее', 'Larger'), 1]]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.setAttribute('aria-label', aria);
+      b.title = title;
+      if (d) b.append(D.hv.hvIcon(d < 0 ? 'minus' : 'plusS', 12)); else b.className = 'eo-pf-num';
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        const s = d ? Math.max(WM_SIZE_MIN, Math.min(WM_SIZE_MAX, wmSize() + d)) : WM_SIZE_DEFAULT;
+        wmSet({ [WM_SIZE_KEY]: s === WM_SIZE_DEFAULT ? null : String(s) });
+        sizeSync();
+      });
+      sizes[id] = b;
+      step.append(b);
+    }
+    const sizeName = document.createElement('span');
+    sizeName.textContent = D.t('Размер', 'Size');
+    size.append(mark(), ic('sizeA'), sizeName, step);
+    sizeSync();
+    m.append(size);
     m.eoAnchor = wm;
     document.body.append(m);
     const r = m.getBoundingClientRect();
     m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
     m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
-    m.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+    D.popIn(m);
     m.querySelector('.eo-ctx-item')?.focus({ preventScroll: true });
   }
   // Страница «Использование» claude.ai — как раньше вело нажатие на надпись: настройки, раскрытая «неделя».
@@ -421,6 +502,6 @@
 
   Object.defineProperties(D.limits, Object.getOwnPropertyDescriptors({
     WEEKLY, weekFromMeters, get week() { return week; }, get weekApi() { return weekApi; }, orgId, weekFetch,
-    ownWordmark, wmAll, WM_TEXT_KEY, WM_CUSTOM_KEY, WM_FONT_KEY, weekUsage, openUsage,
+    ownWordmark, wmAll, WM_TEXT_KEY, WM_CUSTOM_KEY, WM_FONT_KEY, WM_SIZE_KEY, WM_PCT_KEY, weekUsage, openUsage,
   }));
 })();

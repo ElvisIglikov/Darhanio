@@ -9,11 +9,12 @@
 // Зовут: core/loop-2.js ×7, core/start.js ×4, feat/nav.js ×2, core/ns.js ×1, core/css.js ×1, feat/dock.js ×1,
 //   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1, feat/header.js ×1,
 //   feat/dock-3.js ×1, feat/improve.js ×1, feat/tiles.js ×1, feat/file-nums.js ×1, feat/viewer-3.js ×1,
-//   core/store-2.js ×1, feat/themes-2.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1, feat/themes-more.js ×1,
-//   feat/themes-menu.js ×1, feat/watchdog.js ×1, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/header-2.js ×1,
-//   feat/fonts.js ×1, core/loop-3.js ×1, feat/modes.js ×1, feat/pdf.js ×1, feat/imgf.js ×1, feat/fullview.js ×1,
-//   feat/dock-6.js ×1, feat/dock-tablet.js ×1, feat/files.js ×1, feat/video-feed.js ×1, feat/ext-dock.js ×1,
-//   feat/ext-2.js ×1.
+//   core/store.js ×1, core/store-2.js ×1, feat/themes-2.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1,
+//   feat/themes-more.js ×1, feat/themes-menu.js ×1, feat/themes-first.js ×1, feat/watchdog.js ×1,
+//   feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/header-2.js ×1, feat/fonts.js ×1, core/loop-3.js ×1,
+//   feat/uizoom-2.js ×1, feat/modes.js ×1, feat/pdf.js ×1, feat/imgf.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1,
+//   feat/dock-tablet.js ×1, feat/files.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-align.js ×1,
+//   feat/ext-dock.js ×1, feat/ext-2.js ×1.
 // Отдаёт D.loop: schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, stats, moduli,
 //   steps.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

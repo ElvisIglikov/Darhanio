@@ -8,6 +8,8 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-end] {
   align-items: center;
   gap: 6px;
   margin: 0 !important;
+  /* r20-papka2: «⌄» стоит вплотную левее группы — родной отступ слева (ps-[24px]) ложился на неё и съедал нажатия */
+  padding-inline-start: 0;
 }
 /* 0.6.81: строка вкладок панели не заходит под «⌄» и кнопки шапки (отступ считает content.js, раздел 11). */
 html.eo-dock [data-perf-region="side_pane"] [data-pane-first-header] [data-side-panel-strip] { margin-inline-end: var(--eo-strip-end, 0px) !important; }

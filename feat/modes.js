@@ -3,9 +3,9 @@
 //
 // Разделы: 48. Режим Manual — предложить Auto; 50. Bypass в меню режима; 48. «Не засыпать» — чашка кофе.
 // Стили: css/47-modes.css, css/49-feed.css.
-// Опоры: D.SEL, D.signal, D.t, feat/dock-2.js (D.dock.ownText), feat/context.js (D.context.sessionId),
+// Опоры: D.SEL, D.ru, D.signal, D.t, feat/dock-2.js (D.dock.ownText), feat/context.js (D.context.sessionId),
 //   kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled), core/loop.js (D.loop.schedule).
-// Зовут: feat/modes-2.js ×4, feat/theme-menu.js ×3, feat/themes-menu.js ×2, core/loop-2.js ×1, feat/fullview.js ×1,
+// Зовут: feat/theme-menu.js ×3, feat/modes-2.js ×3, feat/themes-menu.js ×2, core/loop-2.js ×1, feat/fullview.js ×1,
 //   feat/dock-tablet.js ×1.
 // Отдаёт D.modes: mh, manualHint, bypassMenuItem, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend, setAwake.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -107,7 +107,7 @@
     try { sessionStorage.setItem(k, v); } catch {}
     return v;
   };
-  const bypassRu = () => /^ru/.test(document.documentElement.lang || navigator.language);
+  const bypassRu = () => D.ru();
   // Флаг не рвём на дефисах: «--» и «dangerously-skip-permissions» уходили на разные строки (пров. 3).
   const BYPASS_FLAG = '--dangerously-skip-permissions';
   const bypassFlagParts = (s) => {
@@ -266,30 +266,35 @@
   /* ───────────── 48. «Не засыпать» — чашка кофе ─────────────
      Пункт с переключателем в меню 🎨; включено — background.js держит
      chrome.power.requestKeepAwake('display'): Мак и экран не засыпают, пока открыт Chrome. Чашка правее кнопки записи
-     (раздел 47) — только пока включено; нажатие — выключить. Состояние — localStorage claude.ai (общий для вкладок;
-     chrome.storage в сборке для магазина нет); другие вкладки узнают через событие storage; при загрузке включённое
-     просим заново (после перезапуска Chrome или расширения просьба снята).
+     (раздел 47) — только пока включено; нажатие — выключить. Состояние — один флаг фона в chrome.storage.local
+     (bg/life.js; право storage есть и в сборке для магазина — tools/build-store.sh его оставляет): вкладка при загрузке
+     спрашивает фон и показывает его ответ, переключатель пишет в фон, фон рассылает всем вкладкам claude.ai
+     (darhanio:awake-state, feat/modes-2.js). r20-son2: раньше флаг был ещё и в localStorage вкладки — очистили данные
+     сайта, и пункт показывал «выкл», пока фон держал Мак; AWAKE_KEY теперь читается один раз — перенос в фон.
      → 09.12: включено — рядом с палитрой «Оформления» своя кружка (раздел 17, themeCup), палитра остаётся. */
   const AWAKE_KEY = 'darhanio.awake';
   const CUP_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></svg>';
-  function awakeOn() { try { return localStorage.getItem(AWAKE_KEY) === '1'; } catch { return false; } }
-  function awakeSync() {
-    for (const x of document.querySelectorAll('.eo-awake')) x.setAttribute('aria-checked', String(awakeOn()));
+    + '<path d="M10 2v2 M14 2v2 M6 2v2 M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></svg>';
+  let awake = false; // ответ фона; своего флага у вкладки нет
+  function awakeOn() { return awake; }
+  function awakeSync(on) {
+    if (typeof on === 'boolean') awake = on;
+    for (const x of document.querySelectorAll('.eo-awake')) x.setAttribute('aria-checked', String(awake));
     D.loop.schedule();
   }
-  function awakeSend(on) {
+  function awakeSend(m) {
     let p;
-    try { p = chrome.runtime.sendMessage({ type: 'darhanio:awake', on }); } catch { p = Promise.reject(); }
-    return Promise.resolve(p).then((r) => !!r?.ok, () => false);
+    try { p = chrome.runtime.sendMessage({ type: 'darhanio:awake', ...m }); } catch { p = Promise.reject(); }
+    return Promise.resolve(p).then((r) => (r?.ok ? r : null), () => null);
   }
   function setAwake(on) {
-    try { if (on) localStorage.setItem(AWAKE_KEY, '1'); else localStorage.removeItem(AWAKE_KEY); } catch {}
-    awakeSync();
-    awakeSend(on).then((ok) => {
-      if (ok || signal.aborted) return;
-      if (on) { try { localStorage.removeItem(AWAKE_KEY); } catch {} awakeSync(); }
-      D.ui.toast(D.t('Не засыпать: не вышло — расширение обновилось, обновите страницу и включите ещё раз.', 'Stay awake failed: the extension updated. Reload the page and turn it on again.'), 5000);
+    const was = awake;
+    awakeSync(on);
+    awakeSend({ on }).then((r) => {
+      if (r || signal.aborted) return;
+      awakeSync(was);
+      D.ui.toast(on ? D.t('Не засыпать: не вышло — расширение обновилось, обновите страницу и включите ещё раз.', 'Stay awake failed: the extension updated. Reload the page and turn it on again.')
+        : D.t('Не засыпать: не вышло — расширение обновилось, обновите страницу и выключите ещё раз.', 'Stay awake failed: the extension updated. Reload the page and turn it off again.'), 5000);
     });
   }
   D.modes = {

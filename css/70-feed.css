@@ -1,0 +1,15 @@
+/* css/70-feed.css — выравнивание текста ответов Claude по ширине (feat/feed-align.js, класс eo-justify на <html>).
+   Только абзацы и пункты списков; код, таблицы, заголовки, строки свёрток внутри них и абзац целиком жирным
+   (data-eo-head, подзаголовок) — слева, без переносов; узкий ответ (data-eo-narrow) — весь слева. */
+html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) :is(p, li):where(:not([data-eo-narrow] *)) {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) :is(p, li) :is(pre, table, summary, h1, h2, h3, h4, h5, h6),
+html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) :is(pre, table, summary, h1, h2, h3, h4, h5, h6) :is(p, li),
+html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) :is(p, li)[data-eo-head] {
+  text-align: start;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}

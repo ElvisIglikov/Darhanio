@@ -15,7 +15,11 @@
 .eo-ctx.eo-ctx-joined.eo-ctx-joined-top { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0; padding-top: 0; padding-bottom: 0; box-sizing: border-box; animation: none; }
 .eo-ctx-joined-top > .eo-sub-row { justify-content: flex-start; gap: 8px; } /* зазор значок→подпись — как у родных пунктов ниже (8 px; было 10 — подпись на 2 px правее) */
 .eo-ctx-joined-top > .eo-sub-row > .eo-ctx-mark { display: none; }
+/* место значка — 20 px, как .eo-mi-icon наших пунктов ниже (значок 16 по центру): подпись в одну линию с ними */
+.eo-ctx-joined-top > .eo-sub-row > svg:not(.eo-ctx-mark, .eo-ctx-go) { margin: 0 2px; }
 .eo-ctx-joined-top > .eo-sub-row > span:not(.eo-ctx-val) { flex: 1; min-width: 0; }
+/* r21-lenta-menu: наш пункт в родном меню, открывающий своё меню (D.menu.inject more) — стрелка «›» у правого края, как у строк подменю */
+[data-eo-inject] > svg.eo-ctx-go { flex: none; margin: 0 -3px 0 auto; padding-left: 12px; box-sizing: content-box; opacity: 0.45; }
 /* Папка файла под именем в шапке меню HTML. */
 .eo-ctx-dir { max-width: 280px; margin-top: 2px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .eo-ctx-item {

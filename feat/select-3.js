@@ -8,7 +8,8 @@
 //   feat/select.js (D.select.sel, D.select.selClean, D.select.selNum +3),
 //   feat/select-2.js (D.select.selPlace, D.select.selLayer), kit/toast.js (D.ui.toast),
 //   feat/files.js (D.files.fileDlGo), feat/uizoom.js (D.uizoom.uz).
-// Зовут: feat/select-2.js ×4, feat/viewer-7.js ×2, feat/select.js ×1.
+// Зовут: feat/select-2.js ×4, feat/viewer-7.js ×2, feat/viewer-2.js ×1, feat/viewer-8.js ×1, feat/html-menu.js ×1,
+//   feat/select.js ×1.
 // Отдаёт D.select: selZip, selOne, selShare, selCopy, selLogBtn.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -90,7 +91,7 @@
       D.files.fileDlGo(u, name);
       setTimeout(() => URL.revokeObjectURL(u), 60000);
       selLogAdd('zip', ok.map((r) => r.it), name);
-      D.ui.toast(bad.length ? D.t(`ZIP «${name}»: ${ok.length} из ${list.length}. Не скачались: ${bad.map((r) => r.it.name).join(', ')}`, `ZIP “${name}”: ${ok.length} of ${list.length}. Not downloaded: ${bad.map((r) => r.it.name).join(', ')}`) : D.t(`ZIP «${name}» — ${D.select.selFiles(ok.length)}, в Загрузках`, `ZIP “${name}” — ${D.select.selFiles(ok.length)}, in Downloads`), bad.length ? 7000 : 3000);
+      D.ui.toast(bad.length ? D.t(`ZIP «${name}»: ${ok.length} из ${list.length}. Не скачались: ${bad.map((r) => r.it.name).join(', ')}`, `ZIP “${name}”: ${ok.length} of ${list.length}. Not downloaded: ${bad.map((r) => r.it.name).join(', ')}`) : D.t(`ZIP «${name}» — ${D.select.selFiles(ok.length, true)}, в Загрузках`, `ZIP “${name}” — ${D.select.selFiles(ok.length, false)}, in Downloads`), bad.length ? 7000 : 3000);
     } finally { if (sel.busy?.ac === ac) sel.busy = null; D.select.selPlace(); }
   }
   // По одной: есть право «Загрузки» — в папку Загрузки/Darhanio/<группа>/ без вопросов Chrome; нет — a[download] с шагом
@@ -121,7 +122,7 @@
           list.forEach((it, i) => { if (r.ids?.[i] != null) { got.push(it); ids.push(r.ids[i]); } else bad.push(it.name); });
           if (got.length) selLogAdd('one', got, folder, ids);
           D.ui.toast(bad.length ? D.t(`${got.length} из ${list.length} — в Загрузки/Darhanio/${folder}. Не скачались: ${bad.join(', ')}`, `${got.length} of ${list.length} — in Downloads/Darhanio/${folder}. Not downloaded: ${bad.join(', ')}`)
-            : D.t(`${D.select.selFiles(got.length)} — в Загрузки/Darhanio/${folder}`, `${D.select.selFiles(got.length)} — in Downloads/Darhanio/${folder}`), bad.length ? 7000 : 3000);
+            : D.t(`${D.select.selFiles(got.length, true)} — в Загрузки/Darhanio/${folder}`, `${D.select.selFiles(got.length, false)} — in Downloads/Darhanio/${folder}`), bad.length ? 7000 : 3000);
           return;
         }
       }
@@ -146,7 +147,7 @@
       if (got.length) selLogAdd('one', got, folder);
       D.ui.toast(ac.signal.aborted ? D.t(`Остановлено: ${got.length} из ${list.length}`, `Stopped: ${got.length} of ${list.length}`)
         : bad.length ? D.t(`${got.length} из ${list.length} — в Загрузках. Не скачались: ${bad.join(', ')}`, `${got.length} of ${list.length} — in Downloads. Not downloaded: ${bad.join(', ')}`)
-        : D.t(`${D.select.selFiles(got.length)} — в Загрузках. В свою папку и без вопросов Chrome: «Поделиться» → «В папку Darhanio»`, `${D.select.selFiles(got.length)} — in Downloads. To save to a folder without Chrome prompts: Share → “To Darhanio folder”`), bad.length ? 7000 : 4500);
+        : D.t(`${D.select.selFiles(got.length, true)} — в Загрузках. В свою папку и без вопросов Chrome: «Поделиться» → «В папку Darhanio»`, `${D.select.selFiles(got.length, false)} — in Downloads. To save to a folder without Chrome prompts: Share → “To Darhanio folder”`), bad.length ? 7000 : 4500);
     } finally { if (sel.busy?.ac === ac) sel.busy = null; D.select.selPlace(); }
   }
   // blob:/data: вкладки → data: (окну «Поделиться» и фону свои blob: вкладки не видны).
@@ -221,7 +222,7 @@
     chrome.storage.local.get(SEL_LOG_KEY).then((o) => { if (!signal.aborted) { selLog = Array.isArray(o?.[SEL_LOG_KEY]) ? o[SEL_LOG_KEY] : []; selLogBtn(); } }, () => {});
     chrome.storage.onChanged.addListener((ch, area) => { if (!signal.aborted && area === 'local' && ch[SEL_LOG_KEY]) { selLog = ch[SEL_LOG_KEY].newValue || []; selLogBtn(); } });
   } catch {}
-  const SEL_LOG_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v8.5M6.5 8.8 10 12.2l3.5-3.4"/><path d="M3.5 12.5v2.6c0 .5.4.9.9.9h11.2c.5 0 .9-.4.9-.9v-2.6"/></svg>';
+  const SEL_LOG_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v8.5M6.5 8.8 10 12.2l3.5-3.4 M3.5 12.5v2.6c0 .5.4.9.9.9h11.2c.5 0 .9-.4.9-.9v-2.6"/></svg>';
   // Кнопка — в столбике луп слева (раздел 46), под закладками; есть, пока журнал не пуст.
   let selLb = null;
   function selLogBtn() {
@@ -245,7 +246,7 @@
     if (selLb.parentElement !== D.uizoom.uz.box || selLb.nextElementSibling) D.uizoom.uz.box.append(selLb);
     if (selLb.className !== D.uizoom.uz.in.className) selLb.className = D.uizoom.uz.in.className;
     const tip = D.t(`Скачанное: ${selLog.length}`, `Downloads: ${selLog.length}`);
-    if (selLb.title !== tip) { selLb.title = tip; selLb.setAttribute('aria-label', tip); }
+    if (selLb.dataset.eoTip !== tip) { selLb.dataset.eoTip = tip; selLb.setAttribute('aria-label', tip); }
   }
   const SEL_HOW = { zip: 'ZIP', get one() { return D.t('По одной', 'One by one'); }, get share() { return D.t('Поделиться', 'Share'); }, get copy() { return D.t('Копия', 'Copy'); }, get dir() { return D.t('В папку', 'To folder'); }, tg: 'Telegram', wa: 'WhatsApp' };
   // Меню — движок D.menu (Esc, щелчок мимо, закрытие при прокрутке и уходе со вкладки); вид особый — строки с превью и
@@ -281,7 +282,7 @@
         acts.className = 'eo-dl-acts';
         const act = (label, tip, run) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'eo-ctx-opt'; x.textContent = label; x.title = tip; x.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); run(); }); acts.append(x); };
         const items = e.hrefs.map((href, i) => ({ href, name: e.names[i], gname: e.group, group: e.group })).filter((x) => x.href);
-        if (items.length) act(D.t('Повторить', 'Retry'), items.length < e.names.length ? D.t(`Ещё раз (${D.select.selFiles(items.length)} с адресом; вложения без адреса — нет)`, `Again (${D.select.selFiles(items.length)} with a link; attachments without one are skipped)`) : D.t('Ещё раз', 'Again'), () => {
+        if (items.length) act(D.t('Повторить', 'Retry'), items.length < e.names.length ? D.t(`Ещё раз (${D.select.selFiles(items.length, true)} с адресом; вложения без адреса — нет)`, `Again (${D.select.selFiles(items.length, false)} with a link; attachments without one are skipped)`) : D.t('Ещё раз', 'Again'), () => {
           D.menu.shut();
           if (e.how === 'one') selOne(items); else if (e.how === 'copy') selCopy(items[0]); else if (e.how === 'zip') selZip(items); else selShare(items);
         });
@@ -295,6 +296,7 @@
         row.append(...(th.childElementCount ? [th] : []), txt, acts);
         m.append(row);
       });
+      if (m.isConnected) m.toggleAttribute('data-eo-scroll', m.scrollHeight > m.clientHeight); // список крутится — отступ за полосой (css/22-feed.css, r21-hvosty3)
     };
     const a = anchor.getBoundingClientRect();
     const { el: m } = D.menu.open({
@@ -302,6 +304,7 @@
       build: (el) => { const head = D.el('div', { class: 'eo-ctx-head' }); el.append(head); fill(el, head); },
     });
     if (!m) return;
+    m.toggleAttribute('data-eo-scroll', m.scrollHeight > m.clientHeight); // список крутится — отступ за полосой (css/22-feed.css, r21-hvosty3)
     m.style.top = `${Math.round(Math.max(8, Math.min(a.top, innerHeight - m.offsetHeight - 8)))}px`; // размер без масштаба появления
   }
   // Уборка всей фичи при стопе копии (слой вида, метки, режим, нажатие, загрузка) — последней, как до распила.

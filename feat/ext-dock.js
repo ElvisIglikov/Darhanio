@@ -2,10 +2,10 @@
 //
 // Разделы: 68б. Кнопки виджетов в шапке и панель над полем ввода.
 // Стили: css/67-ext.css.
-// Опоры: D.SEL, D.html, D.signal, feat/ext.js (D.ext.EXT_LIST, D.ext.extRu),
-//   feat/dock.js (D.dock.wdMax, D.dock.setVar), feat/ext-api.js (D.ext.extLoad), feat/html.js (D.hv.HV_ICONS),
-//   feat/ext-wbar.js (D.ext.wbarPlace), core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookSet),
-//   feat/html-win.js (D.hvw.extWins), feat/nav-own.js (D.navOrder.extToggle).
+// Опоры: D.SEL, D.html, D.signal, D.t, feat/dock.js (D.dock.wdMax, D.dock.setVar), feat/ext.js (D.ext.EXT_LIST),
+//   feat/ext-api.js (D.ext.extLoad), feat/html.js (D.hv.HV_ICONS), feat/ext-wbar.js (D.ext.wbarPlace),
+//   core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookSet), feat/html-win.js (D.hvw.extWins),
+//   feat/nav-own.js (D.navOrder.extToggle).
 // Зовут: feat/fullview.js ×3, feat/ext-api.js ×3, feat/ext-wbar.js ×3, feat/ext-2.js ×2, feat/dock.js ×1.
 // Отдаёт D.ext: WBAR, wdockState, wdockSet, wdockSync, wdockRoom, wbarClick, widgetTop, widgetIn, widgetsClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -30,7 +30,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, html, signal } = D;
-  const { EXT_LIST, extRu } = D.ext; // feat/ext.js
+  const { EXT_LIST } = D.ext; // feat/ext.js
   const { extLoad } = D.ext; // feat/ext-api.js
   /* ───────────── 68б. Кнопки виджетов в шапке и панель над полем ввода ─────────────
 
@@ -84,15 +84,14 @@
   function wdockMake(id) {
     const ac = new AbortController();
     const e = EXT_LIST.find((x) => x.id === id);
-    const ru = extRu();
     const box = document.createElement('div');
     box.className = 'eo-wdock';
     box.dataset.eoWdock = id;
     box.setAttribute('role', 'region');
-    box.setAttribute('aria-label', ru ? e.ru : e.en);
+    box.setAttribute('aria-label', D.t(e.ru, e.en));
     const grip = document.createElement('div');
     grip.className = 'eo-wdock-grip';
-    grip.title = ru ? 'Высота' : 'Height';
+    grip.title = D.t('Высота', 'Height');
     const body = document.createElement('div');
     body.className = 'eo-wdock-body';
     box.append(grip, body);
@@ -171,9 +170,16 @@
     const hh = `${Math.round(Math.max(WDOCK_MIN, Math.min(wdk.box.hasAttribute('data-drag') ? Infinity : st.h, cap)))}px`;
     if (!wdk.box.hasAttribute('data-drag') && wdk.box.style.height !== hh) wdk.box.style.height = hh;
     if (fixed) {
-      const l = `${Math.round(ar.left)}px`, b = `${Math.round(innerHeight - ar.top + 8)}px`;
-      if (wdk.box.style.left !== l) wdk.box.style.left = l;
-      if (wdk.box.style.bottom !== b) wdk.box.style.bottom = b;
+      /* r20-dock (12.12): fixed здесь считается не от окна — у предков claude.ai .dframe-pane contain: layout/strict, рамка
+         начинается у правого края левой панели (x 288), и панель уезжала вправо на её ширину, наполовину за край окна.
+         Как поле и шапка (раздел 1): ставим, меряем, где встала, и поправляем left/bottom на разницу с полем. */
+      const s = wdk.box.style;
+      if (!s.left) { s.left = `${Math.round(ar.left)}px`; s.bottom = `${Math.round(innerHeight - ar.top + 8)}px`; }
+      const br = wdk.box.getBoundingClientRect();
+      // Не нарисована (нет рамки) — мерить не от чего, иначе сдвиг копился бы каждый кадр.
+      const dx = br.width ? Math.round(ar.left - br.left) : 0, dy = br.width ? Math.round(br.bottom - (ar.top - 8)) : 0;
+      if (dx) s.left = `${parseFloat(s.left) + dx}px`;
+      if (dy) s.bottom = `${parseFloat(s.bottom) + dy}px`;
     } else {
       // Край — как у поля, при любой раскладке родителя (по центру, по краю): сдвиг translate, на поток не влияет.
       const dx = Math.round(ar.left - wdk.box.getBoundingClientRect().left);

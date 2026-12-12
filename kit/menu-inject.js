@@ -57,7 +57,8 @@
 //   off();
 // c в match: { menu, trig, src } — меню, его кнопка, кнопка или цель правой кнопки. match → ctx | true | null (без
 //   match — ctx = c). Пункт — простой пункт D.menu: { id, icon (узел или имя из D.icon.add), label, tip, disabled, run(e, ctx) };
-//   sep, check, value, sub в родном меню не ставятся.
+//   sep, check, value, sub в родном меню не ставятся; more: true — пункт открывает своё меню (на месте родного): стрелка
+//   «›» справа, как у строк подменю, и → тоже открывает (r21-lenta-menu: «Шрифт ленты ›», «Масштаб ›»).
 // Полоса для своей вставки в родное меню (старые зоны): D.menu.inject.sep(menu) — копия видимой родной полосы или запасная.
 (() => {
   const D = globalThis.Darhanio;
@@ -131,11 +132,14 @@
     const ic = D.el('span', { class: 'eo-mi-icon', 'aria-hidden': 'true' }, iconOf(it, `${r.id}:${it.id ?? ''}`));
     if (old?.style.fontSize) ic.style.fontSize = old.style.fontSize;
     if (old) old.replaceWith(ic); else item.prepend(ic);
+    if (it.more) { item.setAttribute('aria-haspopup', 'menu'); item.eoMore = true; }
     const texts = [];
     const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) if (walk.currentNode.nodeValue.trim() && !ic.contains(walk.currentNode)) texts.push(walk.currentNode);
     const label = it.label ?? '';
     if (texts.length && typeof label === 'string') { texts[0].nodeValue = label; texts.slice(1).forEach((t) => (t.nodeValue = '')); } else { texts.forEach((t) => (t.nodeValue = '')); item.append(label); }
+    if (it.more) item.append(D.el('svg', { class: 'eo-ctx-go', viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor',
+      'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, D.el('path', { d: 'M9.5 5.5L16 12l-6.5 6.5' })));
     const hi = (on) => (on ? item.setAttribute('data-highlighted', '') : item.removeAttribute('data-highlighted'));
     item.addEventListener('pointerenter', () => { hi(true); item.focus({ preventScroll: true }); });
     item.addEventListener('pointerleave', () => hi(false));
@@ -229,6 +233,7 @@
     }
     const mine = jr || a.closest(MINE);
     if (e.key === 'Enter' || e.key === ' ') { if (mine && !jr) { stop(); mine.click(); } return; } // у строки-кнопки .eo-ctx — сама
+    if (e.key === 'ArrowRight' && !jr && mine?.eoMore) { stop(); mine.click(); return; } // «›» (more)
     if (!/^(ArrowDown|ArrowUp|Home|End)$/.test(e.key)) return;
     if (j?.querySelector(':scope > .eo-pf-sub:not([hidden])')) return; // открыто его подменю — стрелки у kit/menu-keys.js
     const vis = (x) => x.getClientRects().length && x.getAttribute('aria-disabled') !== 'true' && !x.disabled;

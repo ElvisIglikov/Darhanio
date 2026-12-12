@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/25-menu.css.
-// Опоры: D.SEL, D.early, D.el, D.icon, D.menu, D.signal, kit/overlay.js (D.overlay.add).
+// Опоры: D.SEL, D.early, D.el, D.icon, D.menu, D.popIn, D.signal, kit/overlay.js (D.overlay.add).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -30,7 +30,8 @@
 //     пункты собираются один раз на каждое открытие: галочки и значения — свежие. Стрелка ← → на строке сперва
 //     узнаёт сторону закрытого подменю (собрать невидимым и поставить) — эта сборка и идёт в открытие того же нажатия.
 //   - Esc и выбор пункта возвращают фокус на якорь, если он был в меню: клавиатура не теряет место. У меню у точки без
-//     якоря — туда, где фокус был до открытия (плитка, поле), если он жив и ушёл на body (как было у меню вложений до движка).
+//     якоря — туда, где фокус был до открытия (плитка, поле), если он жив и ушёл на body (как было у меню вложений до движка);
+//     так же у точки с якорем, который фокус не берёт (колонка чата у «Шрифт ленты ›», «Масштаб ›», r21-hvosty2).
 //   - build(el) у меню и build(sub) у строки подменю — для построителей зон, наполняющих узел сами:
 //     узел наполняется до посадки у края и фокуса, меню не нужно пересаживать и перезапускать появление.
 //     Закрытие снаружи с причиной (close(why), D.menu.close(id, why), el.eoClose) — чтобы выбор старым кодом шёл как
@@ -116,9 +117,11 @@
   const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   // Пункты своего уровня (не вложенных подменю), видимые и не погашенные — по ним ходят стрелки.
   // Кнопки ряда (.eo-ctx-row > .eo-ctx-opt, «S M L» калькулятора) — тоже, каждая своим шагом, как у прежнего X.menu.
-  const own = (box) => [...box.children].flatMap((x) => (x.classList.contains('eo-ctx-row') ? [...x.children] : [x]))
-    .filter((x) => (x.classList.contains('eo-ctx-item') || x.classList.contains('eo-ctx-opt')) && !x.disabled
-      && x.getAttribute('aria-disabled') !== 'true' && x.checkVisibility());
+  // Строка-группа (role="group": «Размер − 100 % +», «Отступ», «Яркость» поля ввода, размер надписи лимитов) — каждая её
+  // кнопка своя остановка ↑↓, как у ряда .eo-ctx-row; раньше ловилась сама строка (div) и фокус на неё не вставал (r20-pole).
+  const own = (box) => [...box.children].flatMap((x) => (x.getAttribute('role') === 'group' ? [...x.getElementsByTagName('button')]
+    : (x.classList.contains('eo-ctx-row') ? [...x.children] : [x]).filter((y) => y.classList.contains('eo-ctx-item') || y.classList.contains('eo-ctx-opt'))))
+    .filter((x) => !x.disabled && x.getAttribute('aria-disabled') !== 'true' && x.checkVisibility());
   // фокус — на саму строку или, у строки-обёртки (div с полем, как «Свой текст» limits), на её поле или кнопку
   // по имени тега, не селектором: чужие селекторы растят храповик check.js, п. 9
   const focusable = (x) => x && (x.tagName === 'BUTTON' || x.hasAttribute('tabindex') ? x
@@ -220,7 +223,7 @@
         row.setAttribute('aria-expanded', 'true');
         row.classList.add('eo-open');
         place();
-        sub.animate([{ opacity: 0, transform: `translateX(${side() === 'left' ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+        D.popIn(sub, 'sub', side() === 'left' ? 1 : -1);
       }
       if (focus) firstOf(sub)?.focus({ preventScroll: true });
     };
@@ -327,8 +330,9 @@
     if (cur && anchor && cur.id === id && cur.anchor === anchor) { cur.close('toggle'); return toggled; } // Enter или пробел по якорю
     if (anchor && shut?.anchor === anchor && shut.id === id && performance.now() - shut.t < SHUT_MS) { shut = null; return toggled; }
     shut = null;
-    // у точки без якоря фокус после Esc и выбора — туда, где был до меню (плитка, поле); до закрытия прежнего меню
-    const prev = at && !anchor ? document.activeElement : null;
+    // у точки без якоря фокус после Esc и выбора — туда, где был до меню (плитка, поле); до закрытия прежнего меню.
+    // r21-hvosty2: и с якорем, который фокус не берёт (колонка чата у «Шрифт ленты ›», «Масштаб ›» из меню сообщения).
+    const prev = at ? document.activeElement : null;
     cur?.close('other');
     for (const x of document.querySelectorAll('.eo-ctx')) x.remove(); // старые меню (hvMenuAt, сборки зон)
     const native = !at && (place === 'under-native' || place === 'in-native') ? anchor : null;
@@ -354,7 +358,7 @@
       Element.prototype.remove.call(m);
       const back = why === 'esc' || why === 'pick';
       if (had && back && anchor?.isConnected && !native) anchor.focus({ preventScroll: true });
-      else if (back && prev && prev !== document.body && prev.isConnected
+      if (back && prev && prev !== document.body && prev.isConnected
         && (!document.activeElement || document.activeElement === document.body)) prev.focus({ preventScroll: true });
       try { onClose?.(why); } catch (err) { reportError(err); }
     };
@@ -402,7 +406,7 @@
         m.style.top = `${Math.round(r.bottom + GAP + mr.height > innerHeight - EDGE ? Math.max(EDGE, r.top - mr.height - GAP) : r.bottom + GAP)}px`;
       }
     }
-    m.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+    D.popIn(m);
     if (!native) firstOf(m)?.focus({ preventScroll: true }); // под меню claude.ai фокус — его
 
     const so = { signal: ac.signal };
@@ -480,8 +484,8 @@
      картинке и файлу. Движку — узлом: D.icon или D.hv.hvIcon. */
   const svg20 = (d) => `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const SVG = {
-    open: svg20('<path d="M3 10s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="10" cy="10" r="2"/>'),
-    copy: svg20('<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>'),
+    open: svg20('<path d="M3 10s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0z"/>'),
+    copy: svg20('<path d="M8.5 7h6a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 14.5v-6A1.5 1.5 0 0 1 8.5 7z M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>'),
     share: svg20('<path d="M10 3v9M7 6l3-3 3 3M6 9H5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1"/>'),
     save: svg20('<path d="M10 3v10M6.5 9.5 10 13l3.5-3.5M4 15.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-.5"/>'),
     del: svg20('<path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6"/>'),

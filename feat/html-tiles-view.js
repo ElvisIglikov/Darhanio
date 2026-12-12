@@ -4,13 +4,15 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
 // Опоры: D.KEYS, D.html, D.menu, D.qsAll, D.signal, D.t,
+//   feat/html-tiles.js (D.hv.hvLs, D.hv.hvTileList, D.hv.hvTileSave +8),
 //   feat/html-2.js (D.hv.hvIsHtml, D.hv.hvpWarmOnce, D.hv.hvpWarm +6),
-//   feat/html-tiles.js (D.hv.hvLs, D.hv.hvTileList, D.hv.hvTileSave +5),
 //   feat/html-win.js (D.hvw.hvTear, D.hvw.hvwByUrl, D.hvw.hvwMin +5),
 //   feat/html.js (D.hv.HV_TILES_KEY, D.hv.HV_TILES_OFF, D.hv.HV_SCOPE +2),
 //   feat/html-panel.js (D.hv.hvOpen, D.hv.hvClose, D.hv.HIDE_SB +1),
-//   feat/uizoom.js (D.uizoom.stripK, D.uizoom.asideW, D.uizoom.uz +1), feat/dock.js (D.dock.onCode),
-//   feat/html-menu.js (D.hv.hvMenu), kit/toast.js (D.ui.undoToast).
+//   feat/uizoom.js (D.uizoom.stripK, D.uizoom.asideW, D.uizoom.uz +1),
+//   feat/html-monitor.js (D.hvMon.show, D.hvMon.showImg), feat/dock.js (D.dock.onCode),
+//   feat/html-menu.js (D.hv.hvMenu), kit/toast.js (D.ui.undoToast), feat/viewer-6.js (D.viewer.startChatSession),
+//   feat/uizoom-2.js (D.uizoom.colsOff).
 // Зовут: feat/uizoom.js ×4, feat/html-2.js ×4, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1,
 //   feat/bookmarks-2.js ×1, feat/bookmarks-4.js ×1.
 // Отдаёт D.hv: hvt, uzShift, hvTiles, hvtDdIsOpen, hvtDdMake, hvtDdShow, hvtCur, hvtCurT, HVT_DELAY, hvTileTip.
@@ -31,7 +33,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { html, signal } = D;
-  const { hvLs, hvTileList, hvTileSave, hvTileOff, hvTileTitle, hvTileDup, hvTileUniq, hvTileNum } = D.hv; // feat/html-tiles.js
+  const { hvLs, hvTileList, hvTileSave, hvTileOff, hvTileTitle, hvTileDup, hvTileUniq, hvTileNum, hvTileState } = D.hv; // feat/html-tiles.js
   const { HV_TILES_KEY, HV_TILES_OFF, HV_SCOPE, HV_TEXT, hvIcon } = D.hv; // feat/html.js
   const { hvOpen, hvClose, HIDE_SB } = D.hv; // feat/html-panel.js
 
@@ -100,8 +102,9 @@
     if (!hvt) {
       hvt = document.createElement('div');
       hvt.className = 'eo-hvt';
+      hvt.id = 'eo-hvt'; // кнопка «Файлы чата» — aria-controls (подсказка не ложится на список, kit/toast.js)
       hvt.setAttribute('role', 'toolbar');
-      hvt.setAttribute('aria-label', D.t('Открытые HTML', 'Open HTML'));
+      hvt.setAttribute('aria-label', D.t('Файлы чата', 'Chat files'));
       hvt.setAttribute('aria-orientation', 'vertical');
       hvt.addEventListener('keydown', hvtDdKey);
       // правая кнопка по панели (мимо номера — у номера своё меню файла) — меню «Закрепить» / «Сворачивать».
@@ -115,35 +118,54 @@
       document.body.append(hvt);
     }
     hvt.hidden = false;
-    const key = shown.map((t) => `${t.url} ${hvTileNum(t)} ${t.title || ''}`).join('\n') + '|' + (D.hv.hv?.found?.url || '');
+    // Есть непросмотренные или изменившиеся после просмотра — точка на кнопке списка (видно и в свёрнутом).
+    const dd = D.uizoom.uz?.dd;
+    const st = shown.some((t) => hvTileState(t) === 'changed') ? 'changed' : shown.some((t) => hvTileState(t) === 'new') ? 'new' : '';
+    if (dd && (dd.dataset.st || '') !== st) { if (st) dd.dataset.st = st; else delete dd.dataset.st; }
+    // r21-lenta-menu: отметка на кнопке — словами в подсказке и aria, как у номеров
+    const ddTip = D.t('Файлы чата', 'Chat files') + (st === 'changed' ? D.t(' · есть изменённые после просмотра', ' · some changed since viewed')
+      : st === 'new' ? D.t(' · есть неоткрытые', ' · some not opened') : '');
+    if (dd && dd.dataset.eoTip !== ddTip) { dd.dataset.eoTip = ddTip; dd.setAttribute('aria-label', ddTip); }
+    const key = shown.map((t) => `${t.url} ${hvTileNum(t)} ${t.title || ''} ${hvTileState(t)} ${t.imgs ? `${t.imgs.length} ${t.imgs[0]?.src || t.imgs[0]?.href || ''}` : ''}`).join('\n') + '|' + (D.hv.hvTileKey(D.hv.hv?.found) || '');
     if (hvt.dataset.key !== key) {
       hvt.dataset.key = key;
+      // Фокус с клавиатуры на номере (и после пункта меню номера — меню возвращает фокус до своего действия) — на тот же
+      // файл в новом ряду: иначе он уходил в body, а плашка оставалась со старым состоянием (r19-znachki2, «Просмотрено»).
+      // Фокус от мыши не держим: список сам сворачивается, когда фокус ушёл.
+      const fe = document.activeElement;
+      const focUrl = hvt.contains(fe) && fe.matches(':focus-visible') ? fe.eoT?.url : null;
       hvt.replaceChildren(...shown.map((t) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'eo-hvt-tile';
-        b.textContent = hvTileNum(t);
-        if (b.textContent.length > 3) b.dataset.long = b.textContent.length; // 4–5 знаков — узким начертанием, плитка той же ширины
-        b.setAttribute('aria-label', t.title || t.name);
+        const imgs = t.kind === 'imgs';
+        if (imgs) hvTileImgsFace(b, t); // пачка картинок — первая картинкой, число в углу
+        else if (hvTileExt(t)) { b.textContent = hvTileExt(t); b.dataset.ext = ''; } // r17: не HTML — тип файла, как плитка вложения (feat/ovf.js)
+        else b.textContent = hvTileNum(t);
+        if (!imgs && b.textContent.length > 3) b.dataset.long = b.textContent.length; // 4–5 знаков — узким начертанием, плитка той же ширины
+        b.dataset.st = hvTileState(t); // new — точка, seen — галочка, changed — оранжевая галочка (css/39-html.css)
+        b.setAttribute('aria-label', `${imgs ? hvImgsLabel(t) : t.title || t.name} · ${HVT_ST[b.dataset.st]}`);
         b.eoT = t; // превью заранее (hvpWarm)
         b.addEventListener('pointerenter', () => hvTileTip(b, t));
         b.addEventListener('pointerleave', () => hvtTipCheck()); // в превью у плитки — не гасить сразу
-        b.setAttribute('aria-pressed', String(D.hv.hv?.found?.url === t.url));
+        b.setAttribute('aria-pressed', String(D.hv.hvTileKey(D.hv.hv?.found) === t.url));
         // потянул плитку дальше 6 px — файл плавающим окном.
         let torn = false;
         b.addEventListener('pointerdown', (e) => {
           torn = false;
-          if (e.button === 0 && !e.target.closest('.eo-hvt-x')) D.hvw.hvTear(e, { ...t, raw: t.path || t.name }, () => ({ w: 640, h: 480, dx: 120, dy: 18 }), () => { torn = true; hvTileTip(null); });
+          if (e.button === 0 && !imgs && !hvTileCloud(t) && !e.target.closest('.eo-hvt-x')) D.hvw.hvTear(e, { ...t, raw: t.path || t.name }, () => ({ w: 640, h: 480, dx: 120, dy: 18 }), () => { torn = true; hvTileTip(null); });
         });
         b.addEventListener('click', (e) => {
           e.preventDefault();
           if (torn) { torn = false; return; }
           hvTileTip(null);
+          if (imgs) { hvTileImgsOpen(t, b); return; }
           // номер — вкладка окна: открыть или поднять, повторный щелчок по верхнему — свернуть в номер.
           const w = D.hvw.hvwByUrl(t.url);
-          if (D.hv.hv?.found?.url === t.url) hvClose();
+          if (D.hv.hvTileKey(D.hv.hv?.found) === t.url) hvClose();
           else if (w) { if (w.min) D.hvw.hvwMin(w, false); else if (w === D.hvw.hvwTop()) D.hvw.hvwMin(w, true); else D.hvw.hvwRaise(w); }
-          else if (D.hv.hvIsHtml(t) && t.url) D.hvw.hvOpenWin({ ...t, raw: t.path || t.name }); else hvOpen({ ...t, raw: t.path || t.name });
+          else if (D.hvMon.show(hvTileFound(t))) return; // включён «Второй экран» (feat/html-monitor.js)
+          else if (D.hv.hvIsHtml(t) && t.url) D.hvw.hvOpenWin({ ...t, raw: t.path || t.name }); else hvOpen(hvTileFound(t));
         });
         // Правая кнопка по плитке — то же меню, что у ссылки в ответе.
         b.addEventListener('contextmenu', (e) => {
@@ -151,7 +173,9 @@
           e.preventDefault();
           e.stopPropagation();
           hvTileTip(null);
-          D.hv.hvMenu({ ...t, raw: t.path || t.name }, e.clientX, e.clientY);
+          const seen = hvTileState(t) === 'seen'; // изменился после просмотра — снова «не просмотрен», пункт отметит новую версию
+          const lib = { seen, toggle: () => hvTileSeen(t, !seen), del: () => hvTileDel(t) }; // пункты библиотеки (feat/html-menu.js)
+          if (imgs) hvTileImgsMenu(e, t, b); else D.hv.hvMenu({ ...hvTileFound(t), lib }, e.clientX, e.clientY);
         });
         const x = document.createElement('span');
         x.className = 'eo-hvt-x';
@@ -161,31 +185,12 @@
         x.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          // Номер стоит и за копии того же файла по другому пути (hvTileUniq) — убираем их вместе.
-          const was = hvTileList();
-          const k = hvTileDup(t);
-          const gone = was.map((y, i) => [y, i]).filter(([y]) => y.url === t.url || (k && hvTileDup(y) === k));
-          const urls = gone.map(([y]) => y.url);
-          hvTileSave(was.filter((y) => !urls.includes(y.url)));
-          try { localStorage.setItem(HV_TILES_OFF, JSON.stringify([...urls, ...hvTileOff().filter((u) => !urls.includes(u))].slice(0, 500))); } catch {}
-          for (const u of urls) {
-            if (D.hv.hv?.found?.url === u) hvClose();
-            const w = D.hvw.hvwByUrl(u); // вкладку окна убрали — и окно закрыть, иначе свёрнутое не достать
-            if (w) D.hvw.hvwClose(w);
-          }
-          hvTiles();
-          // «Удалено · Отменить» 5 с — номер возвращается на своё место (окно не открываем).
-          D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
-            const now = hvTileList();
-            for (const [y, i] of gone) if (!now.some((z) => z.url === y.url)) now.splice(Math.min(i, now.length), 0, y);
-            hvTileSave(now);
-            try { localStorage.setItem(HV_TILES_OFF, JSON.stringify(hvTileOff().filter((u) => !urls.includes(u)))); } catch {}
-            hvTiles();
-          });
+          hvTileDel(t);
         });
         b.append(x);
         return b;
       }));
+      if (focUrl) [...hvt.children].find((x) => x.eoT?.url === focUrl)?.focus({ preventScroll: true });
     }
     if (hvtPinOn && !hvtDdIsOpen()) hvtDd(true, true); // закреплённая — открыта всегда, и после перезагрузки
     // Верхний (свежий) файл — превью заранее, в простое страницы, один раз.
@@ -202,16 +207,95 @@
     hvTilePad(tl * k - uzShift); // отступ текста — от прежнего места колонки: текст стоит, колонка встаёт посередине
     D.hvw.hvwMarks();
   }
+  // ✕ на плитке и «Убрать» в меню пачки картинок: убрать из колонки, «Удалено · Отменить» 5 с.
+  function hvTileDel(t) {
+    // Номер стоит и за копии того же файла по другому пути (hvTileUniq) — убираем их вместе.
+    const was = hvTileList();
+    const k = hvTileDup(t);
+    const gone = was.map((y, i) => [y, i]).filter(([y]) => y.url === t.url || (k && hvTileDup(y) === k));
+    const urls = gone.map(([y]) => y.url);
+    hvTileSave(was.filter((y) => !urls.includes(y.url)));
+    try { localStorage.setItem(HV_TILES_OFF, JSON.stringify([...urls, ...hvTileOff().filter((u) => !urls.includes(u))].slice(0, 500))); } catch {}
+    for (const u of urls) {
+      if (D.hv.hvTileKey(D.hv.hv?.found) === u) hvClose();
+      const w = D.hvw.hvwByUrl(u); // вкладку окна убрали — и окно закрыть, иначе свёрнутое не достать
+      if (w) D.hvw.hvwClose(w);
+    }
+    hvTiles();
+    // «Удалено · Отменить» 5 с — номер возвращается на своё место (окно не открываем).
+    D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
+      const now = hvTileList();
+      for (const [y, i] of gone) if (!now.some((z) => z.url === y.url)) now.splice(Math.min(i, now.length), 0, y);
+      hvTileSave(now);
+      try { localStorage.setItem(HV_TILES_OFF, JSON.stringify(hvTileOff().filter((u) => !urls.includes(u)))); } catch {}
+      hvTiles();
+    });
+  }
+  /* Пачка картинок Claude (feat/html-tiles.js, hvTileImgs): на плитке — первая картинка и число в углу; щелчок — общий
+     просмотр картинок чата (D.viewer.startChatSession) со всей пачкой, включён «Второй экран» — первая туда; открыл —
+     просмотрена. Правая кнопка — своё меню по образцу меню файла: «Открыть», «Просмотрено» (галочка), «Убрать из списка». */
+  const hvImgsN = (n) => D.t(`${n} ${n % 10 === 1 && n % 100 !== 11 ? 'картинка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'картинки' : 'картинок'}`, `${n} ${n === 1 ? 'image' : 'images'}`);
+  const hvImgsLabel = (t) => [t.name, hvImgsN(t.imgs?.length || 0)].filter(Boolean).join(' · ');
+  /* r17: файл чата не HTML — на плитке тип (TXT, MD, PDF), как у плитки вложения в поле (feat/ovf.js);
+     облачный (ключ «dl:», feat/html-tiles.js hvTileKey) открывается и в меню идёт копией на claude.ai (dl), без пути. */
+  const hvTileExt = (t) => { const m = /\.([a-z0-9]{1,5})$/i.exec(t.dlName || t.name || t.path || ''); return m && !/^html?$/i.test(m[1]) ? m[1].toUpperCase() : ''; };
+  const hvTileCloud = (t) => /^dl:/.test(t.url || '');
+  const hvTileFound = (t) => (hvTileCloud(t) ? { ...t, url: '', path: '', raw: t.dlName || t.name } : { ...t, raw: t.path || t.name });
+  function hvTileImgsFace(b, t) {
+    b.dataset.kind = 'imgs';
+    const p = t.imgs?.[0];
+    const src = p && (p.src || p.href);
+    if (src) b.style.background = `center / cover no-repeat url("${src.replace(/["\\]/g, encodeURIComponent)}")`; // в стиле: наведение не сотрёт
+    const c = document.createElement('span');
+    c.className = 'eo-hvt-cnt';
+    c.textContent = String(t.imgs?.length || 0);
+    b.append(c);
+  }
+  function hvTileSeen(t, on) {
+    hvTileSave(hvTileList().map((y) => (y.url === t.url ? { ...y, vh: on ? y.h || '?' : undefined, opened: on || undefined } : y)));
+    hvTiles();
+  }
+  function hvTileImgsOpen(t, from) {
+    const srcs = (t.imgs || []).map((p) => p.src || p.href).filter(Boolean);
+    if (!srcs.length) return;
+    if (hvTileState(t) === 'new') hvTileSeen(t, true);
+    if (D.hvMon?.showImg(srcs[0])) return; // включён «Второй экран» (feat/html-monitor.js)
+    D.viewer.startChatSession({ srcs, feeds: srcs.map(() => null), nums: (t.imgs || []).map((p) => p.n || ''), idx: 0, from });
+  }
+  function hvTileImgsMenu(e, t, b) {
+    const seen = hvTileState(t) === 'seen';
+    const { el: m } = D.menu.open({
+      id: 'hv-imgs', anchor: b, head: hvImgsLabel(t), label: hvImgsLabel(t), cls: 'eo-cols-ctx eo-hvt-ctx',
+      items: [{ sep: true },
+        { id: 'open', icon: hvIcon('open', 16), label: D.t('Открыть', 'Open'), run: () => hvTileImgsOpen(t, b) },
+        { id: 'seen', icon: hvIcon('seen', 16), label: D.t('Просмотрено', 'Viewed'), check: seen, run: () => hvTileSeen(t, !seen) },
+        { sep: true },
+        { id: 'untile', icon: hvIcon('close', 16), label: D.t('Убрать из списка', 'Remove from list'), run: () => hvTileDel(t) }],
+    });
+    if (!m || !(e.clientX || e.clientY)) return;
+    m.eoAnchor = null;
+    const r = m.getBoundingClientRect();
+    m.style.left = `${Math.round(Math.max(8, Math.min(e.clientX, innerWidth - r.width - 8)))}px`;
+    m.style.top = `${Math.round(Math.max(8, e.clientY + r.height > innerHeight - 8 ? e.clientY - r.height : e.clientY))}px`;
+  }
   /* номера HTML — подменю
      третьей кнопки колонки луп (под «−», того же вида). Навёл — через 150 мс список номеров плавно выезжает вниз; ушёл с
      кнопки, списка, превью и меню номера — через 300 мс прячется. Щелчок по кнопке — список держится до щелчка мимо,
      повторного щелчка или Esc. С клавиатуры: Enter, пробел или ↓ на кнопке — список и фокус на номере открытого файла
      (нет — на первом); ↑/↓, Home/End — по номерам с превью, Enter — открыть, Esc — закрыть, фокус обратно на кнопку. */
-  // Значок «Открытые HTML» — Lucide file-code в сетке 24, как лупы над ним (feat/uizoom.js, UZ_ICON): лист 4…20 по
-  // центру кнопки, штрих 1,5 px при 20 px (прежний лист 10 × 14 px был мельче луп —).
+  // Значок «Файлы чата» — Lucide files (стопка листов, без скобок кода: в колонке не только HTML) в сетке 24, как лупы над
+  // ним (feat/uizoom.js, UZ_ICON), штрих 1,8 при 20 px.
   const HVT_DD_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"'
-    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'
-    + 'M14 2v4a2 2 0 0 0 2 2h4M10 12.5 8 15l2 2.5M14 12.5l2 2.5-2 2.5"/></svg>';
+    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-3a2 2 0 0 1-2-2V2'
+    + 'M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2ZM3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>';
+  /* r19-znachki2: состояние словами — и в подсказке
+     номера (строкой плашки или превью, hvTileShow), и в aria-label; на кнопке «Файлы чата» — тот же значок, что на номере.
+     Геттеры — язык на момент показа (claude.ai меняет язык без перезагрузки, kit/text.js). */
+  const HVT_ST = {
+    get new() { return D.t('Не открыт', 'Not opened'); },
+    get seen() { return D.t('Открыт', 'Opened'); },
+    get changed() { return D.t('Изменён после просмотра', 'Changed since viewed'); },
+  };
   const HVT_DD_OPEN = 150;
   const HVT_DD_SHUT = 300;
   const HVT_DD_ZONE = '.eo-hvt, .eo-hvt-dd, .eo-hvt-tip, .eo-hvp-pop, .eo-ctx';
@@ -221,9 +305,11 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.hidden = true;
-    b.setAttribute('aria-label', D.t('Открытые HTML', 'Open HTML'));
+    b.setAttribute('aria-label', D.t('Файлы чата', 'Chat files'));
+    b.dataset.eoTip = D.t('Файлы чата', 'Chat files'); // подсказка — как у луп над ней (feat/uizoom.js)
     b.setAttribute('aria-haspopup', 'true');
     b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', 'eo-hvt');
     b.innerHTML = HVT_DD_ICON;
     b.addEventListener('pointerenter', () => {
       clearTimeout(hvtDdShutT); hvtDdShutT = 0;
@@ -263,6 +349,7 @@
     if (on && (!hvt || hvt.hidden || !hvt.querySelector('.eo-hvt-tile'))) on = false;
     hvtDdPin = on && (!!pin || hvtDdPin);
     if (hvtDdIsOpen() === on) return;
+    if (on) D.hv.hvTileCheckAll(); // открыли список — не вышли ли новые версии файлов (не чаще раза в минуту)
     hvt?.classList.toggle('eo-open', on);
     D.uizoom.uz?.dd.setAttribute('aria-expanded', String(on));
     D.uizoom.uz?.dd.classList.toggle('eo-on', on);
@@ -305,7 +392,7 @@
     const { clientX: x, clientY: y } = e;
     const ac2 = new AbortController();
     const { el: m } = D.menu.open({
-      id: 'hv-pin', anchor: btn, head: D.t('Панель HTML', 'HTML panel'), label: D.t('Панель HTML', 'HTML panel'), cls: 'eo-cols-ctx eo-hvt-ctx',
+      id: 'hv-pin', anchor: btn, head: D.t('Файлы чата', 'Chat files'), label: D.t('Файлы чата', 'Chat files'), cls: 'eo-cols-ctx eo-hvt-ctx',
       items: [{ sep: true }, ...[[true, 'pin', D.t('Закрепить', 'Pin')], [false, 'fold', D.t('Сворачивать', 'Auto-hide')]].map(([pin, icon, label]) =>
         ({ id: icon, icon: hvIcon(icon, 16), label, check: pin === hvtPinOn, run: () => hvtPinSet(pin) }))],
       // выбор мышью — фокус на якорь не возвращаем (как до движка: меню убирала общая закрывалка); с клавиатуры — ниже
@@ -412,11 +499,14 @@
       document.body.append(hvtTip);
     }
     const [head, sub] = hvtTip.children;
-    // Файл не открылся в превью — второй строкой почему.
+    // Вторая строка — состояние словами (r19-znachki2, значок на углу номера), за ним — почему файл не открылся в превью
+    // или имя файла под заголовком.
     const fill = (title) => {
-      head.textContent = title || t.name;
+      head.textContent = t.kind === 'imgs' ? hvImgsLabel(t) : title || t.name;
+      head.translate = t.kind === 'imgs'; // имя файла — данные: смена языка его не переводит (kit/text.js)
       const bad = D.hv.hvpBad.get(t.url);
-      sub.textContent = bad ? (bad === 'noaccess' ? D.t('Нет доступа к файлам', 'No file access') : D.t('Файла нет на этом Маке', 'File isn’t on this Mac')) : title && title !== t.name ? t.name : '';
+      const why = bad ? (bad === 'noaccess' ? D.t('Нет доступа к файлам', 'No file access') : D.t('Файла нет на этом Маке', 'File isn’t on this Mac')) : title && title !== t.name ? t.name : '';
+      sub.textContent = [HVT_ST[hvTileState(t)], why].filter(Boolean).join(' · ');
     };
     fill(t.title);
     const r = b.getBoundingClientRect();
@@ -428,7 +518,22 @@
     const pv = D.hv.hvpCan(t);
     hvtTip.classList.toggle('eo-on', !pv);
     if (pv) D.hv.hvpPopOpen(b, t); else D.hv.hvpPopClose();
+    hvtPopSt(b, t);
     hvTileTitle(t, (title) => { if (hvtTip.classList.contains('eo-on') && b.matches(':hover')) fill(title); });
+  }
+  // HTML-номер показывает превью вместо плашки — состояние словами одной строкой в его правом верхнем углу (там же, где
+  // значок на номере), не второй всплывашкой (r19-znachki2).
+  function hvtPopSt(b, t) {
+    const pop = D.hv.hvpPop;
+    if (pop?.b !== b) return;
+    let s = pop.box.querySelector(':scope > .eo-hvp-st');
+    if (!s) {
+      s = document.createElement('div');
+      s.className = 'eo-hvp-st';
+      s.setAttribute('aria-hidden', 'true');
+      pop.box.append(s);
+    }
+    s.textContent = HVT_ST[hvTileState(t)];
   }
   /* Текст чата — не впритык к плиткам: справа от плиток тот же зазор, что слева. Меряем край текста без нашего отступа — только когда сдвинулись чат или плитки;
      при «Рядом с чатом» отступ ленты даёт hvArea (--eo-hv-pad). */
@@ -441,7 +546,7 @@
     // В ключе и край самой ленты (уже с нашим отступом): лента сдвигается и без перемены панели — старый отступ тогда
     // не годится.
     const reg = p?.querySelector('[data-perf-region="transcript"]');
-    const keyOf = () => { const rr = reg?.getBoundingClientRect(); return [tl, Math.round(pr.left), Math.round(pr.width), Math.round(rr?.left ?? -1), Math.round(rr?.width ?? -1), location.pathname, side].join(); };
+    const keyOf = () => { const rr = reg?.getBoundingClientRect(); return [tl, Math.round(pr.left), Math.round(pr.width), Math.round(rr?.left ?? -1), Math.round(rr?.width ?? -1), location.pathname, side, html.style.getPropertyValue('--eo-feed-s')].join(); };
     const key = pr ? keyOf() : '';
     if (key === hvtPadKey) return;
     // r7-dergane2: переход на другой чат — ленты ещё нет (0,2–2 с, пока грузится), отступ держим прежний: снятый, он
@@ -450,14 +555,20 @@
     if (pr && !reg && !side && html.classList.contains('eo-hvt-pad') && /^\/code\/session_/.test(location.pathname)) { hvtPadKey = ''; return; }
     html.classList.remove('eo-hvt-pad');
     html.style.removeProperty('--eo-hvt-pad');
-    if (!pr || side) { hvtPadKey = side ? key : ''; return; }
+    // r20-masshtab: колонки скрыты (D.uizoom.colsOff) — плитки плавают поверх узкого поля, текст от них не отступает.
+    const off = !!pr && D.uizoom.colsOff();
+    if (!pr || side || off) { hvtPadKey = side || off ? key : ''; return; }
     // Край — сама лента [data-perf-region="transcript"] (её левый край = край колонки ответов), а не видимые абзацы:
     // по абзацам экран из одних карточек превью HTML мерился по заголовку и полю ввода справа, а прокрутка к
     // отступленным блокам (код, карточки строк инструментов) давала край правее — отступ 12 px вместо 44 запоминался,
     // и карточки ложились под плитки (r4–r8, «12345» → «12»). Ленты нет — как прежде, по видимому тексту панели.
+    // r11-lenta («левая такая широкая»): край — текст строки ленты, не край самой ленты: у ленты внутреннее
+    // поле (~46 px), отступ от него уводил текст на это поле дальше от плиток, чем зазор слева от них.
     let x = Infinity;
     const rr = reg?.getBoundingClientRect();
-    if (rr?.width > 40) x = rr.left;
+    const row = reg?.getElementsByClassName('group/message-row')[0]?.getBoundingClientRect();
+    if (row?.width > 40) x = row.left;
+    else if (rr?.width > 40) x = rr.left;
     else for (const e of [...p.querySelectorAll('p, li, pre, h1, h2, h3')].slice(0, 60)) {
       const r = e.getBoundingClientRect();
       if (r.width > 40 && r.height > 0 && r.bottom > 0 && r.top < innerHeight) x = Math.min(x, r.left);

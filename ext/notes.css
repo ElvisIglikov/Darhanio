@@ -1,4 +1,4 @@
-/* Darhanio — «Заметки» (ext/notes.js). Слева — поиск и список (имя — первая строка, ниже — когда), справа —
+/* Darhanio — «Заметки» (ext/notes.js). Слева — поиск и список (имя — заголовок, нет его — первая строка; ниже — когда), справа —
    текст во всю высоту. Узкое окно (330 px и уже) или «Список слева» выключен в меню — только текст. Цвета — как у
    калькулятора (ext/calc.css): прозрачные слои поверх фона окна, светлая тема — внизу. */
 .eo-notes { --notes-acc: var(--eo-accent, #5b93ff); display: flex; flex-direction: column; height: 100%; box-sizing: border-box; container-type: inline-size;
@@ -12,7 +12,7 @@
    бургер переключал data-nolist, а на экране ничего не менялось. */
 @container (max-width: 330px) {
   .eo-notes:not([data-dock]) .eo-notes-side { display: none; }
-  .eo-notes[data-dock]:not([data-nolist]) .eo-notes-main { display: none; }
+  .eo-notes[data-dock]:not([data-nolist]) :is(.eo-notes-col, .eo-notes-main) { display: none; }
   .eo-notes[data-dock]:not([data-nolist]) .eo-notes-side { flex: 1 1 auto; max-width: none; padding-right: 8px; border-right: 0; }
 }
 .eo-notes-q { flex: none; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); }
@@ -30,10 +30,23 @@
 .eo-notes-iw { font-size: 10.5px; opacity: 0.45; min-height: 12px; }
 .eo-notes-none { padding: 10px 7px; font-size: 12px; opacity: 0.45; }
 .eo-notes-main { position: relative; flex: 1; min-width: 0; display: flex; }
+/* Заголовок: своё поле над текстом, серое, длинный — «…» в одну строку. Пустой — в покое не
+   виден ничем; при наведении на заметку и в фокусе — серая подсказка «Заголовок». Место под него есть всегда: текст не
+   прыгает, когда появляется подсказка или первая буква. */
+.eo-notes-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.eo-notes-col > .eo-notes-main { min-height: 0; }
+.eo-notes-tt { all: unset; flex: none; min-width: 0; box-sizing: border-box; padding: 8px 12px 0; font-family: var(--notes-font, inherit); font-size: 12px;
+  line-height: 18px; color: inherit; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; caret-color: var(--notes-acc); cursor: text; }
+.eo-notes-tt::placeholder { color: inherit; opacity: 0; }
+.eo-notes:hover .eo-notes-tt::placeholder, .eo-notes-tt:focus::placeholder { opacity: 0.5; }
 .eo-notes-ta { all: unset; flex: 1; box-sizing: border-box; padding: 8px 12px 10px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto;
   font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; color: inherit; caret-color: var(--notes-acc); scrollbar-width: thin; }
 .eo-notes-ta::placeholder { color: inherit; opacity: 0.35; }
 .eo-notes-ta::selection { background: color-mix(in srgb, var(--notes-acc) 40%, transparent); }
+/* Яркость текста в окне и панели над полем (меню заметок «Яркость»; ext/notes.js look): заголовок и текст — от
+   своего цвета, как карточка слева от --eo-dim (ниже); список, поиск и кнопки — как были. */
+.eo-notes:not([data-side])[data-dim="70"] :is(.eo-notes-tt, .eo-notes-main) { color: color-mix(in srgb, currentColor 70%, transparent); }
+.eo-notes:not([data-side])[data-dim="40"] :is(.eo-notes-tt, .eo-notes-main) { color: color-mix(in srgb, currentColor 40%, transparent); }
 .eo-notes-del { all: unset; position: absolute; right: 8px; bottom: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px;
   cursor: pointer; opacity: 0; transition: opacity 0.12s; }
 .eo-notes-main:hover .eo-notes-del, .eo-notes-del:focus-visible { opacity: 0.55; }
@@ -44,15 +57,14 @@
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes-side { border-right-color: rgba(0, 0, 0, 0.08); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes :is(.eo-notes-q) { background: rgba(0, 0, 0, 0.05); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes :is(.eo-notes-it:hover, .eo-notes-del:hover) { background: rgba(0, 0, 0, 0.06); }
-/* Строки: список и текст; в панели над полем ввода сверху — строка ☰ · имя · + · … · ×. */
+/* Строки: список и текст; в панели над полем ввода сверху — строка ☰ · заголовок · + · … · ×. */
 .eo-notes-row { flex: 1; min-height: 0; display: flex; }
 .eo-notes-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 6px; }
 .eo-notes-ib { all: unset; flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; opacity: 0.6; }
 .eo-notes-ib:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
 .eo-notes-ib:focus-visible { opacity: 1; outline: 2px solid var(--notes-acc); outline-offset: -2px; }
 .eo-notes-ib[aria-pressed="true"] { opacity: 1; color: var(--notes-acc); background: color-mix(in srgb, var(--notes-acc) 16%, transparent); }
-.eo-notes-name { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eo-notes-name[data-empty] { opacity: 0.4; font-style: italic; }
+.eo-notes[data-dock] .eo-notes-tt { flex: 1; align-self: stretch; padding: 0 6px; }
 .eo-notes[data-dock] .eo-notes-side { flex-basis: 160px; max-width: 34%; padding-top: 0; }
 .eo-notes[data-dock] .eo-notes-ta { padding-top: 2px; }
 /* Счёт в строках: справа в строке «= 8» (как в Numi), текст не заходит под ответы. Зеркало — для переносов. */
@@ -65,3 +77,40 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-n
   opacity: 0.85; cursor: copy; pointer-events: auto; border-radius: 4px; }
 .eo-notes-rv:hover { opacity: 1; background: color-mix(in srgb, var(--notes-acc) 14%, transparent); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes-ib:hover { background: rgba(0, 0, 0, 0.06); }
+/* Чек-лист: заметка из пунктов «- [ ] …» — квадратик и текст; отмеченный — зачёркнут и бледный. Поле текста под
+   ним спрятано (оно хранит текст вида). Отступы — как у текста. */
+.eo-notes-ck { display: none; }
+.eo-notes-main[data-list] > :is(.eo-notes-ta, .eo-notes-res, .eo-notes-mir) { display: none; }
+.eo-notes-main[data-list] > .eo-notes-ck { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 8px 12px 10px;
+  overflow: auto; cursor: text; scrollbar-width: thin; font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; }
+.eo-notes-ci { display: flex; align-items: flex-start; gap: 8px; }
+.eo-notes-cb { all: unset; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin-top: calc((1.5em - 15px) / 2); display: grid; place-items: center;
+  border: 1.5px solid currentColor; border-radius: 4px; opacity: 0.5; cursor: pointer; }
+.eo-notes-cb > svg { opacity: 0; }
+.eo-notes-cb:hover { opacity: 0.9; }
+.eo-notes-ci[data-done] .eo-notes-cb { opacity: 1; color: white; background: var(--notes-acc); border-color: var(--notes-acc); }
+.eo-notes-ci[data-done] .eo-notes-cb > svg { opacity: 1; }
+.eo-notes-ct { flex: 1; min-width: 0; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--notes-acc); cursor: text; }
+.eo-notes-ci[data-done] .eo-notes-ct { text-decoration: line-through; opacity: 0.5; }
+.eo-notes-ci:only-child .eo-notes-ct:empty::before { content: attr(aria-label); opacity: 0.35; pointer-events: none; }
+/* Панель слева (ext/notes.js §7): карточка под «Недавние». Сверху — серый заголовок (имя заметки) и «…» (видна при
+   наведении на карточку, фокусе и открытом меню); отступ заголовка слева — как у текста (10 px), точки «…» справа — тоже
+   ~10 px (кнопка 24 px, значок 15 px). Шрифт — как у строк «Создать», «Поиск»: семейство и толщина —
+   от левой панели (--notes-font не ставим), размер — --df-row-font (claude.ai, × размер шрифта области; css/05-nav.css),
+   строка 1.5 — те же 18 px, цвет — их --eo-dim (css/57-themes.css; было --cds-text-secondary — в светлой заметно темнее
+   строк). Размер и яркость — своё меню панели (data-fs, data-dim). */
+.eo-notes[data-side] { --notes-fs: var(--df-row-font, 12px); border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent); padding-top: 4px; }
+.eo-notes[data-side][data-fs="s"] { --notes-fs: calc(var(--df-row-font, 12px) - 1px); }
+.eo-notes[data-side][data-fs="l"] { --notes-fs: calc(var(--df-row-font, 12px) + 2px); }
+/* Цвет и яркость — у детей карточки (у самой карточки фон считается от её цвета — он не меняется). */
+.eo-notes[data-side] > * { color: var(--eo-dim); }
+.eo-notes[data-side][data-dim="70"] > * { color: color-mix(in srgb, var(--eo-dim) 70%, transparent); }
+.eo-notes[data-side][data-dim="40"] > * { color: color-mix(in srgb, var(--eo-dim) 40%, transparent); }
+.eo-notes[data-side] .eo-notes-bar { padding: 0 6px 0 10px; }
+.eo-notes[data-side] .eo-notes-tt { flex: 1; align-self: stretch; padding: 0; font-size: var(--notes-fs); line-height: normal; }
+.eo-notes[data-side] .eo-notes-ib { opacity: 0; }
+.eo-notes[data-side]:is(:hover, :focus-within) .eo-notes-ib, .eo-notes[data-side] .eo-notes-ib[aria-expanded="true"] { opacity: 0.6; }
+.eo-notes[data-side] .eo-notes-ib:is(:hover, :focus-visible) { opacity: 1; }
+.eo-notes[data-side] .eo-notes-main { min-height: 0; }
+.eo-notes[data-side] :is(.eo-notes-ta, .eo-notes-main[data-list] > .eo-notes-ck) { padding: 6px 10px 10px; }
+.eo-notes-it:focus-visible { outline: 2px solid var(--notes-acc); outline-offset: -2px; }

@@ -3,7 +3,7 @@
 //
 // Разделы: 69. Больше 20 вложений — отправка частями.
 // Стили: css/65-files.css.
-// Опоры: D.SEL, D.signal, D.t, feat/html.js (D.hv.hvCwd), feat/header.js (D.header.folderNow),
+// Опоры: D.SEL, D.ru, D.signal, D.t, D.unit, feat/html.js (D.hv.hvCwd), feat/header.js (D.header.folderNow),
 //   kit/toast.js (D.ui.toast), feat/glass.js (D.glass.promptInsert), feat/sync.js (D.sync.SYNC_ATT),
 //   feat/tiles.js (D.tiles.domSid), feat/dock-4.js (D.dock.SEND_BTN).
 // Зовут: core/ns.js ×2.
@@ -38,18 +38,18 @@
      Документах, Изображениях и их папках первого уровня. Не нашёл — имя и подсказка «путь: …», плашка — как взять
      путь (Finder, ⌥⌘C). Порог чуть ниже 30 МиБ: 30 000 000 байт — claude.ai считает в своих МБ. */
   const BIG_MAX = 30e6;
-  const mb = (n) => `${Math.round(n / 1e6)} ${D.t('МБ', 'MB')}`;
+  const mb = (n, ru = D.ru()) => D.unit(Math.round(n / 1e6), ru ? 'МБ' : 'MB'); // ru — язык варианта пары D.t (r21-hvosty3)
   async function bigTake(list) {
     const panel = document.querySelector(SEL.prompt); // cwd — у колонки чата выше поля (fiber.js идёт вверх)
     let cwd = '';
     try { cwd = D.hv?.hvCwd?.(panel) || D.header?.folderNow?.()?.cwd || ''; } catch { cwd = ''; } // папки чата нет — ищем в доме
-    const one = list.length === 1 ? D.t(`Файл «${list[0].name}» (${mb(list[0].size)})`, `File “${list[0].name}” (${mb(list[0].size)})`) : D.t(`Файлы (${list.length}) больше 30 МБ`, `Files (${list.length}) over 30 MB`);
+    const one = list.length === 1 ? D.t(`Файл «${list[0].name}» (${mb(list[0].size, true)})`, `File “${list[0].name}” (${mb(list[0].size, false)})`) : D.t(`Файлы (${list.length}) больше ${mb(30e6, true)}`, `Files (${list.length}) over ${mb(30e6, false)}`);
     D.ui.toast(D.t(`${one} — ищу путь на Маке…`, `${one} — looking for its path on the Mac…`), 2500);
     // Один запрос на всю пачку: фон проходит папки один раз и ищет все имена разом.
     let paths = [];
     try { paths = (await chrome.runtime.sendMessage({ type: 'darhanio:find-file', files: list.map((f) => ({ name: f.name, size: f.size })), cwd }))?.paths || []; } catch { paths = []; } // фон не ответил — путей нет
     if (signal.aborted) return;
-    const lines = list.map((f, i) => paths[i] || D.t(`Файл «${f.name}» (${mb(f.size)}) — большой, путь: `, `File “${f.name}” (${mb(f.size)}) — large, path: `));
+    const lines = list.map((f, i) => paths[i] || D.t(`Файл «${f.name}» (${mb(f.size, true)}) — большой, путь: `, `File “${f.name}” (${mb(f.size, false)}) — large, path: `));
     const found = list.filter((f, i) => paths[i]).length;
     const ok = await D.glass?.promptInsert?.(lines.join('\n'));
     if (found === list.length) D.ui.toast(D.t(`${one} — ${ok ? 'в поле его путь: Claude прочтёт с диска' : 'путь не встал в поле'}`, `${one} — ${ok ? 'its path is in the message: Claude will read it from disk' : 'path wasn’t inserted'}`), 3500);

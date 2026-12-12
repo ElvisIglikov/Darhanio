@@ -180,7 +180,7 @@
     card: '[data-cds="Card"]', cardIn: ':scope > [data-cds="Card"]', cardLink: '[data-cds="CardLink"]',
     feedCard: '.epitaxy-chat-panel [data-cds="Card"]', dlA: 'a[download][href]', dlAIn: ':scope > a[download][href]',
     feedDlA: '.epitaxy-chat-panel a[download][href]', ownMedia: 'img, video', humanTurn: '.epitaxy-user-turn',
-    chatPanel: 'epitaxy-chat-panel', tileSlot: '.tiles-slot', tileShell: '.tiles-shell', // колонка чата (имя класса), её слот (chatSlotMark) и плитка в слоте
+    chatPanel: 'epitaxy-chat-panel', chatPanelSel: '.epitaxy-chat-panel', tileSlot: '.tiles-slot', tileShell: '.tiles-shell', // колонка чата (имя класса; селектор — для closest, «Шрифт ленты» r20-pole), её слот (chatSlotMark) и плитка в слоте
     paneStrip: '[data-side-panel-strip]', // строка вкладок правой панели («+» в ней приходит позже, feat/dock.js layout)
     // Лента и её строка; в строке: карточка файла, запись с номером, реплика человека, её вложение;
     // строки навигации слева и их блок (разбор только новых и изменённых строк).

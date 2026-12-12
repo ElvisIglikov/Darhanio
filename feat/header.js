@@ -9,10 +9,11 @@
 //   feat/html.js (D.hv.hvCwd, D.hv.HV_SCOPE, D.hv.hvBase), core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   feat/context.js (D.context.activityButton), feat/annot.js (D.annot.outer), core/loop.js (D.loop.schedule),
 //   feat/header-2.js (D.header.folderChip).
-// Зовут: feat/header-2.js ×11, feat/glass.js ×5, feat/html.js ×4, feat/nav-newtab.js ×3, kit/overlay.js ×2,
+// Зовут: feat/header-2.js ×12, feat/glass.js ×5, feat/html.js ×4, feat/nav-newtab.js ×3, kit/overlay.js ×2,
 //   feat/header-3.js ×2, feat/ovf.js ×1.
-// Отдаёт D.header: titleButtons, closeTab, tabX, tabCloseButton, FOLDER_POS_KEY, FOLDER_POS, folderPos, sidNow,
-//   sidOfUrl, folderStore, folderOf, folderName, folderNow, folderFetch, titleOff, setTitleOff, TITLE_POS, titlePos.
+// Отдаёт D.header: titleButtons, closeTab, tabX, tabCloseButton, FOLDER_POS_KEY, FOLDER_POS, folderPos, folderSpot,
+//   sidNow, sidOfUrl, folderStore, folderOf, folderName, folderNow, folderFetch, titleOff, setTitleOff, TITLE_POS,
+//   titlePos.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - кнопки шапки — во второй строке правой панели: название сессии не влезало из-за кнопок
@@ -37,6 +38,11 @@
      titleButtons (и уборка ухода копии, core/loop-3.js). Было — 3–4 поиска по всему документу каждый кадр (0,10 мс на
      lenta-1000). Первый вызов подбирает метки, что уже стоят на странице (копия до перезагрузки ушла без уборки). */
   let tbEnd, tbChev, tbPlus; // undefined — ещё не искали; null — метки нет
+  // r20-papka: плашка папки «Сверху» в строке кнопок (метка data-eo-fold-row, CSS 43) — ссылкой, как метки выше.
+  let foldRow = null;
+  const foldOff = () => { foldRow?.removeAttribute('data-eo-fold-row'); foldRow = null; };
+  const TB_GAP = 6; // зазор между кнопками правой группы (CSS 23, gap группы): «⌄» — Темы — кружка — правая панель
+  const FOLD_GAP = 16; // r20-papka2: от плашки папки в строке до «⌄» не ближе
   const TB_ACT = 'button[aria-label="Панель активности"], button[aria-label="Activity panel"]'; // как в D.context.activityButton
   const tbAdopt = () => {
     if (tbEnd !== undefined) return;
@@ -62,6 +68,7 @@
       tbChev?.removeAttribute('data-eo-tb-chev');
       tbPlus?.removeAttribute('data-eo-tb-plus');
       tbEnd = tbChev = tbPlus = null;
+      foldOff();
       return;
     }
     let g = act;
@@ -87,7 +94,8 @@
       // ставим левее всей группы кнопок панели, а не только «Боковой панели» (иначе «Темы» ложилась на «Развернуть»).
       const acts = side.closest('[data-pane-actions]');
       const edge = Math.min(s.left, ...[...(acts?.querySelectorAll('button') || [])].filter((x) => !g.contains(x)).map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
-      D.dock.setVar('--eo-tb-r', cb.right - edge + 8);
+      // r20-papka2: зазор до кнопок панели — как между кнопками группы (TB_GAP; было 8 — «⌄», Темы, панель вразнобой)
+      D.dock.setVar('--eo-tb-r', cb.right - edge + TB_GAP);
     }
     // Галочка ⌄ (меню сессии) — правее «+». Это либо своя кнопка рядом с названием, либо значок внутри
     // кнопки названия; во втором случае двигаем только значок, нажатие всё равно попадает в кнопку названия.
@@ -101,7 +109,7 @@
     }
     if (oldChev && oldChev !== chev) oldChev.removeAttribute('data-eo-tb-chev');
     tbChev = chev || null;
-    if (!chev) return;
+    if (!chev) return foldOff();
     if (!chev.hasAttribute('data-eo-tb-chev')) chev.setAttribute('data-eo-tb-chev', '');
     // position: fixed здесь считается не от окна (у предка claude.ai есть contain: strict), поэтому, как и в
     // разделе 1: ставим, меряем, где галочка оказалась, и поправляем (в 0.6.1–0.6.2 она уезжала за правый край окна).
@@ -113,12 +121,29 @@
     if (oldPlus && oldPlus !== plus) { oldPlus.removeAttribute('data-eo-tb-plus'); tbPlus = null; }
     const ar = (plus || g).getBoundingClientRect();
     const cr = chev.getBoundingClientRect();
+    /* r20-papka2: «⌄» — первой в правой группе, левее «Тем» на зазор группы TB_GAP; место «⌄» — chevL. Папка «Сверху»
+       (r20-papka, снимок 83) — плашка (fixed, как «⌄») на месте «+» в начале строки, «+» сдвигается вправо на её ширину
+       и зазор kw; строка вкладок панели сжимается и на неё. Ширина плашки — всё место до «⌄» без FOLD_GAP: имя режется
+       «…» только когда правда не влезает (было: не шире 220 px и 64 px пустыми до кнопок за «⌄» — в узкой панели имя
+       ужималось до «Pi…»). Вкладки панели в строке есть — плашка за ними и берёт не больше половины строки. */
+    const gl = Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
+    const chevL = (Number.isFinite(gl) ? gl : ar.left) - TB_GAP - cr.width;
+    let fc = bar.querySelector('.eo-folder');
+    if (fc?.parentElement.dataset.eoFolder !== 'top') fc = null;
+    if (foldRow && foldRow !== fc) foldOff();
+    const kr = fc?.getBoundingClientRect();
+    // Слева от плашки — столько же, сколько справа от кнопки панели до края панели (отступы строки равны): сдвиг kd
+    // от места «+» (вкладок в строке нет). plus0 — левый край «+» без нашего сдвига.
+    const tabs = !!(fc && plus) && D.dock.stripHasTab(sidePane());
+    const pr = fc && plus && s && !tabs ? sidePane()?.getBoundingClientRect() : null;
+    const plus0 = plus ? ar.left - (plus.hasAttribute('data-eo-tb-plus') ? parseFloat(html.style.getPropertyValue('--eo-plus-dx')) || 0 : 0) : 0;
+    const kd = pr ? Math.max(0, Math.round(pr.left + pr.right - s.right - plus0)) : 0;
+    const kw = kr?.width ? Math.round(kr.width) + 6 + kd : 0;
     // 0.6.81: строка вкладок панели (вкладка файла «… / CLAUDE.md», «+») кончается левее «⌄»-сдвига и наших кнопок —
     // не ложится под них. Сжимаем её отступом справа (CSS 23), вкладка сама сокращает подпись.
     const strip = sidePane()?.querySelector('[data-pane-first-header] [data-side-panel-strip]');
     if (strip && cr.width) {
-      // Левый край — у первой видимой кнопки группы (в начале группы пустая обёртка claude.ai, она съедала 24px).
-      const gl = Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
+      // Левый край — у «⌄» перед первой видимой кнопкой группы (в начале группы пустая обёртка claude.ai, она съедала 24px).
       const m0 = parseFloat(html.style.getPropertyValue('--eo-strip-end')) || 0;
       // Правый край строки без отступа: right + m0 верно, пока строка сжимается. Упёрлась в свой минимум — край стоит,
       // и отступ рос каждый круг (стенд: 134 → 506 564px). Потому край — не дальше места в шапке панели, отступ — не
@@ -130,19 +155,19 @@
         if (w && !/absolute|fixed/.test(getComputedStyle(x).position)) lim -= w + (parseFloat(hs.columnGap) || 0);
       }
       const right = Math.min(sr.right + m0, lim);
-      const want = Number.isFinite(gl) ? Math.max(0, Math.round(Math.min(right - sr.left, right - (gl - 6 - (plus ? cr.width + 4 : 0))))) : 0;
+      const want = Number.isFinite(gl) ? Math.max(0, Math.round(Math.min(right - sr.left, right - (chevL - 6 - (plus ? kw : 0))))) : 0;
       if (Math.abs(want - m0) > 0.5) { D.dock.setVar('--eo-strip-end', want); D.loop.schedule(); }
     } else if (html.style.getPropertyValue('--eo-strip-end')) html.style.removeProperty('--eo-strip-end');
     if (ar.width && cr.width) {
       let plusLeft = ar.left;
       if (plus) {
-        const shift = Math.round(cr.width + 4);
+        const shift = kw;
         if (!plus.hasAttribute('data-eo-tb-plus')) plus.setAttribute('data-eo-tb-plus', '');
         else plusLeft -= parseFloat(html.style.getPropertyValue('--eo-plus-dx')) || 0;
         tbPlus = plus;
         if (parseFloat(html.style.getPropertyValue('--eo-plus-dx')) !== shift) { D.dock.setVar('--eo-plus-dx', shift); D.loop.schedule(); }
       }
-      const dx = (plus ? plusLeft : ar.left - 6 - cr.width) - cr.left;
+      const dx = chevL - cr.left;
       const dy = ar.top + ar.height / 2 - (cr.top + cr.height / 2);
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
         const x0 = parseFloat(html.style.getPropertyValue('--eo-chev-x'));
@@ -151,7 +176,26 @@
         D.dock.setVar('--eo-chev-y', (Number.isNaN(y0) ? cr.top + cr.height / 2 : y0) + dy);
         D.loop.schedule();
       }
-    }
+      if (fc && kw) {
+        // Координаты плашки — на ней самой (меняются редко; на <html> — пересчёт стилей всего документа, WF2 Г2а).
+        const kx = (plus ? plusLeft + kd : chevL - FOLD_GAP - kr.width) - kr.left;
+        const ky = ar.top + ar.height / 2 - (kr.top + kr.height / 2);
+        // место от начала строки (вкладки панели есть — половина строки) до «⌄» без FOLD_GAP
+        const row0 = tabs ? (strip?.getBoundingClientRect().left ?? plusLeft) : plus ? plusLeft + kd : b.left + 8;
+        const room = chevL - FOLD_GAP - row0;
+        const cap = Math.max(40, Math.round(tabs ? room / 2 : room));
+        const wasRow = fc.hasAttribute('data-eo-fold-row');
+        if (!wasRow) { fc.setAttribute('data-eo-fold-row', ''); foldRow = fc; }
+        const st = fc.style, x0 = parseFloat(st.getPropertyValue('--eo-fold-x')), y0 = parseFloat(st.getPropertyValue('--eo-fold-y'));
+        if (Number.isFinite(cap) && parseFloat(st.getPropertyValue('--eo-fold-w')) !== cap) st.setProperty('--eo-fold-w', cap + 'px');
+        if (!wasRow || Math.abs(kx) > 0.5 || Math.abs(ky) > 0.5) {
+          // до метки плашка стояла в шапке: первая прикидка — от её места там, дальше «ставим, меряем, поправляем»
+          st.setProperty('--eo-fold-x', ((wasRow && !Number.isNaN(x0) ? x0 : kr.left) + kx) + 'px');
+          st.setProperty('--eo-fold-y', ((wasRow && !Number.isNaN(y0) ? y0 : kr.top + kr.height / 2) + ky) + 'px');
+          D.loop.schedule();
+        }
+      } else if (foldRow) foldOff();
+    } else foldOff();
   }
 
   /* ───────────── 11б. Свой × у вкладки правой панели (07.12.2026) ─────────────
@@ -173,7 +217,7 @@
       tabX = document.createElement('button');
       tabX.type = 'button';
       tabX.setAttribute('aria-label', D.t('Закрыть вкладку', 'Close tab'));
-      tabX.title = D.t('Закрыть вкладку (Esc)', 'Close tab (Esc)');
+      tabX.dataset.eoTip = D.t('Закрыть вкладку (Esc)', 'Close tab (Esc)'); // подсказка как у родных (kit/toast.js)
       tabX.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeTab(); });
       signal.addEventListener('abort', () => { tabX?.remove(); tabX = null; });
     }
@@ -204,7 +248,8 @@
 
   /* ───────────── 43. Папка проекта у названия чата ─────────────
      Плашка со значком папки и именем папки сессии — под названием чата («Снизу», по умолчанию: «под именем чата») или
-     над ним («Сверху»); правой кнопкой по плашке или названию: Сверху / Снизу / Скрыть, выбор запоминается (darhanio.folder.pos).
+     в строке кнопок шапки («Сверху», r20-papka ниже); правой кнопкой по плашке или названию: Сверху / Снизу / Скрыто, выбор
+     запоминается (darhanio.folder.pos).
      Скрыта — та же правая кнопка по названию возвращает. Папка — из React-пропсов строки чата в списке слева (fiber.js,
      «darhanio:fiber-session»), её нет — пропс cwd у колонки чата; найденное помним (darhanio.folders), чтобы плашка была и
      при свёрнутом списке. Папки не знаем — плашки нет, правая кнопка по названию — обычная (в правой панели — меню только
@@ -212,8 +257,13 @@
      (шапка в одну строку) — плашка слева от названия в той же строке. */
   const FOLDER_POS_KEY = 'darhanio.folder.pos';
   const FOLDER_CACHE_KEY = 'darhanio.folders';
-  const FOLDER_POS = { get top() { return D.t('Сверху', 'Top'); }, get bottom() { return D.t('Снизу', 'Bottom'); }, get off() { return D.t('Скрыть', 'Hide'); } };
-  const folderPos = () => { const v = D.store.lookGet(FOLDER_POS_KEY); return v === 'top' || v === 'off' ? v : 'bottom'; };
+  /* r20-papka: «Сверху» ('top') — плашка в строке кнопок шапки первой, за ней «⌄» (раздел 11; без правой
+     панели шапка и так в одну строку — плашка слева от названия). «Снизу» ('bottom') — как было: под названием. 'over' —
+     над названием (бывшее «Сверху»): его ставит только «Название чата → Снизу», в меню папки он — «Сверху».
+     folderSpot — место как есть, folderPos — пункт меню папки. */
+  const FOLDER_POS = { get top() { return D.t('Сверху', 'Top'); }, get bottom() { return D.t('Снизу', 'Bottom'); }, get off() { return D.t('Скрыто', 'Hidden'); } };
+  const folderSpot = () => { const v = D.store.lookGet(FOLDER_POS_KEY); return v === 'top' || v === 'off' || v === 'over' ? v : 'bottom'; };
+  const folderPos = () => { const v = folderSpot(); return v === 'over' ? 'top' : v; };
   const sidNow = () => location.pathname.match(/\/code\/(session_[A-Za-z0-9_-]+)/)?.[1] || '';
   const sidOfUrl = (u) => { try { return new URL(u, location.origin).pathname.match(/\/code\/(session_[A-Za-z0-9_-]+)/)?.[1] || ''; } catch { return ''; } };
   let folderCache = null;
@@ -357,17 +407,18 @@
   const TITLE_OFF_KEY = 'darhanio.title.off';
   const titleOff = () => D.store.lookGet(TITLE_OFF_KEY) === '1';
   /* место заголовка —
-     как у папки проекта, относительно её плашки: «Снизу» — под папкой (папка «Сверху»), «Сверху» — над ней (по
-     умолчанию: папка «Снизу» или скрыта). Своего ключа нет — место одно на двоих, его держит darhanio.folder.pos. */
-  const TITLE_POS = { get top() { return D.t('Сверху', 'Top'); }, get bottom() { return D.t('Снизу', 'Bottom'); }, get off() { return D.t('Скрыт', 'Hidden'); } };
-  const titlePos = () => (titleOff() ? 'off' : folderPos() === 'top' ? 'bottom' : 'top');
+     как у папки проекта, относительно её плашки: «Снизу» — под папкой (папка над названием, 'over'), «Сверху» — над ней
+     (папка в строке кнопок, под названием или скрыта). Своего ключа нет — место одно на двоих, его держит
+     darhanio.folder.pos. r20-papka: «Скрыто», как у папки. */
+  const TITLE_POS = { get top() { return D.t('Сверху', 'Top'); }, get bottom() { return D.t('Снизу', 'Bottom'); }, get off() { return D.t('Скрыто', 'Hidden'); } };
+  const titlePos = () => (titleOff() ? 'off' : folderSpot() === 'over' ? 'bottom' : 'top');
   function setTitleOff(on) {
     D.store.lookSet(TITLE_OFF_KEY, on ? '1' : null);
     D.header.folderChip();
     D.loop.schedule();
   }
   D.header = {
-    titleButtons, closeTab, get tabX() { return tabX; }, tabCloseButton, FOLDER_POS_KEY, FOLDER_POS, folderPos,
+    titleButtons, closeTab, get tabX() { return tabX; }, tabCloseButton, FOLDER_POS_KEY, FOLDER_POS, folderPos, folderSpot,
     sidNow, sidOfUrl, folderStore, folderOf, folderName, folderNow, folderFetch, titleOff, setTitleOff, TITLE_POS, titlePos,
   };
 })();

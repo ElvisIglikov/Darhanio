@@ -3,17 +3,18 @@
 //
 // Разделы: 66. «Закладки» в левой панели и менеджер закладок.
 // Стили: css/62-bookmarks.css.
-// Опоры: D.SEL, D.T, D.html, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmAll, D.bm.bmBox +9),
-//   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmFragMem +4),
-//   feat/nav.js (D.nav.navBox, D.nav.navRows, D.nav.NAVX_RU +1),
-//   feat/nav-order.js (D.navOrder.navTopIn, D.navOrder.navKeyOf, D.navOrder.navLayoutApply),
+// Опоры: D.SEL, D.T, D.html, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +9),
+//   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmBlob +5),
+//   feat/nav.js (D.nav.navBox, D.nav.navRows, D.nav.navMoreItems),
 //   feat/nav-own.js (D.navOrder.navOwnRows, D.navOrder.navOwnHidden),
+//   feat/nav-order.js (D.navOrder.navKeyOf, D.navOrder.navLayoutApply),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR),
 //   feat/bookmarks-5.js (D.bm.bmGo), kit/toast.js (D.ui.undoToast).
-// Зовут: feat/nav-own.js ×7, feat/bookmarks.js ×3, core/loop-2.js ×2, feat/glass.js ×1, feat/themes-menu.js ×1,
-//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/nav-order.js ×1, feat/nav-edit.js ×1.
-// Отдаёт D.bmMan: bmNav, navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot, bmNextCheck,
-//   bmmEl, bmmClose, bmmOpen, bmmRefresh.
+// Зовут: feat/themes-menu.js ×3, feat/bookmarks.js ×3, feat/nav-own.js ×3, core/loop-2.js ×2, feat/glass.js ×1,
+//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/nav-order.js ×1, feat/nav-notes.js ×1,
+//   feat/nav-edit.js ×1.
+// Отдаёт D.bmMan: navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot, bmNextCheck, bmmEl,
+//   bmmClose, bmmOpen, bmmRefresh.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 (() => {
   const D = globalThis.Darhanio;
@@ -24,15 +25,15 @@
      Четыре строки прячем всегда (data-eo-navoff, CSS 66; в «Ещё» раздела 52 их нет). На их
      месте — своя строка «Закладки» (вид родной строки, ленточка раздела 62; без числа —). Нажатие — окно: все
      закладки всех чатов (localStorage раздела 62) по чатам или одним списком по времени, поиск, фильтр по чату.
-     Превью — снимок ленты при создании (background.js, captureVisibleTab → 600 px JPEG, chrome.storage.local
+     Превью — снимок ленты при создании (background.js, captureVisibleTab → 600 px JPEG, IndexedDB расширения
      «bmshot:<id>», до 150 последних). Нажатие — в этом чате сразу bmGo, в другой — переход, bmGo после загрузки ленты
      (sessionStorage). × — с отменой 5 с; переименования нет. */
   const BMNAV_CHATS = 'darhanio.bmChats'; // путь чата → его имя, когда видели последний раз (для чатов не из левой панели)
   const BMNEXT = 'darhanio.bmNext'; // переход к закладке в другом чате: { path, id, at }
   const NAV_DOTS = '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15.5" cy="10" r="1.5"/></svg>';
-  let bmNav = null, navMore = null;
-  // Строки «Закладки» и своё «Ещё» — первыми и последними в блоке строк (navBox, раздел 52), вид — копия родной строки.
-  // В новой панели «New» и «Search» лежат в самом блоке — «Закладки» сразу после них (navTopIn, раздел 70).
+  let navMore = null;
+  // Наши строки и своё «Ещё» в блоке строк (navBox, раздел 52), вид — копия родной строки.: строки «Закладки» нет —
+  // список закладок открывают «Ещё ›» меню оформления и правая кнопка по закладке («Все закладки…», feat/bookmarks-2.js).
   function navBookmarks() {
     if (signal.aborted) return; // копия выключена (новая копия скрипта): ничего не создаём — снять своё было бы некому
     const box = D.nav.navBox();
@@ -40,16 +41,13 @@
     const rows = D.nav.navRows();
     // Образец — родная строка; нет строк — первый узел блока со ссылкой или кнопкой (не пустая заглушка чужого списка).
     const proto = (rows.find((r) => !r.el.matches('[aria-current="page"], [data-active="true"]')) || rows[0])?.w ||
-      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-looknav], [data-eo-extnav], [data-eo-extpin]):is(a, button, :has(a, button))');
-    if (!bmNav && proto) bmNav = navRowMake(proto, D.nav.NAVX_RU() ? D.t('Закладки', 'Bookmarks') : 'Bookmarks', D.bm.BM_SVG(false, 20), 'data-eo-bmnav', () => { if (bmmEl) bmmClose(); else bmmOpen(); }, { drag: true });
-    const lastTop = D.navOrder.navTopIn(box).at(-1);
-    if (bmNav && (lastTop ? lastTop.nextElementSibling !== bmNav : box.firstElementChild !== bmNav)) { if (lastTop) lastTop.after(bmNav); else box.prepend(bmNav); }
-    if (proto) D.navOrder.navOwnRows(box, proto); // «Оформление», «Расширения», закреплённые расширения — после «Закладок» (раздел 70)
+      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]):is(a, button, :has(a, button))');
+    if (proto) D.navOrder.navOwnRows(box, proto); // «Оформление», «Расширения», закреплённые расширения — после «Создать» и «Поиска» (раздел 70)
     // Своё «Ещё» — только когда родного нет, а спрятанные строки есть (— и наши спрятанные строки). В режиме
     // «Настроить панель» спрятанные родные — data-eo-navdim вместо data-eo-navx: «Ещё» остаётся, его можно двигать.
     const native = box.querySelector('[data-nav-item="more"]');
     const want = !native && (rows.some((r) => r.w.hasAttribute('data-eo-navx') || r.w.hasAttribute('data-eo-navdim')) || D.navOrder.navOwnHidden().length > 0);
-    if (want && !navMore && proto) navMore = navRowMake(proto, D.nav.NAVX_RU() ? D.t('Ещё', 'More') : 'More', NAV_DOTS, 'data-eo-navmore', navMoreOwnMenu);
+    if (want && !navMore && proto) navMore = navRowMake(proto, D.t('Ещё', 'More'), NAV_DOTS, 'data-eo-navmore', navMoreOwnMenu);
     if (navMore && !want) { D.menu.close('nav-more'); navMore.remove(); navOwnEls.delete(navMore); navMore = null; }
     // Место «Ещё» — после последней строки, перед служебными узлами claude.ai в конце блока (отступ h-3): без лишней щели.
     if (navMore) {
@@ -57,16 +55,12 @@
       if (last ? last.nextElementSibling !== navMore : box.firstElementChild !== navMore) { if (last) last.after(navMore); else box.prepend(navMore); }
     }
     D.navOrder.navLayoutApply(box); // порядок строк, заданный человеком (раздел 70)
-    // числа у строки нет.
-    if (bmNav) {
-      const open = !!bmmEl;
-      if (open !== bmNav.hasAttribute('data-eo-on')) bmNav.toggleAttribute('data-eo-on', open);
-    }
   }
   /* Копия родной строки. opts.menu — строка открывает меню (aria-haspopup, aria-expanded ставит navOn, раздел 70);
      opts.pressed — переключатель окна (aria-pressed); opts.drag — строку можно утащить на «Ещё» (как родные, раздел 52).
      Значок — размера блока значка родной строки ([data-cds=Icon], у claude.ai 20×20): родные строки обычно спрятаны
      (display: none, размер не измерить) — тогда 20. */
+  D.SEL.add('zakladki', { navLeadSlot: '.df-leading-slot, [data-leading-slot]' }); // слот значка родной строки левой панели
   const navOwnEls = new Set(); // наши строки: новая копия скрипта снимает их одним обработчиком (без слушателя на каждую)
   signal.addEventListener('abort', () => { for (const w of navOwnEls) w.remove(); navOwnEls.clear(); });
   function navRowMake(proto, label, svg, attr, onClick, opts = {}) {
@@ -94,7 +88,10 @@
     ic.style.width = ic.style.height = `${sz}px`;
     const g = ic.querySelector('svg');
     if (g) { g.setAttribute('width', String(sz)); g.setAttribute('height', String(sz)); }
-    if (icon) icon.replaceWith(ic); else el.prepend(ic);
+    // Пока claude.ai грузит значки, в слоте значка родной строки — заглушка (SkeletonGroup), а не Icon: образец, снятый в
+    // этот миг (первый запуск), давал наш значок мимо слота — над строкой, а в слоте вечная серая заглушка (r17-umolch).
+    const slot = w.querySelector(SEL.navLeadSlot);
+    if (icon && (!slot || slot.contains(icon))) icon.replaceWith(ic); else if (slot) slot.replaceChildren(ic); else if (icon) icon.replaceWith(ic); else el.prepend(ic);
     // Подпись: у Code — OverflowTooltip; в новой панели (/new) — простой span в ссылке строки. Кнопки строки при наведении
     // ([data-row-controls], «…» родной строки) копии не нужны — щелчок по ним ушёл бы в нашу строку.
     for (const x of w.querySelectorAll('[data-row-controls]')) x.remove();
@@ -187,7 +184,7 @@
           const idx = r?.[`${kind}-index`] || [];
           const gone = idx.filter((id) => !live.has(id));
           if (!gone.length) continue;
-          chrome.storage.local.remove(gone.map((id) => `${kind}:${id}`), () => void chrome.runtime.lastError);
+          D.bm.bmBlob({ del: gone.map((id) => `${kind}:${id}`) });
           chrome.storage.local.set({ [`${kind}-index`]: idx.filter((id) => live.has(id)) }, () => void chrome.runtime.lastError);
         }
       });
@@ -240,7 +237,7 @@
      закладки (снимка нет — номер крупно), имя в одну строку, чат и время мелко, × при наведении; заголовок чата —
      скруглённая плашка. Наведение на строку — крупное превью места рядом с окном (bmPeek). Переименования нет. */
   const BMM_VIEW_SVG = {
-    chat: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="4" rx="1.2"/><path d="M5 9.5h8.5M5 12.5h8.5M2.5 9.5h.01M2.5 12.5h.01"/></svg>',
+    chat: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.7 2.5h8.6a1.2 1.2 0 0 1 1.2 1.2v1.6a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2V3.7a1.2 1.2 0 0 1 1.2-1.2z M5 9.5h8.5M5 12.5h8.5M2.5 9.5h.01M2.5 12.5h.01"/></svg>',
     time: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>',
   };
   function bmmOpen() {
@@ -254,7 +251,7 @@
     m.setAttribute('aria-label', D.t('Закладки', 'Bookmarks'));
     veil.append(m);
     m.innerHTML = `<div class="eo-bmm-head"><span class="eo-bmm-ic">${D.bm.BM_SVG(true, 16)}</span><b>${D.t('Закладки', 'Bookmarks')}</b><span class="eo-bmm-cnt"></span>
-      <button type="button" class="eo-bmm-x" aria-label="${D.T.close}" title="${D.t('Закрыть (Esc)', 'Close (Esc)')}">${D.bm.BM_X}</button></div>
+      <button type="button" class="eo-bmm-x" aria-label="${D.T.close}" data-eo-tip="${D.t('Закрыть (Esc)', 'Close (Esc)')}">${D.bm.BM_X}</button></div>
       <div class="eo-bmm-bar"><input class="eo-bmm-q" type="search" placeholder="${D.t('Поиск', 'Search')}" aria-label="${D.t('Поиск по закладкам и чатам', 'Search bookmarks and chats')}">
       <select class="eo-bmm-chat" aria-label="${D.t('Чат', 'Chat')}"></select>
       <button type="button" class="eo-bmm-view"></button></div>
@@ -269,16 +266,14 @@
       const need = ids.filter((id) => !shotsAsked.has(id));
       if (!need.length) return;
       need.forEach((id) => shotsAsked.add(id));
-      try {
-        chrome.storage.local.get(need.flatMap((id) => [`bmshot:${id}`, `bmfrag:${id}`]), (r) => {
-          void chrome.runtime.lastError;
-          for (const id of need) {
-            const v = r?.[`bmshot:${id}`], f = r?.[`bmfrag:${id}`];
-            if (v?.d) { shots.set(id, v.d); D.bm.bmShotMem.set(id, v.d); } else if (f?.h) { frags.set(id, f); D.bm.bmFragMem.set(id, f); }
-          }
-          if (bmmEl === veil) thumbs();
-        });
-      } catch {}
+      D.bm.bmBlob({ get: need.flatMap((id) => [`bmshot:${id}`, `bmfrag:${id}`]) }).then((a) => {
+        const r = a?.v;
+        for (const id of need) {
+          const v = r?.[`bmshot:${id}`], f = r?.[`bmfrag:${id}`];
+          if (v?.d) { shots.set(id, v.d); D.bm.bmShotMem.set(id, v.d); } else if (f?.h) { frags.set(id, f); D.bm.bmFragMem.set(id, f); }
+        }
+        if (bmmEl === veil) thumbs();
+      });
     };
     // Миниатюра: снимок; нет — фрагмент ленты (раздел 62, bmFrag), уменьшенный в рамку; нет и его — номер крупно.
     const frags = new Map(); // id → фрагмент ленты
@@ -328,7 +323,7 @@
       sel.value = chats.some((c) => c.p === cur) ? cur : '';
       sel.title = sel.selectedOptions[0]?.text || '';
       vb.innerHTML = BMM_VIEW_SVG[view];
-      vb.title = view === 'chat' ? D.t('Вид: по чатам', 'View: by chat') : D.t('Вид: списком', 'View: list');
+      vb.dataset.eoTip = view === 'chat' ? D.t('Вид: по чатам', 'View: by chat') : D.t('Вид: списком', 'View: list');
       vb.setAttribute('aria-label', vb.title);
       const needle = q.value.trim().toLowerCase();
       const hit = (c, b) => !needle || b.name.toLowerCase().includes(needle) || c.t.toLowerCase().includes(needle);
@@ -367,6 +362,7 @@
         const nm = document.createElement('div');
         nm.className = 'eo-bmm-nm';
         nm.textContent = b.name;
+        nm.translate = false; // имя закладки — данные (kit/text.js)
         const sub = document.createElement('div');
         sub.className = 'eo-bmm-sub';
         sub.textContent = withChat ? `${c.t} · ${D.bm.bmWhen(b.at)}` : D.bm.bmWhen(b.at);
@@ -374,7 +370,7 @@
         const x = document.createElement('button');
         x.type = 'button';
         x.className = 'eo-bmm-act';
-        x.title = D.t('Удалить', 'Delete');
+        x.dataset.eoTip = D.t('Удалить', 'Delete');
         x.setAttribute('aria-label', D.t('Удалить закладку', 'Delete bookmark'));
         x.innerHTML = D.bm.BM_X;
         r.append(th, tx, x);
@@ -535,7 +531,7 @@
   }
   signal.addEventListener('abort', () => { bmmEl?.remove(); bmmEl = null; });
   D.bmMan = {
-    get bmNav() { return bmNav; }, navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot,
+    navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot,
     bmNextCheck, get bmmEl() { return bmmEl; }, bmmClose, bmmOpen, bmmRefresh,
   };
 })();

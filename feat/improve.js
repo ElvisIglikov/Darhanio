@@ -4,11 +4,11 @@
 //
 // Разделы: ─.
 // Стили: css/51-improve.css.
-// Опоры: D.signal, D.t, core/store.js (D.store.get, D.store.set), feat/html-win.js (D.hvw.extWins),
+// Опоры: D.ru, D.signal, D.t, core/store.js (D.store.get, D.store.set), feat/html-win.js (D.hvw.extWins),
 //   feat/ext.js (D.ext.extFloat), core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), kit/api.js (D.api.ask).
-// Зовут: feat/improve-2.js ×13, feat/themes-more.js ×5, feat/glass.js ×2, feat/nav-edit.js ×1.
+// Зовут: feat/improve-2.js ×14, feat/themes-more.js ×5, feat/glass.js ×2, feat/nav-edit.js ×1.
 // Отдаёт D.improve: IMPROVE_KEY, IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart,
-//   IMP_MSG, impList, impRun, impProg, impSig, impSave, improveRun, improveCancel, impFlip, impTotal, impDur.
+//   IMP_MSG, impList, impRun, impProg, impSig, impSave, improveRun, improveCancel, impFlip, impTotal, impDur, impWhy.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вопрос модели — общий D.api.ask (kit/api.js, Р3.12а): временный чат, размышление выкл., повтор без модели,
@@ -173,7 +173,7 @@
     const ul = el('ul', 'eo-modi-can');
     for (const s of [D.t('Текст сообщения уходит во временный чат Claude — потом он удаляется', 'Your message goes to a temporary Claude chat, deleted afterwards'),
       D.t('Каждый разбор тратит лимит вашей подписки Claude', 'Each one uses your Claude plan’s usage limit')]) ul.append(el('li', '', s));
-    root.append(ul, el('div', 'eo-modi-not', D.t('Выключить и выбрать длину — «Оформление» → «Дополнительно».', 'Turn off or set the length: Appearance → More.')));
+    root.append(ul, el('div', 'eo-modi-not', D.t('Выключить и выбрать длину — «Оформление» → «Ещё» → «Дополнительно».', 'Turn off or set the length: Appearance → More → Advanced.')));
     const btns = el('div', 'eo-modi-btns');
     const no = el('button', 'eo-mods-bar-btn', D.t('Не сейчас', 'Not now'));
     const ok = el('button', 'eo-mods-bar-btn eo-modi-go', D.t('Включить', 'Turn on'));
@@ -262,9 +262,9 @@
       // Потолок поверх сроков improveAsk: что бы ни повисло внутри, «Улучшаю…» дольше не висит.
       const cap = impTotal(it.orig.length) + 5e3;
       out = await Promise.race([improveAsk(it.orig, ctl.signal, (n) => { pr.n = n; }), new Promise((ok, no) => {
-        hard = setTimeout(() => { no(improveErr(`claude.ai не ответил за ${impDur(cap)}`)); ctl.abort(); }, cap);
+        hard = setTimeout(() => { no(improveErr([`claude.ai не ответил за ${impDur(cap, true)}`, `claude.ai didn’t answer in ${impDur(cap, false)}`])); ctl.abort(); }, cap);
       })]);
-    } catch (err) { why = err?.why || D.t('нет связи с claude.ai', 'no connection to claude.ai'); }
+    } catch (err) { why = err?.why || ['нет связи с claude.ai', 'no connection to claude.ai']; }
     clearTimeout(hard); clearInterval(tick);
     if (impProg.get(it.id) === pr) impProg.delete(it.id);
     if (impRun.get(it.id) !== ctl) return; // отменили или запустили заново
@@ -272,7 +272,7 @@
     if (signal.aborted || impLeaving || it.st === 'off') return; // копию скрипта сменили или страница ушла (новая повторит); отменили в другой вкладке
     Object.assign(it, out ? { st: 'ready', better: out, why: '', show: 'better' } : { st: 'err', why }, { up: Date.now() });
     impSave(); D.loop.schedule();
-    if (!out) D.ui.toast(D.t(`Улучшить текст не вышло: ${why}. Модель получила ваш исходный текст.`, `Couldn’t improve the text: ${why}. The model got your original text.`), 6000);
+    if (!out) D.ui.toast(D.t(`Улучшить текст не вышло: ${impWhy(why)}. Модель получила ваш исходный текст.`, `Couldn’t improve the text: ${impWhy(why)}. The model got your original text.`), 6000);
   }
   function improveCancel(it) {
     impRun.get(it.id)?.abort();
@@ -285,15 +285,18 @@
     Object.assign(it, { show: it.show === 'orig' ? 'better' : 'orig', up: Date.now() });
     impSave(); D.loop.schedule();
   }
+  // Причина ошибки — пара [ru, en] (r21-yazyk5): it.why хранится и показывается в «Повторить (…)» на языке страницы
+  // в момент показа; impWhy — строка на нём (у записи прежних версий why — строка, как есть).
+  const impWhy = (w) => (Array.isArray(w) ? D.t(w[0], w[1]) : w || '');
   const improveErr = (x) => Object.assign(new Error('improve'), {
-    why: typeof x !== 'number' ? x : x === 429 ? D.t('лимит claude.ai исчерпан', 'claude.ai limit reached') : x === 401 || x === 403 ? D.t('нет входа в claude.ai', 'not signed in to claude.ai') : D.t(`ошибка claude.ai (код ${x})`, `claude.ai error (code ${x})`),
+    why: typeof x !== 'number' ? x : x === 429 ? ['лимит claude.ai исчерпан', 'claude.ai limit reached'] : x === 401 || x === 403 ? ['нет входа в claude.ai', 'not signed in to claude.ai'] : [`ошибка claude.ai (код ${x})`, `claude.ai error (code ${x})`],
   });
   // Сроки (проверка W6: 20 с на всё — поток живой, но текст не начался): этапы «создать чат» и «заголовки ответа»,
   // простой потока (сброс на каждом куске, в т. ч. ping и дельты размышления) и общий потолок от Enter.
   // Общий потолок растёт с длиной: perK на каждую тысячу знаков сверх 2000 (60 тыс. знаков — 6 мин; замер — в шапке раздела).
   const IMPROVE_T = { create: 10e3, headers: 15e3, idle: 20e3, total: 60e3, perK: 5e3 };
   const impTotal = (n) => IMPROVE_T.total + Math.max(0, Math.ceil((n - 2000) / 1e3)) * IMPROVE_T.perK;
-  const impDur = (ms) => (ms < 120e3 ? `${Math.round(ms / 1e3)} ${D.t('с', 's')}` : `${Math.round(ms / 60e3)} ${D.t('мин', 'min')}`);
+  const impDur = (ms, ru = D.ru()) => (ms < 120e3 ? `${Math.round(ms / 1e3)} ${ru ? 'с' : 's'}` : `${Math.round(ms / 60e3)} ${ru ? 'мин' : 'min'}`); // ru — язык варианта пары
   /* Запрос к самому claude.ai (вариант А следствия): временный чат → размышление выкл → один ответ модели IMPROVE_MODEL →
      чат удалить — общий D.api.ask (kit/api.js, там вся неизвестность внутреннего API и замеры 06.12). Здесь — промпт,
      модель, сроки и ход для значка. Общий потолок — impTotal по длине самого текста, как раньше: D.api.ask считает
@@ -353,11 +356,11 @@
           onTopic((all.split(/^[ \t]*\*{0,2}[ \t]*ГОЛОСОВОЕ/m)[0].match(/^[ \t]*\d+[.)][ \t]/gm) || []).length);
         } });
       out = out.replace(/^```[^\n]*\n([\s\S]*?)\n?```$/, '$1').trim();
-      if (!out) throw improveErr('пустой ответ');
+      if (!out) throw improveErr(['пустой ответ', 'empty answer']);
       return out;
     } catch (err) {
-      if (err?.code === 'cancel' || !err?.why) throw improveErr(D.t('нет связи с claude.ai', 'no connection to claude.ai'));
-      throw err.code ? improveErr(err.why) : err;
+      if (err?.code === 'cancel' || !err?.why) throw improveErr(['нет связи с claude.ai', 'no connection to claude.ai']);
+      throw err.code ? improveErr(err.pair || err.why) : err;
     } finally {
       // ── dev:start (запись «darhanio.debug.improve» для сценария проверки: модель, сроки, этап, чем кончился поток, код DELETE; без текста)
       const put = () => { try { localStorage.setItem('darhanio.debug.improve', JSON.stringify({ model: stat.model || '', asked: stat.asked || '',
@@ -373,6 +376,6 @@
     IMPROVE_KEY, IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart,
     // для вида в ленте (feat/improve-2.js); improveFeed дописывает он сам
     IMP_MSG, get impList() { return impList; }, impRun, impProg, impSig, impSave, improveRun, improveCancel, impFlip,
-    impTotal, impDur,
+    impTotal, impDur, impWhy,
   };
 })();

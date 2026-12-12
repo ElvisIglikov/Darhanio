@@ -4,8 +4,8 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/11-header.css, css/15-header.css, css/19-header.css, css/28-header.css, css/40-header.css,
 //   css/60-header.css.
-// Опоры: D.SEL, D.html, D.menu, D.sidePane, D.signal, D.t,
-//   feat/header.js (D.header.titleOff, D.header.folderNow, D.header.folderName +8),
+// Опоры: D.SEL, D.html, D.menu, D.popIn, D.sidePane, D.signal, D.t,
+//   feat/header.js (D.header.titleOff, D.header.folderNow, D.header.folderName +9),
 //   core/store-2.js (D.store.LOOK_SHARED, D.store.lookSet), core/loop.js (D.loop.schedule),
 //   feat/html.js (D.hv.hvIcon), feat/fonts.js (D.fonts.panelLookItems), feat/context.js (D.context.sessionId).
 // Зовут: feat/header-3.js ×2, feat/header.js ×1, core/loop-2.js ×1.
@@ -32,7 +32,7 @@
         D.header.folderFetch(sid).then(() => { if (!signal.aborted) D.loop.schedule(); }); // папка или репозиторий — в кеше
       }
     }
-    const pos = D.header.folderPos();
+    const pos = D.header.folderSpot(); // 'top' — в строке кнопок (feat/header.js, раздел 11), 'bottom' / 'over' — под / над названием
     const show = !!name && pos !== 'off';
     for (const o of document.querySelectorAll('.eo-folder')) if (!show || o.parentElement !== h2) o.remove();
     if (!h2) return;
@@ -43,14 +43,18 @@
       chip.className = 'eo-folder';
       const label = document.createElement('span');
       label.className = 'eo-folder-name';
+      label.translate = false; // имя папки — данные (kit/text.js)
       chip.append(D.hv.hvIcon('folder', 13), label);
       h2.append(chip);
     }
     const label = chip.querySelector('.eo-folder-name');
     if (label.textContent !== name) label.textContent = name;
-    // в рейке полного просмотра своего меню у папки нет (feat/header-3.js) — и подсказка без него
-    const tip = `${D.t('Папка', 'Folder')}: ${f.cwd || f.repo}${html.classList.contains('eo-full') ? '' : `\n${D.t('Настройки (правая кнопка)', 'Settings (right-click)')}`}`;
-    if (chip.title !== tip) chip.title = tip;
+    // подсказка как у родных (kit/toast.js) — путь папки в одну строку, длинный — с обрезкой середины
+    const path = String(f.cwd || f.repo || '');
+    // r20-papka2: конец пути — не короче имени папки: в строке кнопок оно может быть обрезано «…», в подсказке — целиком
+    const tail = Math.max(18, name.length + 1);
+    const tip = path.length > tail + 12 ? `${path.slice(0, 11)}…${path.slice(-tail)}` : path; // 30 знаков — в ширину подсказки (240 px)
+    if (chip.dataset.eoTip !== tip) chip.dataset.eoTip = tip;
     if (h2.getAttribute('data-eo-folder') !== pos) h2.setAttribute('data-eo-folder', pos);
   }
   function setFolderPos(pos) {
@@ -59,12 +63,13 @@
     D.loop.schedule(); // шапка поменяла высоту — отступы правой панели пересчитать
   }
   // заголовок чата «Сверху» / «Снизу» — папка встаёт по другую сторону (скрытая папка при «Сверху» остаётся
-  // скрытой, при «Снизу» показывается над ним); «Скрыть» — название прячется, папка на месте.
+  // скрытой, при «Снизу» показывается над ним); «Скрыто» — название прячется, папка на месте. r20-papka: «Снизу» — папка
+  // над названием ('over'), «Сверху» после этого — папка в строке кнопок, как у нового человека.
   function setTitlePos(pos) {
     if (pos === 'off') return D.header.setTitleOff(true);
-    const fp = D.header.folderPos();
-    if (pos === 'bottom' && fp !== 'top') D.store.lookSet(D.header.FOLDER_POS_KEY, 'top');
-    else if (pos === 'top' && fp === 'top') D.store.lookSet(D.header.FOLDER_POS_KEY, 'bottom');
+    const fp = D.header.folderSpot();
+    if (pos === 'bottom' && fp !== 'over') D.store.lookSet(D.header.FOLDER_POS_KEY, 'over');
+    else if (pos === 'top' && fp === 'over') D.store.lookSet(D.header.FOLDER_POS_KEY, 'top');
     D.header.setTitleOff(false); // он же перерисует плашку и пересчитает отступы
   }
   const ic = (name) => D.hv.hvIcon(name, 16); // значки — узлами hvIcon: в реестре D.icon их нет
@@ -75,15 +80,14 @@
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', D.t('Шапка чата', 'Chat header'));
     const cur = D.header.folderPos();
-    // сверху «Шрифт» и «Размер» правой панели (как в прототипе shrifty.html).: ниже —
-    // «Папка ›» (Сверху / Снизу / Скрыть; строка есть и у чата без папки) и «Заголовок чата ›» (Сверху / Снизу / Скрыть,
+    // «Шрифт» и «Размер» правой панели (как в прототипе shrifty.html).: ниже —
+    // «Папка ›» (Сверху / Снизу / Скрыто; строка есть и у чата без папки) и «Заголовок чата ›» (Сверху / Снизу / Скрыть,
     // как у папки). Строки с именем папки над списком нет.
     /* под меню
        claude.ai — за полосой одна строка «Оформление чата ›» (палитра), в её подменю — шрифт, размер, папка, заголовок.
        Правая кнопка по шапке (меню и так только об оформлении) — те же строки сразу, без лишнего шага. */
+    // r12: порядок — «Папка проекта», «Название чата» (бывш. «Заголовок чата»), за чертой «Шрифт» и «Размер».
     const look = (t) => {
-      D.fonts.panelLookItems(t);
-      if (t.childElementCount) { const d = document.createElement('div'); d.className = 'eo-ctx-sep'; t.append(d); }
       // Строка папки — всегда: место папки общее для всех чатов, а без неё у чата без известной папки (облачный, без репо)
       // в меню не было и самой настройки. Папки у чата нет — подсказка так и говорит.
       D.menu.subRow(t, { id: 'folder', icon: ic('folder'), label: D.t('Папка проекта', 'Project folder'),
@@ -91,14 +95,19 @@
         // папки у чата нет — справа так и написано, а не «Сверху» при пустой шапке; место — в подменю
         value: () => (D.header.folderName(f) ? D.header.FOLDER_POS[D.header.folderPos()] : D.t('Нет папки', 'No folder')),
         sub: ['top', 'bottom', 'off'].map((pos) => ({ icon: ic(pos), label: D.header.FOLDER_POS[pos], check: () => D.header.folderPos() === pos, run: () => setFolderPos(pos) })) });
-      D.menu.subRow(t, { id: 'title', icon: ic('heading'), label: D.t('Заголовок чата', 'Chat title'), tip: D.t('Где показать заголовок', 'Where to show the title'), value: () => D.header.TITLE_POS[D.header.titlePos()],
+      D.menu.subRow(t, { id: 'title', icon: ic('heading'), label: D.t('Название чата', 'Chat name'), tip: D.t('Где показать название', 'Where to show the name'), value: () => D.header.TITLE_POS[D.header.titlePos()],
         sub: ['top', 'bottom', 'off'].map((pos) => ({ icon: ic(pos), label: D.header.FOLDER_POS[pos], check: () => D.header.titlePos() === pos, run: () => setTitlePos(pos) })) });
+      const d = document.createElement('div');
+      d.className = 'eo-ctx-sep';
+      t.append(d);
+      D.fonts.panelLookItems(t);
+      if (t.lastElementChild === d) d.remove(); // шрифта нет (не в режиме панелей) — и черты нет
     };
     if (native) {
       const d = document.createElement('div');
       d.className = 'eo-ctx-sep eo-look-sep';
       m.append(d);
-      D.menu.subRow(m, { id: 'look', icon: ic('palette'), label: D.t('Оформление чата', 'Chat look'), tip: D.t('Шрифт, папка, заголовок', 'Font, folder, title'), sub: [], build: (sub) => { sub.eoReseat = () => m.eoReseat?.(); look(sub); } })
+      D.menu.subRow(m, { id: 'look', icon: ic('palette'), label: D.t('Оформление чата', 'Chat look'), tip: D.t('Папка, название, шрифт', 'Folder, name, font'), sub: [], build: (sub) => { sub.eoReseat = () => m.eoReseat?.(); look(sub); } })
         .sub.classList.add('eo-look-sub'); // «Оформление чата»: свои строки и подменю внутри (стрелки, css)
     } else look(m);
     m.eoAnchor = document.querySelector(SEL.title);
@@ -124,9 +133,9 @@
       return true;
     };
     if (!m.eoReseat()) m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
-    m.animate([{ opacity: 0, transform: 'scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+    D.popIn(m);
     // Под меню claude.ai фокус остаётся у него (его стрелки и Esc); наш блок — мышью или Tab.
-    if (!native) m.querySelector(':scope > [aria-checked="true"]')?.focus({ preventScroll: true });
+    if (!native) (m.querySelector(':scope > [aria-checked="true"]') || m.querySelector(':scope > .eo-ctx-item'))?.focus({ preventScroll: true }); // как у движка: выбранный, иначе первый
     else { let n = 0; const follow = () => { if (m.isConnected && D.menu.join(m) && ++n < 20) requestAnimationFrame(follow); }; requestAnimationFrame(follow); }
   }
   /* открылось меню claude.ai — ⌄ у названия чата (меню сессии, data-eo-tb-chev) или «Новая вкладка»

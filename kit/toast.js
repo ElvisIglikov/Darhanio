@@ -8,11 +8,11 @@
 //   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
 //   feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/viewer-7.js ×1, feat/viewer-8.js ×1,
 //   feat/theme-menu.js ×1, feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/html-panel.js ×1,
-//   feat/html-tiles-view.js ×1, feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/modes.js ×1,
-//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1, feat/attach-menu.js ×1,
-//   feat/video-feed.js ×1, feat/feed-3.js ×1, feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/bm-manager.js ×1,
-//   feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1, feat/select-3.js ×1, feat/mods-chat.js ×1,
-//   feat/nav-order.js ×1.
+//   feat/html-tiles-view.js ×1, feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1,
+//   feat/modes.js ×1, feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1,
+//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/bookmarks-2.js ×1,
+//   feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1,
+//   feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
 // Отдаёт D.ui: toast, undoToast.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -84,8 +84,9 @@
   }
   /* Подсказка наших кнопок — вид и место родной claude.ai (тёмная плашка под кнопкой, по центру, зазор 5 px, через
      ~0,3 с; от подсказки к подсказке — сразу). Системная `title` Chrome — другого вида, через ~1 с: у кнопки вместо
-     title — data-eo-tip. Занято снизу (поле ввода, кнопка) — сверху, затем слева от кнопки. role="tooltip" не ставим:
-     feat/fullview.js двигает родные подсказки по этому признаку. */
+     title — data-eo-tip. Занято снизу (поле ввода, кнопка) — сверху, затем слева, затем справа от кнопки (колонка луп
+     и «Файлы чата»: снизу и сверху кнопки, слева меню — подсказка ложилась на номер, r19-znachki2). role="tooltip" не
+     ставим: feat/fullview.js двигает родные подсказки по этому признаку. */
   const TIP_HIT = 'a, button, [role="tab"], [role="button"], input, textarea, [contenteditable="true"]';
   let tipEl = null, tipOwn = null, tipT = 0, tipOff = 0;
   function tipHide() {
@@ -103,13 +104,18 @@
     tipEl.textContent = text;
     document.body.append(tipEl);
     const w = tipEl.offsetWidth, h = tipEl.offsetHeight, cx = a.left + a.width / 2;
+    // спрятанное (visibility: hidden, opacity: 0 — свёрнутый список номеров, превью номера в запасе) место не занимает;
+    // кроме своего выпадающего (aria-controls — список номеров «Файлов чата»): выедет через миг под подсказку (r21-hvosty2)
+    const pop = own.hasAttribute('aria-controls') ? document.getElementById(own.getAttribute('aria-controls')) : null;
     const els = [...document.querySelectorAll(TIP_HIT)].filter((e) => !e.contains(own) && !own.contains(e))
+      .filter((e) => pop?.contains(e) || e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
       .map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
     // у края окна — сдвиг вдоль края, как у родной
     const free = ([x, y]) => x >= 4 && y >= 4 && x + w <= innerWidth - 4 && y + h <= innerHeight - 4
       && !els.some((q) => q.left < x + w && q.right > x && q.top < y + h && q.bottom > y);
     const cl = (x) => Math.max(4, Math.min(x, innerWidth - w - 4));
-    const spots = [[cl(cx - w / 2), a.bottom + 5], [cl(cx - w / 2), a.top - 5 - h], [a.left - 5 - w, a.top + (a.height - h) / 2]];
+    const spots = [[cl(cx - w / 2), a.bottom + 5], [cl(cx - w / 2), a.top - 5 - h], [a.left - 5 - w, a.top + (a.height - h) / 2],
+      [a.right + 5, a.top + (a.height - h) / 2]];
     const [x, y] = spots.find(free) || spots[0];
     tipEl.style.left = `${Math.round(x)}px`;
     tipEl.style.top = `${Math.round(y)}px`;

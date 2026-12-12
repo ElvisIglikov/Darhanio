@@ -4,9 +4,9 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/05-nav.css, css/08-nav.css, css/21-nav.css, css/37-nav.css, css/42-nav.css, css/45-nav.css,
 //   css/50-nav.css, css/66-nav.css.
-// Опоры: D.SEL, D.html, D.menu, D.signal, feat/nav.js (D.nav.navMoreMenu, D.nav.navMoreRow, D.nav.navBox +6),
+// Опоры: D.SEL, D.html, D.menu, D.signal, feat/nav.js (D.nav.navMoreRow, D.nav.navMoreMenu, D.nav.navBox +6),
 //   feat/nav-order.js (D.navOrder.navKeyOf, D.navOrder.navKids, D.navOrder.navOrderKeys +2),
-//   feat/nav-own.js (D.navOrder.navRowMenu, D.navOrder.navRowItems, D.navOrder.navMenuBack),
+//   feat/nav-own.js (D.navOrder.navRowItems, D.navOrder.navMenuBack),
 //   feat/nav-edit.js (D.navOrder.navEd, D.navOrder.navEdKeys).
 // Зовут: feat/nav.js ×1.
 // Отдаёт D.nav: navDragStart.
@@ -31,26 +31,29 @@
       let key = w && D.navOrder.navKeyOf(w);
       if (!w) { w = e.target.closest(D.SEL.navTopRow); key = w && 'top:'; } // «Создать» и «Поиск» над блоком — то же меню
       if (!key) return null;
-      // Первая правая кнопка по «Ещё» после загрузки открывает и родное меню (claude.ai, ~0,1 с после отпускания) — два
-      // меню. Родное, как появится, закрываем нажатием мимо (Esc уходит нашему; оно закрывает и наше) и ставим наше снова.
-      const ctx = { w, key, anchor: w, back: document.activeElement };
-      if (key === 'more') {
-        const t0 = performance.now(), x = e.clientX, y = e.clientY;
-        const watch = () => {
-          if (performance.now() - t0 > 1500 || ctx.closed) return;
-          const m = D.nav.navMoreMenu();
-          if (!m || D.nav.navMoreRow()?.hasAttribute('data-eo-navmore') || m.matches(D.SEL.menuClosed)) { requestAnimationFrame(watch); return; }
-          document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true }));
-          document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-          if (x || y) D.navOrder.navRowMenu(w, key, x, y);
-        };
-        requestAnimationFrame(watch);
-      }
-      return ctx;
+      return { w, key, anchor: w, back: document.activeElement };
     },
     items: (ctx) => D.navOrder.navRowItems(ctx.w, ctx.key),
-    onClose: (why, ctx) => { ctx.closed = true; D.navOrder.navMenuBack(ctx.back)(); }, // фокус — на строку, как до меню (строка не гаснет)
+    onClose: (why, ctx) => D.navOrder.navMenuBack(ctx.back)(), // фокус — на строку, как до меню (строка не гаснет)
   }));
+  // «Ещё» claude.ai открывается и наведением (base-ui useHover: mouseenter — открыть через ~0,1 с, mouseleave — снять
+  // таймер, открытое наведением — закрыть). Правая кнопка по нему — наше меню: наведение гасим, как уход мыши со строки
+  // влево, прочь от родного меню (оно справа) — иначе родное встаёт поверх нашего (нажали раньше, чем прошла задержка)
+  // или остаётся под ним. Так оно закрывается без возврата фокуса на «Ещё» (Esc вернул бы, увёл бы из нашего меню).
+  // Shift или Alt — меню Chrome, наведение не трогаем.
+  addEventListener('pointerdown', (e) => {
+    if (e.button !== 2 || e.shiftKey || e.altKey) return;
+    const more = D.nav.navMoreRow();
+    if (!more || more.hasAttribute('data-eo-navmore') || !more.contains(e.target)) return;
+    // Открыто не наведением (клавиатурой, левой кнопкой) — mouseleave его не закрывает: нажатие мимо.
+    const m = D.nav.navMoreMenu();
+    const kb = m && !m.matches(D.SEL.menuClosed) && m.matches(D.SEL.menuByClick);
+    more.dispatchEvent(new MouseEvent('mouseleave', { clientX: more.getBoundingClientRect().left - 1, clientY: e.clientY, relatedTarget: document.body }));
+    if (kb) {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true }));
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    }
+  }, { capture: true, signal });
   // Перетаскивание: пункт «Ещё» → в панель (бросить над левой панелью), строка панели → на кнопку «Ещё».
   let navDrag = null;
   function navDragStart(e, key, fromPanel) {
@@ -113,7 +116,7 @@
   }
   addEventListener('dragstart', (e) => {
     // наши строки («Закладки», «Оформление», «Расширения») тоже уносятся на «Ещё» — как родные.
-    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-looknav], [data-eo-extnav])');
+    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav])');
     if (own) { navDragStart(e, D.navOrder.navKeyOf(own), true); return; }
     const el = e.target.closest?.('[data-eo-navbox] [data-nav-item]');
     const row = el && D.nav.navRows().find((r) => r.el === el);

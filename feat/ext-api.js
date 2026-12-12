@@ -2,15 +2,15 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/64-ext.css.
-// Опоры: D.SEL, D.el, D.menu, D.signal, feat/ext.js (D.ext.EXT_LIST, D.ext.EXT_OPEN_KEY, D.ext.extRu +2),
+// Опоры: D.SEL, D.el, D.menu, D.on, D.signal, D.t, feat/ext.js (D.ext.EXT_LIST, D.ext.EXT_OPEN_KEY, D.ext.extRu +2),
 //   kit/api.js (D.api.ask, D.api.FAST, D.api.warm +1),
 //   feat/ext-dock.js (D.ext.wdockState, D.ext.wdockSet, D.ext.WBAR), kit/toast.js (D.ui.toast, D.ui.undoToast),
 //   feat/fonts.js (D.fonts.PANEL_FONTS, D.fonts.panelFontLoad),
-//   feat/nav-order.js (D.navOrder.extPins, D.navOrder.extPinSet), feat/html.js (D.hv.hvIcon),
-//   feat/mods.js (D.mods.load), feat/mods-chat.js (D.modsChat.doc), feat/glass.js (D.glass.promptInsert),
-//   feat/ext-wbar.js (D.ext.wbarPinBtn).
+//   feat/nav-order.js (D.navOrder.extPins, D.navOrder.extPinSet), core/store.js (D.store.fail),
+//   feat/html.js (D.hv.hvIcon), feat/mods.js (D.mods.load), feat/mods-chat.js (D.modsChat.doc),
+//   feat/glass.js (D.glass.promptInsert), feat/ext-wbar.js (D.ext.wbarPinBtn).
 // Зовут: feat/nav-own.js ×2, core/loop-2.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/mods.js ×1,
-//   feat/mods-okno.js ×1.
+//   feat/mods-okno.js ×1, feat/nav-notes.js ×1.
 // Отдаёт D.ext: extLoad, extOpen, extAddOwn, extMoreBtn, extMenuItems.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -58,6 +58,8 @@
     version: 1,
     signal, // новая копия скрипта (автообновление) — модуль снимает всё своё
     ru: extRu,
+    t: D.t, // r20-hvosty: слово на языке claude.ai, пара — в перевод уже стоящих подписей (kit/text.js): смена языка без F5
+    onLang: (fn) => D.on('lang', fn), // r21-yazyk: claude.ai сменил язык (kit/text.js) → fn; отдаёт off. Календарь перерисовывает месяцы
     register(id, mod) { if (EXT_LIST.some((e) => e.id === id) && typeof mod?.open === 'function') extMods.set(id, mod); },
     float: extFloat,
     menu: extMenu,
@@ -65,6 +67,7 @@
     warm: D.api.warm,
     release: D.api.release,
     toast: D.ui.toast,
+    storeFail: (k, e) => D.store.fail(k, e), // r17-hranenie: своя запись в chrome.storage не прошла (e) или прошла (null) — сторож
     undo: D.ui.undoToast, // плашка «Удалено · Отменить» с отсчётом 5 с (раздел 16) — как у закладок и окон HTML
     icon: D.hv.hvIcon,
     // Шрифты — те же, что в меню шрифтов Darhanio (PANEL_FONTS): «Как в чате» здесь — системный шрифт интерфейса.

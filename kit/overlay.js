@@ -5,8 +5,8 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.SEL, D.signal, feat/header.js (D.header.tabX, D.header.closeTab), feat/viewer-6.js (D.viewer.isLightbox),
 //   feat/annot.js (D.annot.q), feat/video.js (D.video.vidClose), feat/viewer-5.js (D.viewer.closeViewer).
-// Зовут: kit/drag.js ×2, kit/menu.js ×1, kit/win.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/html-win.js ×1,
-//   feat/video.js ×1, feat/select.js ×1.
+// Зовут: kit/drag.js ×2, kit/menu.js ×1, kit/win.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1,
+//   feat/themes-first.js ×1, feat/html-win.js ×1, feat/video.js ×1, feat/select.js ×1.
 // Отдаёт D.overlay: ESC_BUSY, closeOtherViewers, add, closeOthers, top.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова (числа — docs/STANDART.md, «Полосы чисел»: оверлеи 2000 + 10 × номер зоны + k):

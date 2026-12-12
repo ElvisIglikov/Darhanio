@@ -217,7 +217,7 @@ blockquote[data-eo-fold-body="open"], blockquote[data-eo-fold-body="open"] *,
 [data-eo-wave] > span::before { content: attr(data-eo-wave-time); }
 /* скрыты правой кнопкой по линии или в меню тем → «Дополнительно» (content.js раздел 59). */
 html[data-eo-waves-off] [data-eo-wave] { display: none !important; }
-/* цвет линии — белый или серо-голубой (content.js раздел 59; жёлтый — по умолчанию, выше). В светлой теме
+/* цвет линии — белый или серо-голубой (content.js раздел 59; жёлтый — основной стиль, выше; без выбора — серо-голубой, метку ставит feat/feed-2.js). В светлой теме
    «белый» не виден на белом — там он нейтрально-серый, серо-голубой — темнее. */
 html[data-eo-waves-color="white"] [data-eo-wave] { color: rgba(255, 255, 255, 0.72); }
 html[data-eo-waves-color="white"] [data-eo-wave]::before, html[data-eo-waves-color="white"] [data-eo-wave]::after { background: #f2f2f2; opacity: 0.7; }

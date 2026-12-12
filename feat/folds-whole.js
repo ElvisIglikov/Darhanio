@@ -244,7 +244,7 @@
       sum.node.setAttribute(WAITS, '');
       sum.node.setAttribute('role', 'button');
       sum.node.setAttribute('tabindex', '0');
-      sum.node.setAttribute('aria-label', D.t('Ждёт тебя — показать весь ответ', 'Waiting for you: show the full answer'));
+      sum.node.setAttribute('aria-label', D.t('Ждёт тебя — показать весь ответ', 'Waiting: show the full answer'));
     }
     sum.node.eoAnswer = answer;
     waitsPaint(sum.node, sum.waits);

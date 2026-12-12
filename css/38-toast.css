@@ -28,9 +28,8 @@
   background: var(--cds-tooltip-bg); color: var(--cds-tooltip-fg);
   font: 400 13px/18px var(--cds-font-sans, system-ui, sans-serif);
   box-shadow: var(--eo-shadow-s);
-  animation: eo-tip-in var(--eo-dur-in) ease-out;
+  animation: eo-pop-in var(--eo-pop-dur) var(--eo-pop-ease); /* одна для всех подсказок, как меню */
 }
-@keyframes eo-tip-in { from { opacity: 0; scale: 0.98; } }
 /* Под нашей подсказкой у родной кнопки (микрофон, feat/mic.js) — родная claude.ai не встаёт второй. */
 html:has([data-eo-tip]:hover) { --eo-q-owntip: 1; }
 @container style(--eo-q-owntip: 1) { [role="tooltip"] { visibility: hidden; } }

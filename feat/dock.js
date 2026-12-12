@@ -5,17 +5,17 @@
 // Стили: css/02-dock.css, css/04-dock.css, css/10-dock.css, css/12-dock.css, css/14-annot.css, css/16-dock.css,
 //   css/28-header.css, css/29-dock.css, css/32-dock.css, css/34-dock.css, css/48-dock.css, css/53-dock.css,
 //   css/68-dock.css.
-// Опоры: D.SEL, D.html, D.qsAll, D.shown, D.sidePane, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.on, D.onStart, D.qsAll, D.shown, D.sidePane, D.signal, D.t,
 //   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/fullview.js (D.fullview.pmin, D.fullview.setPmin),
 //   core/loop.js (D.loop.schedule), feat/ext-dock.js (D.ext.wdockRoom).
-// Зовут: feat/dock-6.js ×7, feat/fullview.js ×6, feat/themes.js ×5, feat/watchdog.js ×5, feat/header.js ×4,
+// Зовут: feat/fullview.js ×8, feat/dock-6.js ×7, feat/themes.js ×5, feat/watchdog.js ×5, feat/header.js ×4,
 //   core/store.js ×4, feat/html-panel.js ×4, feat/dock-2.js ×3, feat/dock-4.js ×3, core/loop-2.js ×2,
 //   feat/html-2.js ×2, feat/ext-dock.js ×2, feat/limits-days.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1,
 //   feat/dock-3.js ×1, feat/viewer.js ×1, feat/html-tiles-view.js ×1, kit/cols.js ×1, feat/modes.js ×1,
 //   feat/bookmarks.js ×1, feat/bookmarks-3.js ×1, feat/bookmarks-send.js ×1, feat/select.js ×1.
-// Отдаёт D.dock: KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY, drop,
-//   LOW_KEY, wdTop, wdMax, dropNow, lowH, layout, paneSlot, paneBox, SIDE_KEY, sideButton, sideOpen, lastSide,
-//   keepSideOpen, userToggledSide, sideAuto.
+// Отдаёт D.dock: KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY, gripAt,
+//   gripPoleOff, drop, LOW_KEY, wdTop, wdMax, dropNow, lowH, layout, paneSlot, paneBox, SIDE_KEY, sideButton,
+//   sideOpen, lastSide, keepSideOpen, userToggledSide, sideAuto.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - обычное поле ввода со «Свернуть»:
@@ -91,7 +91,7 @@
     if (el?.closest('input, textarea, [contenteditable="true"]')) el = null;
     if (titleMarked === undefined) { for (const o of document.querySelectorAll('[data-eo-title-text]')) if (o !== el) o.removeAttribute('data-eo-title-text'); }
     else if (titleMarked && titleMarked !== el) titleMarked.removeAttribute('data-eo-title-text');
-    if (el && !el.hasAttribute('data-eo-title-text')) el.setAttribute('data-eo-title-text', '');
+    if (el && !el.hasAttribute('data-eo-title-text')) { el.setAttribute('data-eo-title-text', ''); el.translate = false; } // имя чата — данные: метка делает узел нашим, смена языка его не переводит (kit/text.js)
     titleMarked = el || null;
     return el || null;
   }
@@ -197,18 +197,24 @@
   const lowEditor = () => document.querySelector('.epitaxy-prompt [data-cds="ChatComposerEditor"]');
   //
   // щелчок по тянулке полный просмотр больше не включает — она только тянет высоту.
-  const GRIP_TALL = () => D.t('Высота · свернуть (щелчок)', 'Height · click to collapse');
+  /* r21-poloska: ручка — та же кнопка, что «⌄» за «+»
+     (одно состояние D.fullview.pmin): подсказка и подпись как у неё, фокус Tab, Enter и пробел. Есть и вне дока — над
+     полем в колонке чата (ставит fullview.js pminView, атрибут data-eo-pole): там и в свёрнутом поле только щелчок. */
+  const GRIP_TALL = () => D.t('Свернуть', 'Collapse');
   const GRIP_LOW = GRIP_TALL;
-  const GRIP_MIN = () => D.t('Развернуть поле (Esc)', 'Expand input (Esc)');
+  const GRIP_MIN = () => D.t('Развернуть (Esc)', 'Expand (Esc)');
+  const gripTap = () => !html.classList.contains('eo-dock') || D.fullview.pmin; // тянуть нечего — только нажатие
   let grip = null;
   function gripEl() {
     if (grip?.isConnected) return grip;
     grip = document.createElement('div');
     grip.className = 'eo-grip';
-    grip.title = GRIP_TALL();
+    grip.setAttribute('role', 'button');
+    grip.tabIndex = 0;
     let start = null;
     const end = (keep) => {
       if (!start) return;
+      if (start.tap) keep = false; // тяги не было — памяти высоты не трогаем
       if (!keep) { if (start.low) lowH = start.lowH; else drop = start.drop; }
       else D.store.lookSet(start.low ? LOW_KEY : DROP_KEY, String(Math.round(start.low ? lowH : drop)));
       start = null;
@@ -222,14 +228,15 @@
       e.preventDefault();
       const low = !html.classList.contains('eo-tall');
       // Низкое поле тянем от видимой высоты редактора (текст уже выше сохранённой — без мёртвого хода).
-      start = { y: e.clientY, low, drop: Math.min(drop, dropMax), lowH, h: low ? Math.min(lowMax, lowEditor()?.getBoundingClientRect().height || 0) : 0 };
+      start = { y: e.clientY, low, drop: Math.min(drop, dropMax), lowH, h: low ? Math.min(lowMax, lowEditor()?.getBoundingClientRect().height || 0) : 0, tap: gripTap() };
       grip.setPointerCapture(e.pointerId);
-      html.classList.add('eo-grip-drag');
+      // r21-hvosty2: тянуть нечего (только нажатие) — курсор «рука» и на время нажатия, класс тяги (ns-resize) не ставим
+      if (!start.tap) html.classList.add('eo-grip-drag');
       // WF1 09.12 (Г2 2.6): signal — тяга шла при смене копии, отпускания нет: Esc звал бы end() старой копии.
       addEventListener('keydown', onKey, { capture: true, signal });
     }, { signal });
     grip.addEventListener('pointermove', (e) => {
-      if (!start) return;
+      if (!start || start.tap) return;
       if (start.low) {
         lowH = Math.max(0, Math.min(lowMax, start.h - (e.clientY - start.y)));
         if (lowH < 40) lowH = 0; // меньше строки — по тексту
@@ -246,12 +253,20 @@
       if (!click) return;
       clearTimeout(clickT);
       if (D.fullview.pmin) D.fullview.setPmin(false);
+      else if (gripTap()) D.fullview.setPmin(true); // вне дока двойной щелчок ничего не значит — не ждём
       else clickT = setTimeout(() => D.fullview.setPmin(true), 280); // ждём второго щелчка: двойной не сворачивает
+    }, { signal });
+    grip.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearTimeout(clickT);
+      D.fullview.setPmin(!D.fullview.pmin);
     }, { signal });
     grip.addEventListener('pointercancel', () => end(false), { signal });
     grip.addEventListener('dblclick', () => {
       clearTimeout(clickT);
-      if (D.fullview.pmin) return;
+      if (gripTap()) return;
       const low = !html.classList.contains('eo-tall');
       if (low) lowH = 0; else drop = 0;
       D.store.lookSet(low ? LOW_KEY : DROP_KEY, '0');
@@ -387,7 +402,8 @@
     const titleText = titleTextEl(title);
     let titleInk = G !== null ? inkBox(titleText) : null;
     // Плашка папки над или под названием (раздел 43) — отступы считаем от неё тоже.
-    const chipR = titleInk || G !== null ? title.querySelector('.eo-folder')?.getBoundingClientRect() : null;
+    // r20-papka: плашка «Сверху» стоит в строке кнопок (data-eo-fold-row) — не в шапке, шапку не держит.
+    const chipR = titleInk || G !== null ? title.querySelector('.eo-folder:not([data-eo-fold-row])')?.getBoundingClientRect() : null;
     if (chipR?.height && titleInk) titleInk = { top: Math.min(titleInk.top, chipR.top), bottom: Math.max(titleInk.bottom, chipR.bottom) };
     /* название скрыто (раздел 43) — шапка в ноль
        (html.eo-tnone, CSS 1), строка «+» с кнопками шапки встаёт на отступ G от верха панели, верх высокого поля и
@@ -488,13 +504,29 @@
        сброшена наблюдателем, значение встаёт в этом же проходе, до отрисовки. */
     phLast = r.height;
     for (const sp of D.qsAll(SEL.panel)) setVar('--eo-ph', r.height, sp);
-    if (!virtual && fb) {
-      const gt = (D.fullview.pmin ? GRIP_MIN : tallTop === null ? GRIP_LOW : GRIP_TALL)();
-      if (gripEl().title !== gt) grip.title = gt;
-      // WF2 Г2а: место ручки — на ней самой (css/04-dock.css: left, top, width от своих переменных).
-      setVar('--eo-grip-x', fb.left, grip); setVar('--eo-grip-y', fb.top, grip); setVar('--eo-grip-w', fb.width, grip);
+    if (!virtual && fb) gripAt(fb, false, tallTop === null);
+  }
+  // Ручка над рамкой поля: место (WF2 Г2а: на ней самой, css/04-dock.css: left, top, width от своих переменных), подсказка
+  // и подпись по состоянию. pole — вне дока (fullview.js pminView), там ручку показывает атрибут data-eo-pole.
+  function gripText(g, low) {
+    const min = D.fullview.pmin;
+    const gt = (min ? GRIP_MIN : low ? GRIP_LOW : GRIP_TALL)();
+    g.eoLow = low;
+    if (g.dataset.eoTip !== gt) {
+      g.dataset.eoTip = gt; // подсказка как у «⌄» (kit/toast.js)
+      g.setAttribute('aria-label', min ? D.t('Развернуть поле ввода', 'Expand input') : D.t('Свернуть поле ввода', 'Collapse input'));
     }
   }
+  function gripAt(fb, pole, low) {
+    const g = gripEl();
+    gripText(g, low);
+    for (const [k, px] of [['--eo-grip-x', fb.left], ['--eo-grip-y', fb.top], ['--eo-grip-w', fb.width]]) {
+      if (g.style.getPropertyValue(k) !== `${Math.round(px * 100) / 100}px`) setVar(k, px, g); // без лишней записи в DOM
+    }
+    if (pole !== g.hasAttribute('data-eo-pole')) g.toggleAttribute('data-eo-pole', pole);
+  }
+  D.onStart(() => D.on('lang', () => { if (grip?.isConnected) gripText(grip, grip.eoLow); })); // r21-yazyk2: «Свернуть» — Collapse, не пара окна
+  const gripPoleOff = () => { if (grip?.hasAttribute('data-eo-pole')) grip.removeAttribute('data-eo-pole'); };
 
   /* ───────────── 5. Правая панель всегда открыта ─────────────
      шапка и поле ввода живут в правой панели, поэтому она нужна всегда.
@@ -519,7 +551,7 @@
 
   const userToggledSide = () => { if (onCode()) D.store.lookSet(SIDE_KEY, sideOpen() ? '1' : '0'); };
   D.dock = {
-    KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY,
+    KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY, gripAt, gripPoleOff,
     get drop() { return drop; }, set drop(v$) { drop = v$; }, LOW_KEY,
     get wdTop() { return wdTop; }, get wdMax() { return wdMax; }, get dropNow() { return dropEff; },
     get lowH() { return lowH; }, set lowH(v$) { lowH = v$; }, layout, paneSlot, paneBox, SIDE_KEY, sideButton, sideOpen,

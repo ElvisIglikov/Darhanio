@@ -9,11 +9,12 @@
 //   feat/bookmarks-4.js (D.bm.bmShotGet, D.bm.bmFragGet, D.bm.bmFragSave), feat/bookmarks-send.js (D.bmSend.keepRd),
 //   kit/toast.js (D.ui.toast), feat/bm-manager.js (D.bmMan.bmShot), feat/uizoom.js (D.uizoom.stripK),
 //   feat/uizoom-2.js (D.uizoom.uzMidR).
-// Зовут: feat/bookmarks-3.js ×6, feat/bookmarks-send.js ×1, feat/bm-manager.js ×1.
-// Отдаёт D.bm: bmScrollBy, bmGo, bmWheelFwd, bmZone, bmZdraw, bmZr, bmZon.
+// Зовут: feat/bookmarks-3.js ×6, feat/html-panel.js ×1, feat/html-win.js ×1, feat/bookmarks-send.js ×1,
+//   feat/bm-manager.js ×1.
+// Отдаёт D.bm: bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, bmZr, bmZon.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
-//   - всё, что крутит ленту, — одним файлом: переход (bmGo), «вниз» по нажатию в полосу (bmBottom), колесо над
+//   - всё, что крутит ленту, — одним файлом: переход (bmGo), «вниз» по нажатию в полосу и Shift+↓ (bmBottom), колесо над
 //     значками (bmWheelFwd). Ищешь «переход дёргается», «закладка не найдена», «полоса горит под окном заметок» — здесь.
 //   - переход к закладке мгновенный: плавная прокрутка в
 //     длинном чате тормозит — отвергнута.
@@ -199,8 +200,9 @@
   /* Вниз: одной записью к дну;
      колеса нет — у дна лента сама «прилипает» к низу и держит его. Дно ещё дорисовывается — ещё 2 кадра, если лента
      выросла или не у дна. */
+  const bmFeed = () => document.querySelector(`${D.sync.SYNC_SCROLLER}:has(${D.sync.SYNC_ROW})`);
   async function bmBottom() {
-    const s = document.querySelector(`${D.sync.SYNC_SCROLLER}:has(${D.sync.SYNC_ROW})`);
+    const s = bmFeed();
     if (!s) return;
     const run = ++bmGoing;
     bmGoBusy = false;
@@ -339,7 +341,10 @@
   addEventListener('blur', bmZoff, { signal });
   addEventListener('keydown', (e) => { if (bmZon && e.key === 'Escape') bmZoff(); }, { capture: true, passive: true, signal });
   // Нажатие в пустое место полосы — вниз; плитки, значки, приглашения, кнопки — своё.
+  // Отключено (r11-lenta): переход вниз по нажатию в пустое место правой панели не нужен. Вернуть — BM_TAP_DOWN = true.
+  const BM_TAP_DOWN = false;
   addEventListener('pointerdown', (e) => {
+    if (!BM_TAP_DOWN) return;
     // вниз — и до загорания. Текст ленты
     // (узкое поле — полоса заходит на него) и кнопки (столбик шапки в полном просмотре) — своё.
     if (!e.isTrusted || e.button !== 0 || !bmInZ(e.clientX, e.clientY) || (D.uizoom.uzMidR != null && e.clientX < D.uizoom.uzMidR + 2)) return;
@@ -348,8 +353,17 @@
     e.stopPropagation();
     bmBottom();
   }, { capture: true, signal });
+  /* Shift+↓ — на дно ленты, где бы ни был фокус: тот же bmBottom. Захват на window — раньше
+     поля: полю клавиша не доходит, текст и курсор как были (Shift+↓ в поле больше не выделяет строку ниже; до конца —
+     Shift+⌘↓). Автоповтор — глушим без нового прыжка; ⌘/⌥/Ctrl, набор IME, нет ленты — клавиша как была. */
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !e.isTrusted || e.defaultPrevented || !bmFeed()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) bmBottom();
+  }, { capture: true, signal });
   Object.defineProperties(D.bm, Object.getOwnPropertyDescriptors({
-    bmScrollBy, bmGo, bmWheelFwd, bmZone, bmZdraw, get bmZr() { return bmZr; }, set bmZr(v$) { bmZr = v$; },
+    bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, get bmZr() { return bmZr; }, set bmZr(v$) { bmZr = v$; },
     get bmZon() { return bmZon; },
   }));
 })();

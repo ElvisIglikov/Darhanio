@@ -13,9 +13,9 @@
 | `ns.js` | вход: стоп старой копии, отмена копии (ac, signal), корень страницы, опоры SEL, ранние перехваты D.early. | `D` (корень) | — | — | опоры 6, зовут 0 |
 | `sel.js` | опоры claude.ai (D.SEL.add, D.aria) и опись ключей настроек D.KEYS (add, find). | — | — | — | опоры 0, зовут 0 |
 | `css.js` | подключение стилей: файлы css/ из манифеста — одним <style id="darhanio-css">. | `D.css` | — | — | опоры 1, зовут 1 |
-| `store.js` | настройки расширения: опись всех ключей darhanio.* (D.KEYS), чтение и запись по описи (D.store.get, set, del) и список панелей вида вкладки. | `D.store` | — | — | опоры 3, зовут 9 |
-| `store-2.js` | слой вида вкладки: своё оформление у каждой вкладки и чата поверх общего слоя (lookGet, lookSet, lookPut). | `D.store` | — | — | опоры 4, зовут 24 |
-| `loop.js` | общий цикл: update, schedule, scheduleFeed, watch, главный наблюдатель; общая уборка darhanio:stop. | `D.loop` | Общий цикл | — | опоры 4, зовут 38 |
+| `store.js` | настройки расширения: опись всех ключей darhanio.* (D.KEYS), чтение и запись по описи (D.store.get, set, del) и список панелей вида вкладки. | `D.store` | — | — | опоры 4, зовут 20 |
+| `store-2.js` | слой вида вкладки: своё оформление у каждой вкладки и чата поверх общего слоя (lookGet, lookSet, lookPut). | `D.store` | — | — | опоры 4, зовут 25 |
+| `loop.js` | общий цикл: update, schedule, scheduleFeed, watch, главный наблюдатель; общая уборка darhanio:stop. | `D.loop` | Общий цикл | — | опоры 4, зовут 43 |
 | `loop-2.js` | общий цикл: update, schedule, scheduleFeed, watch, главный наблюдатель; общая уборка darhanio:stop. | `D.loop` | — | — | опоры 15, зовут 1 |
 | `loop-3.js` | общий цикл: update, schedule, scheduleFeed, watch, главный наблюдатель; общая уборка darhanio:stop. | — | — | — | опоры 2, зовут 0 |
 | `start.js` | запуск последним файлом: отложенные observe, watch(), schedule() (п. 2.4). | — | — | — | опоры 1, зовут 0 |

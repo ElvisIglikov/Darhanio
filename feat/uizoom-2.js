@@ -3,10 +3,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.html, D.signal, feat/uizoom.js (D.uizoom.uzSbDx), feat/html.js (D.hv.HV_SCOPE).
-// Зовут: feat/bookmarks-3.js ×9, feat/uizoom.js ×3, feat/html-2.js ×2, feat/bm-manager.js ×2, feat/bookmarks-5.js ×1.
+// Опоры: D.KEYS, D.SEL, D.html, D.menu, D.signal, D.t,
+//   feat/uizoom.js (D.uizoom.uzSbDx, D.uizoom.zoomTab, D.uizoom.zoomItems +1),
+//   core/store.js (D.store.get, D.store.set), feat/html.js (D.hv.HV_SCOPE), core/loop.js (D.loop.schedule).
+// Зовут: feat/bookmarks-3.js ×13, feat/uizoom.js ×6, feat/html-2.js ×2, feat/bm-manager.js ×2, feat/glass.js ×1,
+//   feat/themes-cveta.js ×1, feat/html-tiles-view.js ×1, feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1.
 // Отдаёт D.uizoom: uzMidR, uzMidL, uzMidPad, bmPadBase, bmPadKey, bmPadV, uzMidLay, uzMid, uzLay, uzGeo, uiZoomPad,
-//   uiZoomPadPx.
+//   uiZoomPadPx, feedFit, feedOff, feedGet, feedSet, feedRoom, feedRpx, FEED_DEF, FEED_STEP, FEED_MAX, FEED_MIN,
+//   COLS_PAD, colsOff, colsSet, zoomMenuItems.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - колонка луп и номеров HTML — у левого края ленты, отступ как справа: было 70/24 px, стало 24/24.
@@ -34,7 +38,7 @@
   // uzGeo — та же раскладка без адреса чата (r7-dergane3: на смене чата поле держим, пока геометрия та же, bmPadFit), и
   // с отступом под номера HTML слева (--eo-hvt-pad): он сужает ленту — без него в ключе поле, замеренное до отступа, так и
   // оставалось (2 px вместо 34 после загрузки страницы; прежде его поправляла только смена чата).
-  const uzGeo = (pr) => [innerWidth, Math.round(pr.left), Math.round(pr.width), html.style.getPropertyValue('--eo-hv-pad'), html.style.getPropertyValue('--eo-hvt-pad')].join();
+  const uzGeo = (pr) => [innerWidth, Math.round(pr.left), Math.round(pr.width), html.style.getPropertyValue('--eo-hv-pad'), html.style.getPropertyValue('--eo-hvt-pad'), html.style.getPropertyValue('--eo-feed-s'), html.style.getPropertyValue('--eo-feed-e')].join();
   const uzLay = (pr) => `${uzGeo(pr)},${location.pathname}`;
   function uzMid(w) {
     const p = document.querySelector(D.hv.HV_SCOPE);
@@ -44,7 +48,7 @@
     // Ленты ещё нет — мерим в следующий раз. r7-dergane3: на смене чата (лента грузится 0,2–2 с) при той же
     // геометрии держим прежнюю середину — колонка луп уезжала к краю на 7 px и возвращалась, когда лента приходила.
     if (!pr?.width || !rr?.width) return pr?.width && uzMidV != null && uzMidGeo === `${uzGeo(pr)},${Math.round(w)}` && /^\/code\/session_/.test(location.pathname) ? uzMidV : null;
-    const key = [innerWidth, Math.round(pr.left), Math.round(pr.width), Math.round(rr.left), Math.round(rr.width), Math.round(w), location.pathname, bmPadV].join();
+    const key = [innerWidth, Math.round(pr.left), Math.round(pr.width), Math.round(rr.left), Math.round(rr.width), Math.round(w), location.pathname, bmPadV, feedV].join();
     if (key === uzMidKey) return uzMidV;
     const n = new Map(), nr = new Map();
     /* WF1 09.12 (Г3, 3.5): первые 24 строки — живым списком по классу с выходом. Было — querySelectorAll всех строк ленты
@@ -74,7 +78,8 @@
     uzMidPad = bmPadV;
     uzMidLay = lay;
     uzMidGeo = `${uzGeo(pr)},${Math.round(w)}`;
-    const dl = (x - pr.left) / 2, dr = (pr.right - uzMidR0) / 2;
+    // Поля ленты свои (feedFit): справа поле может быть уже левого («Отступы») — колонка луп посередине своего поля, не по правому.
+    const dl = (x - pr.left) / 2, dr = feedV ? 0 : (pr.right - uzMidR0) / 2;
     uzMidV = Math.round(pr.left + (dr > 0 && dr < dl ? dr : dl) - w / 2);
     return uzMidV;
   }
@@ -95,11 +100,150 @@
   }
   // Нынешний отступ на шапке bar, px (замер места названия — без него); на другой шапке — 0.
   const uiZoomPadPx = (bar) => (padEl && padEl === bar ? parseFloat(padEl.style.getPropertyValue('--eo-uz-pad')) || 0 : 0);
+  /* Поля ленты (r11-lenta; r14-otstupy): одна величина на сторону — поле от края чата до текста, в px
+     при кнопке лупы 28 px (в единицах полосы: на крупном масштабе вкладки поле не растёт вместе с шрифтом). По умолчанию
+     FEED_DEF: слева зазор, колонка луп, зазор (13/28/13) — лупы внутри поля; справа такое же поле, с колонкой закладок и
+     без неё (закладки в нём — зеркало луп; снимок 76: «чтобы слева и справа были одинаковые отступы» —
+     прежнее «без закладок — два зазора», 03:16, отменено). Текст, линии со временем, свёртки и плашки — на одних вертикалях. «Оформление → Панели →
+     Отступы»: слева и справа отдельно, шагами FEED_STEP; слева не уже колонки луп, справа — до двух зазоров (с колонкой
+     закладок — не уже неё). Широкие поля уступают тексту: он не уже FEED_TEXT_MIN.
+     Поле ставим своими --chat-column-gutter-start/-end у строк ленты и колонки поля ввода (CSS 39, html.eo-feed-m);
+     смещение текста от края колонки (полоса прокрутки, отступ строк claude.ai) меряем по строке ленты при наших полях. */
+  const FEED_KEYS = { left: 'darhanio.feed.left', right: 'darhanio.feed.right' }, FEED_OLD_KEY = 'darhanio.feed.margin';
+  const FEED_DEF = { left: 54, right: 54 }, FEED_STEP = 14, FEED_MAX = 250, FEED_MIN = { left: 54, right: 26 }, FEED_TEXT_MIN = 360;
+  /* r20-masshtab (снимки 80, 82: «на таком масштабе хочу, чтобы отступ слева становился такой же, как
+     справа… на больших масштабах широкие отступы слева и справа всё портят, на мелких — наоборот в тему… на масштабе от 140
+     и выше скрывать левую и правую панели (закладки и лупа) или делать их плавающими»; «правой кнопкой нажал и скрыл,
+     кому-то не нужно; на масштабе 140 автоматически их скрывать»). Колонки луп и закладок скрыты — места в поле не
+     занимают: поля ленты узкие и равные (COLS_PAD — два зазора, «Отступы» тогда не действуют); лупы и плитки закладок
+     плавают поверх края — не видны, проявляются при наведении (CSS 46, 45-nav.css, html.eo-cols-off). Скрыты сами при
+     масштабе вкладки от COLS_AUTO; выбор человека (меню правой кнопкой, feat/uizoom.js colsItem) — ключ COLS_KEY: '1' скрыты
+     всегда, '0' видны и на крупном; ключа нет — по масштабу. */
+  const COLS_KEY = 'darhanio.cols', COLS_AUTO = 1.4, COLS_PAD = 26;
+  D.KEYS.add('lenta', { [FEED_KEYS.left]: { where: 'local' }, [FEED_KEYS.right]: { where: 'local' }, [FEED_OLD_KEY]: { where: 'local' }, [COLS_KEY]: { where: 'local' } });
+  let colsM; // выбор человека: '1', '0' или null; undefined — не читали
+  const colsPick = () => { if (colsM === undefined) { const v = D.store.get(COLS_KEY); colsM = v === '1' || v === '0' ? v : null; } return colsM; };
+  const colsBig = () => D.uizoom.zoomTab >= COLS_AUTO - 1e-3;
+  const colsOff = () => (colsPick() ? colsM === '1' : colsBig());
+  function colsSet(off) {
+    colsM = off ? '1' : colsBig() ? '0' : null; // «Показать» на мелком масштабе — снова по масштабу
+    D.store.set(COLS_KEY, colsM);
+    D.loop.schedule();
+  }
+  const feedClamp = (side, n) => Math.max(FEED_MIN[side], Math.min(FEED_MAX, Math.round(n) || 0));
+  const feedM = { left: null, right: null }; // поля, px при лупе 28 (null — не читали)
+  const feedGet = (side) => { if (feedM[side] == null) { const n = parseInt(D.store.get(FEED_KEYS[side]), 10); feedM[side] = n > 0 ? feedClamp(side, n) : FEED_DEF[side]; } return feedM[side]; };
+  function feedSet(side, n) {
+    feedM[side] = feedClamp(side, n);
+    D.store.set(FEED_KEYS[side], feedM[side] === FEED_DEF[side] ? null : String(feedM[side]));
+    D.loop.schedule();
+  }
+  addEventListener('storage', (e) => {
+    if (e.key === FEED_KEYS.left || e.key === FEED_KEYS.right) { feedM.left = feedM.right = null; D.loop.schedule(); }
+    if (e.key === COLS_KEY) { colsM = undefined; D.loop.schedule(); }
+  }, { signal });
+  // Прежний ползунок «Поля ленты» (0–100 %, один на оба поля): его значение — в поля по сторонам, ключ убираем.
+  // pw — ширина панели чата, k — масштаб колонки луп (ширина / 28).
+  let feedOldSeen = false;
+  function feedOld(pw, k) {
+    if (feedOldSeen) return;
+    feedOldSeen = true;
+    const pct = parseInt(D.store.get(FEED_OLD_KEY), 10);
+    if (!(pct > 0)) return;
+    const l0 = FEED_MIN.left * k, r0 = FEED_MIN.right * k;
+    const ex = Math.max(0, pw - l0 - r0 - FEED_TEXT_MIN) * Math.min(100, pct) / 100, exR = Math.min(ex, l0 - r0) + Math.max(0, ex - (l0 - r0)) / 2;
+    const st = (px) => Math.round(px / k / FEED_STEP) * FEED_STEP;
+    feedSet('left', FEED_MIN.left + st(ex - exR));
+    feedSet('right', FEED_MIN.right + st(exR));
+    D.store.set(FEED_OLD_KEY, null);
+  }
+  const FEED_COL = '[class*="[--chat-column-gutter-start:"]'; // колонка ленты claude.ai, у неё ставим поля (CSS 39)
+  let feedV = '', feedOffL = 22, feedOffR = 22; // поставленные поля; смещение текста от поля слева и справа, px
+  let feedRpx = 0; // правое поле на странице, px (0 — поля не наши)
+  let feedPw = 0, feedK = 1, feedBm = false; // последняя раскладка: ширина панели чата, масштаб луп, колонка закладок
+  // Есть ли куда расширять поля: текст ещё шире FEED_TEXT_MIN (панель не мерили — да). Меню гасит «+», когда некуда.
+  const feedRoom = () => !feedPw || feedPw - FEED_TEXT_MIN - (Math.max(FEED_MIN.left, feedGet('left')) + Math.max(feedBm ? FEED_MIN.left : FEED_MIN.right, feedGet('right'))) * feedK > 0;
+  function feedOff() {
+    if (html.classList.contains('eo-cols-off')) html.classList.remove('eo-cols-off');
+    if (!feedV) return;
+    feedV = '';
+    feedRpx = 0;
+    feedPw = 0;
+    html.classList.remove('eo-feed-m');
+    html.style.removeProperty('--eo-feed-s');
+    html.style.removeProperty('--eo-feed-e');
+  }
+  signal.addEventListener('abort', feedOff);
+  // p — рамка панели чата, w — ширина колонки луп (px страницы), bm — справа колонка закладок.
+  function feedFit(p, w, bm) {
+    const panel = document.querySelector(D.hv.HV_SCOPE);
+    const reg = panel?.querySelector(D.SEL.feed);
+    if (!panel || !p.width || !w) { feedOff(); return; }
+    // Ленты нет (смена чата: новая грузится) — поля держим, как поле под закладки (bmPadFit, r7-dergane3): сняли бы —
+    // ключ раскладки (uzGeo) сменился, поле под закладки снялось, лента пришла без полей и через кадр сузилась (r17-makety).
+    if (!reg) return;
+    const off = colsOff();
+    if (html.classList.contains('eo-cols-off') !== off) html.classList.toggle('eo-cols-off', off);
+    const k = w / 28;
+    feedPw = p.width; feedK = k; feedBm = !!bm;
+    feedOld(p.width, k);
+    const minL = FEED_MIN.left * k, minR = (bm ? FEED_MIN.left : FEED_MIN.right) * k;
+    let l = Math.max(minL, feedGet('left') * k), r = Math.max(minR, feedGet('right') * k);
+    // Тексту тесно — поля шире обычных сужаются поровну своей добавке, до обычных; обычные и уже — как выбраны.
+    const dL = FEED_DEF.left * k, dR = Math.max(minR, FEED_DEF.right * k), over = l + r - (p.width - FEED_TEXT_MIN), add = Math.max(0, l - dL) + Math.max(0, r - dR);
+    if (over > 0 && add > 0) { const q = Math.max(0, 1 - over / add); l = Math.min(l, dL) + Math.max(0, l - dL) * q; r = Math.min(r, dR) + Math.max(0, r - dR) * q; }
+    if (off) l = r = COLS_PAD * k; // колонки скрыты — поля узкие и равные
+    feedRpx = r;
+    // Смещение текста от поля — по строке ленты при наших полях (без них поле claude.ai нам неизвестно).
+    if (feedV) {
+      // Строка — внутри колонки с нашим полем: строка-обёртка во всю ширину ленты (колонки — в ней) поля не знает.
+      let row = null;
+      for (const r of reg.getElementsByClassName('group/message-row')) if (r.closest(FEED_COL)) { row = r; break; }
+      const rr = row?.getBoundingClientRect();
+      if (rr?.width > 40) {
+        const [s, e] = feedV.split(',').map(Number);
+        const cs = getComputedStyle(panel), ss = getComputedStyle(panel.querySelector(D.SEL.scroller) || panel);
+        feedOffL = Math.round(rr.left - p.left - (parseFloat(cs.paddingLeft) || 0) - s);
+        feedOffR = Math.round(p.right - (parseFloat(ss.paddingRight) || 0) - rr.right - e);
+      }
+    }
+    const s = Math.max(0, Math.round(l - feedOffL)), e = Math.max(0, Math.round(r - feedOffR));
+    const v = `${s},${e}`;
+    if (v === feedV) return;
+    feedV = v;
+    html.style.setProperty('--eo-feed-s', `${s}px`);
+    html.style.setProperty('--eo-feed-e', `${e}px`);
+    if (!html.classList.contains('eo-feed-m')) html.classList.add('eo-feed-m');
+  }
+  /* r20-masshtab: правая кнопка по ленте — в родном меню сообщения сверху «Масштаб» (kit/menu-inject.js: сверху, со
+     значком, под нашими пунктами черта; так же «Шрифт ленты», r20-pole). Подменю в родное меню механизм не ставит — выбор
+     открывает наше меню на месте родного, когда родное ушло (иначе оно, уходя, уводит фокус и стрелки не идут): масштаб
+     (feat/uizoom.js zoomItems), черта, «Скрыть / Показать колонки». Esc закрывает наше меню. */
+  const zoomMenuItems = () => [...D.uizoom.zoomItems(), { sep: true }, D.uizoom.colsItem()];
+  signal.addEventListener('abort', D.menu.inject.add({
+    id: 'feed-zoom', menu: 'any', prio: 6,
+    match: (c) => (!c.trig && c.src?.closest?.(D.hv.HV_SCOPE) && !c.src.closest(D.SEL.fileCard) && !c.src.closest(D.SEL.promptEdAny)
+      ? { menu: c.menu, col: c.src.closest(D.SEL.chatPanelSel) } : null),
+    items: ({ menu, col }) => {
+      let r = menu.getBoundingClientRect(); // место родного меню — до его ухода
+      return [{ id: 'feed-zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), tip: D.t('Масштаб и колонки', 'Zoom and columns'), more: true, run: () => {
+        const n0 = menu.getBoundingClientRect(); if (n0.width) r = n0;
+        const at = { x: r.left, y: r.top };
+        let n = 0;
+        const go = () => (menu.isConnected && ++n < 30 ? requestAnimationFrame(go)
+          // r21-lenta-menu: как «Шрифт ленты» (feat/pole-menu.js) — якорь колонка чата (прокрутка ленты не закрывает), без
+          // заголовка, как подменю «Шрифт ›» поля и «Масштаб ›» нашего меню ленты
+          : requestAnimationFrame(() => D.menu.open({ id: 'feed-zoom', at, anchor: col, label: D.t('Масштаб', 'Zoom'), items: zoomMenuItems() })));
+        go();
+      } }];
+    },
+  }));
   Object.defineProperties(D.uizoom, Object.getOwnPropertyDescriptors({
     get uzMidR() { return uzMidR; }, get uzMidL() { return uzMidL; }, get uzMidPad() { return uzMidPad; },
     get bmPadBase() { return bmPadBase; }, set bmPadBase(v$) { bmPadBase = v$; },
     get bmPadKey() { return bmPadKey; }, set bmPadKey(v$) { bmPadKey = v$; },
     get bmPadV() { return bmPadV; }, set bmPadV(v$) { bmPadV = v$; }, get uzMidLay() { return uzMidLay; }, uzMid, uzLay, uzGeo,
-    uiZoomPad, uiZoomPadPx,
+    uiZoomPad, uiZoomPadPx, feedFit, feedOff, feedGet, feedSet, feedRoom, get feedRpx() { return feedRpx; },
+    FEED_DEF, FEED_STEP, FEED_MAX, FEED_MIN, COLS_PAD, colsOff, colsSet, zoomMenuItems,
   }));
 })();

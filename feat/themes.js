@@ -5,10 +5,10 @@
 // Стили: css/23-themes.css, css/27-themes.css, css/31-themes.css, css/33-themes.css, css/41-themes.css,
 //   css/57-themes.css, css/61-themes.css.
 // Опоры: D.SEL, D.html, D.sidePane, D.signal, D.t, feat/dock.js (D.dock.paneBox, D.dock.drop, D.dock.DROP_KEY +2),
-//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY),
+//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
 //   core/store-2.js (D.store.lookGet), feat/context.js (D.context.sessionId), core/store.js (D.store.LOOK_PANELS).
 // Зовут: feat/themes-2.js ×15, feat/themes-svoy.js ×8, feat/themes-cveta.js ×8, feat/themes-menu.js ×7,
-//   feat/glass.js ×5, core/store-2.js ×3, feat/limits.js ×1, feat/viewer-5.js ×1.
+//   feat/themes-first.js ×6, feat/glass.js ×5, core/store-2.js ×3, feat/limits.js ×1, feat/viewer-5.js ×1.
 // Отдаёт D.themes: THEME_KEY, THEMES, isGrad, themeSwatch, MATCH_KEY, DEFAULT_THEME, themeId, theme, AREAS,
 //   AREA_COLORS, DEFAULT_AREAS, areaKey, areaColor, areaShown, tunnelSync, CUSTOM_KEY, CUSTOM_ACTIVE, VIEWER_LOOK_KEY,
 //   LOOK_THEME, LOOK_KEYS, lookDrop.
@@ -38,7 +38,8 @@
   const THEME_KEY = 'darhanio.theme';
   // color — цвет кружка в меню: светлее и насыщеннее фона темы, чтобы темы различались.
   const THEMES = [
-    { id: 'claude', name: 'Claude', color: '#4a4a4a' },
+    // имя — «Исходная» (вид самого claude.ai), не «Claude»: чужой знак в именах своих тем не пишем. id прежний.
+    { id: 'claude', get name() { return D.t('Исходная', 'Original'); }, color: '#4a4a4a' },
     // «Океан» — сразу после Claude, «Тёмный графит» — сразу после «Чёрной» (с r6-fony — в самом низу),
     // «Графит» назван «Какао». id прежние: выбор лежит в localStorage и своих темах. Туннели (CSS раздел 34) —
     // Океан, Тёмный графит, Полночь; их id не переименовывать.
@@ -205,7 +206,7 @@
      не берём: в магазинной сборке его нет. (свои панели у окна) — добавить свои ключи в LOOK_KEYS.
      Шрифт и размер правой панели (раздел 43) — тоже вид вкладки: ключи строками (константы объявлены ниже — TDZ). */
   const VIEWER_LOOK_KEY = 'darhanio.viewer-look'; // вид просмотрщика скринов — настройка пользователя (LOOK_SHARED)
-  const LOOK_THEME = [THEME_KEY, CUSTOM_ACTIVE, ...AREAS.map(({ id }) => areaKey(id)), D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY]; // надпись —
+  const LOOK_THEME = [THEME_KEY, CUSTOM_ACTIVE, ...AREAS.map(({ id }) => areaKey(id)), D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY, D.limits.WM_SIZE_KEY, D.limits.WM_PCT_KEY]; // надпись —
   const LOOK_KEYS = [...LOOK_THEME, ...D.store.LOOK_PANELS];
   const lookDrop = () => { D.dock.drop = Math.max(0, parseFloat(D.store.lookGet(D.dock.DROP_KEY)) || 0); D.dock.lowH = Math.max(0, parseFloat(D.store.lookGet(D.dock.LOW_KEY)) || 0); }; // высота поля держится в памяти (раздел 1)
   D.themes = {

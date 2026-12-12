@@ -57,7 +57,7 @@
     const txt = real ? D.pct(real) : '…';
     const fit = z <= Z_MIN + 1e-3;
     if (bar.label.textContent !== txt) bar.label.textContent = txt;
-    setAttr(bar.label, 'aria-label', fit ? D.t(`Масштаб ${D.pct(real || '…')} — вписано целиком`, `Zoom ${D.pct(real || '…')} — fit to screen`) : D.t(`Масштаб ${D.pct(real || '…')} — вписать целиком`, `Zoom ${D.pct(real || '…')} — click to fit`));
+    setAttr(bar.label, 'aria-label', fit ? D.t(`Масштаб ${real || '…'}\u00a0% — вписано целиком`, `Zoom ${real || '…'}% — fit to screen`) : D.t(`Масштаб ${real || '…'}\u00a0% — вписать целиком`, `Zoom ${real || '…'}% — click to fit`));
     setAttr(bar.label, 'title', fit ? D.t('Вписано целиком', 'Fit to screen') : D.t('Вписать целиком (0)', 'Fit to screen (0)'));
     setDis(bar.out, fit);
     setDis(bar.inn, z >= zMaxOf(fitW, nat, areaW) - 1e-3);

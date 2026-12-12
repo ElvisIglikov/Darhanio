@@ -189,9 +189,8 @@ html[data-eo-theme="light"], html[data-eo-theme="light"] [data-mode] {
   border: 0.5px solid var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)); border-radius: 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
   font: 400 14px/20px var(--cds-font-sans, system-ui, sans-serif);
-  animation: eo-menu-in 0.12s ease-out;
+  animation: eo-pop-in var(--eo-pop-dur) var(--eo-pop-ease); /* как меню движка (kit/menu.js) */
 }
-@keyframes eo-menu-in { from { opacity: 0; transform: translateY(-4px); } }
 .eo-theme-item {
   display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 4px 10px; border: 0; border-radius: 9px; /* 28 px — как родные пункты */
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
@@ -223,12 +222,13 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-t
   position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: translate 0.18s ease-out;
 }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-switch { background: rgba(0, 0, 0, 0.14); }
+/* r20-son: :where — светлый фон выключенного не перебивает синий включённого (.eo-awake[aria-checked="true"] … в css/47-modes.css). */
+:where(html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"])) .eo-switch { background: rgba(0, 0, 0, 0.14); }
 .eo-theme-sep { height: 0.5px; margin: 6px 10px; background: var(--cds-border-line, rgba(255, 255, 255, 0.12)); }
 /* «Свой» — под чертой, пунктирный плюс на месте кружка, вторая строка-пояснение (прототип svoy.html). */
 .eo-theme-item[data-eo-svoy] { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
 .eo-theme-item[data-eo-svoy] .eo-theme-icon { margin-top: 2px; opacity: 1; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.62)); transition: color 0.15s; }
-.eo-theme-item[data-eo-svoy] .eo-theme-icon path:first-child { stroke-dasharray: 3.11 2.7; } /* 12 штрихов по кругу r=11,1 */
+.eo-theme-item[data-eo-svoy] .eo-theme-icon path:first-child { stroke-dasharray: 3.11 2.7; } /* 12 штрихов по кругу r=11,1; круг — свой путь (icon('plus', 1), feat/themes-menu.js), остальные значки — один путь */
 .eo-theme-item[data-eo-svoy]:is(:hover, :focus-visible) .eo-theme-icon { color: #eda68f; }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-theme-item[data-eo-svoy]:is(:hover, :focus-visible) .eo-theme-icon { color: #c2613f; }
 .eo-svoy-txt { flex: 1; min-width: 0; }
@@ -297,11 +297,12 @@ html[data-eo-theme] .eo-area-swatch-default:is(.eo-area-swatch-left, .eo-area-sw
 html[data-eo-theme] .eo-area-swatch-default.eo-area-swatch-chat { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)), var(--eo-tone-dark); }
 /* 0.6.92: есть новая версия (content.js, html.eo-upd) — точка внизу кнопки оформления и у «Обновление». */
 html.eo-upd .eo-theme { position: relative; }
-html.eo-upd .eo-theme::after, html.eo-upd .eo-theme-update .eo-theme-icon + .eo-theme-name::after {
+/* «Обновление» — в панели «Ещё ›»: точка и у строки «Ещё», чтобы её было видно в закрытом меню. */
+html.eo-upd .eo-theme::after, html.eo-upd :is(.eo-theme-update, [data-eo-etc-row]) .eo-theme-icon + .eo-theme-name::after {
   content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4d8dff; pointer-events: none;
 }
 html.eo-upd .eo-theme::after { position: absolute; right: 4px; bottom: 4px; box-shadow: 0 0 0 2px var(--cds-surface-1, #191919); }
-html.eo-upd .eo-theme-update .eo-theme-icon + .eo-theme-name::after { display: inline-block; margin-left: 7px; vertical-align: 1px; }
+html.eo-upd :is(.eo-theme-update, [data-eo-etc-row]) .eo-theme-icon + .eo-theme-name::after { display: inline-block; margin-left: 7px; vertical-align: 1px; }
 .eo-input-arrow {
   flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
   color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
@@ -311,7 +312,7 @@ html.eo-upd .eo-theme-update .eo-theme-icon + .eo-theme-name::after { display: i
 .eo-theme-menu { transition: translate 0.2s ease-out; }
 .eo-input-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-input-toggle[aria-expanded="true"] { background: rgba(0, 0, 0, 0.06); }
-.eo-theme-menu.eo-input-fly { min-width: 180px; }
+.eo-theme-menu.eo-input-fly { min-width: 180px; animation-name: eo-pop-sub; } /* боковая панель — как подменю движка */
 .eo-theme-menu.eo-input-fly { transition: left 0.2s ease-out; }
 /* 0.6.85: свои темы — × удаления виден при наведении; «Сохранить как тему» — поле названия в меню. */
 .eo-theme-item[hidden], .eo-theme-save-input[hidden] { display: none !important; }

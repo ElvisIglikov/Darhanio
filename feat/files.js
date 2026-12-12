@@ -3,7 +3,7 @@
 //
 // Разделы: 58. Кнопка «Скачать» у карточки файла.
 // Стили: css/26-files.css, css/43-files.css, css/54-files.css, css/65-files.css.
-// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.menu, D.signal, D.t,
+// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.menu, D.ru, D.signal, D.t,
 //   feat/html.js (D.hv.hvBase, D.hv.hvFind, D.hv.hvOnMac +4),
 //   feat/attach-menu.js (D.attach.mediaAt, D.attach.mediaFile, D.attach.mediaAllIcon +1),
 //   feat/video.js (D.video.VID_FILE, D.video.videoSrcOf, D.video.VID_NAME),
@@ -389,7 +389,7 @@
     if (!items.length) return;
     cardMenuFor = null;
     const { f } = w;
-    const ru = /^ru/.test(document.documentElement.lang || navigator.language);
+    const ru = D.ru();
     const hideNativeDl = () => miHideNativeDl(menu);
     if (f.local) {
       // Наш — сверху, со значком. Сначала наш: полосу под наш блок miTop берёт копией родной — до того, как родную спрячем.

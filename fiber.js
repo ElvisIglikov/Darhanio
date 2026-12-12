@@ -4,13 +4,14 @@
 // событие «darhanio:fiber-path» — мы ставим найденную строку в атрибут data-eo-fiber-path того же узла (событие
 // синхронное: content.js читает атрибут сразу после dispatchEvent и снимает его). «darhanio:fiber-cwd» — папка
 // сессии (пропс `cwd`) в data-eo-fiber-cwd; «darhanio:fiber-session» — папка сессии строки списка (data-eo-fiber-folder).
-// «darhanio:draft» — текст поля ввода для «Окон вместе». Ничего не отправляет.
+// «darhanio:draft» — текст поля ввода для «Окон вместе»; «darhanio:fiber-steps» — фигуры редактора картинок
+// (feat/annot-mark.js). Ничего не отправляет.
 (() => {
   /* Номер мостика (0.6.92: плашки папки у человека не было). Автообновление разработчика подкладывает fiber.js в
      открытую вкладку заново, а прежняя проверка «уже есть — выходим» оставляла копию 0.6.90 без «darhanio:fiber-session»
      до перезагрузки страницы. Теперь выходим, только если уже стоит та же или новее; старые обработчики безвредны. */
-  const BRIDGE = 9; // 3 — 0.6.94: сессия ищется глубже в пропсах и от шапки чата, «darhanio:fiber-diag»; 4 — 0.7.9 «darhanio:fiber-mode»; 5 — «darhanio:fiber-time»; 6 — id ряда в «fiber-time»;
-  // 7 — «darhanio:draft»; 8 — kind/sid в fiber-mode; 9 — «darhanio:fiber-file»
+  const BRIDGE = 10; // 3 — 0.6.94: сессия ищется глубже в пропсах и от шапки чата, «darhanio:fiber-diag»; 4 — 0.7.9 «darhanio:fiber-mode»; 5 — «darhanio:fiber-time»; 6 — id ряда в «fiber-time»;
+  // 7 — «darhanio:draft»; 8 — kind/sid в fiber-mode; 9 — «darhanio:fiber-file»; 10 — «darhanio:fiber-steps»
   if (typeof window.__darhanioFiber === 'number' && window.__darhanioFiber >= BRIDGE) return;
   window.__darhanioFiber = BRIDGE;
   const fiberOf = (node) => {
@@ -273,5 +274,24 @@
         if (v) { node.setAttribute('data-eo-fiber-file', JSON.stringify(v)); return; }
       }
     } catch {}
+  }, true);
+  /* «darhanio:fiber-steps»: фигуры редактора картинок claude.ai — от холста ([data-image-annotator-popup]
+     canvas) вверх, хук-ссылка с историей { past, present, future } (замер 12.12: два уровня выше холста, хук 2). Фигура
+     «Шаг» — { kind: 'step', value: N }: value — та цифра, что нарисована (после удаления фигуры claude.ai перенумеровывает
+     оставшиеся). Ответ — data-eo-fiber-steps: «фигур,прошлое,будущее,вид последней,её value». */
+  document.addEventListener('darhanio:fiber-steps', (e) => {
+    const node = e.target;
+    if (!(node instanceof Element)) return;
+    for (let f = fiberOf(node), i = 0; f && i <= 8; i += 1, f = f.return) {
+      for (let h = f.memoizedState, j = 0; h && typeof h === 'object' && j < 60; h = h.next, j += 1) {
+        const c = h.memoizedState?.current;
+        if (!c || !Array.isArray(c.present) || !Array.isArray(c.past)) continue;
+        const last = c.present[c.present.length - 1];
+        const n = Number(last?.value);
+        node.setAttribute('data-eo-fiber-steps', [c.present.length, c.past.length, Array.isArray(c.future) ? c.future.length : 0,
+          str(last?.kind), Number.isInteger(n) ? n : ''].join(','));
+        return;
+      }
+    }
   }, true);
 })();

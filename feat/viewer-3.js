@@ -195,8 +195,8 @@
       }
     }, 150);
     signal.addEventListener('abort', () => clearInterval(dirtyTimer));
-    // «Поделиться…» — системное окно macOS (Telegram, WhatsApp, AirDrop…); выбирает и отправляет сам человек
-    // Нет системного окна — копируем картинку.
+    // «Поделиться…» — окно «Поделиться» расширения (share.html: меню Мака, Telegram, WhatsApp, ZIP); выбирает и
+    // отправляет сам человек.
     const share = document.createElement('button');
     share.type = 'button';
     share.className = 'eo-vw-close eo-vw-share';
@@ -319,7 +319,26 @@
     const ol = s.overlay.getBoundingClientRect();
     const zr = Math.max(40, ...[...s.overlay.querySelectorAll(':scope > :is(.eo-vw-ctrl, .eo-vw-zgrp, .eo-vw-nav)')].map((b) => b.getBoundingClientRect())
       .filter((r) => r.width && (dr === 'bottom' ? ol.bottom - r.bottom : r.top - ol.top) < 60).map((r) => 16 + r.width));
-    const tight = row && W < tbw + 2 * (zr + 16);
+    let tight = row && W < tbw + 2 * (zr + 16);
+    // Сверху — в одном ряду с номером и кнопками, между ними (второй ряд съедает высоту картинки): не влезает по центру —
+    // сдвиг в промежуток (--eo-vw-bx), уже промежутка — мельче (--eo-vw-tz, до 0.6), ещё уже — второй ряд.
+    let bx = 0, tz = 1;
+    if (dr === 'top' && bar?.width) {
+      D.viewer.numVw(); // номер слева вверху — до замера промежутка
+      const mid = ol.left + ol.width / 2, z0 = parseFloat(html.style.getPropertyValue('--eo-vw-tz')) || 1;
+      const occ = [s.numEl, ...s.overlay.querySelectorAll(':scope > :is(.eo-vw-ctrl, .eo-vw-zgrp, .eo-vw-nav)')]
+        .map((b) => b?.getBoundingClientRect()).filter((r) => r?.width && r.top - ol.top < 60);
+      const L = Math.max(ol.left, ...occ.filter((r) => r.left + r.width / 2 < mid).map((r) => r.right)) + 16;
+      const R = Math.min(ol.right, ...occ.filter((r) => r.left + r.width / 2 >= mid).map((r) => r.left)) - 16;
+      const tw = Math.max(439, bar.width / z0);
+      tz = Math.min(1, (R - L) / tw);
+      tight = tz < 0.6;
+      if (tight) tz = 1;
+      else bx = Math.round(Math.min(Math.max(mid, L + (tw * tz) / 2), R - (tw * tz) / 2) - mid);
+      bar = { width: (bar.width / z0) * tz, height: (bar.height / z0) * tz };
+    }
+    if (tz < 1) html.style.setProperty('--eo-vw-tz', tz.toFixed(3)); else html.style.removeProperty('--eo-vw-tz');
+    if (bx) html.style.setProperty('--eo-vw-bx', `${bx}px`); else html.style.removeProperty('--eo-vw-bx');
     html.classList.toggle('eo-vw-tight', tight);
     const pad = D.viewer.vwInsets(tight, bar);
     D.viewer.galFit(s, pad, W, H); // галерея превью и сравнение

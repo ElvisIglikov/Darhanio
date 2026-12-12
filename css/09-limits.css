@@ -2,20 +2,33 @@
    Текст ставит content.js в атрибут data-eo-week. Нет атрибута — видна обычная надпись «Code».
    Ссылка и текст для экранного диктора остаются прежними. */
 [data-app-wordmark] > span.font-voice[data-eo-week] { font-size: 0 !important; }
-[data-app-wordmark] > span.font-voice[data-eo-week]::after { content: attr(data-eo-week); font-size: 16px; white-space: nowrap; }
+[data-app-wordmark] > span.font-voice[data-eo-week]::after { content: attr(data-eo-week); font-size: var(--eo-wm-size, 16px); white-space: nowrap; } /* размер — меню надписи (feat/limits.js, wmLook) */
+/* длинный свой текст — не шире места между кнопкой панели и переключателем (--eo-wm-w ставит feat/limits-days.js,
+   weekDaysFor), лишнее — «…», полный текст — в подсказке. Короткая надпись — как была: строка та же, высота та же.
+   Режем только по ширине (clip, не hidden — выносные элементы букв сверху и снизу целы); поля 2 px с отрицательным
+   отступом — запас под нависание крайних букв («k» в «week»), место и ширина надписи прежние. */
+[data-app-wordmark] > span.font-voice[data-eo-week]::after { display: block; max-width: var(--eo-wm-w, none); overflow-x: clip; text-overflow: ellipsis; padding-inline: 2px; margin-inline: -2px; }
+/* свой текст с числом недели — две части (feat/limits.js, weekUsage): текст (::after, как выше) режется «…»,
+   число (::before, order — справа) не сжимается; ширину держит сама надпись. Пробел перед числом — в атрибуте (pre). */
+[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n] { display: inline-flex; max-width: var(--eo-wm-w, none); }
+[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::after { content: attr(data-eo-wm-t); min-width: 0; max-width: none; }
+[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::before { content: attr(data-eo-wm-n); order: 1; flex: none; font-size: var(--eo-wm-size, 16px); white-space: pre; }
 /* шрифт надписи — из меню правой кнопки (content.js, wmLook); «Скрыть» — пустое место: прозрачное, но мышь ловит
    (правой кнопкой надпись возвращают). Вместе с текстом прячутся чёрточки, полоса 5 часов и маскот. */
-html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week]::after { font-family: var(--eo-wm-font); }
+html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week]::after,
+html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::before { font-family: var(--eo-wm-font); }
 html[data-eo-wm-off] [data-app-wordmark] > :is(span.font-voice[data-eo-week], span.font-voice[data-eo-week] ~ *, :has(~ span.font-voice[data-eo-week])) { opacity: 0 !important; }
 /* 9б (снова с):
    в значке боковой панели (оба состояния) вместо полоски — число недели (data-eo-wpct ставит content.js, weekCorner).
-   Глиф прячем, место и подложка наведения — родные. */
+   Глиф прячем, место и подложка наведения — родные. r21-nomera2: число со знаком «%», как «19% week» в шапке, — «12» в рамке читалось счётчиком, не долей лимита; «100%»
+   ужато, чтобы рамка не вылезала за кнопку 28 px. */
 button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"]) [data-cds="Icon"] { visibility: hidden; }
 button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"])::after {
-  content: attr(data-eo-wpct); position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box;
+  content: attr(data-eo-wpct) "%"; position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box;
   min-width: 19px; height: 15px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 4px; display: grid; place-items: center;
   font: 600 9px/1 var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums; letter-spacing: -0.2px; pointer-events: none;
 }
+button[data-eo-wpct="100"][aria-label]::after { padding: 0 1px; letter-spacing: -0.5px; }
 /* 7 чёрточек-дней под надписью (content.js, раздел 13): ширина ряда = ширина надписи, top ставит content.js.
    --f у каждого дня — доля прошедшего: 1 — светлый, 0 — тусклый, между — сегодняшний. */
 [data-app-wordmark]:has(> .eo-days) { position: relative; cursor: pointer; }

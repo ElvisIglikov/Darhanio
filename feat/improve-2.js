@@ -4,7 +4,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/51-improve.css.
-// Опоры: D.SEL, D.signal, D.t, feat/improve.js (D.improve.IMP_MSG, D.improve.impProg, D.improve.impDur +10).
+// Опоры: D.SEL, D.ru, D.signal, D.t, feat/improve.js (D.improve.IMP_MSG, D.improve.impProg, D.improve.impDur +11).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт D.improve: improveFeed.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -110,14 +110,14 @@
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'eo-imp-badge'; }
     if (b.previousElementSibling !== bubble) bubble.after(b);
     const load = it.st === 'load' ? impLoadLabel(it) : '';
-    const k = `${it.st}|${show}|${it.why}|${load}`;
+    const k = `${D.ru()}|${it.st}|${show}|${it.why}|${load}`; // язык — в ключе: сменился — подписи заново (r21-yazyk4)
     if (b.dataset.k === k) return;
     b.dataset.k = k;
     b.dataset.st = it.st === 'ready' ? show : it.st;
     b.textContent = it.st === 'load' ? load : it.st === 'err' ? D.t('Не улучшилось', 'Not improved') : show === 'better' ? D.t('Улучшено', 'Improved') : D.t('Исходный', 'Original');
     const t = it.st === 'load' ? `${D.t('Отменить улучшение', 'Cancel improving')}${it.orig.length > 8000
       ? ` (${D.t('до', 'up to')} ${D.improve.impDur(D.improve.impTotal(it.orig.length))})` : ''}`
-      : it.st === 'err' ? `${D.t('Повторить', 'Retry')} (${it.why})`
+      : it.st === 'err' ? `${D.t('Повторить', 'Retry')} (${D.improve.impWhy(it.why)})`
       : show === 'better' ? D.t('Показать исходный текст', 'Show original text')
       : D.t('Показать улучшенный текст', 'Show improved text');
     // Готовое — своя подсказка (impTip) вместо title: две сразу не показываем; что делает нажатие — в aria-label.
@@ -227,7 +227,7 @@
       if (x.st === 'off') continue;
       // «Улучшаю…» без живого запроса (вкладку закрыли посреди запроса) — после потолка сроков это ошибка, не вечное ожидание.
       if (x.st === 'load' && !D.improve.impRun.has(x.id) && Date.now() - (x.up || 0) > D.improve.impTotal(x.orig.length) + 15e3) {
-        Object.assign(x, { st: 'err', why: D.t('запрос прервался — вкладку закрыли или Darhanio обновился', 'request interrupted: tab closed or Darhanio updated'), up: Date.now() });
+        Object.assign(x, { st: 'err', why: ['запрос прервался — вкладку закрыли или Darhanio обновился', 'request interrupted: tab closed or Darhanio updated'], up: Date.now() });
         D.improve.impSave();
       }
       by.set(x.sig, x);

@@ -25,6 +25,9 @@
 .eo-lim-h { display: flex; align-items: baseline; gap: 1px; height: 50px; white-space: nowrap; }
 .eo-lim-h b { font-size: 42px; line-height: 50px; font-weight: 100; }
 .eo-lim-h i { font-style: normal; font-size: 18px; font-weight: 100; color: #9b9ba1; }
+/* r20-stroka (12.12): единица у крупного числа — вплотную («153K», «7%»): зазор flex и полки тонкой цифры 42 px давали
+   на глаз пробел «153 K» рядом со слитным «/ 300K». Пробел, где он нужен («153 тыс.»), — в тексте (D.unit, неразрывный). */
+.eo-lim-h > b + i { margin-left: -0.14em; } /* только число и единица прямо в строке; «5 дней 6 ч» (.eo-lim-fit) — с пробелом, как было */
 .eo-lim-sub b { color: #9b9ba1; }
 .eo-lim-strut { width: 0; visibility: hidden; }
 .eo-lim-fit { --k: 1; display: block; }
@@ -56,7 +59,18 @@
    и; под плитками — блоки системы строками, как свёрнутые блоки. */
 .eo-lim-hd:empty, .eo-sys:empty { display: none; }
 .eo-lim-hd { display: flex; align-items: center; gap: 8px; min-height: 21px; margin: 0 2px; font-size: 10.5px; line-height: 14px; color: #9b9ba1; }
-.eo-clawd { flex: none; width: 37px; height: 23px; cursor: pointer; } /* кадры рисует content.js */
+.eo-clawd { flex: none; cursor: pointer; } /* размер — атрибутами svg из данных рисунка; кадры рисует feat/limits-sys.js */
+/* Clawd на месте знаков работы (feat/clawd-work.js): слева от текста, на месте точек; нажатия — насквозь. Размер —
+   из данных рисунка: ширину и высоту .eo-cwk и --eo-cwk-w строки ставит feat/clawd-work.js. */
+.eo-cwk-line, .eo-cwk-row, .eo-cwk-host { position: relative; }
+.eo-cwk { position: absolute; z-index: var(--eo-z-raise); pointer-events: none; visibility: visible; }
+.eo-cwk > svg { display: block; overflow: visible; }
+/* Место — в колонке ленты, не в поле слева: у хода и у строки инструмента — вместо знака работы (слот шириной с Clawd),
+   у строки фоновых задач — перед текстом (отступ: Clawd + 8 px). Строка инструмента (.eo-cwk-row) — только слот её
+   первой строки: вложенные строки раскрытой группы не трогаем. */
+.eo-cwk-line [data-cds-row-mark], .eo-cwk-row > * > [data-cds-row-mark] { width: var(--eo-cwk-w); min-width: var(--eo-cwk-w); }
+.eo-cwk-line [data-cds-row-mark] [data-cds="WorkingMark"], .eo-cwk-row > * > [data-cds-row-mark] [data-cds="WorkingMark"] { visibility: hidden; }
+.eo-cwk-line:not(:has([data-cds-row-mark])) { padding-inline-start: calc(var(--eo-cwk-w) + 8px); }
 .eo-lim-kt { min-width: 0; color: #9b9ba1 !important; text-decoration: none !important; }
 a.eo-lim-kt { cursor: pointer; border-radius: 4px; }
 a.eo-lim-kt svg { display: inline; width: 8px; height: 8px; margin-left: 3px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

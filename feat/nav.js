@@ -4,12 +4,12 @@
 // Разделы: 52. Левая навигация: «Создать», «Поиск», «Ещё» — остальное в «Ещё».
 // Стили: css/05-nav.css, css/08-nav.css, css/21-nav.css, css/37-nav.css, css/42-nav.css, css/45-nav.css,
 //   css/50-nav.css, css/66-nav.css.
-// Опоры: D.SEL, D.html, D.menu, D.qsAll, feat/dock-2.js (D.dock.railOpen, D.dock.railShown, D.dock.lastOpen),
+// Опоры: D.SEL, D.html, D.menu, D.qsAll, D.ru, feat/dock-2.js (D.dock.railOpen, D.dock.railShown, D.dock.lastOpen),
 //   core/loop.js (D.loop.schedule, D.loop.warm), feat/uizoom.js (D.uizoom.asideW),
 //   feat/context.js (D.context.activityButton), feat/context-2.js (D.context.peeking),
 //   feat/nav-edit.js (D.navOrder.navEd), feat/nav-order.js (D.navOrder.navOwnHide),
 //   feat/nav-own.js (D.navOrder.navOwnHidden), feat/nav-2.js (D.nav.navDragStart).
-// Зовут: feat/nav-2.js ×9, feat/nav-edit.js ×7, core/loop-2.js ×4, feat/bm-manager.js ×4, feat/nav-own.js ×3,
+// Зовут: feat/nav-2.js ×9, feat/nav-edit.js ×7, core/loop-2.js ×4, feat/bm-manager.js ×3, feat/nav-own.js ×3,
 //   feat/nav-order.js ×2, feat/context.js ×1, feat/context-2.js ×1.
 // Отдаёт D.nav: sidebarRail, syncRail, toggleRail, attnIcons, attnT, NAVX_KEY, NAVX_RU, navShown, navBox, navRows,
 //   navMoreRow, navLabel, navExtras, setNavShown, navMoreMenu, navCloseMenu, navMoreItems.
@@ -45,6 +45,52 @@
       });
       if (on !== el.hasAttribute('data-eo-attn')) el.toggleAttribute('data-eo-attn', on);
     }
+    envGlyphs();
+  }
+  /* у открытого чата в «Недавних» справа всегда значок среды (облако, компьютер), «…» — никогда.
+     Значок вместо «…» при наведении и у открытой строки ставит CSS 21 (раздел 26). Но пока идёт ответ, claude.ai кладёт в
+     [data-row-decoration] «Выполняется» вместо значка среды и у открытой строки (data-menu-at-rest) рисует «…» — живой
+     DOM 12.12, полигон «Ничего не делай». Значок среды строки помним, пока он есть (envSeen: ключ строки → узел), и у
+     открытой строки без него кладём копию в кнопку «…» ([data-eo-envglyph], точки гасит CSS 21). Нажатие и правая
+     кнопка — родное меню строки. Не видели значка у этой строки (страницу открыли, когда ответ уже шёл, — так у главного
+     чата человека, снимок 79) — вид среды по подписи строки (первой в ней идёт «Выполняется», поэтому смотрим все):
+     «Облако»/«Cloud» — облако, «имя · Подключено» (Remote Control) — bridge, значок — с другой строки того же вида или
+     запомненный (envKind: вид → узел; значок — знак шрифта значков, сами его не нарисуем). Иначе ничего. */
+  D.SEL.add('levaya', {
+    navCodeLi: 'aside.dframe-sidebar [data-row-key^="code:"] li', // строка чата в «Недавних»
+    navRowKey: '[data-row-key]', // обёртка строки с её ключом
+    navEnvGlyph: '[data-row-decoration] [data-env-glyph]', // значок среды строки (облако, монитор)
+    navRowDots: '[data-row-controls] button[aria-haspopup="menu"]', // кнопка «…» строки
+    navRowAttn: '[data-attention], [data-row-decoration] [data-eo-attn]', // метка «ждёт ответа», «непрочитанный»
+    navRowSub: '[data-find-omitted]', // подписи строки для поиска: «Выполняется», «Облако», «имя · Подключено»
+    navRowFocus: 'a, button', // фокусируемый узел строки навигации (feat/nav-own.js: aria-pressed у «Заметок»)
+  });
+  const envSeen = new Map(), envKind = new Map();
+  function envGlyphs() {
+    for (const li of document.querySelectorAll(SEL.navCodeLi)) {
+      const key = li.closest(SEL.navRowKey).getAttribute('data-row-key');
+      const g = li.querySelector(SEL.navEnvGlyph);
+      if (g) { envSeen.set(key, g); envKind.set(g.getAttribute('data-env-glyph'), g); }
+      const btn = li.querySelector(SEL.navRowDots);
+      if (!btn) continue;
+      let src = null;
+      // метка «ждёт ответа», «непрочитанный» — сама на месте «…» (CSS 21): значок среды под неё не кладём
+      if (!g && li.hasAttribute('data-menu-at-rest') && !li.querySelector(SEL.navRowAttn)) {
+        src = envSeen.get(key) || null;
+        if (!src) {
+          const sub = [...li.querySelectorAll(SEL.navRowSub)].map((x) => x.textContent.trim());
+          const kind = sub.some((t) => /^(Облако|Cloud)$/.test(t)) ? 'cloud' : sub.some((t) => t.includes(' · ')) ? 'bridge' : '';
+          if (kind) src = [...document.querySelectorAll(SEL.navCodeLi)].map((x) => x.querySelector(SEL.navEnvGlyph)).find((x) => x?.getAttribute('data-env-glyph') === kind) || envKind.get(kind) || null;
+        }
+      }
+      const mine = btn.querySelector(':scope > [data-eo-envglyph]'), kind = src?.getAttribute('data-env-glyph') || '';
+      if ((mine?.getAttribute('data-eo-envglyph') || '') === kind) continue;
+      mine?.remove();
+      if (!src) continue;
+      const c = src.cloneNode(true);
+      c.setAttribute('data-eo-envglyph', kind);
+      btn.append(c);
+    }
   }
   let attnT = setTimeout(() => { attnT = 0; attnIcons(); }, 300);
 
@@ -60,7 +106,7 @@
      прячем всегда; «Ещё» у claude.ai нет — своя строка «Ещё»
      (data-eo-navmore, раздел 66) с нашим меню тех же пунктов. */
   const NAVX_KEY = 'darhanio.navShown';
-  const NAVX_RU = () => /^ru/.test(document.documentElement.lang || navigator.language);
+  const NAVX_RU = () => D.ru();
   function navShown() { try { const v = JSON.parse(localStorage.getItem(NAVX_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
   /* Блок строк навигации (08.12.2026). У claude.ai/code (снимок Claude Desktop 3.1623) строки — в
      [data-testid=nav-pin-rows]; в новой левой панели claude.ai (чат, /new, 08.12) строки [data-nav-item] — прямо в
@@ -142,7 +188,7 @@
     navExtras();
     navMoreItems(true);
   }
-  const NAVX_PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h10"/><path d="M21 12H9"/><path d="M13 8l-4 4 4 4"/></svg>';
+  const NAVX_PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h10 M21 12H9 M13 8l-4 4 4 4"/></svg>';
   function navMoreMenu() {
     const more = navMoreRow();
     if (more?.hasAttribute('data-eo-navmore')) return document.querySelector('.eo-ctx.eo-navmore-menu');
@@ -189,7 +235,7 @@
       pin.setAttribute('aria-label', pin.title);
       pin.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setNavShown(key, true); });
       item.append(ic, tx, pin);
-      item.title = ru ? 'Вернуть в панель (правая кнопка)' : 'Right-click to put back';
+      item.title = ru ? 'Правая кнопка — вернуть' : 'Right-click to restore'; // 1–3 слова, как «Правая кнопка — закрепить» (nav-own.js)
       item.addEventListener('pointerenter', () => item.setAttribute('data-highlighted', ''));
       item.addEventListener('pointerleave', () => item.removeAttribute('data-highlighted'));
       for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) item.addEventListener(t, (e) => e.stopPropagation());

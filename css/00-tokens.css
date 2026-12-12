@@ -58,6 +58,12 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
   --eo-dim: color-mix(in srgb, var(--cds-text-primary, #ececea) 55%, transparent);
   /* Линия места при перетаскивании (kit/drag.js, тянущаяся строка «Настроить панель»): синяя, как у закладок (решение 10.12). */
   --eo-drag-mark: #4c8dff;
+  /* Файл изменился после просмотра (колонка файлов чата, css/39-html.css): оранжевая галочка и точка. */
+  --eo-changed: #f59e0b;
+  /* Плашка поверх картинки (число в пачке картинок слева, css/39-html.css): тёмная подложка, белый текст. */
+  --eo-badge-bg: rgba(0, 0, 0, 0.62); --eo-badge-fg: #fff;
+  /* Светлый ободок кружка-значка на номере (css/39-html.css): тёмный кружок виден и на тёмной теме (r19-znachki2). */
+  --eo-badge-ring: rgba(255, 255, 255, 0.5);
   /* Полоса в родном меню claude.ai (запасная .eo-mi-sep, kit/menu-inject.js; .eo-navx-sep в «Ещё»): цвет линии claude.ai, как у
      родных полос, без прозрачности сверху (r6-razdel). */
   --eo-sep-line: var(--cds-border-line, color-mix(in srgb, currentColor 12%, transparent));
@@ -69,6 +75,14 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
      задержка показа по наведению («задержка небольшая перед тем, как они появляются»). */
   --eo-dur-in: 0.12s; --eo-dur-fade: 0.2s; --eo-dur-hover: 0.15s; --eo-hover-delay: 0.38s;
   --eo-dur-wait: 1.2s; /* мерцание заготовки «Загружаю…» (листы PDF, кадр ролика) */
+  /* Появление всплывающего (r17-anim) — одно на класс, время и кривая только отсюда (CSS и D.popIn, kit/dom.js):
+     меню и подсказка — проявление и увеличение из --eo-pop-scale (@keyframes eo-pop-in, ниже); подменю и
+     боковые панели меню — проявление и сдвиг на --eo-pop-dx от родителя (eo-pop-sub); окно — проявление и увеличение из
+     --eo-win-scale за --eo-win-dur; перелёт окна в док и обратно — --eo-fly-dur. «Уменьшить движение» — правило ниже. */
+  --eo-pop-dur: 0.12s; --eo-pop-ease: ease-out; --eo-pop-scale: 0.97; --eo-pop-dx: 6px;
+  --eo-win-dur: 0.14s; --eo-win-scale: 0.98; --eo-fly-dur: 0.22s;
+  --eo-ready-wait: 1.5s; /* страховка: собранное скрытым (панель рисования) показать, даже если «готово» не пришло;
+     обычно готово за 0,8–0,9 с (замер r15-plavno) — страховка позже, иначе панель видна недособранной */
   /* Тени: всплывающее (меню, окна), малая плашка, кольцо выделения цветом акцента. */
   --eo-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
   --eo-shadow-s: 0 4px 16px rgba(0, 0, 0, 0.35);
@@ -82,4 +96,15 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
      при перетаскивании (kit/drag.js) — над оверлеями. */
   --eo-z-raise: 2; --eo-z-panel: 30; --eo-z-bar: 50; --eo-z-float: 60; --eo-z-viewer: 140; --eo-z-top: 2147483000;
   --eo-z-drag: 2147483600;
+}
+/* Появление всплывающего: меню и подсказка — eo-pop-in, подменю и боковые панели меню — eo-pop-sub (сдвиг к
+   родителю; --eo-pop-dir: -1 — подменю справа). Меню и окна из JS (kit/menu.js, kit/win.js) — тем же видом, D.popIn
+   (kit/dom.js). «Уменьшить движение» — правило ниже, одно на все: время 0 и пустые кадры — видно сразу (у CSS-анимации
+   время 0 Chrome держит первый кадр 1–2 кадра страницы — прозрачной; пустые кадры этого не дают). */
+@keyframes eo-pop-in { from { opacity: 0; scale: var(--eo-pop-scale); } }
+@keyframes eo-pop-sub { from { opacity: 0; translate: calc(var(--eo-pop-dir, 1) * var(--eo-pop-dx)) 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root { --eo-pop-dur: 0s; --eo-win-dur: 0s; --eo-fly-dur: 0s; }
+  @keyframes eo-pop-in { from { } }
+  @keyframes eo-pop-sub { from { } }
 }

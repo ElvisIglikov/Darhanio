@@ -51,7 +51,7 @@
     if (!box) return;
     if (navEd) { navEditClose(); return; }
     // Блок мог стать display: contents (свой порядок с «Создать» и «Поиском») — видимость по строкам, не по блоку.
-    if (!D.navOrder.navKids(box).some((w) => w.getBoundingClientRect().width >= 80)) { D.ui.toast(D.nav.NAVX_RU() ? D.t('Откройте левую панель', 'Open the sidebar') : 'Open the sidebar first'); return; }
+    if (!D.navOrder.navKids(box).some((w) => w.getBoundingClientRect().width >= 80)) { D.ui.toast(D.t('Откройте левую панель', 'Open the sidebar')); return; }
     D.menu.shut();
     D.glass.closeThemeMenu();
     const ru = D.nav.NAVX_RU();
@@ -128,8 +128,8 @@
       D.nav.navMoreItems(true);
     };
     put(null, null);
-    if (was && (was[0] != null || was[1] != null)) D.ui.undoToast(D.nav.NAVX_RU() ? D.t('Панель — как по умолчанию', 'Sidebar reset to default') : 'Sidebar reset', () => put(was[0], was[1]));
-    else D.ui.toast(D.nav.NAVX_RU() ? D.t('Панель и так как по умолчанию', 'Sidebar is already default') : 'Sidebar is already default', 1600);
+    if (was && (was[0] != null || was[1] != null)) D.ui.undoToast(D.t('Панель — как по умолчанию', 'Sidebar reset to default'), () => put(was[0], was[1]));
+    else D.ui.toast(D.t('Панель и так как по умолчанию', 'Sidebar is already default'), 1600);
   }
   // Порядок из режима — в хранилище: совпал с порядком по умолчанию — ключ order пустой (блок остаётся как у claude.ai).
   function navEditCommit() {

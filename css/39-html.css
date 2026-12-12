@@ -86,8 +86,12 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
 .eo-hv-ask-btn:hover, .eo-hv-ask-btn:focus-visible { background: rgba(255, 255, 255, 0.2); outline: none; }
 .eo-hv-ask-btn[data-eo-ask="save"] { background: var(--eo-accent, #4c8dff); color: #fff; }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hv-ask-btn:not([data-eo-ask="save"]) { background: rgba(0, 0, 0, 0.06); }
+/* Колонка номеров крутится колесом, без полосы (r21-hvosty4): полоса 8 px встала бы справа от плиток — отступ справа
+   шире левого, колонка шире 32 px, под которые hvTilePad отодвигает текст. scrollbar-width: none здесь не действовал —
+   общее правило полос (css/22-feed.css, раздел 27) ставит auto всем; прячем саму полосу ::-webkit-scrollbar. */
 .eo-hvt { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 0; margin: -6px 0 0 -6px;
-  overflow-y: auto; scrollbar-width: none; transition: top 0.15s ease; }
+  overflow-y: auto; transition: top 0.15s ease; }
+html .eo-hvt::-webkit-scrollbar { display: none; }
 .eo-hvt[hidden] { display: none; }
 /* под номерами — «свернуть / развернуть все окна HTML» (content.js hvwAllSync), вид лупы над колонкой: 28 px по
    оси номеров, без фона, скругление 9 px, подложка при наведении; не уменьшается, когда номеров много (колонка прокручивается). */
@@ -106,6 +110,8 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
    Системный шрифт: у SF есть ось ширины (condensed), у шрифта страницы её может не быть — тогда 12345 вылез бы за 32 px. */
 .eo-hvt-tile[data-long] { font-family: system-ui, -apple-system, sans-serif; font-stretch: condensed; }
 .eo-hvt-tile[data-long="5"] { font-size: 11.5px; letter-spacing: -0.6px; }
+/* r17: файл не HTML — тип (TXT, MD, PDF) по середине плитки, как плитка вложения в поле (feat/ovf.js). */
+.eo-hvt-tile[data-ext] { padding: 0; text-align: center; font-size: 11px; letter-spacing: 0.2px; }
 .eo-hvt-tile:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.18); }
 .eo-hvt-tile[aria-pressed="true"] { border-color: var(--eo-accent, #4c8dff); color: #fff; }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile { color: rgba(0, 0, 0, 0.75); }
@@ -114,6 +120,30 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
   background: #444; color: #fff; font-size: 9px; line-height: 1; }
 .eo-hvt-tile:hover .eo-hvt-x { display: grid; }
 .eo-hvt-x:hover { background: #d33; }
+/* Состояние файла (feat/html-tiles.js, hvTileState) — значком на правом верхнем углу плитки, за краем номера (номер не
+   задевает; ✕ при наведении встаёт поверх): не просмотрен — точка акцента, просмотрен — галочка в кружке, изменился после
+   просмотра — галочка в оранжевом кружке. Кружок залит — галочка читается и на номере, и на картинке. Те же значки — у
+   кнопки списка «Файлы чата»: точка — в нём есть неоткрытые, оранжевая галочка — есть изменившиеся (r19-znachki2, человек
+   — было: оранжевая точка, другой знак того же смысла).
+   Словами состояние — в подсказке номера (feat/html-tiles-view.js, HVT_ST). */
+.eo-hvt-tile[data-st="new"]::before, .eo-uz > .eo-hvt-dd[data-st="new"]::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--eo-accent, var(--eo-drag-mark)); }
+.eo-hvt-tile[data-st]::before { position: absolute; top: 2px; right: -3px; pointer-events: none; }
+.eo-hvt-tile:is([data-st="seen"], [data-st="changed"])::before, .eo-uz > .eo-hvt-dd[data-st="changed"]::after { content: '✓'; top: -4px; right: -5px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--eo-badge-bg); color: var(--eo-badge-fg); font: 700 9px/14px system-ui, -apple-system, sans-serif; text-align: center;
+  box-shadow: 0 0 0 1px var(--eo-badge-ring); }
+/* Тёмный кружок на тёмных темах сливался с фоном (снимок 65) — светлый ободок; на светлой теме кружок и так виден. */
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile[data-st]::before,
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-uz > .eo-hvt-dd[data-st]::after { box-shadow: none; }
+.eo-hvt-tile[data-st="changed"]::before, .eo-uz > .eo-hvt-dd[data-st="changed"]::after { background: var(--eo-changed); }
+.eo-uz > .eo-hvt-dd[data-st] { position: relative; }
+.eo-uz > .eo-hvt-dd[data-st]::after { position: absolute; pointer-events: none; }
+.eo-uz > .eo-hvt-dd[data-st="new"]::after { top: 4px; right: 4px; }
+/* Пачка картинок Claude (feat/html-tiles-view.js, hvTileImgsFace): первая картинка во всю плитку (фон — в стиле узла), число
+   картинок — плашкой в левом нижнем углу, состояние — тем же значком на углу, что у номера. */
+.eo-hvt-tile[data-kind="imgs"] { padding: 0; }
+.eo-hvt-tile[data-kind="imgs"]:is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--eo-accent, var(--eo-drag-mark)); }
+.eo-hvt-cnt { position: absolute; left: 2px; bottom: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
+  background: var(--eo-badge-bg); color: var(--eo-badge-fg); font: 600 10px/14px system-ui, -apple-system, sans-serif; text-align: center; }
 /* Наведение на плитку — плашка с заголовком HTML раздвигается вправо из-под плитки (content.js hvTileTip). */
 .eo-hvt-tip { position: fixed; z-index: 29; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;
   max-width: min(420px, 60vw); padding: 0 14px 0 42px; border-radius: 9px; pointer-events: none; overflow: hidden; white-space: nowrap;
@@ -133,11 +163,25 @@ html.eo-hvt-pad:not(.eo-hv-side) .epitaxy-chat-panel { padding-left: var(--eo-hv
    не у панели: поле панели сужало саму ленту, и полоса прокрутки уезжала с правого края на ширину поля. */
 html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] { padding-right: var(--eo-bm-pad-s) !important; }
 html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-chat-column]:has(.epitaxy-prompt) { padding-right: var(--eo-bm-pad-c) !important; }
+/* Поля ленты (r11-lenta, feedFit в feat/uizoom-2.js): свои поля строк ленты и колонки поля ввода — узкие и одинаковые,
+   справа без закладок уже; claude.ai задаёт их переменными у каждой строки — меняем переменные, его отступ строк остаётся. */
+html.eo-feed-m .epitaxy-chat-panel [class*="[--chat-column-gutter-start:"] { --chat-column-gutter-start: var(--eo-feed-s); --chat-column-gutter-end: var(--eo-feed-e); }
+/* r14-otstupy: отступ текста — только наши поля. claude.ai сверх поля сдвигает абзацы, заголовки и списки ответа:
+   слева на 4 px, справа — на «стоп» до 56 px (растёт с шириной ленты), а линии со временем, свёртки, плашки и блоки кода
+   идут во всю ширину — правый край текста не доходил до края линии. Обе добавки снимаем: всё на одних вертикалях. */
+html.eo-feed-m .epitaxy-chat-panel [data-cds="AssistantMessage"] { --cds-assistant-message-text-inset: 0px; --cds-assistant-message-text-stop: 0px; }
 /* «Рядом»: лента — правее панели. */
 html.eo-hv-side .epitaxy-chat-panel { padding-left: var(--eo-hv-pad) !important; box-sizing: border-box !important; }
 /* «Весь чат»: лента под просмотром скрыта — в щели у свёрнутого меню не торчит (content.js, hvLayout). */
 html.eo-hv-chat .epitaxy-chat-panel [data-perf-region="transcript"] { visibility: hidden !important; }
 .eo-hv-ctx svg { flex: none; opacity: 0.8; }
+/* «Второй экран» (feat/html-monitor.js): пункт в две строки — имя и подпись-пояснение мельче; значок и галочка — у
+   первой строки. Ширина подписи — по меню, не шире 240 px. height: auto — чужое правило высоты пунктов меню
+   ([role^=menuitem] { height: 32px }) зажимало строку, подпись наезжала на «Добавить закладку» (как). */
+.eo-hv-ctx button:has(> .eo-ctx-two) { height: auto; align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.eo-hv-ctx button:has(> .eo-ctx-two) > svg { margin-top: 2px; }
+.eo-ctx-two { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eo-ctx-desc { max-width: 240px; font-size: 12px; line-height: 16px; opacity: 0.6; white-space: normal; }
 
 /* ── 42б. Превью HTML в ленте и у плиток, плавающие окна (content.js, раздел 42б) ──
    Превью — живая страница 1280 px, уменьшенная transform: scale; поверх — прозрачная накладка (её жесты). Пока файл не
@@ -157,7 +201,7 @@ html.eo-hv-chat .epitaxy-chat-panel [data-perf-region="transcript"] { visibility
    wideTiles); плитки того же размера, их в ряду больше. */
 [data-perf-region="transcript"] [data-eo-wide] { width: calc(100% + var(--eo-wide, 0px)) !important; max-width: none !important; }
 [data-perf-region="transcript"] .eo-hvp-row[data-eo-wide] { flex-basis: calc(100% + var(--eo-wide, 0px)) !important; }
-.eo-hvp-media { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 12px;
+.eo-hvp-media { position: relative; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--eo-tile-r);
   background: var(--cds-surface-2, rgba(255, 255, 255, 0.05));
   box-shadow: 0 0 0 1px var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)), 0 2px 8px rgba(0, 0, 0, 0.12); }
 .eo-hvp-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
@@ -191,6 +235,10 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
 .eo-hvp-pop.eo-on { visibility: visible; pointer-events: auto; }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-pop { background: #ececec;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.2); }
+/* Состояние номера словами — строкой в правом верхнем углу превью, где на номере значок (feat/html-tiles-view.js, hvtPopSt):
+   плашка поверх содержимого — вид числа пачки картинок (.eo-hvt-cnt), читается на любом HTML в любой теме. */
+.eo-hvp-st { position: absolute; top: 8px; right: 8px; z-index: var(--eo-z-raise); padding: 4px 9px; border-radius: 7px; pointer-events: none;
+  white-space: nowrap; background: var(--eo-badge-bg); color: var(--eo-badge-fg); font: 12px/1.25 var(--cds-font-sans, system-ui, sans-serif); }
 /* Плавающее окно: шапка 36 px (за имя тащат), края и углы тянут размер; выше просмотра, ниже меню. z-index выше
    перенесённой шапки и поля чата (50) и тянулки поля .eo-grip (51): иначе ручка рисовалась поверх окна и ловила мышь
    (круг 3); ниже картинки во весь экран (.eo-vw-dim 139). */

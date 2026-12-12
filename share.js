@@ -78,7 +78,7 @@ async function load() {
   // Размер — как fmtMB (feat/rec.js): МБ как в Finder (10⁶ байт), десятые через запятую.
   const mb = Math.max(0.1, ok.reduce((s, f) => s + f.file.size, 0) / 1e6);
   const mbN = mb >= 100 ? String(Math.round(mb)) : (Math.round(mb * 10) / 10).toFixed(1);
-  const mbTxt = t(`${mbN.replace('.', ',')} МБ`, `${mbN} MB`);
+  const mbTxt = t(`${mbN.replace('.', ',')}\u00a0МБ`, `${mbN}\u00a0MB`); // пробел — как D.unit (kit/text.js): своя страница, D нет
   st.textContent = `${files_(ok.length)}${ok.length ? `, ${mbTxt}` : ''}${bad.length ? t(` · не скачались: ${bad.join('; ')}`, ` · not downloaded: ${bad.join('; ')}`) : ''}`;
   if (!ok.length) return;
   // Пачки по 10 файлов (и до ~50 МБ — предел Chrome на Маке).

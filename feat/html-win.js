@@ -3,12 +3,13 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.html, D.menu, D.pct, D.shown, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.menu, D.shown, D.signal, D.t,
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvSend, D.hv.hvIsHtml +7),
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvBase, D.hv.hvIcon +3), feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose),
 //   feat/uizoom.js (D.uizoom.hvZoomNext, D.uizoom.hvZoom, D.uizoom.uz), kit/win.js (D.win.open, D.win.layer),
-//   kit/toast.js (D.ui.toast), feat/html-menu.js (D.hv.hvNewTab), feat/html-tiles.js (D.hv.hvTileAdd),
-//   kit/overlay.js (D.overlay.add), feat/select.js (D.select.selCool), feat/html-tiles-view.js (D.hv.hvt).
+//   kit/toast.js (D.ui.toast), feat/html-menu.js (D.hv.hvNewTab), feat/html-monitor.js (D.hvMon.winBtn),
+//   feat/html-tiles.js (D.hv.hvTileAdd), kit/overlay.js (D.overlay.add), feat/select.js (D.select.selCool),
+//   feat/html-tiles-view.js (D.hv.hvt), feat/bookmarks-5.js (D.bm.bmBottom).
 // Зовут: feat/html-tiles-view.js ×8, feat/ext.js ×7, feat/html-menu.js ×4, feat/uizoom.js ×3, feat/html-2.js ×2,
 //   feat/improve.js ×1, feat/html-panel.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/ext-2.js ×1,
 //   feat/mods.js ×1, feat/mods-okno.js ×1, feat/mods-chat.js ×1, feat/nav-own.js ×1.
@@ -108,7 +109,7 @@
     /* три кружка слева в шапке — у D.win; жёлтый — в свой номер колонки слева (dock), номера не видно — тает
        без плашки (hint: false).: меню раскладки — кнопкой в шапке и правой кнопкой по шапке. */
     w.win = D.win.open({
-      id: `html:${id}`, title: nm, body: [frame, msg], rect: st.max?.w ? st.max : rect, maximized: !!st.max?.w,
+      id: `html:${id}`, title: nm, titleData: true, body: [frame, msg], rect: st.max?.w ? st.max : rect, maximized: !!st.max?.w,
       min: HVW_MIN, remember: false, hint: false, dock: () => hvwTileOf(w),
       buttons: [
         btn('zout', D.hv.HV_TEXT.zout, () => hvwZoom(w, -1), '−'),
@@ -117,7 +118,9 @@
         btn('lay', D.t('Окна колонками', 'Windows as columns'), () => hvwLayMenu(w, q('lay'))), // подпись — не путать с «Текст колонками»
         btn('side', D.hv.HV_TEXT.side, () => { hvwClose(w); D.hv.hvOpen(found, 'side'); }),
         btn('tab', D.hv.HV_TEXT.tab, () => D.hv.hvNewTab(found)),
-        btn('monitor', D.t('Отобразить на мониторе', 'Show on display'), () => hvwMonitor(w, q('monitor'))), // только при двух мониторах и больше
+        D.hvMon.winBtn(btn, found, () => hvwClose(w)), // «Второй экран» (feat/html-monitor.js)
+        // только при двух мониторах и больше; значок — два экрана: просто экран — у «Второго экрана» рядом.
+        { ...btn('monitor', D.t('Отобразить на мониторе', 'Show on display'), () => hvwMonitor(w, q('monitor'))), icon: D.hv.hvIcon('displays', 16) },
       ],
       onRaise: () => { hvwLast = id; hvwEscMute(w); if (!w.quiet) { hvwSave(); hvwMarks(); } },
       onChange: (why) => hvwChanged(w, why),
@@ -276,13 +279,13 @@
     if (w.win) return;
     w.box.toggleAttribute('data-max', !!w.max);
     const t = w.max ? D.t('Вернуть прежний размер', 'Restore size') : D.t('Развернуть', 'Maximize');
-    w.maxBtn.title = t;
+    w.maxBtn.dataset.eoTip = t; // подсказка как у родных (kit/toast.js) и как у D.win; title дал бы вторую, системную
     w.maxBtn.setAttribute('aria-label', t);
   }
   function hvwZoom(w, step, fine) {
     const next = D.uizoom.hvZoomNext(w.zoom, step, fine);
     if (next !== w.zoom) { w.zoom = next; D.hv.hvSend(w.frame, w.id, { cmd: 'zoom', z: next }); hvwSave(); }
-    if (step) D.ui.toast(D.t(`Масштаб окна: ${D.pct(Math.round(next * 100))}`, `Window zoom: ${D.pct(Math.round(next * 100))}`), 1200);
+    if (step) D.ui.toast(D.t(`Масштаб окна: ${Math.round(next * 100)}\u00a0%`, `Window zoom: ${Math.round(next * 100)}%`), 1200);
   }
   // Окна расширений (feat/ext.js; у окна HTML — жест D.win и hvwLayGesture): двигать (dir '') и тянуть размер (n, s, e, w
   // и углы); Esc во время жеста — вернуть прежнее место.
@@ -402,7 +405,7 @@
   addEventListener('keydown', (e) => {
     // cancelBubble — Esc уже взял обработчик раньше (меню тем закрывается своим stopPropagation и к нам приходит закрытым).
     if (e.key !== 'Escape' || e.defaultPrevented || e.cancelBubble || D.hv.hv || !(hvWins.size || extWins.size) || document.querySelector('.eo-ctx')) return;
-    if ([...document.querySelectorAll('[role="menu"], [role="dialog"]')].some((d) => d.getClientRects().length)) return;
+    if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some((d) => d.getClientRects().length)) return;
     if (e.target.closest?.('[contenteditable="true"], textarea, input')) return;
     // Окна расширений (раздел 68) — наравне с окнами файлов: закрывается верхнее из всех.
     let w = hvwTop();
@@ -481,7 +484,16 @@
     const n = [...hvWins.values()].filter((x) => !x.min).length % 6;
     const ww = Math.round(Math.min(980, Math.max(HVW_MIN.w, innerWidth * 0.56)));
     const hh = Math.round(Math.min(innerHeight - 140, Math.max(HVW_MIN.h, innerHeight * 0.76)));
-    return hvFloat(found, { l: Math.round((innerWidth - ww) / 2) + n * 28, t: 60 + n * 28, w: ww, h: hh }, { zoom: D.uizoom.hvZoom() });
+    /* r17: окно по центру ложилось на колонку «Файлы чата» и её кнопку — список было не открыть. Левый край —
+       правее колонки номеров и кнопки (как hvwLayArea); не влезает справа — уже, но не уже HVW_MIN.w; целиком в окне. */
+    let l = Math.round((innerWidth - ww) / 2) + n * 28;
+    for (const e of [D.hv.hvt, D.uizoom.uz?.box]) {
+      const x = e && !e.hidden ? e.getBoundingClientRect() : null;
+      if (x?.width > 0 && x.right < innerWidth / 2 && x.right + 12 > l) l = Math.round(x.right + 12) + n * 28;
+    }
+    const w0 = Math.max(HVW_MIN.w, Math.min(ww, innerWidth - l - 12));
+    l = Math.max(0, Math.min(l, innerWidth - w0 - 12));
+    return hvFloat(found, { l, t: 60 + n * 28, w: w0, h: hh }, { zoom: D.uizoom.hvZoom() });
   }
   /* Вкладки окон — номера в колонке слева. У номера
      открытого окна — data-win: top — верхнее, open — открыто, min — свёрнуто (жёлтая точка). Щелчок по номеру — открыть
@@ -680,6 +692,7 @@
     const w = hvWins.get(d.id);
     if (!w) return;
     if (d.state === 'esc') return hvwClose(w);
+    if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'ok') {
       hvwState(w, 'ok');
       if (w.zoom !== 1) D.hv.hvSend(w.frame, w.id, { cmd: 'zoom', z: w.zoom });

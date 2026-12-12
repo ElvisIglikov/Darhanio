@@ -3,15 +3,16 @@
 //
 // Разделы: 53. Полный просмотр ответа — полоски 1 и 7 и кнопки панелей, 06.12.20….
 // Стили: css/52-fullview.css, css/56-limits.css.
-// Опоры: D.SEL, D.html, D.qsAll, D.sidePane, D.signal, D.t,
-//   feat/dock.js (D.dock.enabled, D.dock.KEY, D.dock.SIDE_KEY +3),
+// Опоры: D.KEYS, D.SEL, D.html, D.on, D.qsAll, D.sidePane, D.signal, D.t,
+//   feat/dock.js (D.dock.enabled, D.dock.KEY, D.dock.SIDE_KEY +5),
 //   feat/ext-dock.js (D.ext.widgetsClose, D.ext.widgetIn, D.ext.widgetTop),
 //   feat/dock-tablet.js (D.tablet.tabletFocus, D.tablet.tabletOpen, D.tablet.dragUntil),
-//   core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookPut), feat/html-panel.js (D.hv.hv),
-//   feat/video.js (D.video.vid), feat/modes.js (D.modes.mh).
-// Зовут: feat/dock.js ×2, feat/dock-6.js ×2, feat/dock-tablet.js ×2, feat/dock-2.js ×1, core/loop.js ×1,
-//   core/loop-2.js ×1.
-// Отдаёт D.fullview: fullPage, setFull, sideFull, toggleLayout, fullView, pmin, setPmin, ownOpen.
+//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookPut),
+//   feat/html-panel.js (D.hv.hv), feat/video.js (D.video.vid), feat/modes.js (D.modes.mh).
+// Зовут: feat/dock.js ×2, feat/themes-more.js ×2, feat/dock-6.js ×2, feat/dock-tablet.js ×2, feat/dock-2.js ×1,
+//   feat/viewer-5.js ×1, core/loop.js ×1, core/loop-2.js ×1.
+// Отдаёт D.fullview: fullPage, setFull, sideFull, toggleLayout, fullView, pmin, setPmin, ownOpen, escGuardOn,
+//   setEscGuard, turnBusy.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - полный просмотр ответа: полоска над полем прячет шапку и низ, полоска 7 возвращает всё; перенос фишки
@@ -117,9 +118,10 @@
     D.loop.schedule();
   }
   const LAY_ICON = (toSide) => '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/>' +
+    'stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' +
     // «вниз» — рамка окна и в ней внизу поле ввода (вытянутая плашка), без линии над ним.
-    (toSide ? '<path d="M12.5 4.5v11" /><path d="M14 9h1.5M14 11h1.5" stroke-linecap="round"/>' : '<rect x="5.5" y="10.75" width="9" height="2.75" rx="1.375"/>') + '</svg>';
+    // Рамка и черта — одним path (r22-ikonki: пересечения не ярче); штрихи «поля» — свой path: концы круглые.
+    (toSide ? ' M12.5 4.5v11"/><path d="M14 9h1.5M14 11h1.5" stroke-linecap="round"/>' : ' M6.875 10.75h6.25a1.375 1.375 0 0 1 0 2.75h-6.25a1.375 1.375 0 0 1 0-2.75z"/>') + '</svg>';
   function fullBar(n) {
     const b = document.createElement('div');
     b.className = 'eo-fbar';
@@ -139,7 +141,7 @@
     const st = el.style;
     if (st.left !== `${x}px`) st.left = `${x}px`;
     if (st.top !== `${y}px`) st.top = `${y}px`;
-    if (el.title !== title) el.title = title;
+    if (el.dataset.eoTip !== title) el.dataset.eoTip = title; // подсказка как у родных (kit/toast.js)
     if (el.hidden) el.hidden = false;
   };
   /* WF2 09.12 (Г5б, шаги кадра): поле ввода — из памяти D.qsAll (узлы вне ленты; сброс — когда такие приходят или уходят),
@@ -189,7 +191,7 @@
         fvSide = document.createElement('button');
         fvSide.type = 'button';
         fvSide.setAttribute('aria-label', D.t('Вернуть всё', 'Restore all'));
-        fvSide.title = D.t('Вернуть всё (⌘. или Esc)', 'Restore all (⌘. or Esc)');
+        fvSide.dataset.eoTip = D.t('Вернуть всё (⌘. или Esc)', 'Restore all (⌘. or Esc)');
         fvSide.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setFull(false); });
       }
       if (src && fvSide.dataset.cls !== src.className) { fvSide.dataset.cls = src.className; fvSide.className = `${src.className} eo-fv-side`; fvSide.innerHTML = src.innerHTML; }
@@ -234,7 +236,7 @@
       if (group) {
         if (lay.parentElement !== group) group.append(lay);
         for (const k of ['left', 'top']) if (lay.style[k]) lay.style[k] = '';
-        if (lay.title !== D.t('Поле — вниз (⌥⇧E)', 'Message box below (⌥⇧E)')) lay.title = D.t('Поле — вниз (⌥⇧E)', 'Message box below (⌥⇧E)');
+        if (lay.dataset.eoTip !== D.t('Поле — вниз (⌥⇧E)', 'Message box below (⌥⇧E)')) lay.dataset.eoTip = D.t('Поле — вниз (⌥⇧E)', 'Message box below (⌥⇧E)');
         if (lay.hidden) lay.hidden = false;
       } else {
         if (lay.parentElement !== document.body) document.body.append(lay);
@@ -321,8 +323,13 @@
      тащат в окно, новый файл или новый текст в поле (Dictator вставил, человек печатает). Помним во вкладке
      (sessionStorage), только на странице сессии и не в полном просмотре.: вместо полоски — одна строка (ниже). */
   const PMIN_KEY = 'darhanio.pmin';
-  let pmin = (() => { try { return sessionStorage.getItem(PMIN_KEY) === '1'; } catch { return false; } })();
-  let pminWas = null; // { text, files } на момент сворачивания: старый черновик поле не раскрывает
+  /* r21-hvosty2: свёрнутое помним вместе с черновиком на момент сворачивания — { text, files } (было '1'): после F5
+     claude.ai возвращает черновик и скрины позже первого кадра, тот же черновик поле не раскрывает; новое — только
+     добавленное человеком. '1' (старая запись) — черновик берём с первого кадра, как было. */
+  const pminSaved = (() => { try { return sessionStorage.getItem(PMIN_KEY); } catch { return null; } })();
+  let pmin = !!pminSaved;
+  // { text, files } на момент сворачивания: старый черновик поле не раскрывает
+  let pminWas = (() => { try { const w = JSON.parse(pminSaved); return typeof w?.text === 'string' && w.files >= 0 ? w : null; } catch { return null; } })();
   let pminAnimT = 0;
   const pminState = () => {
     const prompt = promptEl();
@@ -335,7 +342,7 @@
     const atEnd = !!sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48;
     pmin = on;
     pminWas = on ? pminState() : null;
-    try { if (on) sessionStorage.setItem(PMIN_KEY, '1'); else sessionStorage.removeItem(PMIN_KEY); } catch {}
+    try { if (on) sessionStorage.setItem(PMIN_KEY, JSON.stringify(pminWas)); else sessionStorage.removeItem(PMIN_KEY); } catch {}
     html.classList.add('eo-pmin-anim');
     clearTimeout(pminAnimT);
     pminAnimT = setTimeout(() => { html.classList.remove('eo-pmin-anim'); D.loop.schedule(); }, 320);
@@ -356,8 +363,8 @@
   const PMIN_ICON = (up, s) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" `
     + `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M3.5 10 8 5.5l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'}"/></svg>`;
   const PMIN_IMG = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" `
-    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.8"/>'
-    + '<circle cx="5.8" cy="6.4" r="1.1"/><path d="m2.6 12 3.6-3.4 2.4 2.2 2-1.7 2.8 2.6"/></svg>';
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 3h8.4A1.8 1.8 0 0 1 14 4.8v6.4a1.8 1.8 0 0 1-1.8 1.8H3.8A1.8 1.8 0 0 1 2 11.2V4.8A1.8 1.8 0 0 1 3.8 3z'
+    + ' M4.7 6.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z M2.6 12l3.6-3.4 2.4 2.2 2-1.7 2.8 2.6"/></svg>';
   const PMIN_TIP = { get min() { return D.t('Свернуть', 'Collapse'); }, get max() { return D.t('Развернуть (Esc)', 'Expand (Esc)'); }, get files() { return D.t('Скрины — развернуть', 'Screenshots: expand'); } };
   let pminLead = null; // за «+»: галочка «Свернуть» / «Развернуть» (одна кнопка, меняет значок) и скрины свёрнутой строки
   // Обёртка текста с этажом (data-eo-floor): её свойства --eo-floor-* — на ней самой (не на html: иначе пересчёт стилей
@@ -391,12 +398,18 @@
     const bs = [...trail.querySelectorAll('button')].filter((b) => !b.classList.contains('eo-pbtn') && b.offsetWidth);
     return bs.find((b) => b.type !== 'submit' && !/Send|Отправ|Stop|Стоп/i.test(b.getAttribute('aria-label') || '')) || bs[0] || null;
   };
+  // Подпись и подсказка по виду; по событию lang — заново (r21-yazyk2): у «Свернуть» есть и пара окна (Minimize), общий
+  // перевод (kit/text.js) взял бы последнюю записанную.
+  const pminText = (b, kind) => {
+    b.setAttribute('aria-label', kind === 'min' ? D.t('Свернуть поле ввода', 'Collapse input') : kind === 'max' ? D.t('Развернуть поле ввода', 'Expand input') : D.t('Скрины в поле — развернуть', 'Screenshots in input: expand'));
+    b.dataset.eoTip = PMIN_TIP[kind];
+  };
+  D.on('lang', () => { for (const b of pminLead?.children || []) pminText(b, b.dataset.eoBar); });
   const pminBtn = (kind) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.eoBar = kind;
-    b.setAttribute('aria-label', kind === 'min' ? D.t('Свернуть поле ввода', 'Collapse input') : kind === 'max' ? D.t('Развернуть поле ввода', 'Expand input') : D.t('Скрины в поле — развернуть', 'Screenshots in input: expand'));
-    b.title = PMIN_TIP[kind];
+    pminText(b, kind);
     b.addEventListener('pointerdown', (e) => { if (e.button === 0) e.preventDefault(); }); // фокус из поля не уводим
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setPmin(b.dataset.eoBar === 'min'); });
     return b;
@@ -405,8 +418,7 @@
   const pminSkin = (b, ref, kind, n) => {
     if (b.dataset.eoBar !== kind) {
       b.dataset.eoBar = kind;
-      b.setAttribute('aria-label', kind === 'min' ? D.t('Свернуть поле ввода', 'Collapse input') : kind === 'max' ? D.t('Развернуть поле ввода', 'Expand input') : D.t('Скрины в поле — развернуть', 'Screenshots in input: expand'));
-      b.title = PMIN_TIP[kind];
+      pminText(b, kind);
     }
     const s = Math.round(ref?.querySelector('svg')?.getBoundingClientRect().width || 16);
     const cls = `${ref ? ref.className : ''} eo-pbtn${ref ? ' eo-pbtn-native' : ''}`.trim();
@@ -439,6 +451,19 @@
     const card = prompt?.querySelector('[data-cds-part="composer-card"]');
     const trail = card?.querySelector('[data-cds-part="actions-trailing"]');
     const ref = trail && pminRef(trail);
+    /* r21-ramka: в «строке» (⌘.) рамку сжимала строка
+       модели (max-content) — до 132–163 px, «^ 🖼 1» и подсказка ложились на ↵ 🎙. Поле важнее строки: рамка не уже всего,
+       что слева от текста («+», «^ 🖼 N»), 120 px текста и ↵ 🎙 справа; строка модели ужимается шрифтом (dock-3.js fitRow),
+       CSS 54 — --eo-pmin-w. Края мерим от краёв рамки: её ширина их не двигает, петли нет. Поле раскрыто (eo-open) — значение
+       прежнее: по нему dock-tablet.js решает, не узко ли для строки. */
+    const rowOn = full && trail && html.classList.contains('eo-row');
+    const rowPm = rowOn && !html.classList.contains('eo-open') && card.querySelector(SEL.pm);
+    let rowW = rowOn ? html.style.getPropertyValue('--eo-pmin-w') : '';
+    if (rowPm) {
+      const cr = card.getBoundingClientRect(), pr = rowPm.getBoundingClientRect();
+      rowW = `${Math.ceil(pr.left + (parseFloat(getComputedStyle(rowPm).paddingLeft) || 0) - cr.left + 120 + cr.right - trail.getBoundingClientRect().left + 6)}px`;
+    }
+    if (html.style.getPropertyValue('--eo-pmin-w') !== rowW) { if (rowW) html.style.setProperty('--eo-pmin-w', rowW); else html.style.removeProperty('--eo-pmin-w'); }
     // «Свернуть»: раскрытое поле; в режиме строки — когда поле раскрыто (в одну строку оно и так).
     const can = !!trail && !pmin && c?.width > 100 && (full ? html.classList.contains('eo-open') : true);
     /* (снимки 116 — плохо, 117 — хорошо): галочка в развёрнутом поле стояла в правой группе рамки,
@@ -459,6 +484,10 @@
       pminSkin(files, ref, 'files', n);
       if (files.hidden !== !n) files.hidden = !n;
       const cr = card.getBoundingClientRect();
+      // r21-poloska: ручка над рамкой — то
+      // же «свернуть/развернуть», что «⌄»; в доке её ставит dock.js (с тягой высоты), здесь — поле в колонке чата.
+      if (!html.classList.contains('eo-dock') && !html.classList.contains('eo-predock') && cr.height > 20) D.dock.gripAt(cr, true, false);
+      else if (!html.classList.contains('eo-dock')) D.dock.gripPoleOff();
       // «+» — левая кнопка нижнего ряда рамки (в раскрытом поле выше бывают плашки скринов со своими кнопками).
       const ownB = [...card.querySelectorAll('button')].filter((b) => !b.closest('[data-cds-part="actions-trailing"], [data-cds-composer-attachments-clip], .eo-plead')
         && b.offsetWidth);
@@ -551,6 +580,7 @@
       if (phNeed !== phWas) { if (phNeed) html.style.setProperty('--eo-plead-ph', `${phNeed}px`); else html.style.removeProperty('--eo-plead-ph'); }
     } else {
       if (pminLead && !pminLead.hidden) pminLead.hidden = true;
+      D.dock.gripPoleOff();
       floorOff();
       shelfOff();
       gapOff();
@@ -584,7 +614,54 @@
     e.stopImmediatePropagation(); // claude.ai не примет Esc за «прервать ответ»
     if (wt) wt.close(); else if (min) setPmin(false); else setFull(false);
   }, { capture: true, signal });
+  /* Esc в поле ввода при идущем ответе — «остановить ответ» самого claude.ai; с набранным текстом его легко
+     нажать случайно. Пока в поле есть текст, первый Esc ответ не останавливает (подсказка «Ещё раз — стоп»), второй в
+     пределах ESC_TWICE — останавливает, как родной. Пустое поле, открытые меню и слои (их Esc раньше, с pd/sip) — как было.
+     Только sp, не sip: слушатели window, добавленные позже (жесты окон, «Настроить панель»), Esc получают.
+     Выключатель — «Дополнительно» → «Стоп двойным Esc» (feat/themes-more.js). */
+  D.KEYS.add('pole', { 'darhanio.escGuard': { where: 'local' } }); // '0' — выключено
+  const ESC_KEY = 'darhanio.escGuard', ESC_TWICE = 600, ESC_TIP_MS = 1600;
+  // Идёт ход (и пока Claude думает, до первого слова): метка data-busy в поле, «Остановить» (пустое поле) или строка
+  // работы в ленте. С текстом в поле на месте «Остановить» стоит «Отправить» (в очередь) — по кнопке одной не узнать.
+  D.SEL.add('pole', {
+    promptBusy: ':is([data-busy="true"], [data-testid="code-prompt-stop"], [data-testid="chat-input-stop"])',
+    chatWorking: '.epitaxy-chat-panel [data-turn-working="true"]',
+    composerCard: '[data-cds-part="composer-card"]',
+    promptTrail: '[data-testid="code-prompt-trailing-controls"]', // правые кнопки строки под текстом (запись, отправка)
+  });
+  const turnBusy = (prompt = document.querySelector(SEL.prompt)) => !!(prompt?.querySelector(SEL.promptBusy) || document.querySelector(SEL.chatWorking));
+  const escGuardOn = () => D.store.get(ESC_KEY) !== '0';
+  const setEscGuard = (on) => D.store.set(ESC_KEY, on ? null : '0');
+  let escAt = 0, escTip = null;
+  const escTipOff = () => { escTip?.remove(); escTip = null; };
+  // Подсказка — вид .eo-tip (kit/toast.js), в строке под текстом слева от кнопок записи и «Остановить» / «Отправить»
+  // (там пусто; над полем — кнопки шапки панели); строки нет — над полем справа. Гаснет сама.
+  const escHint = (prompt) => {
+    escTipOff();
+    const t = escTip = document.createElement('div');
+    t.className = 'eo-tip';
+    t.textContent = D.t('Ещё раз — стоп', 'Again to stop');
+    document.body.append(t);
+    const w = t.offsetWidth, h = t.offsetHeight;
+    const r = prompt.querySelector(SEL.promptTrail)?.getBoundingClientRect();
+    const a = (prompt.querySelector(SEL.composerCard) || prompt).getBoundingClientRect();
+    const [x, y] = r?.width ? [r.left - 8 - w, r.top + (r.height - h) / 2] : [a.right - w, a.top - 5 - h];
+    t.style.left = `${Math.round(Math.max(4, x))}px`;
+    t.style.top = `${Math.round(Math.max(4, y))}px`;
+    setTimeout(() => { if (escTip === t) escTipOff(); }, ESC_TIP_MS);
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.cancelBubble || e.isComposing || !escGuardOn()) return;
+    const prompt = e.target.closest?.(SEL.prompt);
+    if (!prompt || !turnBusy(prompt) || !e.target.isContentEditable || !e.target.textContent.trim() || ownOpen()) return;
+    if (e.repeat) { e.preventDefault(); e.stopPropagation(); return; } // зажатая клавиша — не второй Esc
+    if (performance.now() - escAt < ESC_TWICE) { escAt = performance.now(); escTipOff(); return; } // второй и дальше подряд — claude.ai, как родной
+    escAt = performance.now();
+    e.preventDefault();
+    e.stopPropagation();
+    escHint(prompt);
+  }, { capture: true, signal });
   D.fullview = {
-    fullPage, setFull, sideFull, toggleLayout, fullView, get pmin() { return pmin; }, setPmin, ownOpen,
+    fullPage, setFull, sideFull, toggleLayout, fullView, get pmin() { return pmin; }, setPmin, ownOpen, escGuardOn, setEscGuard, turnBusy,
   };
 })();

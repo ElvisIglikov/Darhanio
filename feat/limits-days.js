@@ -3,7 +3,7 @@
 // Разделы: 13. Дни недели под «6% week».
 // Стили: css/09-limits.css.
 // Опоры: D.SEL, D.html, D.signal, feat/limits.js (D.limits.wmAll, D.limits.week), feat/dock.js (D.dock.ctx2d).
-// Зовут: feat/limits-sys.js ×1, feat/limits-pop.js ×1, feat/uizoom.js ×1, core/loop-2.js ×1.
+// Зовут: feat/limits-sys.js ×1, feat/limits-pop.js ×1, feat/clawd-work.js ×1, feat/uizoom.js ×1, core/loop-2.js ×1.
 // Отдаёт D.limits: DAY, mascotCalm, ancestorShiftX, weekDays.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -32,6 +32,7 @@
      по центру рамки переключателя справа. Нажатие на «6% week» — окно «Настройки → Использование»
      (#settings/usage) с раскрытым «На этой неделе», где виден и Fable. */
   const DAY = 864e5;
+  const WM_GAP = 12; // px от надписи до кнопки панели и до переключателя — меньше не бывает
   // Надписей бывает две: в шапке открытой левой панели (.df-titlebar) и в «подглядывании» — шапке, которая
   // выезжает при наведении на скрытую панель (.df-peek-wordmark). У каждой свой сдвиг: --eo-wm-x/y и --eo-wm-px/py
   /* WF2 09.12 (Г5а): сдвиги — в памяти (wmSh) и на самой надписи, а не на <html>. Перемена переменной на <html> —
@@ -210,7 +211,6 @@
     const inh = peek && !own;
     const cur = parseFloat(sh.x || (inh ? wmSh[''].x : '')) || 0;
     if (lb?.width && rb?.width) {
-      const w0 = wm.getBoundingClientRect();
       // «Подглядывание» въезжает с анимацией (сдвиг −4 → 0 px за ~0,2 с). Раньше сдвиг надписи считали по ещё едущей
       // панели: надпись уезжала на 2–4 px вправо, а после анимации прыгала назад — «чик».
       // Теперь вычитаем анимационный сдвиг предков и считаем по месту, где панель остановится.
@@ -226,6 +226,13 @@
       const cx0 = sessionStorage.getItem('darhanio.wmCx') ?? localStorage.getItem('darhanio.wmCx'); // свой у окна
       if (!peek && !sheet) { if (!tx && cx0 !== String(cx)) { try { sessionStorage.setItem('darhanio.wmCx', String(cx)); } catch {} localStorage.setItem('darhanio.wmCx', String(cx)); } }
       else if (inh) cx = parseFloat(cx0) || cx; // своя и шторка — центр живой: меню другой ширины
+      // длинный свой текст (до 24 знаков, 22 px) налезал на кнопку слева и переключатель справа. Ширина надписи —
+      // не больше места вокруг её центра без зазора WM_GAP с каждой стороны (как отступ кнопки панели от края шапки);
+      // лишнее CSS 9 прячет под «…». Края берём из уже снятых рамок — нового замера нет; на надпись — только при перемене.
+      const half = Math.min(cx - lx, rb.left - tx - cx) - WM_GAP; // кнопка слева не едет, переключатель — с панелью (tx)
+      const mw = `${Math.max(0, Math.floor(half * 2))}px`;
+      if (wm.style.getPropertyValue('--eo-wm-w') !== mw) wm.style.setProperty('--eo-wm-w', mw);
+      const w0 = wm.getBoundingClientRect();
       const x = `${Math.round((cx - (w0.left + w0.right) / 2 + tx + cur) * 10) / 10}px`;
       if (sh.x !== x) { sh.x = x; wmShSet(wm, K); }
     }
@@ -236,6 +243,9 @@
     const cs = getComputedStyle(sp, '::after');
     D.dock.ctx2d.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const m = D.dock.ctx2d.measureText(sp.getAttribute('data-eo-week'));
+    // Обрезана — полный текст в подсказке; влезла — подсказки нет. Ширина букв — тем же замером, что ниже.
+    const cut = m.width > sp.getBoundingClientRect().width + 1 ? sp.getAttribute('data-eo-week') : null;
+    if (sp.getAttribute('title') !== cut) { if (cut) sp.setAttribute('title', cut); else sp.removeAttribute('title'); }
     const A = m.fontBoundingBoxAscent;
     const lh = parseFloat(cs.lineHeight) || A + m.fontBoundingBoxDescent;
     const base = (lh - A - m.fontBoundingBoxDescent) / 2 + A; // от верха надписи до базовой линии

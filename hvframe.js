@@ -138,6 +138,14 @@
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented) try { parent.postMessage({ darhanio: 'hv-esc' }, ext); } catch {}
   });
+  /* Shift+↓ в файле — ленту чата на дно: тем же путём, 'hv-down'.
+     Захват — раньше файла и его полей: им клавиша не доходит; автоповтор глушим без нового прыжка. */
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !e.isTrusted) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) parent.postMessage({ darhanio: 'hv-down' }, ext);
+  }, true);
   // Узел, который крутится под точкой (x, y) по оси ('y' | 'x') и ему есть куда в сторону d; нет — null.
   const scroller = (x, y, axis, d) => {
     for (let n = document.elementFromPoint(x, y); n && n !== document.documentElement && n !== document.body; n = n.parentElement) {

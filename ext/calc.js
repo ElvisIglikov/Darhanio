@@ -24,18 +24,21 @@
   const S = globalThis.DarhanioCalcSchet; // счётчик — ext/calc-schet.js, часть этого расширения (блоки 2–3)
   if (!X || !S) return;
   const ID = 'calc';
-  const ru = X.ru();
-  const T = ru
-    ? { title: 'Калькулятор', expr: 'Выражение', ph: '598 × 4', menu: 'Настройки', mic: 'Голосом', back: 'Стереть', back1: 'Вернуть',
+  const ru = () => X.ru();
+  const RU = { title: 'Калькулятор', expr: 'Выражение', menu: 'Настройки', mic: 'Голосом', back: 'Стереть', back1: 'Вернуть',
       dp: 'Знаки после запятой', all: 'Все', fs: 'Размер шрифта', font: 'Шрифт', sep: 'Пробелы в тысячах', copy: 'Копировать результат',
       clear: 'Очистить историю', copied: 'Скопировано', zero: 'Делить на ноль нельзя', big: 'Слишком большое число', bad: 'Не понял выражение', ask: 'Enter — спросить модель',
       asking: 'Считаю…', listen: 'Слушаю…', micNo: 'Микрофон запрещён', micSrc: 'Микрофон', micDef: 'Системный', voiceNo: 'Не расслышал', noTask: 'Это не задача на счёт',
-      size: 'Размер', sz: { s: 'Маленький', m: 'Средний', l: 'Крупный' }, keysOff: 'Скрыть кнопки', keysOn: 'Показать кнопки' }
-    : { title: 'Calculator', expr: 'Expression', ph: '598 × 4', menu: 'Settings', mic: 'Voice', back: 'Delete', back1: 'Reuse',
+      size: 'Размер', sz: { s: 'Маленький', m: 'Средний', l: 'Крупный' }, keysOff: 'Скрыть кнопки', keysOn: 'Показать кнопки' };
+  const EN = { title: 'Calculator', expr: 'Expression', menu: 'Settings', mic: 'Voice', back: 'Delete', back1: 'Reuse',
       dp: 'Decimal places', all: 'All', fs: 'Font size', font: 'Font', sep: 'Thousands spaces', copy: 'Copy result',
       clear: 'Clear history', copied: 'Copied', zero: 'Cannot divide by zero', big: 'Number too large', bad: 'Not an expression', ask: 'Enter — ask the model',
       asking: 'Thinking…', listen: 'Listening…', micNo: 'Microphone blocked', micSrc: 'Microphone', micDef: 'System default', voiceNo: 'Didn\'t catch that', noTask: 'Not a calculation',
       size: 'Size', sz: { s: 'Small', m: 'Medium', l: 'Large' }, keysOff: 'Hide keypad', keysOn: 'Show keypad' };
+  // r21-yazyk: слово — на языке claude.ai в момент чтения (как в заметках, ext/notes.js), пара — в общий перевод уже
+  // стоящих подписей (X.t = D.t, kit/text.js): подписи окна меняют язык вместе с claude.ai без перезагрузки.
+  const T = new Proxy(RU, { get: (o, k) => (RU[k] && typeof RU[k] === 'object'
+    ? Object.fromEntries(Object.keys(RU[k]).map((j) => [j, X.t(RU[k][j], EN[k][j])])) : X.t(RU[k], EN[k])) });
 
   /* ── 1. Настройки: localStorage darhanio.calc — dp (знаков после запятой, −1 — все), fs (px строки выражения), font (id
      из X.fonts()), sep (пробел между тысячами). Другая вкладка поменяла — подхватываем (storage). ── */
@@ -81,10 +84,10 @@
     return { v: evaluate(s, last), expr: '' };
   }
   const pretty = (e) => e.replace(/\*/g, '×').replace(/\//g, '÷').replace(/(\d|\)|%)\s*-\s*/g, '$1 − ').replace(/-\s*/g, '−')
-    .replace(/(\d)\.(\d)/g, `$1${ru ? ',' : '.'}$2`).replace(/\s*([+×÷])\s*/g, ' $1 ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\(([\d.,]+)\)/g, '$1').replace(/\s+/g, ' ').trim();
+    .replace(/(\d)\.(\d)/g, `$1${DEC}$2`).replace(/\s*([+×÷])\s*/g, ' $1 ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\(([\d.,]+)\)/g, '$1').replace(/\s+/g, ' ').trim();
 
   // ── Вывод: округление до set.dp (хвостовые нули не пишем), запятая, пробел между тысячами (узкий неразрывный). ──
-  const DEC = ru ? ',' : '.';
+  const DEC = X.ru() ? ',' : '.'; // запятая или точка — по языку при загрузке: строка и история не меняют формат на ходу
   // Сдвиг запятой через запись числа (1.005 → 100.5 точно, без ошибки двоичной дроби), 5e-7 — тоже.
   const shift = (x, e) => { const [m, ex = '0'] = String(x).split('e'); return +`${m}e${+ex + e}`; };
   function fmt(v, group = set.sep) {
@@ -188,7 +191,7 @@
         { id: 'calc-menu', icon: X.icon('more', 16), label: T.menu, menu: true, fn: (b) => menu(b) },
       ],
       dock: dockBtn,
-      hint: ru ? `Свёрнуто. Вернуть — «Расширения» → «${T.title}»` : `Minimized. Restore: Extensions → ${T.title}`,
+      hint: ru() ? `Свёрнуто. Вернуть — «Расширения» → «${T.title}»` : `Minimized. Restore: Extensions → ${T.title}`,
       onCollapse: extSync,
     });
     win = w;
@@ -210,7 +213,7 @@
     histEl = el('div', 'eo-calc-hist', { role: 'list' });
     const screen = el('div', 'eo-calc-screen');
     const line = el('div', 'eo-calc-line');
-    inp = el('input', 'eo-calc-in', { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': T.expr, placeholder: T.ph, inputmode: 'decimal' });
+    inp = el('input', 'eo-calc-in', { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': T.expr, inputmode: 'decimal' });
     const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
     const iconBtn = (id, icon, label, fn) => {
       const b = el('button', 'eo-calc-ib', { type: 'button', title: label, 'aria-label': label, 'data-b': id });
@@ -252,8 +255,12 @@
       if (e.key === HIST_KEY) { hist = readJson(HIST_KEY, []); if (!Array.isArray(hist)) hist = []; drawHist(); }
     }, { signal: sig });
     live();
-    // Подняли сами после F5 (opts.restore) — фокус не забираем: человек мог начать печатать в чат.
-    if (!opts.restore) setTimeout(() => inp?.focus({ preventScroll: true }), 30);
+    // Курсор в строку, как при открытии кнопкой. Подняли сами после F5 (opts.restore) — только если фокус ничей (body):
+    // человек мог начать печатать в чат — тогда фокус не забираем.
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (!opts.restore || !a || a === document.body || a === document.documentElement) inp?.focus({ preventScroll: true });
+    }, 30);
   }
 
   // Строка: * / - печатаются как × ÷ −, пока в ней нет слов (в словах дефис — это дефис).
@@ -456,9 +463,10 @@
     return {
       cls: 'eo-cols-ctx eo-xw-ctx', checkSpace: true,
       build: (m) => m.prepend(sizeRow()),
+      // фокус после меню — в строку выражения; кроме «…» шапки: на неё его вернул движок (Esc, выбор), как в заметках (r21-hvosty2)
       onClose: () => setTimeout(() => {
         const a = document.activeElement;
-        if (inp?.isConnected && (!a || a === document.body || a === document.documentElement || (a !== inp && win?.el.contains(a)))) inp.focus({ preventScroll: true });
+        if (inp?.isConnected && (!a || a === document.body || a === document.documentElement || (a !== inp && !a.closest('[data-eo-win-btn]') && win?.el.contains(a)))) inp.focus({ preventScroll: true });
       }, 0),
       items: [
         { id: 'calc-keys', icon: ic('calc'), label: set.keys ? T.keysOff : T.keysOn, run: () => setKeys(!set.keys) },
@@ -500,7 +508,7 @@
       let v;
       try { v = evaluate(e, last); } catch (err) { throw Object.assign(new Error(T.bad), { why: err.message === 'zero' ? T.zero : `${T.bad}: ${e.slice(0, 40)}` }); }
       askAc = null;
-      done(src, v, pretty(e), `${modelName(r.model)} · ${(r.ms / 1000).toFixed(1).replace('.', DEC)} ${ru ? 'с' : 's'}`);
+      done(src, v, pretty(e), `${modelName(r.model)} · ${(r.ms / 1000).toFixed(1).replace('.', DEC)} ${ru() ? 'с' : 's'}`);
     } catch (err) {
       if (ac !== askAc) return;
       askAc = null;
@@ -534,7 +542,7 @@
     if (rec !== h) return; // окно закрыли
     if (h.off) { rec = null; micBtn?.removeAttribute('data-on'); if (note.textContent === T.listen) note.textContent = ''; return; }
     const v = V().start({
-      source: 'builtin', mic: mics.some((m) => m.mic === set.mic) ? set.mic : null, lang: ru ? 'ru-RU' : 'en-US', continuous: false,
+      source: 'builtin', mic: mics.some((m) => m.mic === set.mic) ? set.mic : null, lang: ru() ? 'ru-RU' : 'en-US', continuous: false,
       onText: (text) => {
         if (rec !== h) return;
         heard = text.trim();

@@ -3,7 +3,7 @@
 // Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
 // Зовут: bg/sys.js — iconMenuMake() в onInstalled после removeAll; сообщения chrome.runtime: darhanio:icon-list,
 //   darhanio:icon-set.
-// Отдаёт: — (слушатели при загрузке; ICON_*, iconMenuMake, iconApply — имена верхнего уровня фона).
+// Отдаёт: — (слушатели при загрузке; ICON_*, iconMenuMake, iconApply, bgRu — имена верхнего уровня фона; bgRu — язык claude.ai, зовёт и bg/monitor.js).
 // Почему так:
 //   - вариант значка выбирают там, где его видно: правой кнопкой по «D» в панели → «Значок ›» (chrome.contextMenus,
 //     contexts ['action']) и «Оформление → Дополнительно → Значок расширения ›» на странице. Оба пишут
@@ -21,7 +21,7 @@
 //   нажатие пункта «Значок» нельзя (headless), значок — chrome.action.setIcon без ошибки; меню страницы — снимком.
 // Образец вызова (со страницы):
 //   chrome.runtime.sendMessage({ type: 'darhanio:icon-set', id: 'r1' });
-//   chrome.runtime.sendMessage({ type: 'darhanio:icon-list' }).then((r) => r?.list); // [{ id, name, group, src }]
+//   chrome.runtime.sendMessage({ type: 'darhanio:icon-list' }).then((r) => r?.list); // [{ id, name, group, names: [ru, en], groups: [ru, en], src }]
 
 // Варианты по группам (папки icons/var/<id>/ — icon16 и icon32): [id, имя по-русски, имя по-английски].
 const ICON_GROUPS = [
@@ -42,7 +42,11 @@ const ICON_KEY = 'darhanio-icon';
 const ICON_DEF = 'obychnyj';
 const ICON_MENU = 'darhanio-icon';
 const ICON_VER = 'darhanio-ver';
-const iconRu = () => /^ru/i.test(chrome.i18n.getUILanguage());
+// Язык меню значка — как у claude.ai: вкладка пишет darhanio.lang (kit/text.js); пока не писала — язык Chrome.
+let bgLang = '';
+const bgRu = () => /^ru/i.test(bgLang || chrome.i18n.getUILanguage());
+const bgLangRead = chrome.storage.local.get('darhanio.lang').then((r) => { bgLang = r['darhanio.lang'] || ''; }, () => {});
+const iconRu = bgRu;
 const iconId = (v) => (ICON_VARS.some(([id]) => id === v) ? v : ICON_DEF);
 const iconVer = () => `Darhanio ${chrome.runtime.getManifest().version}`;
 const iconCur = () => chrome.storage.local.get(ICON_KEY).then((r) => iconId(r[ICON_KEY]), () => ICON_DEF);
@@ -50,8 +54,8 @@ const iconCur = () => chrome.storage.local.get(ICON_KEY).then((r) => iconId(r[IC
 // Пункты меню значка: версия (неактивная) и «Значок ›» с вариантами; у выбранного — галочка.
 function iconMenuMake() {
   const no = () => void chrome.runtime.lastError;
-  const ru = iconRu();
-  iconCur().then((cur) => {
+  Promise.all([iconCur(), bgLangRead]).then(([cur]) => {
+    const ru = iconRu();
     chrome.contextMenus.create({ id: ICON_VER, title: iconVer(), contexts: ['action'], enabled: false }, no);
     chrome.contextMenus.create({ id: ICON_MENU, title: ru ? 'Значок' : 'Icon', contexts: ['action'] }, no);
     ICON_GROUPS.forEach((g, gi) => {
@@ -101,8 +105,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const en = msg.lang === 'en';
   Promise.all([iconCur(), ...ICON_VARS.map(([id]) => iconB64(id))]).then(([cur, ...src]) => {
     let i = 0;
-    const list = ICON_GROUPS.flatMap((g) => g.list.map(([id, nRu, nEn]) => ({ id, name: en ? nEn : nRu, group: en ? g.en : g.ru, src: src[i++] })));
+    const list = ICON_GROUPS.flatMap((g) => g.list.map(([id, nRu, nEn]) => ({ id, name: en ? nEn : nRu, group: en ? g.en : g.ru, names: [nRu, nEn], groups: [g.ru, g.en], src: src[i++] })));
     reply({ ok: true, cur, list });
   }).catch(() => reply({ ok: false }));
   return true;
+});
+
+// Сменился язык claude.ai — подписи меню значка на новом языке («Второй экран» — bg/monitor.js).
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== 'local' || !ch['darhanio.lang']) return;
+  bgLang = ch['darhanio.lang'].newValue || '';
+  const ru = bgRu(), no = () => void chrome.runtime.lastError;
+  chrome.contextMenus.update(ICON_MENU, { title: ru ? 'Значок' : 'Icon' }, no);
+  for (const [id, nRu, nEn] of ICON_VARS) chrome.contextMenus.update(`${ICON_MENU}:${id}`, { title: ru ? nRu : nEn }, no);
 });

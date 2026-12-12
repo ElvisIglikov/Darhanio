@@ -22,7 +22,7 @@
 
   /* ───────────── 17. Кнопка тем на месте «Панели активности» (просьбы) ─────────────
      Значок «Панель активности» (≡) в шапке лишний: то же меню открывает кольцо и число токенов внизу. Его прячем
-     (CSS, раздел 30; сама кнопка остаётся на странице — её нажимают кольцо и раздел 7), а на его месте — «Темы».
+     (CSS, раздел 30; сама кнопка остаётся на странице — её нажимают кольцо и раздел 7), а на его месте — «Darhanio».
      Значок — палитра из шрифта значков claude.ai (как «Внешний вид» в настройках), кнопка — копия соседней.
      Самих тем ещё нет: нажатие пока ничего не делает. */
   const THEME_ICON = '';
@@ -38,6 +38,7 @@
     b.classList.add('eo-theme');
     // «Оформление» —
     // и при поле снизу (раньше кнопка была только при поле сбоку), в строке кнопок шапки и в столбике режима чтения.
+    // r17-hvosty: подпись — как у строки слева «Оформление» (0.8.319), не «Darhanio».
     b.setAttribute('aria-label', D.t('Оформление', 'Appearance'));
     b.dataset.eoTip = D.t('Оформление', 'Appearance'); // подсказка как у родных кнопок шапки (kit/toast.js)
     const icon = b.querySelector('[data-cds="Icon"]');
@@ -58,14 +59,15 @@
     for (const a of [...cup.attributes]) if (!['type', 'class', 'data-cds', 'data-cds-icon-only', 'data-cds-ghost'].includes(a.name)) cup.removeAttribute(a.name);
     cup.classList.remove('eo-theme');
     cup.classList.add('eo-cup');
-    cup.setAttribute('aria-label', D.t('Не засыпать — включено', 'Keep awake — on'));
-    cup.dataset.eoTip = D.t('Не засыпать · нажать — выключить', 'Keep awake · click to turn off');
+    cup.setAttribute('aria-label', D.t('Не засыпать — включено', 'Stay awake — on'));
+    // r20-son: подсказка честная, как у пункта меню «Не засыпать»: что держит и что не удержит.
+    cup.dataset.eoTip = D.t('Мак не уснёт, пока открыт Chrome; крышку закроете — уснёт', 'Mac stays awake while Chrome is open; a closed lid still sleeps');
     const icon = cup.querySelector('[data-cds="Icon"]');
     if (icon) icon.innerHTML = D.modes.CUP_ICON.replace(/width="20" height="20"/, 'width="16" height="16"');
     cup.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       D.modes.setAwake(false);
-      D.ui.undoToast(D.t('Не засыпать — выключено', 'Keep awake — off'), () => D.modes.setAwake(true), 5, cup.getBoundingClientRect());
+      D.ui.undoToast(D.t('Не засыпать — выключено', 'Stay awake — off'), () => D.modes.setAwake(true), 5, cup.getBoundingClientRect());
     });
     b.after(cup);
   }

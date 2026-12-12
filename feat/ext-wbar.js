@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/67-ext.css.
-// Опоры: D.SEL, D.html, D.sidePane, D.signal, feat/ext-dock.js (D.ext.WBAR, D.ext.wdockState, D.ext.wbarClick),
+// Опоры: D.SEL, D.html, D.sidePane, D.signal, D.t, feat/ext-dock.js (D.ext.WBAR, D.ext.wdockState, D.ext.wbarClick),
 //   feat/ext.js (D.ext.EXT_LIST, D.ext.extRu), feat/ext-api.js (D.ext.extMoreBtn), feat/html.js (D.hv.hvIcon),
 //   feat/nav-own.js (D.navOrder.extPinMenu), feat/html-win.js (D.hvw.extWins).
 // Зовут: feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1, feat/nav-own.js ×1.
@@ -65,7 +65,7 @@
     const look = () => {
       const on = wbarPins().includes(id);
       pin.setAttribute('aria-pressed', String(on));
-      pin.title = on ? (ru ? 'Убрать из шапки' : 'Remove from title bar') : (ru ? 'Показывать в шапке' : 'Show in title bar');
+      pin.dataset.eoTip = on ? (ru ? 'Убрать из шапки' : 'Remove from title bar') : (ru ? 'Показывать в шапке' : 'Show in title bar');
       pin.setAttribute('aria-label', pin.title);
     };
     look();
@@ -84,7 +84,10 @@
       if (p?.width) {
         const g = document.querySelector('[data-eo-tb-end]');
         const ls = g ? [...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left) : [];
-        return { tpl: plus, x: c?.width ? c.right + 4 : p.left, y: p.top, w: p.width, h: p.height, lim: (ls.length ? Math.min(...ls) : innerWidth) - 4, dir: 1 };
+        // r20-papka2: «⌄» — первой в правой группе (feat/header.js, раздел 11): виджеты — с места «+» (она сдвинута за
+        // плашку папки), не дальше «⌄».
+        if (c?.width) ls.push(c.left);
+        return { tpl: plus, x: p.left, y: p.top, w: p.width, h: p.height, lim: (ls.length ? Math.min(...ls) : innerWidth) - 4, dir: 1 };
       }
     }
     const bar = document.querySelector('.epitaxy-titlebar');
@@ -140,14 +143,14 @@
       wbar = document.createElement('div');
       wbar.className = 'eo-wbar';
       wbar.setAttribute('role', 'toolbar');
-      wbar.setAttribute('aria-label', ru ? 'Виджеты' : 'Widgets');
+      wbar.setAttribute('aria-label', D.t('Виджеты', 'Widgets'));
       for (const x of WBAR) {
         const e = EXT_LIST.find((z) => z.id === x.id);
         if (!e) continue;
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.eoWb = x.id;
-        b.dataset.eoTip = ru ? e.ru : e.en; // подсказка как у родных кнопок шапки (kit/toast.js)
+        b.dataset.eoTip = D.t(e.ru, e.en); // подсказка как у родных кнопок шапки (kit/toast.js)
         b.setAttribute('aria-label', b.dataset.eoTip);
         b.setAttribute('aria-pressed', 'false');
         b.append(D.hv.hvIcon(e.icon, 18)); // 18 — как у кнопок расширений справа (feat/nav-own.js), они в той же строке и колонке

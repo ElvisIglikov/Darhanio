@@ -9,10 +9,10 @@
 //   feat/annot.js (D.annot.q, D.annot.outer, D.annot.HISTORY +1),
 //   feat/viewer-3.js (D.viewer.buildOverlay, D.viewer.layoutViewer), feat/viewer-4.js (D.viewer.wheelK),
 //   feat/context-2.js (D.context.wait), kit/toast.js (D.ui.toast), feat/sync.js (D.sync.SYNC_SCROLLER),
-//   kit/overlay.js (D.overlay.closeOtherViewers).
+//   feat/html-monitor.js (D.hvMon.showImg), kit/overlay.js (D.overlay.closeOtherViewers).
 // Зовут: feat/viewer-7.js ×10, feat/attach-menu.js ×3, feat/viewer-2.js ×2, feat/watchdog.js ×2,
 //   feat/sync-prompt.js ×2, feat/annot-panel.js ×1, kit/overlay.js ×1, feat/tiles.js ×1, feat/viewer-8.js ×1,
-//   feat/imgf.js ×1.
+//   feat/html-tiles-view.js ×1, feat/imgf.js ×1.
 // Отдаёт D.viewer: isLightbox, lightboxMarks, lbThumbNow, lbIndex, cacheToolbar, lightboxTools, attachFile,
 //   startChatSession, lbDialogs, lbZoomed, lbThumb, centerImg, chatBusy, lbHandoff, lbFlyOut.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -383,6 +383,8 @@
     let it = null;
     try { it = lbItems(dlg); } catch (err) { console.warn('Darhanio: просмотр чата — картинки не набрались', err); }
     if (!it) return false;
+    // Включён «Второй экран» (feat/html-monitor.js) — картинка уходит туда, родное окно закрываем без нашего просмотра.
+    if (D.hvMon?.showImg(it.srcs[it.idx])) { dlg.style.visibility = 'hidden'; D.annot.q(dlg, ['Закрыть', 'Close'])?.click(); return true; }
     // Родное окно и его перелёты (туда и обратно) не видны: закрываем его, открыт уже наш просмотр.
     html.classList.add('eo-lb-hand', 'eo-lb-closing', 'eo-lb-novt');
     dlg.style.visibility = 'hidden';

@@ -19,7 +19,7 @@
 // Образец вызова (новая часть фона):
 //   const BG = [..., 'bg/<часть>.js'];   // + строка в bg/README.md
 
-const BG = ['bg/tabs.js', 'bg/life.js', 'bg/sys.js', 'bg/disk.js', 'bg/mods.js', 'bg/icon.js']; // части фона по порядку исходного файла
+const BG = ['bg/tabs.js', 'bg/life.js', 'bg/blobs.js', 'bg/sys.js', 'bg/disk.js', 'bg/mods.js', 'bg/icon.js', 'bg/monitor.js']; // части фона по порядку исходного файла
 
 // ── dev:start (автообновление разработчика; tools/build-store.sh вырезает его вместе с правами alarms/storage)
 // Darhanio: автообновление во время разработки.

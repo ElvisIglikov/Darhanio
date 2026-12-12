@@ -7,7 +7,7 @@
 body:has(.epitaxy-prompt button[data-popup-open] > .eo-ring) { --eo-q-ringtip: 1; }
 @container style(--eo-q-ringtip: 1) { #portal-root [data-cds="Tooltip"] { display: none !important; } }
 .eo-lim.eo-cw { width: min(288px, calc(100vw - 16px)); }
-.eo-cw-top:empty, .eo-cw .eo-lim-g:empty { display: none; }
+.eo-cw-top:empty, .eo-cw .eo-lim-g:empty, .eo-cw-act:empty { display: none; }
 .eo-ctx-c { cursor: default; }
 .eo-cw .eo-lim-h i.eo-ctx-of { font-size: 13px; color: #75757b; }
 .eo-cw .eo-lim-bar > i { background: #6aabf1; }

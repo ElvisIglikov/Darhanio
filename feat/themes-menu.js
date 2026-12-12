@@ -3,17 +3,18 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/31-themes.css, css/41-themes.css, css/61-themes.css.
-// Опоры: D.T, D.html, D.sidePane, D.signal, D.t,
+// Опоры: D.T, D.html, D.ru, D.sidePane, D.signal, D.t,
 //   core/store-2.js (D.store.lookGet, D.store.lookSet, D.store.TAB_KEY +8),
 //   feat/themes.js (D.themes.themeSwatch, D.themes.THEMES, D.themes.theme +4),
 //   feat/themes-2.js (D.themes.activeCustom, D.themes.customThemes, D.themes.saveCustomThemes +3),
+//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
 //   feat/themes-svoy.js (D.svoy.svoyPrompt, D.svoy.temaShare, D.svoy.temaApply),
-//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY),
-//   feat/glass.js (D.glass.closeThemeMenu, D.glass.nastrojPrompt), feat/modes.js (D.modes.awakeOn, D.modes.setAwake),
-//   feat/viewer-2.js (D.viewer.VERSION, D.viewer.checkUpdate), feat/html.js (D.hv.HV_ICONS),
+//   feat/bm-manager.js (D.bmMan.bmmEl, D.bmMan.bmmOpen, D.bmMan.navBookmarks),
+//   feat/glass.js (D.glass.closeThemeMenu, D.glass.nastrojPrompt), feat/html.js (D.hv.HV_ICONS, D.hv.hvPathD),
+//   feat/modes.js (D.modes.awakeOn, D.modes.setAwake), feat/viewer-2.js (D.viewer.VERSION, D.viewer.checkUpdate),
 //   core/loop.js (D.loop.schedule), feat/themes-cveta.js (D.svoy.colorRows), kit/toast.js (D.ui.toast),
-//   feat/themes-more.js (D.svoy.moreRows), feat/bm-manager.js (D.bmMan.navBookmarks),
-//   feat/context.js (D.context.sessionId), feat/fonts.js (D.fonts.applyPanelLook).
+//   feat/themes-more.js (D.svoy.moreRows), feat/context.js (D.context.sessionId),
+//   feat/fonts.js (D.fonts.applyPanelLook).
 // Зовут: feat/nav-own.js ×2, feat/theme-menu.js ×1.
 // Отдаёт D.svoy: toggleThemeMenu, mainThemeMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -87,8 +88,12 @@
        left первый раз (с auto переход не идёт) — встаёт сразу на место, без переезда. */
     let curArea = '';
     const GAP = 6, EDGE = 8;
+    // r21-hvosty3: меню и панель, чей список крутится, — data-eo-scroll (css/22-feed.css: отступ за полосой прокрутки,
+    // строки на равном расстоянии от краёв); до замеров ширины — с ним панель на 4 px уже
+    const scrollMark = () => { for (const b of [m, ...flies.map((f) => f.fly)]) b.toggleAttribute('data-eo-scroll', b.scrollHeight > b.clientHeight); };
     const layout = (areaId) => {
       curArea = areaId;
+      scrollMark();
       const baseL = parseFloat(m.style.left) || m.getBoundingClientRect().left;
       const mw = m.offsetWidth;
       const ws = flies.map((f) => f.fly.offsetWidth);
@@ -108,11 +113,15 @@
           if (fits.length) dx = fits.reduce((x, y) => (Math.abs(y) < Math.abs(x) ? y : x));
         }
       } else {
+        // r17-temy-menu: сдвиг ряда, что уже стоит, сохраняем — панели не прыгают из-под курсора, когда новая открылась
+        // наведением (иначе щелчок по той же строке попадал мимо меню, на 1100 — в левую панель)
+        dx = parseFloat(m.style.translate) || 0;
+        pL += dx; pR += dx;
         for (const w of ws) {
           let x = dir > 0 ? pR + GAP : pL - GAP - w;
           if (x < EDGE || x + w > innerWidth - EDGE) x = dir > 0 ? pL - GAP - w : pR + GAP;
           x = Math.max(EDGE, Math.min(x, innerWidth - EDGE - w));
-          xs.push(x); pL = x; pR = x + w;
+          xs.push(x - dx); pL = x; pR = x + w;
         }
       }
       m.style.translate = dx ? `${Math.round(dx)}px 0` : '';
@@ -122,11 +131,27 @@
         f.fly.style.top = `${Math.round(Math.max(EDGE, Math.min(ir.top - 6, innerHeight - f.fly.offsetHeight - EDGE)))}px`;
       });
     };
+    /* r17-revizor2 (стандарт меню): наведение — как у подменю движка (kit/menu.js subRow): строка с панелью
+       открывает её сразу (mousemove в subRow, у движка mouseenter), наведение на другой пункт того же уровня закрывает открытую панель
+       уровня; уход мыши из меню панель не закрывает. box — меню (уровень 0) или панель (уровень её строк). */
+    // r17-temy-menu: mousemove, не mouseover/mouseenter — только настоящее движение мыши; панель, сдвинутая под стоящий
+    // курсор (ряд едет, чтобы влезть в окно), сама следующую не открывает и соседнюю не закрывает
+    const moved = (e) => e.movementX || e.movementY; // Chrome шлёт mousemove с нулевым сдвигом, когда панель въехала под курсор
+    const hoverLevel = (box, level) => box.addEventListener('mousemove', (e) => {
+      if (!moved(e)) return;
+      const x = e.target.closest?.('.eo-theme-item');
+      if (!x || flies.length <= level || flies[level].row === x) return;
+      closeFrom(level);
+      layout('');
+    });
+    hoverLevel(m, 0);
     const newFly = (level, row, areaId) => {
       const fly = document.createElement('div');
       fly.className = 'eo-theme-menu eo-input-fly';
+      if (m.eoFrom === 'left') fly.style.setProperty('--eo-pop-dir', '-1'); // ряд вправо — выезжает от меню слева, как подменю справа (eo-pop-sub)
       fly.setAttribute('role', 'menu');
       if (areaId) fly.dataset.eoArea = areaId;
+      hoverLevel(fly, level + 1);
       flies.push({ fly, row });
       row.setAttribute('aria-expanded', 'true');
       return fly;
@@ -142,7 +167,10 @@
       chat: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
       right: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M15 3v18'],
       input: ['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'M7 14h10'],
-      save: ['m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z'],
+      // r17-revizor2: «Сохранить тему» — дискета HV_ICONS.save (как «Сохранить» у HTML), «Карточка «Продолжить»» — треугольник
+      // «Воспроизвести» (vf-play ленты видео); прежний общий значок-закладка у них и у «Закладок» убран.
+      cont: ['M8 5.5v13l10.5-6.5z'],
+      bookmark: ['M6.9 3.9h10.2c.45 0 .75.3.75.75v15.15c0 .375-.42.6-.72.375L12 16.65l-5.13 3.525a.45.45 0 0 1-.72-.375V4.65c0-.45.3-.75.75-.75Z'], // ленточка D.bm.BM_SVG × 1,5
       chevron: ['m9 6 6 6-6 6'],
       mine: ['M12 3l2.7 5.5 6 .9-4.4 4.2 1 6L12 16.8 6.7 19.6l1-6-4.4-4.2 6-.9z'],
       // значок «скачать».
@@ -162,24 +190,31 @@
       windows: ['M9 3h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M17 19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2'],
       // «Дополнительно» — ползунки; «Разделители со временем» — волна.
       more: ['M4 6h8', 'M16 6h4', 'M14 4v4', 'M4 12h2', 'M10 12h10', 'M8 10v4', 'M4 18h10', 'M18 18h2', 'M16 16v4'],
+      margins: ['M3 4v16', 'M21 4v16', 'M7 12h10', 'm10 9-3 3 3 3', 'm14 9 3 3-3 3'], // «Отступы» — поля ленты слева и справа
+      padLeft: ['M4 4v16', 'M9 7h11', 'M9 12h11', 'M9 17h7'], // поле слева от текста
+      padRight: ['M20 4v16', 'M4 7h11', 'M4 12h11', 'M8 17h7'], // поле справа от текста
       wave: ['M2 12c1.7-2.7 3.3-2.7 5 0s3.3 2.7 5 0 3.3-2.7 5 0 3.3 2.7 5 0'],
       lab: ['M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2', 'M8.5 2h7', 'M7 16h10'], // «Лаборатория» — колба
-      // «Моя настройка» (бывш. «Настроить под себя») — волшебная палочка с искрой.
+      // «Настроить под себя» — волшебная палочка с искрой.
       tune: ['m15 4 5 5', 'M17.5 6.5 5 19', 'M8 3v3', 'M6.5 4.5h3', 'M19 13v3', 'M17.5 14.5h3'],
       // «Шрифты» — буква A и a, как «Шрифт» в меню папки.
       font: ['M2.8 18.5L8.4 5.5 14 18.5', 'M4.9 13.8h7', 'M14.9 15.1a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0', 'M21.5 11.6v6.9'],
       // «Создать свою тему» — кисть; «Поделиться» — стрелка из коробки; «Вставить тему» — буфер.
       brush: ['M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08', 'M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z'],
       share: ['M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7', 'm16 6-4-4-4 4', 'M12 2v13'],
+      dots: ['M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0', 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0', 'M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0'], // «Ещё ›» — три точки, как «Ещё» левой панели
       paste: ['M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z', 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'],
     };
-    const icon = (id) => {
+    // Значок — одним путём, как hvIcon (D.hv.hvPathD: пересечения не ярче); apart — столько первых частей своими путями:
+    // круг «Мой цвет» пунктиром (css/31-themes.css, path:first-child), с плюсом внутри он не пересекается.
+    const icon = (id, apart = 0) => {
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', '0 0 24 24');
       svg.setAttribute('class', 'eo-theme-icon');
       svg.setAttribute('aria-hidden', 'true');
-      for (const d of ICONS[id] || D.hv.HV_ICONS[id] || []) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path); }
+      const ds = ICONS[id] || D.hv.HV_ICONS[id] || [];
+      for (const d of [...ds.slice(0, apart), D.hv.hvPathD(ds.slice(apart))]) if (d) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path); }
       return svg;
     };
     // галочка выбранного — слева, перед значком (css/31-themes.css, order); место под неё у соседних строк — там же
@@ -197,10 +232,15 @@
       if (ic === 'swatch') { const sw = document.createElement('span'); sw.className = 'eo-theme-swatch eo-cur-swatch'; row.append(sw); } // «Цвета» — кружок выбранной темы (0.6.89)
       else if (ic) row.append(icon(ic));
       row.append(rName, rArrow);
+      // наведение открывает (r17-revizor2, выше hoverLevel); щелчок по только что открытой наведением — не закрывает её:
+      // привычный щелчок по «Ещё ›» оставляет панель, второй щелчок закрывает, как раньше
+      row.addEventListener('mousemove', (e) => { if (moved(e) && flies[level]?.row !== row) { closeFrom(level); onOpen(row); row.eoHov = true; } });
       row.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         const was = flies[level]?.row === row;
+        const hov = row.eoHov; row.eoHov = false;
+        if (was && hov && e.detail) return;
         closeFrom(level);
         if (!was) onOpen(row);
         else layout('');
@@ -224,9 +264,9 @@
     // WF1 09.12 (п. 5 человека): имя — по списку: в цветах (тема и тон области) «Мой цвет», в «Мои темы» — «Моя тема»;
     // действие то же. data-eo-svoy — прежний: по нему стиль и сценарии.
     const svoyItem = (kind) => {
-      const ru = /^ru/.test(html.lang || navigator.language);
+      const ru = D.ru();
       const it = themeItem(kind === 'theme' ? (ru ? 'Моя тема' : 'My theme') : (ru ? 'Мой цвет' : 'My color'), '');
-      it.firstChild.replaceWith(icon('plus'));
+      it.firstChild.replaceWith(icon('plus', 1)); // круг — пунктиром, своим путём
       it.querySelector('.eo-theme-check')?.remove();
       const txt = document.createElement('span'); txt.className = 'eo-svoy-txt';
       const sub = document.createElement('small'); sub.className = 'eo-svoy-sub';
@@ -290,9 +330,9 @@
     };
     // Помощники этого открытия меню — частям меню в других файлах (feat/themes-cveta.js, feat/themes-more.js).
     const ctx = { subRow, newFly, layout, refreshChecks, themeItem, svoyItem, checkEl, icon };
-    /* Меню сверху вниз (0.6.86–0.6.87; WF1 09.12 — порядок и имена ниже): «По умолчанию», «Моя настройка»,
-       «Цвета» → встроенные темы и «Мой цвет», «Панели» →
-       «Левая / Чат / Правая / Ввод» → цвета, «Мои темы» (свои, 0.6.93; только если есть сохранённые — 22:13) и «Сохранить тему», «Не засыпать», «Обновление», «Бесплатный софт»; иконки слева (0.6.88). */
+    /* Меню сверху вниз (0.6.86–0.6.87; WF1 09.12 — порядок и имена ниже): «По умолчанию», «Настроить под себя»,
+       черта, «Цвета» → встроенные темы и «Мой цвет», «Панели» →
+       «Левая / Чат / Правая / Ввод» → цвета, черта, «Не засыпать» (r20-son), «Ещё ›» → «Мои темы» (свои, 0.6.93; только если есть сохранённые — 22:13) и «Сохранить тему», «Закладки», «Дополнительно ›», «Лаборатория ›», «Обновление», «Бесплатный софт»; иконки слева (0.6.88). */
     // «Создать свою тему» и «Вставить тему» убраны (тема от друга — карточка «Добавить тему» под блоком в чате).
     const def = themeItem(D.t('По умолчанию', 'Default'), '');
     def.firstChild.replaceWith(icon('reset')); // иконка вместо кружка, как у соседних строк
@@ -309,25 +349,32 @@
       refreshChecks();
       D.loop.schedule();
     });
+    // строки-шапки «Darhanio — скин для Claude…» (r12) над «По умолчанию» нет — меню начинается с пунктов.
     m.append(def);
     // под «По умолчанию» — просьба к Claude в поле ввода (nastrojPrompt), меню закрывается. WF1 09.12 (п. 1 человека):
-    // имя «Моя настройка» (было «Настроить под себя») и стоит сразу под «По умолчанию», выше «Цвета».
-    const tune = themeItem(D.t('Моя настройка', 'My setup'), '');
+    // стоит сразу под «По умолчанию», выше «Цвета».: имя снова «Настроить под себя» — пункт просит Claude подогнать
+    // вид под человека (прежнее имя звучало как сохранённая настройка, которой нет).
+    const tune = themeItem(D.t('Настроить под себя', 'Make it yours'), '');
     tune.firstChild.replaceWith(icon('tune'));
     tune.querySelector('.eo-theme-check')?.remove();
     tune.setAttribute('role', 'menuitem');
     tune.dataset.eoTune = '1';
     tune.title = D.t('Попросить Claude настроить', 'Ask Claude to set it up');
     tune.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.glass.closeThemeMenu(); D.glass.nastrojPrompt(); });
-    // WF1 09.12: По умолчанию / Моя настройка / Цвета › / Панели › / — ; «Шрифты ›» — в «Дополнительно»
+    // WF1 09.12: По умолчанию / Настроить под себя / — / Цвета › / Панели › / — / Ещё › ; «Шрифты ›» — в «Дополнительно»
     // («Живые фоны» выпилены — r6-fony 10.12). Строка «Цвета» — бывшая «Темы» (п. 1 человека), data-eo-themes у её панели прежний.
     m.append(tune);
+    sep(); // черта под «Настроить под себя» — два действия сверху отдельно от «Цвета ›» и «Панели ›»
     m.append(...D.svoy.colorRows(ctx)); // «Цвета ›» и «Панели ›» — feat/themes-cveta.js
+    /* остальное — в панели «Ещё ›» (уровень 0, как «Цвета ›»): человек сперва видит По умолчанию, Настроить под
+       себя, Цвета, Панели. Подменю внутри «Ещё» — на уровень глубже: ctx2 сдвигает уровни subRow/newFly на 1, Esc
+       закрывает по одному уровню (m.eoBack), фокус — на строку, от которой была панель. */
+    const ctx2 = { ...ctx, subRow: (name, onOpen, level, ic) => subRow(name, onOpen, level + 1, ic), newFly: (level, row, areaId) => newFly(level + 1, row, areaId) };
     /* «Мои темы»: сохранённые — своим
        разделом, новая первой; нажатие применяет, × или правая кнопка — «Удалить?». Раньше они стояли в конце «Цвета».
        Строка есть, только если есть сохранённые. */
     const openMine = (row) => {
-      const fly = newFly(0, row);
+      const fly = newFly(1, row);
       fly.dataset.eoMine = '1';
       for (const ct of [...D.themes.customThemes].reverse()) fly.append(customItem(ct));
       fly.append(svoyItem('theme'));
@@ -335,8 +382,7 @@
       refreshChecks();
       layout('');
     };
-    const mineRow = subRow(D.t('Мои темы', 'My themes'), openMine, 0, 'mine');
-    sep();
+    const mineRow = subRow(D.t('Мои темы', 'My themes'), openMine, 1, 'mine');
     // «Сохранить тему»: строка превращается в поле для названия прямо в меню; ✓ или Enter — сохранить, Esc — отмена.
     const saveRow = document.createElement('div');
     saveRow.className = 'eo-theme-save';
@@ -377,14 +423,15 @@
       if (!name) { nameInput.focus(); return; } // пустое название — не сохраняем
       // То же название — заменяем прежнюю (встаёт первой), а не плодим одинаковые.
       const ct = { id: `c${Date.now().toString(36)}`, name, base: D.themes.theme(), areas: Object.fromEntries(D.themes.AREAS.map(({ id }) => [id, D.themes.areaColor(id)])), viewer: D.themes.viewerLook(),
-        wm: { text: D.store.lookGet(D.limits.WM_TEXT_KEY), custom: D.store.lookGet(D.limits.WM_CUSTOM_KEY), font: D.store.lookGet(D.limits.WM_FONT_KEY) } };
+        wm: { text: D.store.lookGet(D.limits.WM_TEXT_KEY), custom: D.store.lookGet(D.limits.WM_CUSTOM_KEY), font: D.store.lookGet(D.limits.WM_FONT_KEY),
+          size: D.store.lookGet(D.limits.WM_SIZE_KEY), pct: D.store.lookGet(D.limits.WM_PCT_KEY) } };
       D.themes.customThemes = [...D.themes.customThemes.filter((c) => c.name !== name), ct];
       D.themes.saveCustomThemes();
       D.store.lookSet(D.themes.CUSTOM_ACTIVE, ct.id);
       endEdit();
       // Показываем, где она: открываем «Мои темы» с новой темой первой и с галочкой. Первая сохранённая — строка «Мои темы»
       // появляется над «Сохранить тему» (22:13); ставим до openMine — layout меряет строку.
-      closeFrom(0);
+      closeFrom(1); // панель «Ещё» остаётся
       if (!mineRow.isConnected) saveRow.before(mineRow);
       openMine(mineRow);
       D.ui.toast(D.t(`Тема «${name}» сохранена — она в «Мои темы»`, `Theme “${name}” saved to My themes`));
@@ -402,8 +449,6 @@
     // пункта нет; было — 
     // 0.6.94: «Мои темы» — в одном блоке с «Сохранить тему», над ним; только если есть сохранённые (22:13).
     // «Применить» — в «Дополнительно» (ниже), с — «Перенести оформление».
-    m.append(...(D.themes.customThemes.length ? [mineRow] : []), saveRow);
-    sep();
     // «Не засыпать» — переключатель (раздел 48): имя без «на ночь», значок рисованный.
     const aw = document.createElement('button');
     aw.type = 'button';
@@ -412,12 +457,11 @@
     aw.setAttribute('aria-checked', String(D.modes.awakeOn()));
     const awName = document.createElement('span'); awName.className = 'eo-theme-name'; awName.textContent = D.t('Не засыпать', 'Stay awake');
     const awSw = document.createElement('span'); awSw.className = 'eo-switch'; awSw.append(document.createElement('span'));
-    aw.title = D.t('Мак не спит', 'Mac stays awake');
+    // r20-son: подсказка честная — держит chrome.power, пока открыт Chrome; закрытую крышку не держит никто.
+    aw.title = D.t('Мак не уснёт, пока открыт Chrome; крышку закроете — уснёт', 'Mac stays awake while Chrome is open; a closed lid still sleeps');
     aw.append(icon('cup'), awName, awSw);
     aw.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.modes.setAwake(!D.modes.awakeOn()); });
-    m.append(aw);
-    m.append(...D.svoy.moreRows(ctx)); // «Дополнительно ›» и «Лаборатория ›» — feat/themes-more.js
-    sep();
+    const moreRows = D.svoy.moreRows(ctx2); // «Дополнительно ›» и «Лаборатория ›» — feat/themes-more.js, уровнем ниже «Ещё»
     const up = document.createElement('button');
     up.type = 'button';
     up.className = 'eo-theme-item eo-theme-update';
@@ -426,7 +470,6 @@
     const upVer = document.createElement('span'); upVer.className = 'eo-theme-ver'; upVer.textContent = D.viewer.VERSION;
     up.append(icon('update'), upName, upVer);
     up.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.viewer.checkUpdate(); });
-    m.append(up);
     const tip = document.createElement('a'); // ссылка, а не кнопка: адрес виден при наведении, средний клик работает
     tip.href = 'https://elvis.kz/';
     tip.target = '_blank';
@@ -436,7 +479,38 @@
     const tipName = document.createElement('span'); tipName.className = 'eo-theme-name'; tipName.textContent = D.t('Бесплатный софт', 'Free software');
     tip.append(icon('free'), tipName);
     tip.addEventListener('click', (e) => e.stopPropagation()); // открывает сама ссылка; клик не уходит в claude.ai
-    m.append(tip);
+    /* «Закладки» — список всех закладок (D.bmMan.bmmOpen). Строки «Закладки» в левой панели больше нет, а правая
+       кнопка по закладке («Все закладки…») есть только в чате с закладками — отсюда список открывается из любого чата. */
+    const bmk = document.createElement('button');
+    bmk.type = 'button';
+    bmk.className = 'eo-theme-item';
+    bmk.setAttribute('role', 'menuitem');
+    bmk.dataset.eoBmAll = '1';
+    const bmkName = document.createElement('span'); bmkName.className = 'eo-theme-name'; bmkName.textContent = D.t('Закладки', 'Bookmarks');
+    // r17-hvosty: значок — закрашенная ленточка, как в списке закладок (D.bm.BM_SVG(true)), не тот же, что у «Сохранить тему».
+    const bmkIc = icon('bookmark');
+    bmkIc.firstChild.setAttribute('fill', 'currentColor');
+    bmk.append(bmkIc, bmkName);
+    bmk.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.glass.closeThemeMenu(); if (!D.bmMan.bmmEl) D.bmMan.bmmOpen(); });
+    const flySep = (fly) => { const hr = document.createElement('div'); hr.className = 'eo-theme-sep'; fly.append(hr); };
+    const openEtc = (row) => {
+      const fly = newFly(0, row);
+      fly.dataset.eoEtc = '1';
+      endEdit(); // недописанное название темы с прошлого открытия — не держим
+      fly.append(...(D.themes.customThemes.length ? [mineRow] : []), saveRow);
+      flySep(fly);
+      fly.append(bmk, ...moreRows);
+      flySep(fly);
+      fly.append(up, tip);
+      document.body.append(fly);
+      refreshChecks();
+      layout('');
+    };
+    sep();
+    /* r20-son Одно место — главное меню; в «Ещё» пункта нет. */
+    const etcRow = subRow(D.t('Ещё', 'More'), openEtc, 0, 'dots');
+    etcRow.dataset.eoEtcRow = '1';
+    m.append(aw, etcRow);
     document.body.append(m);
     m.eoRefresh = refreshChecks; // другая вкладка прислала оформление — галочки заново
     /* WF1 09.12 (стандарт клавиш): Esc закрывает по одному уровню — сперва последнюю открытую панель, меню —
@@ -449,9 +523,32 @@
       layout('');
       return f.row;
     };
+    /* r17-revizor (стандарт клавиш): ← → у строк с панелью — как подменю движка (kit/menu.js): клавиша в сторону
+       ряда открывает панель и ставит фокус на её первую строку, обратная из панели — закрывает её, фокус на её строку.
+       Отдаёт true, если клавиша взята. */
+    m.eoArrow = (key, a) => {
+      const into = m.eoFrom === 'left' ? 'ArrowRight' : 'ArrowLeft';
+      if (a.matches('[aria-haspopup="menu"]') && key === into) {
+        if (a.getAttribute('aria-expanded') !== 'true') a.click();
+        const f = flies.find((x) => x.row === a);
+        const first = f && [...f.fly.querySelectorAll('button:not(:disabled)')].find((b) => b.checkVisibility());
+        first?.focus({ preventScroll: true });
+        return !!f;
+      }
+      const i = flies.findIndex((x) => x.fly.contains(a));
+      if (i < 0) return false;
+      const { fly, row } = flies[i];
+      const back = fly.getBoundingClientRect().left >= row.getBoundingClientRect().left ? 'ArrowLeft' : 'ArrowRight';
+      if (key !== back) return false;
+      closeFrom(i);
+      layout('');
+      row.focus({ preventScroll: true });
+      return true;
+    };
     refreshChecks();
     // Место меню — под кнопкой «Темы»; заново при изменении окна и прокрутке (панели сбоку — за своей строкой, 0.6.86).
     m.eoPlace = (rebase) => {
+      scrollMark();
       const b = btn.isConnected ? btn : m.eoFrom ? null : document.querySelector('.eo-theme');
       if (rebase && b && m.eoFrom === 'left') { // справа от строки левой панели, верх — по строке
         const r = b.getBoundingClientRect();
@@ -465,6 +562,8 @@
       layout(curArea);
     };
     m.eoPlace(true);
+    // Фокус — как у меню движка (kit/menu.js, firstOf): выбранный пункт, иначе первый; стрелки ходят от него.
+    { const l = [...m.querySelectorAll(':scope > .eo-theme-item')]; (l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0])?.focus({ preventScroll: true }); }
     // aria-expanded — только своим кнопкам: открыли из «Ещё» (строка «Оформление» спрятана) — чужой узел React не трогаем.
     if (btn.matches?.('.eo-theme')) btn.setAttribute('aria-expanded', 'true');
     if (m.eoFrom) D.bmMan.navBookmarks(); // подсветка строки «Оформление» и её aria-expanded (navOn, раздел 70), пока меню открыто
@@ -492,6 +591,12 @@
   addEventListener('pointerdown', (e) => {
     if (!document.querySelector('.eo-theme-menu') || e.target.closest?.('.eo-theme-menu, .eo-theme, [data-eo-looknav]')) return;
     D.glass.closeThemeMenu();
+  }, { capture: true, signal });
+  addEventListener('keydown', (e) => { // ← → — панели меню (m.eoArrow выше); в ползунке и поле — его клавиши
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const a = document.activeElement;
+    if (!a?.closest?.('.eo-theme-menu') || a.matches('input, textarea, [contenteditable="true"]')) return;
+    if (mainThemeMenu()?.eoArrow?.(e.key, a)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, { capture: true, signal });
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !document.querySelector('.eo-theme-menu') || e.target.closest?.('.eo-theme-save-input')) return; // там Esc — отмена названия (0.6.85)

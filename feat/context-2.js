@@ -3,7 +3,7 @@
 //
 // Разделы: 7. Число токенов обновляем незаметно.
 // Стили: css/06-context.css, css/13-context.css, css/18-context.css, css/35-context.css, css/58-context.css.
-// Опоры: D.html, D.signal, feat/context.js (D.context.ctxPop, D.context.CTX_HIT, D.context.ctxClose +4),
+// Опоры: D.html, D.signal, D.unit, feat/context.js (D.context.ctxPop, D.context.CTX_HIT, D.context.ctxClose +4),
 //   feat/dock-2.js (D.dock.railOpen, D.dock.railShown), feat/nav.js (D.nav.toggleRail),
 //   core/loop.js (D.loop.schedule), feat/dock.js (D.dock.sideOpen).
 // Зовут: feat/context.js ×2, feat/annot.js ×1, feat/viewer.js ×1, feat/viewer-6.js ×1, feat/watchdog.js ×1,
@@ -77,7 +77,7 @@
     const big = n >= 999950; // 999 960 — уже «1M», не «1000K»
     let v = (n / (big ? 1e6 : 1e3)).toFixed(1).replace(/\.0$/, '');
     if (ru) v = v.replace('.', ',');
-    return v + (big ? (ru ? ' млн' : 'M') : (ru ? ' тыс.' : 'K'));
+    return D.unit(v, big ? (ru ? 'млн' : 'M') : (ru ? 'тыс.' : 'K'));
   }
   let ctxApi = { id: null, at: 0, ok: false };
   async function ctxFetch() {

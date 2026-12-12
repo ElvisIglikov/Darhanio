@@ -1,15 +1,16 @@
-// feat/themes-more.js — меню «Оформление»: «Дополнительно ›» (шрифты, разбор сообщений, линия со временем, карточка «Продолжить», значок расширения) и «Лаборатория ›» (два окна, имя по дате).
+// feat/themes-more.js — меню «Оформление»: «Дополнительно ›» (шрифты, поля ленты, разбор сообщений, стоп двойным Esc, линия со временем, карточка «Продолжить», значок расширения) и «Лаборатория ›» (два окна, имя по дате).
 // Распил-2 r5-temy из feat/themes-svoy.js (бывш. content.js «18б. Тема «Стекло»»).
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/31-themes.css, css/61-themes.css.
-// Опоры: D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
+// Стили: css/31-themes.css, css/41-themes.css, css/61-themes.css.
+// Опоры: D.on, D.onStart, D.pct, D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.setWaves, D.feed.WAVE_COLORS +3),
 //   feat/improve.js (D.improve.improveOn, D.improve.setImproveOn, D.improve.IMPROVE_MINS +2),
 //   feat/chatday.js (D.chatday.dayName, D.chatday.chatDayOn, D.chatday.CHATDAY_KEY +2),
-//   feat/sync.js (D.sync.syncOn, D.sync.setSync), feat/ext-2.js (D.ext.labOn, D.ext.labSet),
-//   core/store-2.js (D.store.lookGet, D.store.lookPut), feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.weekUsage),
-//   core/loop.js (D.loop.schedule).
+//   feat/feed-align.js (D.align.justifyOn, D.align.setJustify),
+//   feat/fullview.js (D.fullview.escGuardOn, D.fullview.setEscGuard), feat/sync.js (D.sync.syncOn, D.sync.setSync),
+//   feat/ext-2.js (D.ext.labOn, D.ext.labSet), core/store-2.js (D.store.lookGet, D.store.lookPut),
+//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.weekUsage), core/loop.js (D.loop.schedule).
 // Зовут: feat/themes-menu.js ×1.
 // Отдаёт D.svoy: moreRows.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -28,6 +29,8 @@
 //   m.append(...D.svoy.moreRows(ctx)); // строки «Дополнительно ›» и «Лаборатория ›»
 (() => {
   const D = globalThis.Darhanio;
+  // r21-yazyk4: ползунки «Шрифты» открытой панели — число с единицей по смене языка заново (sliders, l.eoLang)
+  D.onStart(() => D.on('lang', () => { for (const l of document.querySelectorAll('.eo-fs-sl > .eo-wave-sl-row')) l.eoLang?.(); }));
   // ctx — помощники одного открытия меню из feat/themes-menu.js (toggleThemeMenu).
   function moreRows(ctx) {
     const { subRow, newFly, layout, checkEl, icon } = ctx;
@@ -68,7 +71,7 @@
     };
     const fontRow = subRow(t('Шрифты', 'Fonts'), (row) => {
       D.fonts.panelFontLoad(); // «Source Serif 4» в списке — самим шрифтом
-      const fly = newFly(0, row);
+      const fly = newFly(1, row); // уровень = уровню строки «Шрифты ›» (1): по нему hoverLevel панели — иначе наведение на область закрывало саму панель (r17-temy-menu)
       fly.dataset.eoFontAreas = '1';
       for (const a of D.fonts.FONT_AREAS) {
         const r = subRow(a.name, (r2) => openFonts(r2, a), 2, a.id === 'ui' ? 'panels' : a.id);
@@ -77,6 +80,45 @@
         r.eoVal = () => { const f = D.fonts.fontOf(a.id); v.textContent = fontName(f); v.style.fontFamily = f ? f.css : ''; };
         r.eoVal();
         fly.append(r);
+      }
+      /* «Размер шрифта»: под областями — ползунок у каждой, 70…150 %, шаг 5 (D.fonts.sizeOf / setSize).
+         Вид — как ползунки «Линии со временем»; двойной щелчок — по умолчанию. Ниже — «Отступ» и «Яркость» ленты и поля
+         ввода (r20-pole, D.fonts.lookOf / lookSet): те же ползунки, у обеих областей одна раскладка. */
+      const sliders = (head, areas, sc, get, set, fmt) => {
+        const box = document.createElement('div'); box.className = 'eo-fs-sl'; // не eo-wave-sl: feat/feed-2.js перезаписывает его ползунки
+        const hn = flyHead(head);
+        for (const a of areas) {
+          const s = sc(a.id);
+          const l = document.createElement('label'); l.className = 'eo-wave-sl-row';
+          const nm = document.createElement('span'); nm.textContent = a.name;
+          if (s.hint) l.title = s.hint;
+          const out = document.createElement('output');
+          const inp = document.createElement('input');
+          inp.type = 'range'; inp.min = String(s.min); inp.max = String(s.max); inp.step = String(s.step);
+          inp.dataset.eoFs = a.id;
+          const aria = () => inp.setAttribute('aria-label', `${hn.textContent}: ${a.name}`); // заголовок — с узла: relabel его уже перевёл
+          aria();
+          const tip = () => { inp.title = t(`Двойной щелчок — ${fmt(a.id, s.def)}`, `Double-click: ${fmt(a.id, s.def)}`); };
+          tip();
+          const sync = () => { const n = get(a.id); if (document.activeElement !== inp) inp.value = String(n); out.textContent = fmt(a.id, n); };
+          l.eoLang = () => { tip(); sync(); aria(); }; // «100 %», «0 пкс», «Отступ: Поле ввода» собраны — по смене языка заново (r21-yazyk4, r21-yazyk5)
+          inp.addEventListener('input', () => { set(a.id, +inp.value); sync(); });
+          inp.addEventListener('dblclick', (e) => { e.preventDefault(); set(a.id, s.def); inp.value = String(s.def); sync(); });
+          for (const ty of ['click', 'pointerdown']) inp.addEventListener(ty, (e) => e.stopPropagation());
+          l.append(nm, out, inp);
+          box.append(l);
+          sync();
+        }
+        box.addEventListener('keydown', (e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
+        fly.append(hrEl(), hn, box);
+      };
+      const F = D.fonts;
+      sliders(t('Размер шрифта', 'Font size'), F.FONT_AREAS, () => ({ min: F.FS_MIN, max: F.FS_MAX, step: F.FS_STEP, def: F.FS_DEFAULT }),
+        F.sizeOf, F.setSize, (id, n) => D.pct(n));
+      const look = F.FONT_AREAS.filter((a) => F.LOOK_AREAS.includes(a.id));
+      // r21-lenta-menu: «Отступ» ленты — её поля («Оформление → Панели → Отступы», меню «Шрифт ленты»); межстрочный ленты — своим заголовком
+      for (const [kind, head, ids] of [['pad', t('Отступ', 'Padding'), ['input']], ['pad', t('Межстрочный', 'Line spacing'), ['chat']], ['bright', t('Яркость', 'Brightness')]]) {
+        sliders(head, ids ? look.filter((a) => ids.includes(a.id)) : look, (id) => F.LOOK[kind][id], (id) => F.lookOf(kind, id), (id, n) => F.lookSet(kind, id, n), (id, n) => F.lookText(kind, id, n));
       }
       document.body.append(fly);
       layout('');
@@ -127,7 +169,7 @@
       200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
       800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
     };
-    withSub(fontRow, t('Шрифт по областям', 'Font per area'));
+    withSub(fontRow, t('Шрифт и размер по областям', 'Font and size per area'));
     const improveRow = withVal(withSub(subRow(t('Разбирать мои сообщения', 'Organize my messages'), (row) => {
       const fly = newFly(1, row);
       fly.dataset.eoImprove = '1';
@@ -160,6 +202,37 @@
       document.body.append(fly);
       layout('');
     }, 1, 'improve'), t('Длинные раскладывать по пунктам', 'Long ones become a short list')), () => onOff(D.improve.improveOn()));
+    // «Выравнивание ›» — текст ответов по ширине (по умолчанию) или слева (feat/feed-align.js): подменю с галочкой,
+    // как порог у «Разбирать мои сообщения», значение справа — выбранное.
+    const alignName = (on) => (on ? t('По ширине', 'Justify') : t('Слева', 'Left'));
+    const alignRow = withVal(withSub(subRow(t('Выравнивание', 'Align'), (row) => {
+      const fly = newFly(1, row);
+      fly.dataset.eoAlign = '1';
+      fly.append(flyHead(t('Текст ответов', 'Answer text')));
+      for (const on of [true, false]) {
+        const it = document.createElement('button');
+        it.type = 'button';
+        it.className = 'eo-theme-item eo-input-item';
+        it.setAttribute('role', 'menuitemradio');
+        it.setAttribute('aria-checked', String(D.align.justifyOn() === on));
+        it.dataset.eoAlignJustify = on ? '1' : '0';
+        const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = alignName(on);
+        it.append(icon(on ? 'alignJustify' : 'alignLeft'), nm, checkEl());
+        withSub(it, on ? t('Ровный край справа · обычно', 'Even right edge · default') : t('Неровный край справа', 'Ragged right edge'));
+        it.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          D.align.setJustify(on);
+          for (const x of fly.querySelectorAll('[data-eo-align-justify]')) x.setAttribute('aria-checked', String(D.align.justifyOn() === (x.dataset.eoAlignJustify === '1')));
+          alignRow.eoVal();
+        });
+        fly.append(it);
+      }
+      document.body.append(fly);
+      layout('');
+    }, 1, 'alignJustify'), t('Текст ответов', 'Answer text')), () => alignName(D.align.justifyOn()));
+    // «Стоп двойным Esc» (feat/fullview.js): пока в поле есть текст, Esc не обрывает идущий ответ; по умолчанию вкл.
+    const escRow = switchRow('eo-escguard-sw', 'input', t('Стоп двойным Esc', 'Double Esc to stop'), t('Ответ не оборвётся случайно', 'No accidental reply stop'),
+      D.fullview.escGuardOn, (b) => { D.fullview.setEscGuard(!D.fullview.escGuardOn()); b.setAttribute('aria-checked', String(D.fullview.escGuardOn())); });
     // «Один чат в двух окнах» (бывш. «Чат на двух экранах», «Связать окна чата», раздел 57) — в «Лаборатории»: на все
     // окна, по умолчанию выкл (feat/sync.js)..
     const syncRow = switchRow('eo-sync', 'windows', t('Один чат в двух окнах', 'One chat in two windows'), t('Прокрутка и текст общие', 'Shared scroll and draft'),
@@ -181,7 +254,7 @@
     }, 1, 'wave'), t('Время над ответами', 'Time above replies')), () => onOff(D.feed.wavesOn()));
     /* «Значок расширения ›»: вариант «D» в панели Chrome (bg/icon.js) — тот же выбор, что правой кнопкой по значку →
        «Значок ›». Список с миниатюрами даёт фон; выбор сразу виден в панели, меню не закрывается. */
-    let iconName = '';
+    let iconName = null; // [ru, en] — пара: значение строки по смене языка переводит relabel (r21-yazyk5)
     const iconList = () => chrome.runtime.sendMessage({ type: 'darhanio:icon-list', lang: t('ru', 'en') }).catch(() => null);
     const iconRow = withVal(withSub(subRow(t('Значок расширения', 'Extension icon'), (row) => {
       const fly = newFly(1, row);
@@ -192,7 +265,7 @@
         if (!r?.ok || !fly.isConnected) return;
         let group = null;
         for (const v of r.list) {
-          if (v.group !== group) { if (group !== null) fly.append(hrEl()); if (v.group) fly.append(flyHead(v.group)); group = v.group; }
+          if (v.group !== group) { if (group !== null) fly.append(hrEl()); if (v.group) fly.append(flyHead(t(...v.groups))); group = v.group; }
           const it = document.createElement('button');
           it.type = 'button';
           it.className = 'eo-theme-item eo-input-item';
@@ -200,24 +273,24 @@
           it.setAttribute('aria-checked', String(v.id === r.cur));
           it.dataset.eoIcon = v.id;
           const img = document.createElement('img'); img.className = 'eo-theme-icon eo-icon-var'; img.src = v.src; img.alt = '';
-          const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = v.name;
+          const nm = document.createElement('span'); nm.className = 'eo-theme-name'; nm.textContent = t(...v.names);
           it.append(img, nm, checkEl());
           it.addEventListener('click', (e) => {
             e.preventDefault(); e.stopPropagation();
             chrome.runtime.sendMessage({ type: 'darhanio:icon-set', id: v.id }).catch(() => {});
             for (const x of fly.querySelectorAll('[data-eo-icon]')) x.setAttribute('aria-checked', String(x === it));
-            iconName = v.name;
+            iconName = v.names;
             iconRow.eoVal();
           });
           fly.append(it);
         }
         layout('');
       });
-    }, 1, 'brush'), t('«D» в панели Chrome', '“D” in the Chrome toolbar')), () => iconName);
-    iconList().then((r) => { if (r?.ok) { iconName = r.list.find((v) => v.id === r.cur)?.name || ''; iconRow.eoVal(); } });
+    }, 1, 'brush'), t('«D» в панели Chrome', '“D” in the Chrome toolbar')), () => (iconName ? t(...iconName) : ''));
+    iconList().then((r) => { if (r?.ok) { iconName = r.list.find((v) => v.id === r.cur)?.names || null; iconRow.eoVal(); } });
     // «Называть новый чат датой» (бывш. «Чат дня ›», раздел 67) — в «Лаборатории», по умолчанию выкл; карточка
     // «Продолжить» — своей строкой в «Дополнительно» (она не пробная: по умолчанию вкл, как была).
-    const dayRow = switchRow('eo-chatday-sw', 'chat', t('Называть новый чат датой', 'Name new chats by date'), t(`Например, «${D.chatday.dayName()}»`, `For example, “${D.chatday.dayName()}”`),
+    const dayRow = switchRow('eo-chatday-sw', 'chat', t('Называть новый чат датой', 'Name new chats by date'), t(`Например, «${D.chatday.dayName(new Date(), true)}»`, `For example, “${D.chatday.dayName(new Date(), false)}”`),
       D.chatday.chatDayOn, (b) => {
         try { if (D.chatday.chatDayOn()) localStorage.removeItem(D.chatday.CHATDAY_KEY); else localStorage.setItem(D.chatday.CHATDAY_KEY, '1'); } catch {}
         b.setAttribute('aria-checked', String(D.chatday.chatDayOn()));
@@ -229,7 +302,7 @@
     });
     const calcRow = labExtRow('calc', t('Калькулятор', 'Calculator'), t('Окно из меню «…»', 'Window from the “…” menu'));
     const calRow = labExtRow('calendar', t('Календарь', 'Calendar'), t('Панель над полем ввода', 'Panel above the message box'));
-    const contRow = switchRow('eo-cont-sw', 'save', t('Карточка «Продолжить»', 'Continue card'), t('Последний чат крупно', 'Your last chat, up front'),
+    const contRow = switchRow('eo-cont-sw', 'cont', t('Карточка «Продолжить»', 'Continue card'), t('Последний чат крупно', 'Your last chat, up front'),
       D.chatday.contOn, (b) => {
         try { if (D.chatday.contOn()) localStorage.setItem(D.chatday.CONT_OFF, '1'); else localStorage.removeItem(D.chatday.CONT_OFF); } catch {}
         b.setAttribute('aria-checked', String(D.chatday.contOn()));
@@ -249,13 +322,16 @@
       layout('');
     }, 0, 'lab');
     labRow.title = t('Пробные функции', 'Experimental features');
-    const moreRow = subRow(t('Дополнительно', 'More'), (row) => {
+    const moreRow = subRow(t('Дополнительно', 'Advanced'), (row) => {
       const fly = newFly(0, row);
       fly.dataset.eoMore = '1';
       improveRow.eoVal();
       wavesRow.eoVal();
       contRow.setAttribute('aria-checked', String(D.chatday.contOn()));
-      fly.append(fontRow, improveRow, wavesRow, contRow, iconRow);
+      alignRow.eoVal();
+      iconRow.eoVal(); // значение — заново при открытии: строку D.t, поставленную вне документа, смена языка не переведёт (r21-yazyk5)
+      escRow.setAttribute('aria-checked', String(D.fullview.escGuardOn()));
+      fly.append(fontRow, alignRow, improveRow, escRow, wavesRow, contRow, iconRow);
       // Линии скрыты —
       // первой строкой «Показать линии», одним нажатием (подменю «Линия со временем» — то же, но глубже).
       if (!D.feed.wavesOn()) {

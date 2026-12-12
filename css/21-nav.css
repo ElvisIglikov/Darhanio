@@ -6,14 +6,22 @@
 [data-row]:not(:has([data-attention="waiting"], [data-eo-attn])):has([data-row-decoration] [data-env-glyph], [data-row-decoration] [role="img"]:not([aria-label="Выполняется"], [aria-label="Running"])) {
   /* значок в покое прячем */
   & [data-row-decoration] { opacity: 0 !important; z-index: 2; }
-  /* «⋯» не рисуем: вместо неё значок */
-  & [data-row-controls] button[aria-haspopup="menu"] [data-cds="Icon"] { opacity: 0 !important; }
+  /* «⋯» не рисуем: вместо неё значок — первым селектором правила «у открытого чата «…» — никогда» ниже */
   /* в покое место под значок не держим — название до края */
   &:not(:hover, :has(:focus-visible), [data-menu-at-rest], [data-menu-open="true"], [data-context-menu-open="true"])
     a[data-row-main-button] > span.shrink-0:last-child { margin-inline-end: 0 !important; }
   &:is(:hover, :has(:focus-visible), [data-menu-at-rest], [data-menu-open="true"], [data-context-menu-open="true"])
     [data-row-decoration] { opacity: 1 !important; }
 }
+/* у открытого чата «…» — никогда. Пока идёт ответ, значка среды в строке нет — его копию кладёт в
+   кнопку «…» feat/nav.js (envGlyphs): точки гасим, копия — на их месте, сама кнопка под ней открывает меню. У открытой
+   строки ([data-menu-at-rest]) точки гасим всегда: ответ только пошёл, а копии ещё нет (envGlyphs — до 0,5 с спустя), — пусто,
+   не «…» (живой DOM 12.12: обычный список «Недавние», «…» мелькала при начале ответа). */
+[data-row]:not(:has([data-attention="waiting"], [data-eo-attn])):has([data-row-decoration] [data-env-glyph], [data-row-decoration] [role="img"]:not([aria-label="Выполняется"], [aria-label="Running"]))
+  [data-row-controls] button[aria-haspopup="menu"] [data-cds="Icon"],
+[data-row-controls] button[aria-haspopup="menu"]:has(> [data-eo-envglyph]) [data-cds="Icon"]:not([data-eo-envglyph]),
+[data-row][data-menu-at-rest] [data-row-controls] button[aria-haspopup="menu"] [data-cds="Icon"]:not([data-eo-envglyph]) { opacity: 0 !important; }
+[data-row-controls] button[aria-haspopup="menu"] > [data-eo-envglyph] { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; pointer-events: none; }
 /* жёлтая метка «ждёт ответа» видна и при наведении — claude.ai гасит [data-row-decoration] (opacity 0) у строки
    под мышью и у открытой. Как значки выше: метка на месте «⋯», сама кнопка под ней — нажатие открывает меню. */
 [data-row]:has([data-attention="waiting"], [data-eo-attn]):is(:hover, :has(:focus-visible), [data-menu-at-rest], [data-menu-open="true"], [data-context-menu-open="true"]) {

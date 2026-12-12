@@ -22,7 +22,8 @@
 //   - поток читаем по мере прихода и заканчиваем на message_stop: ждать конца потока нельзя — бывало, после ответа 200
 //     9+ с не приходило ничего. Сроки (W6): создание, заголовки ответа, простой потока (сброс на каждом куске, в т. ч.
 //     ping и размышление), общий потолок — растёт на perK за каждую тысячу знаков сверх 2000.
-//   - ошибки — Error с why (по-человечески, на языке страницы), code и status: потребитель показывает why как есть.
+//   - ошибки — Error с why (по-человечески, на языке страницы), pair ([ru, en] того же why), code и status: потребитель
+//     показывает why как есть; хранит на потом (запись, подсказка) — pair, why по смене языка не переведётся.
 //   - вопрос тратит лимит подписки — звать, только когда сами не справились (калькулятор сначала считает сам).
 // Камни:
 //   - хрупкое в claude.ai: POST /api/organizations/<org>/chat_conversations (uuid, name, is_temporary), PUT …/<uuid>
@@ -65,10 +66,11 @@
   }
   const base = () => { const o = org(); return o ? `/api/organizations/${encodeURIComponent(o)}/chat_conversations` : ''; };
 
-  const err = (code, why, status = 0) => Object.assign(new Error(why), { code, why, status });
-  const httpErr = (s) => (s === 429 ? err('limit', D.t('лимит claude.ai исчерпан', 'claude.ai limit reached'), s)
-    : s === 401 || s === 403 ? err('auth', D.t('нет входа в claude.ai', 'not signed in to claude.ai'), s)
-      : err('http', D.t(`ошибка claude.ai (код ${s})`, `claude.ai error (code ${s})`), s));
+  // why — строка на языке страницы; pair — [ru, en] той же причины: хранить на потом — пару (r21-yazyk5).
+  const err = (code, [r, en], status = 0) => { const why = D.t(r, en); return Object.assign(new Error(why), { code, why, pair: [r, en], status }); };
+  const httpErr = (s) => (s === 429 ? err('limit', ['лимит claude.ai исчерпан', 'claude.ai limit reached'], s)
+    : s === 401 || s === 403 ? err('auth', ['нет входа в claude.ai', 'not signed in to claude.ai'], s)
+      : err('http', [`ошибка claude.ai (код ${s})`, `claude.ai error (code ${s})`], s));
   const json = (url, method, body, sig) => fetch(url, { method, credentials: 'include', signal: sig,
     headers: { accept: 'application/json', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const del = (b, conv) => fetch(`${b}/${conv}`, { method: 'DELETE', credentials: 'include', keepalive: true });
@@ -105,7 +107,7 @@
       }
       const b = base(), c = chat0();
       const p = b ? create(b, `Darhanio: ${owner}`, AbortSignal.any([signal, AbortSignal.timeout(TIMES.create)]), c)
-        : Promise.reject(err('org', D.t('не нашёл аккаунт claude.ai', 'no claude.ai account')));
+        : Promise.reject(err('org', ['не нашёл аккаунт claude.ai', 'no claude.ai account']));
       p.catch(() => { if (owners.get(owner) === p) owners.delete(owner); if (c.made) del(b, c.conv).catch(() => {}); });
       owners.set(owner, p);
     }
@@ -144,7 +146,7 @@
     Object.assign(stat, { model: '', asked: '', ms: 0, first: -1, temp: null, del: 0, stage: '', why: '', stop: '' });
     try {
       b = base();
-      if (!b) throw err('org', D.t('не нашёл аккаунт claude.ai', 'no claude.ai account'));
+      if (!b) throw err('org', ['не нашёл аккаунт claude.ai', 'no claude.ai account']);
       step('create', T.create);
       if (owner) chat = await ownerChat(owner, sig);
       else {
@@ -189,7 +191,7 @@
           if (ev?.type === 'message_start') stat.model = String(ev.message?.model || '').slice(0, 60);
           else if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') d = ev.delta.text || '';
           else if (typeof ev?.completion === 'string') d = ev.completion; // старая форма потока
-          else if (ev?.type === 'error') throw ev.error?.type === 'rate_limit_error' ? httpErr(429) : err('api', D.t('ошибка claude.ai', 'claude.ai error'));
+          else if (ev?.type === 'error') throw ev.error?.type === 'rate_limit_error' ? httpErr(429) : err('api', ['ошибка claude.ai', 'claude.ai error']);
           if (d) {
             if (stat.first < 0) stat.first = ms();
             out += d;
@@ -201,17 +203,17 @@
       if (!stop) stat.stop = 'конец потока';
       rd.cancel().catch(() => {});
       out = out.trim();
-      if (!out) throw err('empty', D.t('пустой ответ', 'empty answer'));
+      if (!out) throw err('empty', ['пустой ответ', 'empty answer']);
       return out;
     } catch (e) {
       if (e?.why) throw e;
-      if (sg?.aborted || signal.aborted) throw err('cancel', D.t('отменено', 'cancelled'));
+      if (sg?.aborted || signal.aborted) throw err('cancel', ['отменено', 'cancelled']);
       if (tm.signal.aborted) {
-        throw err('timeout', late === 'idle' ? D.t(`claude.ai замолчал на ${T.idle / 1e3} с`, `claude.ai went silent for ${T.idle / 1e3} s`)
-          : late === 'total' ? D.t(`claude.ai думал дольше ${Math.round(total / 1e3)} с`, `claude.ai took longer than ${Math.round(total / 1e3)} s`)
-            : D.t(`claude.ai не ответил за ${T[stage] / 1e3} с`, `claude.ai did not answer in ${T[stage] / 1e3} s`));
+        throw err('timeout', late === 'idle' ? [`claude.ai замолчал на ${T.idle / 1e3} с`, `claude.ai went silent for ${T.idle / 1e3} s`]
+          : late === 'total' ? [`claude.ai думал дольше ${Math.round(total / 1e3)} с`, `claude.ai took longer than ${Math.round(total / 1e3)} s`]
+            : [`claude.ai не ответил за ${T[stage] / 1e3} с`, `claude.ai did not answer in ${T[stage] / 1e3} s`]);
       }
-      throw err('net', D.t('нет связи с claude.ai', 'no connection to claude.ai'));
+      throw err('net', ['нет связи с claude.ai', 'no connection to claude.ai']);
     } finally {
       clearTimeout(tTotal); clearTimeout(tStage); clearTimeout(tIdle);
       ph.abort();

@@ -4,10 +4,13 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, feat/dock.js (D.dock.KEY, D.dock.SIDE_KEY, D.dock.DROP_KEY +1),
-//   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/viewer.js (D.viewer.MODE_KEY).
-// Зовут: kit/win.js ×2, feat/improve.js ×2, feat/file-nums.js ×2, feat/fonts.js ×2, feat/sync.js ×2, feat/ext-2.js ×2,
-//   feat/themes.js ×1, core/store-2.js ×1, feat/mods.js ×1.
-// Отдаёт D.store: LOOK_PANELS, get, set, del.
+//   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/viewer.js (D.viewer.MODE_KEY),
+//   core/loop.js (D.loop.schedule).
+// Зовут: feat/themes-first.js ×3, kit/text.js ×2, kit/win.js ×2, feat/improve.js ×2, feat/file-nums.js ×2,
+//   feat/fonts.js ×2, feat/uizoom-2.js ×2, feat/modes-2.js ×2, feat/fullview.js ×2, feat/sync.js ×2,
+//   feat/pole-menu.js ×2, feat/feed-align.js ×2, feat/ext-2.js ×2, feat/nav-notes.js ×2, feat/annot-mark.js ×1,
+//   feat/themes.js ×1, core/store-2.js ×1, feat/watchdog.js ×1, feat/ext-api.js ×1, feat/mods.js ×1.
+// Отдаёт D.store: LOOK_PANELS, get, set, del, lookBase, fail, failedKeys.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - опись (Р2.2): где живёт каждый ключ и входит ли он в тему — одним списком, а не строками по тридцати
@@ -50,8 +53,10 @@
     'darhanio.color.chat': THEME, 'darhanio.color.right': THEME, 'darhanio.color.input': THEME, 'darhanio.match': L, 'darhanio.custom-themes': XL,
     'darhanio.viewer-look': SHARED, 'darhanio.color.migrated': L, 'darhanio.color.v092': L, 'darhanio.right-dark': L,
     'darhanio.input-color': L,
+    // kit/text.js — язык claude.ai для фона (меню значка Chrome)
+    'darhanio.lang': X,
     // feat/limits.js — надпись лимита (в теме), неделя, свёртка, маскот
-    'darhanio.wm.text': THEME, 'darhanio.wm.custom': THEME, 'darhanio.wm.font': THEME, 'darhanio.week': L,
+    'darhanio.wm.text': THEME, 'darhanio.wm.custom': THEME, 'darhanio.wm.font': THEME, 'darhanio.wm.size': THEME, 'darhanio.wm.pct': THEME, 'darhanio.week': L,
     'darhanio.limFold': L, 'darhanio.sysDenied': L, 'darhanio.clawdMove': L, 'darhanio.mascot': L, 'darhanio.wmCx': S,
     // feat/dock.js — поле ввода сбоку или снизу, высота
     'darhanio.layout': TAB, 'darhanio.sideHidden': TAB, 'darhanio.promptDrop': TAB, 'darhanio.promptLowH': TAB,
@@ -83,9 +88,10 @@
     'darhanio.improve': L, 'darhanio.improve.min': L, 'darhanio.improved': X, 'darhanio.tab': S,
     // feat/feed-2.js — волны ленты
     'darhanio.waves.off': L, 'darhanio.waves.color': L, 'darhanio.waves.alpha': L, 'darhanio.waves.hue': L,
-    // feat/modes.js, feat/fullview.js, feat/sync.js, feat/chatday.js, feat/mic.js, feat/rec.js
+    // feat/modes.js, feat/fullview.js, feat/sync.js, feat/chatday.js, feat/mic.js, feat/rec.js, feat/annot-mark.js
     'darhanio.manualHint': L, 'darhanio.awake': L, 'darhanio.full': S, 'darhanio.pmin': S, 'darhanio.sync': S,
     'darhanio.lastChat': L, 'darhanio.continue.off': L, 'darhanio.chatDay': L, 'darhanio.mic': L, 'darhanio.rec': L,
+    'darhanio.dictMark': L,
     // feat/watchdog.js, отладочные записи (feat/dock-4.js, feat/ext.js, feat/improve.js)
     'darhanio.health': L,
     // ── dev:start (отладочные ключи; их записи — тоже в dev-блоках, в сборку для магазина не идут — tools/build-store.sh)
@@ -141,20 +147,43 @@
     if (d.look) { D.store.lookSet(k, v == null ? null : str(v)); return true; }
     if (d.where === 'ext') {
       const copied = d.copy === 'local' ? put(localStorage, k, v) : null;
-      const p = extCall((st) => (v == null ? st.remove(k) : st.set({ [k]: v })).then(() => true, () => false));
+      const p = extCall((st) => (v == null ? st.remove(k) : st.set({ [k]: v })).then(() => fail(k, null), (e) => fail(k, e)));
       if (p) return p;
       return Promise.resolve(copied ?? put(localStorage, k, v)); // без chrome.storage — как прежние места
     }
     return put(area(d), k, v);
   };
   const del = (k) => set(k, null);
+  /* r17-hranenie: chrome.storage.local — 10 МБ на всё расширение; переполнился — запись молча не проходила
+     (у человека пропал текст заметки). Отказ по квоте не глотаем: ключ — в список несохранённого, ошибка — в консоль,
+     сторож (feat/watchdog.js) показывает точку «что-то слетело» со строкой «не сохраняется». Та же запись прошла —
+     ключ из списка вон. Отказ старой копии скрипта (Extension context invalidated) — не переполнение: молча, как было.
+     Модули со своей записью (ext/notes.js) зовут то же через DarhanioExt.storeFail. Ответ — записалось ли. */
+  const failed = new Set();
+  const fail = (k, e) => {
+    if (!e) { if (failed.delete(k)) D.loop?.schedule(); return true; } // кадр цикла — сторож перерисует точку сразу
+    if (!/quota/i.test(String(e?.message || e))) return false;
+    if (!failed.has(k)) { console.error(`Darhanio: не сохранилось — в chrome.storage.local нет места (${k})`, e); failed.add(k); D.loop?.schedule(); }
+    return false;
+  };
   /* r7-laba: новые умолчания — «Разбирать мои сообщения» вкл, «Лаборатория»
      (два окна, имя по дате) выкл. Прежним людям — как было: разбор выкл (пустой ключ раньше и значил «выкл»), два окна
      вкл. Прежний — тот, у кого уже есть наши ключи (кроме ранних zoom.js и wco.js, и тех, что файлы выше пишут при
      загрузке). Решаем один раз — метка darhanio.mig. */
   D.KEYS.add('yadro', { 'darhanio.mig': { where: 'local' } });
   D.KEYS.add('temy', { 'darhanio.lab.sync': { where: 'local' } }); // feat/sync.js
+  D.KEYS.add('temy', { 'darhanio.temy.first': { where: 'local' } }); // feat/themes-first.js: 'ask' — предложить тему, 'done' — показали
   D.KEYS.add('rasshireniya', { 'darhanio.lab.calc': { where: 'local' }, 'darhanio.lab.calendar': { where: 'local' } }); // feat/ext-2.js
+  /* r12: новый человек получает вид автора — тема по умолчанию «Синяя» (feat/themes.js), папка проекта сверху, название
+     чата скрыто, вид просмотрщика и места его кнопок, две колонки плиток HTML, «Лаборатория»: калькулятор, календарь,
+     окна вместе. Только ключи, где вид автора не совпадает с умолчанием кода; размеры окон и панелей — свои у каждого
+     экрана, их нет. Ключи вида (папка, название, просмотрщик) — общий слой: localStorage как есть (core/store-2.js). */
+  const NEW_LOOK = {
+    'darhanio.folder.pos': 'top', 'darhanio.title.off': '1', 'darhanio.hv.cols': '2',
+    'darhanio.viewer-look': '{"tone":"dark","dim":59,"blur":24,"shadow":100}',
+    'darhanio.vwLayout': '{"draw":"top","ctrl":"tr","zoom":"bl","nav":"br"}',
+    'darhanio.lab.calc': '1', 'darhanio.lab.calendar': '1', 'darhanio.lab.sync': '1',
+  };
   const raw = (k) => read(localStorage, k, (x) => x); // get() при загрузке нельзя: его ветка вида — core/store-2.js
   const mig = raw('darhanio.mig');
   const all = mig == null ? read(localStorage, '', () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))) || [] : [];
@@ -162,6 +191,10 @@
   if (mig == null) {
     if (old && raw('darhanio.improve') == null) put(localStorage, 'darhanio.improve', '0');
     if (old && raw('darhanio.lab.sync') == null) put(localStorage, 'darhanio.lab.sync', '1');
+    if (!old) { // r11-temy: новому — окно выбора темы (feat/themes-first.js) и вид автора (NEW_LOOK)
+      put(localStorage, 'darhanio.temy.first', 'ask');
+      for (const [k, v] of Object.entries(NEW_LOOK)) put(localStorage, k, v);
+    }
   }
   /* r7-magazin2 (решение 5, 11.12): «Калькулятор» и «Календарь» — в «Лабораторию»: у новых выкл, у прежних (есть метка
      '1' или наши ключи) — вкл, как было. Метка '2' — решено. */
@@ -201,7 +234,10 @@
     if (s != null) extCall((st) => st.get(k).then((o) => (o?.[k] == null ? st.set({ [k]: unstr(s) }) : null))
       .then(() => put(localStorage, k, null), () => false));
   }
+  // Общий слой вида (core/store-2.js) — вид новой вкладки: ключ как есть в localStorage. Пишет выбор первого открытия
+  // (feat/themes-first.js); выбор в меню идёт снимком вкладки (lookPut).
+  const lookBase = (k, v) => put(localStorage, k, v);
   D.store = {
-    LOOK_PANELS, get, set, del,
+    LOOK_PANELS, get, set, del, lookBase, fail, failedKeys: () => failed,
   };
 })();

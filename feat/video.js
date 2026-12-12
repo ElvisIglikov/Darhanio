@@ -74,7 +74,7 @@
     const b = vid.box.querySelector('.eo-vw-mode');
     b.hidden = !w;
     b.innerHTML = left ? D.viewer.ICON_FULL : D.viewer.ICON_LEFT;
-    b.title = left ? D.t('На весь экран', 'Full screen') : D.t('Сдвинуть влево', 'Dock left');
+    b.dataset.eoTip = left ? D.t('На весь экран', 'Full screen') : D.t('Сдвинуть влево', 'Dock left');
     b.setAttribute('aria-label', b.title);
     numVid();
   }
@@ -93,7 +93,7 @@
     box.className = 'eo-vid';
     box.innerHTML = `<video controls autoplay playsinline preload="auto"></video><div class="eo-vid-msg">${D.t('Загружаю видео…', 'Loading video…')}</div>` +
       `<button type="button" class="eo-vw-close eo-vw-mode" hidden></button>` +
-      `<button type="button" class="eo-vw-close eo-vid-x" aria-label="${D.T.close}" title="${D.t('Закрыть (Esc)', 'Close (Esc)')}">${D.viewer.CROSS}</button>`;
+      `<button type="button" class="eo-vw-close eo-vid-x" aria-label="${D.T.close}" data-eo-tip="${D.t('Закрыть (Esc)', 'Close (Esc)')}">${D.viewer.CROSS}</button>`;
     const video = box.querySelector('video');
     const msg = box.querySelector('.eo-vid-msg');
     const off = new AbortController();

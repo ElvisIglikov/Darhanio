@@ -2,14 +2,16 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/69-win.css.
-// Опоры: D.KEYS, D.T, D.el, D.html, D.icon, D.signal, D.t, core/store.js (D.store.set, D.store.get),
-//   kit/overlay.js (D.overlay.add), kit/toast.js (D.ui.toast).
+// Опоры: D.KEYS, D.T, D.el, D.html, D.icon, D.motion, D.on, D.popIn, D.signal, D.t,
+//   core/store.js (D.store.set, D.store.get), kit/overlay.js (D.overlay.add), kit/toast.js (D.ui.toast).
 // Зовут: feat/html-win.js ×2.
 // Отдаёт D.win: open, layer.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова (числа — docs/STANDART.md, «Полосы чисел»: Esc окна — оверлей 2005, жест окна — 2006):
 //   const w = D.win.open({
 //     id: 'calc', title: D.t('Калькулятор', 'Calculator'), body: D.el('div', { class: 'my-body' }),
+//     titleData: false,                                // true — заголовок не наша подпись, а данные (имя файла, модуля):
+//                                                      // translate="no", смена языка его не переводит (r21-yazyk2)
 //     rect: { l: 40, t: 80, w: 320, h: 420 },          // первое место; дальше — запомненное во вкладке
 //     min: { w: 280, h: 200 },                         // нижний предел размера (по умолчанию 280 × 200)
 //     buttons: [{ id: 'copy', label: D.T.copy, icon: D.icon('copy'), fn: (btn, e) => copy() }],
@@ -171,11 +173,24 @@
     escOn(w); // поднятое — верхнее и для Esc
     fire(w, 'onRaise', w.api);
   }
+  /* Кружки шапки (r21-yazyk2): у «Свернуть» две английские пары — окно Minimize, поле ввода Collapse (feat/dock.js) —
+     и общий перевод подписей (kit/text.js) взял бы последнюю записанную; «Развернуть» — то же (Maximize, Expand). Свои
+     подписи окно ставит заново само по событию lang (оно идёт после общего перевода). */
+  const LIGHT = { close: () => D.t('Закрыть (Esc)', 'Close (Esc)'), min: () => D.T.minimize };
+  function lightsLang() {
+    for (const w of wins.values()) {
+      for (const b of w.lights.children) {
+        const t = LIGHT[b.dataset.eoHvw]?.();
+        if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); }
+      }
+      maxSync(w);
+    }
+  }
   function maxSync(w) {
     w.box.toggleAttribute('data-max', !!w.max);
     if (w.noMax) return;
-    const t = w.max ? D.t('Вернуть прежний размер', 'Restore size') : D.t('Развернуть', 'Zoom');
-    w.maxBtn.title = t;
+    const t = w.max ? D.t('Вернуть прежний размер', 'Restore size') : D.t('Развернуть', 'Maximize'); // пара к Minimize, не «Zoom» (= «Масштаб»)
+    w.maxBtn.dataset.eoTip = t; // подсказка как у родных (kit/toast.js)
     w.maxBtn.setAttribute('aria-label', t);
   }
   function maximize(w, on) {
@@ -206,7 +221,7 @@
       if (alive(w.menu)) shut(w.menu);
       const hide = () => { if (w.min) w.box.hidden = true; };
       if (quiet) hide();
-      else w.box.animate(t ? [near, fly()] : [near, { opacity: 0, transform: 'scale(0.94)' }], { duration: t ? 220 : 140, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).finished.then(hide, hide);
+      else w.box.animate(t ? [near, fly()] : [near, { opacity: 0, transform: 'scale(0.94)' }], { duration: D.motion(t ? 'fly' : 'win').duration, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).finished.then(hide, hide);
       if (t) t.setAttribute('data-eo-win-min', '');
       else if (!quiet && w.hint !== false) D.ui.toast(w.hint || D.t(`Свёрнуто: ${w.title}`, `Minimized: ${w.title}`), 3500);
       w.dockEl = t;
@@ -215,7 +230,7 @@
       raise(w);
       w.dockEl?.removeAttribute('data-eo-win-min');
       w.dockEl = null;
-      if (!quiet) w.box.animate(t ? [fly(), near] : [{ opacity: 0, transform: 'scale(0.96)' }, near], { duration: t ? 220 : 140, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
+      if (!quiet) { if (t) w.box.animate([fly(), near], { duration: D.motion('fly').duration, easing: 'cubic-bezier(0, 0, 0.2, 1)' }); else D.popIn(w.box, 'win'); }
     }
     fire(w, 'onCollapse', on);
     changed(w, 'min');
@@ -323,32 +338,35 @@
     const ac = new AbortController();
     const sig = { signal: ac.signal };
     const title = String(o.title ?? '');
-    const name = D.el('span', { class: 'eo-hvw-name', text: title });
+    const name = D.el('span', { class: 'eo-hvw-name', id: `eo-win-name-${++nameSeq}`, text: title });
+    // Имя файла, модуля — данные: смена языка их не переводит (kit/text.js); имя окна — из подписи (aria-labelledby),
+    // у нашей подписи — aria-label: его переводит общий перевод.
+    if (o.titleData) name.translate = false;
     const lights = D.el('div', { class: 'eo-hvw-lights' });
     const head = D.el('div', { class: 'eo-hvw-head' }, lights, name);
     const body = D.el('div', { class: 'eo-hvw-body' }, [].concat(o.body ?? []));
-    const box = D.el('div', { class: 'eo-hvw eo-win', role: 'region', 'aria-label': title, dataset: { eoWin: o.id } }, head, body);
+    const box = D.el('div', { class: 'eo-hvw eo-win', role: 'region', 'aria-label': o.titleData ? null : title, 'aria-labelledby': o.titleData ? name.id : null, dataset: { eoWin: o.id } }, head, body);
     const w = {
       id: o.id, title, box, body, ac, rect: { l: 0, t: 0, w: 300, h: 420 }, max: null, min: false, menu: null, menuGone: 0, pressHad: false,
       lim: { w: Math.max(1, o.min?.w || MIN.w), h: Math.max(1, o.min?.h || MIN.h) }, noMax: !!o.noMax, noMaxMem: !!o.noMaxMem,
       remember: typeof o.remember === 'string' ? o.remember : o.remember !== false,
-      dock: o.dock, hint: o.hint, o, opening: true,
+      dock: o.dock, hint: o.hint, o, opening: true, lights,
     };
     const light = (bid, label, fn) => {
-      const b = D.el('button', { type: 'button', class: 'eo-hvw-light', title: label, 'aria-label': label, dataset: { eoHvw: bid } });
+      const b = D.el('button', { type: 'button', class: 'eo-hvw-light', 'aria-label': label, dataset: { eoHvw: bid, eoTip: label } });
       b.addEventListener('pointerdown', (e) => e.preventDefault(), sig); // фокус остаётся в окне
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, sig);
       lights.append(b);
       return b;
     };
-    light('close', D.t('Закрыть (Esc)', 'Close (Esc)'), () => w.close('user'));
-    light('min', D.T.minimize, () => collapse(w, true));
+    light('close', LIGHT.close(), () => w.close('user'));
+    light('min', LIGHT.min(), () => collapse(w, true));
     w.maxBtn = light('max', '', () => maximize(w));
     // Без «развернуть» (калькулятор): зелёный серый и не нажимается, как в macOS.
     if (w.noMax) { w.maxBtn.disabled = true; w.maxBtn.dataset.off = ''; w.maxBtn.setAttribute('aria-hidden', 'true'); }
     const btn = (b0) => {
       const ic = typeof b0.icon === 'string' ? D.icon(b0.icon) : b0.icon;
-      const b = D.el('button', { type: 'button', class: 'eo-hv-btn eo-win-btn', title: b0.label, 'aria-label': b0.label, dataset: { eoWinBtn: b0.id } }, ic || b0.text || '');
+      const b = D.el('button', { type: 'button', class: 'eo-hv-btn eo-win-btn', 'aria-label': b0.label, dataset: { eoWinBtn: b0.id, eoTip: b0.label } }, ic || b0.text || '');
       b.addEventListener('pointerdown', (e) => e.preventDefault(), sig);
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); }, sig);
       if (b0.menu) menuButton(w, b, b0.fn); else b.addEventListener('click', (e) => b0.fn?.(b, e), sig);
@@ -368,7 +386,7 @@
         track(w, o.onMenu({ x: e.clientX, y: e.clientY, anchor: null, why: 'context', event: e }), null);
       }, sig);
     }
-    w.setTitle = (t) => { w.title = String(t ?? ''); name.textContent = w.title; box.setAttribute('aria-label', w.title); };
+    w.setTitle = (t) => { w.title = String(t ?? ''); name.textContent = w.title; if (!o.titleData) box.setAttribute('aria-label', w.title); };
     head.addEventListener('dblclick', (e) => { if (!e.target.closest('.eo-hvw-light, .eo-win-btn')) maximize(w); }, sig);
     head.addEventListener('pointerdown', (e) => { if (!e.target.closest('.eo-hvw-light, .eo-win-btn')) gesture(w, e, ''); }, sig);
     for (const dir of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
@@ -413,18 +431,20 @@
     document.body.append(box);
     raise(w);
     if (o.collapsed) collapse(w, true, { quiet: true }); // не o.min: min — нижний предел размера
-    else box.animate([{ opacity: 0, transform: 'scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
+    else D.popIn(box, 'win');
     w.opening = false;
     return w.api;
   }
   // «…» — три точки, как кнопка «Ещё» панели HTML (feat/html.js, HV_ICONS.more).
   const dots = () => D.el('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'aria-hidden': 'true' },
-    ['M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'].map((d) => D.el('path', { d })));
+    D.el('path', { d: D.icon.pathD(['M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0']) }));
   // Слушатели — с первым окном, не при загрузке: пока окон нет, журнал шпиона без разницы (механизм без потребителей).
   let hooked = false;
+  let nameSeq = 0; // id подписи окна с данными: aria-labelledby — имя окна из неё (translate="no" действует и на него)
   function hook() {
     if (hooked) return;
     hooked = true;
+    signal.addEventListener('abort', D.on('lang', lightsLang));
     addEventListener('resize', () => { for (const w of wins.values()) place(w, w.max ? area() : w.rect); }, { signal });
     signal.addEventListener('abort', () => { for (const w of [...wins.values()]) w.close('stop'); });
   }

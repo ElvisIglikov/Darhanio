@@ -3,7 +3,7 @@
 //
 // Разделы: 20. «Открыть в новой вкладке» у чата в левом меню.
 // Стили: css/37-nav.css, css/42-nav.css, css/66-nav.css.
-// Опоры: D.SEL, D.el, D.menu, D.qsAll, D.sidePane, D.signal, D.t,
+// Опоры: D.SEL, D.el, D.menu, D.popIn, D.qsAll, D.ru, D.sidePane, D.signal, D.t,
 //   feat/header.js (D.header.folderOf, D.header.sidOfUrl, D.header.folderName), feat/html.js (D.hv.hvIcon).
 // Зовут: core/loop-2.js ×3, feat/viewer-8.js ×2, feat/bookmarks-2.js ×1.
 // Отдаёт D.newtab: NEWTAB_SVG, rowMenuItem, chevMenuItems, rareSub, rareClose, chevRareItems.
@@ -15,6 +15,7 @@
     menuShortcut: 'kbd, [data-cds-shortcut-cap]', // буква-подсказка пункта родного меню
     menuTrigger: 'button[aria-haspopup="menu"]', // кнопка родного меню («⋯» строки чата)
     navTopRow: '[data-eo-navtopw] :is(li, button)', // «New» и «Search» над блоком строк (feat/nav-order.js, navTopRows)
+    menuByClick: '[data-instant="click"]', // родное меню открыто кнопкой или клавиатурой, не наведением (feat/nav-2.js)
   });
 
   /* ───────────── 20. «Открыть в новой вкладке» у чата в левом меню ─────────────
@@ -91,7 +92,7 @@
     ic.innerHTML = NEWTAB_SVG;
     if (icon) icon.replaceWith(ic); else item.prepend(ic);
     // 0.6.91: «В новой вкладке» — без слова «Открыть», под ним полоса, внизу — папка чата.
-    const label = /^ru/.test(document.documentElement.lang || navigator.language) ? D.t('В новой вкладке', 'In new tab') : 'In new tab';
+    const label = D.t('В новой вкладке', 'In new tab');
     const texts = [];
     const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) if (walk.currentNode.nodeValue.trim() && !ic.contains(walk.currentNode)) texts.push(walk.currentNode);
@@ -159,7 +160,7 @@
     const first = menu.querySelector('[role="menuitem"]');
     const tpl = menu.querySelector('[role="menuitem"]:not([aria-haspopup])') || first;
     if (!first) return;
-    const ru = /^ru/.test(document.documentElement.lang || navigator.language);
+    const ru = D.ru();
     const plus = sidePane()?.querySelector('button[aria-label="Новая вкладка"], button[aria-label="New tab"]');
     const share = document.querySelector('.epitaxy-titlebar :is([aria-label^="Share"], [aria-label^="Поделиться"])');
     const items = [];
@@ -278,7 +279,7 @@
     const right = mr.right + 4 + w <= innerWidth - 8; // как подменю claude.ai: справа, не помещается — слева
     sub.style.left = `${Math.round(right ? mr.right + 4 : Math.max(8, mr.left - w - 4))}px`;
     sub.style.top = `${Math.round(Math.max(8, Math.min(rr.top - 5, innerHeight - h - 8)))}px`;
-    sub.animate([{ opacity: 0, transform: `translateX(${right ? -6 : 6}px)` }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' });
+    D.popIn(sub, 'sub', right ? -1 : 1);
     if (kb) rareHi(0);
   }
   function chevRareItems() {
@@ -308,7 +309,7 @@
         more.tabIndex = -1;
         more.querySelectorAll('kbd, [data-cds-shortcut-cap]').forEach((k) => k.remove());
         const texts = rareLabel(more);
-        const ru = /^ru/.test(document.documentElement.lang || navigator.language);
+        const ru = D.ru();
         if (texts.length) { texts[0].nodeValue = ru ? 'Ещё' : 'More'; texts.slice(1).forEach((t) => (t.nodeValue = '')); } else more.append(ru ? 'Ещё' : 'More');
         // Значок слева (до подписи) — «⋯» нашего набора; стрелка подменю справа — родная.
         const lead = texts[0] && [...more.querySelectorAll('svg, [data-cds="Icon"]')].find((ic) => !ic.parentElement.closest('svg, [data-cds="Icon"]') && (ic.compareDocumentPosition(texts[0]) & Node.DOCUMENT_POSITION_FOLLOWING));

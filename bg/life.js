@@ -2,7 +2,7 @@
 //
 // Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
 // Зовут: никто — только сообщения chrome.runtime: darhanio:update-state, check-update, reload, zoom, zoom-tab, awake;
-//   сама шлёт во вкладки darhanio:ping, update-ready, zoom-keep.
+//   сама шлёт во вкладки darhanio:ping, update-ready, zoom-keep, awake-state.
 // Отдаёт: — (reviveTabs, ZOOMS — имена верхнего уровня, другие части их не зовут).
 // Почему так:
 //   - распил-2 фона: что держит вкладку claude.ai живой при живом расширении — новая копия скрипта после
@@ -47,20 +47,53 @@ function reviveTabs() {
 reviveTabs();
 chrome.runtime.onInstalled.addListener(() => reviveTabs());
 
-// Обновления.
-// Новую версию скачивает только Chrome из магазина. Скачал (onUpdateAvailable) — не перезапускаемся молча, а говорим
-// вкладкам: там окошко сторожа «Вышла версия X» с кнопкой «Обновить». Ничего не нажали — Chrome поставит её сам при
-// простое. Магазин спрашиваем (requestUpdateCheck) только по нажатию человека — опрашивать по таймеру Chrome просит не надо.
+// Обновления (автообновление — r12-obnovlenie). Новую версию скачивает только Chrome из магазина: код — только из
+// пакета, удалённый код MV3 запрещает. Магазин спрашиваем сами (requestUpdateCheck) при старте фоновой части и раз в час —
+// сам Chrome проверяет лишь раз в несколько часов. Скачал (onUpdateAvailable) — перезапуск в спокойный момент: ни в одной
+// вкладке claude.ai Claude не отвечает. Пока отвечает — вкладкам окошко сторожа «Вышла версия X» с кнопкой «Обновить», фон
+// смотрит снова каждые 15 с. Вкладки после перезапуска оживит reviveTabs. Таймер — setInterval и метка в storage.local
+// (переживает перезапуск — после него магазин сразу не дёргаем): права alarms в пакете магазина нет (его снимает build-store.sh).
 const STORE = 'update_url' in chrome.runtime.getManifest();
 let updReady = ''; // версия, которую Chrome уже скачал и ждёт перезапуска
 let applyWhenReady = false; // человек нажал «Обновить», а версия ещё качается — перезапуститься, как скачается
 const reloadSoon = () => setTimeout(() => chrome.runtime.reload(), 150); // ответ вкладке успевает уйти
 const tellTabs = (msg) => chrome.tabs.query({ url: 'https://claude.ai/*' })
   .then((tabs) => tabs.forEach((t) => chrome.tabs.sendMessage(t.id, msg, { frameId: 0 }).catch(() => {})), () => {});
+// Claude отвечает хоть в одной вкладке: поток ответа, кнопка «Стоп» (как LIVE и STOP в folds.js) или идущий ход сессии
+// Code (строка работы внизу ленты). Страницу смотрим
+// сами (scripting), а не спрашиваем копию скрипта во вкладке — она может быть старой или не отвечать.
+const BUSY_SEL = '[data-is-streaming="true"],[data-testid="code-prompt-stop"],[data-testid="chat-input-stop"],[data-testid="code-working-line"][data-turn-working="true"]';
+async function claudeBusy() {
+  const tabs = await chrome.tabs.query({ url: 'https://claude.ai/*' }).catch(() => []);
+  for (const tab of tabs) {
+    if (tab.discarded) continue;
+    const r = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (sel) => !!document.querySelector(sel), args: [BUSY_SEL] }).catch(() => null);
+    if (r?.[0]?.result) return true;
+  }
+  return false;
+}
+const QUIET_EVERY = 15 * 1000; // пока Claude отвечает — смотреть снова
+let quietT = 0, quietTold = false;
+async function reloadWhenQuiet() {
+  clearTimeout(quietT);
+  if (!(await claudeBusy())) { chrome.runtime.reload(); return; }
+  if (!quietTold) { quietTold = true; tellTabs({ type: 'darhanio:update-ready', version: updReady }); }
+  quietT = setTimeout(reloadWhenQuiet, QUIET_EVERY); // вызовы chrome.* продлевают жизнь фоновой части; уснёт — Chrome поставит версию сам
+}
+const UPD_EVERY = 60 * 60 * 1000;
+async function checkStoreHourly() {
+  if (!STORE || updReady) return;
+  const { 'darhanio.updChecked': last = 0 } = await chrome.storage.local.get('darhanio.updChecked').catch(() => ({}));
+  if (Math.abs(Date.now() - last) < UPD_EVERY) return;
+  await chrome.storage.local.set({ 'darhanio.updChecked': Date.now() }).catch(() => {});
+  chrome.runtime.requestUpdateCheck().catch(() => {}); // update_available → скачает → onUpdateAvailable
+}
+checkStoreHourly();
+setInterval(checkStoreHourly, UPD_EVERY);
 chrome.runtime.onUpdateAvailable.addListener((d) => {
   updReady = d?.version || 'новая';
   if (applyWhenReady) { chrome.runtime.reload(); return; }
-  tellTabs({ type: 'darhanio:update-ready', version: updReady });
+  reloadWhenQuiet();
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Вкладка открылась после события — спрашивает сама.
@@ -105,6 +138,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     let next = z;
     if (msg.step > 0) next = ZOOMS[Math.min(ZOOMS.length - 1, near ? i + 1 : i)];
     if (msg.step < 0) next = ZOOMS[Math.max(0, i - 1)];
+    if (msg.step === 'reset') next = 1; // «100 %» из меню масштаба (r20-masshtab, feat/uizoom.js zoomItems)
     // Лупы слева вверху — шаг 5 % («сильно резко работают»), от 25 до 500 %.
     if (msg.fine && msg.step) {
       const k = z * 20;
@@ -138,12 +172,36 @@ chrome.tabs.onZoomChange.addListener((info) => {
   chrome.tabs.sendMessage(info.tabId, { type: 'darhanio:zoom-keep', z: info.newZoomFactor }, { frameId: 0 }).catch(() => {});
 });
 
-// «Не засыпать» (content.js, раздел 48): Мак и экран не засыпают, пока открыт Chrome.
-// Просьба живёт, пока расширение загружено (сон service worker её не снимает); вкладки при загрузке просят заново.
+// «Не засыпать» (feat/modes.js, раздел 48): Мак и экран не засыпают, пока открыт Chrome. Уровень 'display'
+// (в pmset — NoDisplaySleepAssertion): шире 'system' — экран не гаснет, а пока он не погас, macOS сама не даёт уснуть.
+// Просьба живёт, пока расширение загружено (сон service worker её не снимает), а перезапуск Chrome или расширения её
+// снимает. r20-son:
+// флаг — ещё и в chrome.storage.local (AWAKE_BG), фон просит заново сам при каждом своём старте (onStartup Chrome,
+// перезагрузка расширения) — без открытой вкладки claude.ai.
+// Закрытую крышку не держит никто (macOS усыпляет по крышке мимо утверждений) — так и в подсказке.
+// r20-son2: флаг фона — единственный источник правды. Вкладка при загрузке спрашивает ({} → { on }), переключатель
+// пишет ({ on }), фон рассылает состояние всем вкладкам claude.ai (darhanio:awake-state): две вкладки — один вид, а
+// очищенные данные сайта не прячут включённое. { old: true } — флаг прежних версий из localStorage вкладки: переносится
+// один раз, если у фона флага нет. Всё по очереди (awakeDo): старт фона, переключатель и вопрос не обгоняют друг друга.
+const AWAKE_BG = 'darhanio.awake.bg';
+let awakeQ = Promise.resolve();
+const awakeDo = (f) => { const p = awakeQ.then(f); awakeQ = p.catch(() => {}); return p; };
+const awakeSet = (on) => { if (on) chrome.power.requestKeepAwake('display'); else chrome.power.releaseKeepAwake(); };
+const awakeGet = () => chrome.storage.local.get(AWAKE_BG).then((r) => r[AWAKE_BG]);
+const awakeRestore = () => awakeDo(async () => { if (await awakeGet()) awakeSet(true); }).catch(() => {});
+awakeRestore();
+chrome.runtime.onStartup.addListener(awakeRestore); // своя причина разбудить фон при старте Chrome
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'darhanio:awake') return;
-  try {
-    if (msg.on) chrome.power.requestKeepAwake('display'); else chrome.power.releaseKeepAwake();
-    reply({ ok: true });
-  } catch { reply({ ok: false }); }
+  awakeDo(async () => {
+    const was = await awakeGet();
+    const on = typeof msg.on === 'boolean' ? msg.on : (was ?? !!msg.old);
+    if (typeof msg.on === 'boolean' || on !== !!was) {
+      awakeSet(on);
+      await chrome.storage.local.set({ [AWAKE_BG]: on });
+      await tellTabs({ type: 'darhanio:awake-state', on });
+    }
+    reply({ ok: true, on });
+  }).catch(() => reply({ ok: false }));
+  return true;
 });

@@ -98,7 +98,7 @@
     while (selecting) await selecting;
     const run = (async () => { try { await fn(); } finally { quiet(false); } })();
     selecting = run;
-    try { await run; } finally { if (selecting === run) selecting = null; }
+    try { await run; } finally { if (selecting === run) { selecting = null; tbReady(); } }
   };
 
   /* ── «Тонкая линия» ──
@@ -256,7 +256,7 @@
           }
         })();
         selecting = run;
-        try { await run; } finally { if (selecting === run) selecting = null; }
+        try { await run; } finally { if (selecting === run) { selecting = null; tbReady(); } }
         return chosen();
       };
       b.addEventListener('click', (e) => {
@@ -415,6 +415,7 @@
       }
     }
     if (ed.isConnected) then();
+    tbReady(); // выбор не начался (уже стоит) — панель готова
   }
 
   /* WF1 09.12 (Г3, 3.5): окна и редактор рисования — из памяти D.qsAll('[role="dialog"]') (узлы вне ленты: сбрасывается
@@ -428,6 +429,13 @@
   const annEditor = () => {
     for (const d of D.qsAll('[role="dialog"]')) { const e = d.isConnected && (d.matches(ANN_POP) ? d : d.querySelector(ANN_POP)); if (e) return e; }
     return D.qsAll(ANN_POP).find((e) => e.isConnected && e.matches(ANN_POP)) || null;
+  };
+  /* Панель собрана: кнопки фигур стоят, меню фигур, цвета, толщины и выбор «Шага» отработали — метка data-eo-tb, по ней
+     CSS 17 проявляет панель готовой (до метки панель прозрачна). Раз на редактор. Зовут annotator (шаг цикла)
+     и конец выбора (eoSelect, viaLock): последний выбор кончается без перемен в DOM — шага цикла после него может не
+     быть. Не пришла — CSS проявит сам через --eo-ready-wait. */
+  const tbReady = (editor = annEditor()) => {
+    if (editor && !shapesBusy && !annBusy && !selecting && !editor.hasAttribute('data-eo-tb') && editor.querySelector('.eo-shape')) editor.setAttribute('data-eo-tb', '');
   };
   function annotator() {
     for (const dlg of D.qsAll('[role="dialog"]')) {
@@ -444,6 +452,7 @@
     if (editor && !editor.querySelector('.eo-shape') && q(editor, ['Фигуры', 'Shapes'])) shapeButtons(editor);
     if (!editor && fresh) html.classList.remove('eo-ann-fresh');
     if (editor) D.annotPanel.toolbarSeps(editor); // вид панели — feat/annot-panel.js
+    tbReady(editor);
     if (editor) annRemember(editor);
   }
   D.annot = {

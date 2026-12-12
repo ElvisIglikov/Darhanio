@@ -121,26 +121,31 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 // Заметки на диске (ext/notes.js; — хранить вне аккаунта и вне чата). Заметки — в
-// chrome.storage.local (dnote:<id> = { id, text, at }); копия — файл Загрузки/Darhanio/notes.md: через 3 с после правки,
+// chrome.storage.local (dnote:<id> = { id, text, at, title? }; title — заголовок); копия — файл Загрузки/Darhanio/notes.md: через 3 с после правки,
 // поверх старого, без «Сохранить как», значок загрузок не мигает (downloads.ui), в журнале загрузок — одна последняя
 // запись (по ней «Показать в Finder»). Путь и номер — dnotes.file. Права «Загрузки» нет — тихо не пишем; его даёт кнопка
 // «Разрешить» окошка notesfile.html (пункт «Файл заметок…» в меню заметок). Переустановили расширение (хранилище
 // пустое, нет dnotes.init) — читаем файл по file:// из Загрузок каждого дома (как lsDir) и сливаем по id, свежее at.
 // Формат — читаем человеку и Claude, notesParse разбирает обратно (юнит tools/test/unit/zametki-fajl.test.js).
 const NOTES_HEAD = '# Заметки Darhanio\n\n<!-- darhanio-notes v1 -->\nКопия заметок расширения Darhanio, пишется сама. Правки здесь назад не попадают — меню заметок «Восстановить из файла…».\n\n';
-const NOTE_RE = /^<!-- note id="([^"\n]*)" at="(\d+)" -->\n## [^\n]*\n/gm;
+const NOTE_RE = /^<!-- note id="([^"\n]*)" at="(\d+)"(?: title="([^"\n]*)")? -->\n## [^\n]*\n/gm;
+// Заголовок — в метке (title="…", кавычки и & — сущностями) и человеку в строке «## заголовок · дата»; пустой — нигде.
+const ttlOf = (n) => (typeof n.title === 'string' ? n.title.replace(/\s+/g, ' ').trim() : '');
+const ttlAttr = (t) => (t ? ` title="${t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"` : '');
 const notesMd = (list) => {
   const p2 = (n) => String(n).padStart(2, '0');
   const day = (at) => { const d = new Date(at); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
   return NOTES_HEAD + [...list].sort((a, b) => b.at - a.at).map((n) =>
-    `<!-- note id="${String(n.id).replace(/["\n]/g, '')}" at="${Math.round(+n.at || 0)}" -->\n## ${day(+n.at || 0)}\n${n.text.replace(/^(\\*)<!-- note /gm, '\\$1<!-- note ')}\n\n`).join('');
+    `<!-- note id="${String(n.id).replace(/["\n]/g, '')}" at="${Math.round(+n.at || 0)}"${ttlAttr(ttlOf(n))} -->\n## ${ttlOf(n) ? `${ttlOf(n)} · ` : ''}${day(+n.at || 0)}\n${n.text.replace(/^(\\*)<!-- note /gm, '\\$1<!-- note ')}\n\n`).join('');
 };
 const notesParse = (md) => {
   const t = String(md || '').replace(/\r\n/g, '\n'), out = [], ms = [...t.matchAll(NOTE_RE)];
   ms.forEach((m, i) => {
     let body = t.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : t.length);
     if (body.endsWith('\n\n')) body = body.slice(0, -2);
-    if (m[1]) out.push({ id: m[1], text: body.replace(/^\\(\\*<!-- note )/gm, '$1'), at: +m[2] });
+    const n = { id: m[1], text: body.replace(/^\\(\\*<!-- note )/gm, '$1'), at: +m[2] };
+    if (m[3]) n.title = m[3].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    if (m[1]) out.push(n);
   });
   return out;
 };
@@ -154,10 +159,10 @@ async function notesAll() {
 }
 // Слить по id: нет у нас или у нас старее — берём. Ответ — сколько взяли.
 async function notesMerge(list) {
-  const want = list.filter((n) => okN(n) && n.text.trim());
+  const want = list.filter((n) => okN(n) && (n.text.trim() || ttlOf(n)));
   if (!want.length) return 0;
   const have = await chrome.storage.local.get(want.map((n) => `dnote:${n.id}`)), put = {};
-  for (const n of want) { const h = have[`dnote:${n.id}`]; if (!okN(h) || (+h.at || 0) < n.at) put[`dnote:${n.id}`] = { id: n.id, text: n.text, at: +n.at || 0 }; }
+  for (const n of want) { const h = have[`dnote:${n.id}`]; if (!okN(h) || (+h.at || 0) < n.at) put[`dnote:${n.id}`] = { id: n.id, text: n.text, at: +n.at || 0, ...(ttlOf(n) ? { title: n.title } : {}) }; }
   if (Object.keys(put).length) await chrome.storage.local.set(put);
   return Object.keys(put).length;
 }

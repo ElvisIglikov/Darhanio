@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.signal, feat/ext.js (D.ext.EXT_LIST, D.ext.extRu, D.ext.extFloat +2),
+// Опоры: D.KEYS, D.signal, D.t, D.unit, feat/ext.js (D.ext.EXT_LIST, D.ext.extRu, D.ext.extFloat +2),
 //   kit/toast.js (D.ui.toast, D.ui.undoToast), feat/html.js (D.hv.HV_ICONS), core/store.js (D.store.get),
 //   feat/html-win.js (D.hvw.extWins), feat/ext-api.js (D.ext.extOpen).
 // Зовут: feat/mods-okno.js ×10, feat/mods-chat.js ×4, feat/ext-api.js ×1.
@@ -39,10 +39,10 @@
   const ID = /^u-[a-z0-9-]{1,21}$/;
   const HEAD = /^\s*\/\*\s*darhanio-module\s+(\{[^\n]*?\})\s*\*\//;
   const T = () => (extRu()
-    ? { empty: 'Пустой файл', big: 'Файл больше 300 КБ', head: 'Нет шапки darhanio-module', bad: 'Шапка не JSON', id: 'id — «u-» и латиница, цифры, дефис',
+    ? { empty: 'Пустой файл', big: `Файл больше ${D.unit(300, 'КБ')}`, head: 'Нет шапки darhanio-module', bad: 'Шапка не JSON', id: 'id — «u-» и латиница, цифры, дефис',
       neu: 'Нужен Darhanio новее', old: 'Модуль устарел', added: 'Модуль установлен', upd: 'Модуль обновлён', off: 'Выключен',
       nous: 'Включите «Разрешить пользовательские скрипты» у Darhanio', gone: 'Модуль удалён', no: 'Модуль не загрузился' }
-    : { empty: 'Empty file', big: 'File over 300 KB', head: 'No darhanio-module header', bad: 'Header is not JSON', id: 'id: “u-” and latin, digits, dash',
+    : { empty: 'Empty file', big: `File over ${D.unit(300, 'KB')}`, head: 'No darhanio-module header', bad: 'Header is not JSON', id: 'id: “u-” and latin, digits, dash',
       neu: 'Needs newer Darhanio', old: 'Module is outdated', added: 'Module installed', upd: 'Module updated', off: 'Off',
       nous: 'Turn on “Allow user scripts” for Darhanio', gone: 'Module removed', no: 'Module failed to load' });
   let list = [], off = false, us = null; // us — есть ли chrome.userScripts (ответ фона; null — ещё не спрашивали)
@@ -146,11 +146,10 @@
     const id = msg.id, a = msg.arg || {}, w = D.hvw.extWins.get(id);
     if (msg.op === 'float') {
       const r = a.rect && { l: num(a.rect.l, 0), t: num(a.rect.t, 0), w: num(a.rect.w, 300), h: num(a.rect.h, 240) };
-      const ru = extRu();
-      extFloat({ id, title: String(a.title || id).slice(0, 60), rect: r, lim: a.lim && { w: num(a.lim.w, 160), h: num(a.lim.h, 120) }, noMax: !!a.noMax,
+      extFloat({ id, title: String(a.title || id).slice(0, 60), titleData: true, rect: r, lim: a.lim && { w: num(a.lim.w, 160), h: num(a.lim.h, 120) }, noMax: !!a.noMax,
         onClose: (why) => { if (why !== 'stop' && why !== 'off') call(id, 'closed', String(why)); },
         onMenu: a.menu ? (e) => call(id, 'menu', { x: e.clientX, y: e.clientY }) : null,
-        buttons: a.menu ? [{ id: `${id}-menu`, icon: 'more', label: ru ? 'Меню' : 'Menu', menu: true,
+        buttons: a.menu ? [{ id: `${id}-menu`, icon: 'more', label: D.t('Меню', 'Menu'), menu: true, // пара D.t — смена языка переводит (r21-yazyk2)
           fn: (b) => { menuBtn.set(id, b); const q = b.getBoundingClientRect(); call(id, 'menu', { x: q.left, y: q.bottom + 4 }); } }] : [] });
     } else if (msg.op === 'close') w?.close();
     else if (msg.op === 'title') w?.api.setTitle(String(a).slice(0, 60));

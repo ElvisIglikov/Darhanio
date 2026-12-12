@@ -9,7 +9,8 @@
 //   feat/limits.js (D.limits.week, D.limits.WEEKLY, D.limits.weekFromMeters),
 //   feat/viewer-6.js (D.viewer.isLightbox, D.viewer.lbIndex),
 //   feat/context.js (D.context.activityButton, D.context.ringButton), feat/viewer.js (D.viewer.TILE),
-//   feat/viewer-5.js (D.viewer.saveBtn), feat/context-2.js (D.context.peeking), core/loop.js (D.loop.schedule).
+//   feat/viewer-5.js (D.viewer.saveBtn), feat/context-2.js (D.context.peeking), core/store.js (D.store.failedKeys),
+//   core/loop.js (D.loop.schedule).
 // Зовут: feat/viewer-2.js ×3, core/loop.js ×3.
 // Отдаёт D.wd: wdErr, health, frameError, wdReady, wdRetried, wdRender, chatBgSync, hideChangeCards.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -51,7 +52,7 @@
     [D.t('«Боковая панель»', '“Sidebar”'), D.dock.sideButton],
     [D.t('«+» Новая вкладка', '“+” New tab'), () => sidePane()?.querySelector('button[aria-label="Новая вкладка"], button[aria-label="New tab"]')],
     [D.t('строка «Opus · Высокий»', '“Opus · High” row'), () => noBox() || document.querySelector(`${SEL.prompt} [data-size][data-touch-size]`)],
-    [D.t('кольцо контекста', 'context ring'), () => noBox() || [...document.querySelectorAll('.epitaxy-prompt button[aria-label]')].find((b) => /^(Использование|Usage)/.test(b.getAttribute('aria-label')))],
+    [D.t('кольцо контекста', 'context ring'), () => noBox() || D.context.ringButton()],
     // Кольцо может показывать 5-часовой лимит (04.12.2026), а недельного ещё ни разу не видели — это не поломка.
     // Левое меню свёрнуто (HTML сбоку в окне уже 1500 px сворачивает его сам) — надписи «Code» нет, число недели — в
     // значке меню (limits.js weekCorner, data-eo-wpct); это не поломка (стенд 10.12: html/sboku w1440).
@@ -99,7 +100,7 @@
       if (bad.includes(PENDING_PROBE())) D.viewer.showPending(); // не только сообщаем, но и чиним: человек должен видеть, что в поле
       healthBad = bad;
     }
-    const text = [healthBad.length && D.t(`claude.ai изменился, не найдено — ${healthBad.join(', ')}`, `claude.ai changed, not found — ${healthBad.join(', ')}`), wdErr?.label].filter(Boolean).join('; ');
+    const text = [healthBad.length && D.t(`claude.ai изменился, не найдено — ${healthBad.join(', ')}`, `claude.ai changed, not found — ${healthBad.join(', ')}`), wdErr?.label, storeLabel()].filter(Boolean).join('; ');
     if (text !== healthText) {
       healthText = text;
       if (text) {
@@ -112,6 +113,8 @@
     }
     wdRender();
   }
+  // r17-hranenie: запись в хранилище расширения не прошла по квоте (core/store.js D.store.fail) — строкой в список.
+  const storeLabel = () => (D.store.failedKeys().size ? D.t('не сохраняется: хранилище Chrome переполнено', 'not saving: Chrome storage is full') : '');
   let healthStored = (() => { try { return localStorage.getItem('darhanio.health') !== null; } catch { return false; } })();
   // Ошибка в шаге общего цикла: имя шага — человеку в окошко, полный текст со стеком — в консоль (один раз) и в
   // darhanio.health. Голое «Cannot read properties of null» никому ничего не говорит.
@@ -135,7 +138,7 @@
     if (D.viewer.updPending) return { kind: 'bad', auto: 'orphan', title: D.t('Darhanio обновился, а страница осталась от старой версии', 'Darhanio updated, but the page is from the old version'), note: D.t('Кнопки Darhanio на этой странице больше не отвечают.', 'Darhanio buttons on this page no longer respond.'), ...page, ver };
     if (wdBusy === 'failed') return { kind: 'bad', title: D.t('Не вышло перезапустить — обновите страницу', 'Couldn’t restart — reload the page'), ...page, ver };
     if (wdBusy === 'downloading') return { kind: 'ready', title: D.t(`Скачиваю версию ${wdDl || 'новее'}…`, `Downloading version ${wdDl || 'update'}…`), note: D.t('Как скачается — Darhanio перезапустится сам, страница не перезагрузится.', 'Once downloaded, Darhanio restarts itself; the page won’t reload.'), go: D.t('Скачиваю…', 'Downloading…'), busy: true, ver };
-    const list = [...healthBad, ...(wdErr ? [wdErr.label] : [])];
+    const list = [...healthBad, ...(wdErr ? [wdErr.label] : []), ...(storeLabel() ? [storeLabel()] : [])];
     if (wdBusy === 'reloading') return { kind: wdReady && !list.length ? 'ready' : 'bad', title: D.t('Обновляю Darhanio…', 'Updating Darhanio…'), go: D.t('Обновляю…', 'Updating…'), busy: true, ver };
     if (wdReady) return { kind: 'ready', auto: `ready:${wdReady}`, title: D.t(`Вышла версия ${wdReady} Darhanio`, `Darhanio ${wdReady} is available`), note: D.t('Обновление займёт секунду, страница не перезагрузится.', 'Updating takes a second; the page won’t reload.'), list, go: D.t('Обновить', 'Update'), act: 'ext', later: true, ver };
     if (!list.length) return null;

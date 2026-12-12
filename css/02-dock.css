@@ -72,8 +72,9 @@ html.eo-dock.eo-tabline:not(.eo-tall) [data-perf-region="side_pane"] > [role="ta
 
 /* ── 3. Поле ввода: текст на всю ширину, кнопки строкой под текстом ─────────
    Раньше слева «+», справа отправка и микрофон забирали по колонке. Теперь текст идёт от края до края,
-   а кнопки (они прижаты к низу абсолютно) остаются в строке под ним. */
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child {
+   а кнопки (они прижаты к низу абсолютно) остаются в строке под ним. Свёрнутое поле (этаж 1, раздел 53) — не трогаем:
+   там текст в одной строке с кнопками, справа место под ↵ и микрофон (important ниже перебивал его отступ). */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child:not([data-eo-floor="1"]) {
   padding-left: 4px !important;
   padding-right: 4px !important;
   padding-bottom: 36px !important;

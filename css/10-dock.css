@@ -75,13 +75,14 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] bu
 html.eo-dock { --eo-text-default: var(--cds-text-primary); }
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .ProseMirror {
   /* --eo-pf-scale — размер текста панели, раздел 43б; не мельче 11px (при 12 вышло бы 8px — не читается) */
-  font-size: max(11px, calc(12px * var(--eo-pf-scale, 1))) !important;
-  line-height: max(16.5px, calc(18px * var(--eo-pf-scale, 1))) !important;
+  font-size: calc(max(11px, 12px * var(--eo-pf-scale, 1)) * var(--eo-fs-k, 1)) !important; /* × размер шрифта поля, раздел 65 */
+  line-height: calc(max(16.5px, 18px * var(--eo-pf-scale, 1)) * var(--eo-fs-k, 1)) !important;
   color: var(--eo-text-default) !important;
 }
 /* поле внизу (не в панели) — 14px, в тон строке модели (13px) и
-   левой панели; было родное, крупнее. Подсказка claude.ai — тем же размером. Без «important»: утилиты claude.ai в @layer. */
-html:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt :is(.ProseMirror, [data-composer-placeholder]) { font-size: 14px; line-height: 20px; }
+   левой панели; было родное, крупнее. Подсказка claude.ai — тем же размером. Без «important»: утилиты claude.ai в @layer.
+   Размер — darhanio.fontsize.input (feat/fonts.js sizeOf; меню поля и «Дополнительно → Шрифты»): × --eo-fs-k. */
+html:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt :is(.ProseMirror, [data-composer-placeholder]) { font-size: calc(14px * var(--eo-fs-k, 1)); line-height: calc(20px * var(--eo-fs-k, 1)); }
 /* Название сессии в шапке — как «Создать» в левом меню: 12px. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] {
   font-size: 12px !important;
@@ -142,4 +143,7 @@ html .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size][data-eo-fi
    Подсказку claude.ai в правой панели прячем всегда. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder] { visibility: hidden !important; }
 /* 0.6.14: подсказки не было совсем; 0.6.21 — вернули «Спросить Claude» (раздел 32). */
-
+/* Поле ввода по ширине (feat/pole-menu.js, правая кнопка → «Выравнивание», класс eo-pole-justify на <html>): абзацы и
+   пункты, с переносами по lang обёртки поля; код — как был. */
+html.eo-pole-justify .epitaxy-prompt [contenteditable="true"] :is(p, li) { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+html.eo-pole-justify .epitaxy-prompt [contenteditable="true"] pre :is(p, li) { text-align: start; hyphens: manual; -webkit-hyphens: manual; }

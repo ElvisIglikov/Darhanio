@@ -17,7 +17,8 @@ html[data-eo-tile-size="xl"] { --eo-tile-h: 10rem; }
    узкий снимок 0.27 стоял с полосами по бокам). */
 [data-perf-region="transcript"] [data-cds="MessageAttachmentsImage"] [data-cds="CardMedia"] { min-width: 24px !important; }
 /* углы плиток в поле и в ленте — радиус наших окон (.eo-hvw: Заметки, Калькулятор — 10 px). Кнопку «Удалить»
-   не трогаем. */
+   не трогаем. r21-skrugl: тот же радиус — у всех наших превью картинок и снимков (просмотр, сравнение, галерея, видео, листы PDF,
+   картинка-файл, превью HTML и закладок) и у панелей просмотра рядом с ними; число — только здесь. */
 html { --eo-tile-r: 10px; }
 .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds-attachment],
 .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds-attachment] :is([data-cds="Card"], [data-cds="CardMedia"], img, video),
@@ -146,7 +147,8 @@ html[data-eo-vw-tone="light"] .eo-num-view.eo-num-pin {
 .eo-ctx-row > span { flex: 1; font-size: 13px; opacity: 0.7; }
 .eo-ctx-sub { padding: 6px 10px 1px; font-size: 11px; font-weight: 600; opacity: 0.5; }
 /* ползунки разделителей (content.js раздел 59, waveSliders) — в меню тем и в меню по линии. */
-.eo-wave-sl { display: grid; gap: 8px; padding: 6px 10px 8px; min-width: 190px; font-size: 12px; }
+/* .eo-fs-sl — ползунки «Размер шрифта» (feat/themes-more.js): вид тот же, свой класс — feat/feed-2.js их не трогает. */
+.eo-wave-sl, .eo-fs-sl { display: grid; gap: 8px; padding: 6px 10px 8px; min-width: 190px; font-size: 12px; }
 .eo-wave-sl-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; cursor: default; }
 .eo-wave-sl-row > output { font-variant-numeric: tabular-nums; opacity: 0.6; }
 .eo-wave-sl-row > input { grid-column: 1 / -1; width: 100%; margin: 0; cursor: pointer; accent-color: currentColor; }

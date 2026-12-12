@@ -3,7 +3,7 @@
 //
 // Разделы: 2. Кнопка с числом токенов; 6б. Окошко контекста по нажатию на число и кольцо.
 // Стили: css/06-context.css, css/13-context.css, css/18-context.css, css/35-context.css, css/58-context.css.
-// Опоры: D.SEL, D.html, D.pct, D.ru, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.pct, D.ru, D.signal, D.t, D.unit,
 //   feat/limits-sys.js (D.limits.CLAWD_SVG, D.limits.sys, D.limits.sysHtml +4),
 //   feat/limits-pop.js (D.limits.LIM_RIGHT, D.limits.limPut, D.limits.limHtml +3),
 //   feat/context-2.js (D.context.ctxNum, D.context.ctxFetch), feat/limits.js (D.limits.week, D.limits.weekFetch),
@@ -51,18 +51,18 @@
   // показе в обе стороны («248.3K» ↔ «248,3 тыс.»), а не при записи.
   const numRu = () => D.ru();
   const unitsRu = (s) => (numRu()
-    ? s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/\s*K\b/gi, ' тыс.').replace(/\s*M\b/gi, ' млн')
-    : s.replace(/(\d),(\d)/g, '$1.$2').replace(/\s*тыс\.?/gi, 'K').replace(/\s*млн\.?/gi, 'M'));
+    ? s.replace(/(\d)\.(\d)/g, '$1,$2').replace(/\s*(?:K\b|тыс\.?)/gi, D.unit('', 'тыс.')).replace(/\s*(?:M\b|млн\.?)/gi, D.unit('', 'млн'))
+    : s.replace(/(\d),(\d)/g, '$1.$2').replace(/\s*тыс\.?/gi, D.unit('', 'K')).replace(/\s*млн\.?/gi, D.unit('', 'M')));
 
   // Подпись как на самой странице, только без дробной части: «154,8 тыс. / 400 тыс.» → «154 тыс.»
-  // (по-английски «154K», слитно, как у Claude). Дробь оставляем у маленьких чисел: «1,2 млн».
+  // (по-английски «154K», слитно, как у Claude; пробел — D.unit). Дробь оставляем у маленьких чисел: «1,2 млн».
   function shortLabel(text) {
     const used = unitsRu(text).split('/')[0].trim();
     const m = used.match(/^([\d\s]+)(?:([,.])(\d+))?\s*(.*)$/);
     if (!m) return used;
     const int = m[1].replace(/\s/g, '');
     const frac = m[3] && int.length < 2 ? m[2] + m[3] : '';
-    return `${int}${frac}${m[4] ? (/^[KM]$/i.test(m[4]) ? '' : ' ') + m[4] : ''}`;
+    return m[4] ? D.unit(int + frac, m[4]) : int + frac;
   }
 
   // «274 тыс. / 400 тыс.» → 274000; «1,2 млн» → 1200000; «950» → 950.
@@ -102,7 +102,7 @@
     const title = saved
       ? `${D.t('Контекст', 'Context')}: ${unitsRu(saved.text)} (${D.pct(saved.pct)})`
       : D.t('Открыть контекст', 'Open context');
-    if (btn.title !== title) btn.title = title;
+    if (btn.dataset.eoTip !== title) btn.dataset.eoTip = title; // подсказка как у родных (kit/toast.js)
     const aria = `${D.t('Токены контекста', 'Context tokens')}: ${saved ? label : D.t('неизвестно', 'unknown')}`;
     if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria);
     // Подсветка по размеру контекста: от 200 тыс. — бледно-жёлтый, от 300 тыс. — бледно-красный,
@@ -130,7 +130,13 @@
       if (type === 'click') ctxToggle();
     }, { capture: true, signal });
   }
-  const ringButton = () => [...document.querySelectorAll('.epitaxy-prompt button[aria-label]')].find((b) => /^(Использование|Usage)/.test(b.getAttribute('aria-label')));
+  /* Кольцо в поле ввода (r17-koltso, 12.12): claude.ai рисует в нём контекст — «Контекстное окно» / «Context window»,
+     полоска data-testid="composer-context-meter"; прежняя кнопка лимита — «Использование: …» / «Usage: …» (полоски нет,
+     claude.ai выбирает вид сам). Ищем по полоске, без неё — по любому из четырёх названий. */
+  D.SEL.add('context', { ringMeter: '[data-testid="composer-context-meter"]' });
+  const RING_LABEL = /^(Использование|Usage|Контекстное окно|Context window)/;
+  const ringButton = () => document.querySelector(`.epitaxy-prompt button:has(${SEL.ringMeter})`)
+    || [...document.querySelectorAll('.epitaxy-prompt button[aria-label]')].find((b) => RING_LABEL.test(b.getAttribute('aria-label')));
   const RING_R = 7;
   const RING_LEN = 2 * Math.PI * RING_R;
   function contextRing(ring, saved, level) {
@@ -180,18 +186,18 @@
   function acWindow() { let v = 0; try { v = parseInt(localStorage.getItem('darhanio.autoCompact'), 10); } catch {} return v >= 10000 ? v : 300000; }
   function ctxLimit(s) { const max = s ? tokenCount(s.text.split('/')[1] || '') : 0; return max ? Math.min(max, acWindow()) : acWindow(); }
   function ctxAcHtml() {
-    const ru = /^ru/.test(html.lang || navigator.language);
+    const ru = D.ru();
     const ac = acWindow();
     const n = (x) => D.context.ctxNum(x, ru);
     // строки «Автосжатие › 300 тыс.»
     // нет — выбор раскрывает ссылка «автосжатия» в строке «Осталось N до автосжатия» (ctxHtml).
     if (!ctxAcOpen) return '';
     const opts = AC_CHOICES.map((x) => `<button type="button" class="eo-cw-aco" data-ac="${x}" aria-checked="${x === ac}" title="${ru ? `Автосжатие на ${n(x)}` : `Auto-compact at ${n(x)}`}">${x / 1000}</button>`).join('');
-    return `<div class="eo-cw-acp"><div class="eo-cw-acr"><span>${ru ? 'Советуем 300 тыс.' : 'We suggest 300K'}</span>${opts}</div></div>`;
+    return `<div class="eo-cw-acp"><div class="eo-cw-acr"><span>${ru ? 'Советуем' : 'We suggest'} ${n(300000)}</span>${opts}</div></div>`;
   }
   function ctxHtml() {
     const s = ctxSaved();
-    const ru = /^ru/.test(html.lang || navigator.language);
+    const ru = D.ru();
     const used = s ? tokenCount(s.text) : 0;
     const max = s ? ctxLimit(s) : 0;
     const pct = max ? Math.max(0, Math.min(100, (used / max) * 100)) : parseFloat(s?.pct) || 0;
@@ -208,7 +214,7 @@
     return `<div class="eo-lim-c eo-ctx-c"><div class="eo-lim-l"><span>${ru ? 'Контекст' : 'Context'}</span>`
       + `${s ? `<span class="eo-ctx-pct">${D.pct(Math.round(pct))}</span>` : ''}`
       + `<button type="button" class="eo-cw-more" data-act="more" title="${ru ? 'Панель активности' : 'Activity panel'}">${ru ? 'подробнее' : 'details'}${D.limits.LIM_RIGHT}</button></div>`
-      + `<div class="eo-lim-h${s ? '' : ' eo-lim-sub'}"${level ? ` data-eo-level="${level}"` : ''}><b>${m ? esc(m[1]) : '—'}</b>${m && m[2] ? `<i>${ru ? ' ' : ''}${esc(m[2])}</i>` : ''}`
+      + `<div class="eo-lim-h${s ? '' : ' eo-lim-sub'}"${level ? ` data-eo-level="${level}"` : ''}><b>${m ? esc(m[1]) : '—'}</b>${m && m[2] ? `<i>${esc(D.unit('', m[2]))}</i>` : ''}`
       + `${of ? `<i class="eo-ctx-of">&nbsp;/ ${esc(of)}</i>` : ''}`
       + `<button type="button" class="eo-cw-link eo-cw-cmp" data-act="compact" title="${ru ? 'Вставить команду сжатия' : 'Insert compact command'}">${ru ? 'сжать' : 'compact'}</button></div>`
       + `<div class="eo-lim-bar"${level ? ` data-eo-level="${level}"` : ''}>${s && pct > 0 ? `<i style="width:${Math.round(pct * 10) / 10}%"></i>` : ''}</div>`
@@ -217,8 +223,10 @@
   // Верх виджета (был низ справа): только Clawd слева — кнопка (нажатие — другая анимация).: «ЦП и память»
   // с «Разрешить» здесь нет — процессор и оперативка в окошке лимитов (раздел 53б).
   function ctxActHtml() {
-    const ru = /^ru/.test(html.lang || navigator.language);
-    return `<button type="button" class="eo-cw-clawd" data-act="clawd" aria-label="${ru ? 'Clawd — другая анимация' : 'Clawd — another move'}">${D.limits.CLAWD_SVG}</button>`;
+    const ru = D.ru();
+    const svg = D.limits.CLAWD_SVG; // рисунка нет (пакет магазина) — верх виджета пустой и скрыт
+    if (!svg) return '';
+    return `<button type="button" class="eo-cw-clawd" data-act="clawd" aria-label="${ru ? 'Clawd — другая анимация' : 'Clawd — another move'}">${svg}</button>`;
   }
   function ctxPlace() {
     const btns = [...document.querySelectorAll(CTX_HIT)].filter((b) => b.checkVisibility());
@@ -258,7 +266,7 @@
       const pick = e.target.closest?.('.eo-cw-aco')?.dataset.ac;
       if (pick) { // порог здесь (кольцо — тоже до него) и просьба к Claude в поле ввода
         try { localStorage.setItem(AC_KEY, pick); } catch {}
-        const ru = /^ru/.test(html.lang || navigator.language);
+        const ru = D.ru();
         const num = `${pick / 1000} 000`;
         ctxInsert(ru ? `Поставь автосжатие на ${num} токенов: autoCompactWindow в ~/.claude/settings.json`
           : `Set auto-compact to ${pick / 1000},000 tokens: autoCompactWindow in ~/.claude/settings.json`);
@@ -293,7 +301,7 @@
   // Так же — просьба про автосжатие (ctxInsert): черновик не трогаем, вставляем только в пустое поле.
   const ctxCompact = () => ctxInsert('/compact');
   async function ctxInsert(text) {
-    const ru = /^ru/.test(html.lang || navigator.language);
+    const ru = D.ru();
     ctxClose();
     const ed = document.querySelector(`${SEL.prompt} [contenteditable="true"]`);
     if (!ed) { D.ui.toast(ru ? 'Поле ввода не найдено' : 'Input not found'); return; }

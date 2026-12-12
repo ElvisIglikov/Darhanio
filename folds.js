@@ -7,7 +7,7 @@
 // нажатия, Esc, запуск и стоп. Вид — folds.css.
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: —.
+// Опоры: D.t.
 // Зовут: feat/folds-paint.js ×35, feat/folds-whole.js ×29, feat/folds-feed.js ×23, feat/folds-start.js ×19,
 //   feat/folds-ans.js ×12.
 // Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN,
@@ -247,7 +247,7 @@
     return n;
   };
   const within = (fold, outer) => { for (let up = fold?.up; up; up = up.up) if (up === outer) return true; return false; };
-  const titleOf = (raw) => norm(String(raw ?? '').replace(/<[^>]*>/g, '')) || 'Подробнее';
+  const titleOf = (raw) => norm(String(raw ?? '').replace(/<[^>]*>/g, '')) || D.t('Подробнее', 'Details');
 
   const answers = () => {
     const list = [...document.querySelectorAll(ANSWER)].filter((n) => !n.closest(NOT_ANSWER));

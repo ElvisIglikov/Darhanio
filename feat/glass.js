@@ -3,12 +3,13 @@
 //
 // Разделы: 18б. Помощники меню оформления.
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.html, D.onStart, D.signal, feat/themes.js (D.themes.THEMES, D.themes.theme, D.themes.AREAS +2),
+// Опоры: D.html, D.onStart, D.ru, D.signal, D.t, feat/themes.js (D.themes.THEMES, D.themes.theme, D.themes.AREAS +2),
 //   feat/header.js (D.header.TITLE_POS, D.header.titlePos, D.header.FOLDER_POS +2),
 //   kit/prompt.js (D.prompt.insert, D.prompt.field), feat/themes-2.js (D.themes.activeCustom, D.themes.customThemes),
 //   feat/fonts.js (D.fonts.panelFontSaved, D.fonts.panelSize),
 //   feat/improve.js (D.improve.improveOn, D.improve.improveMin), feat/bm-manager.js (D.bmMan.navBookmarks),
-//   feat/feed-2.js (D.feed.wavesOn), kit/toast.js (D.ui.toast).
+//   feat/feed-2.js (D.feed.wavesOn), feat/feed-align.js (D.align.justifyOn), feat/uizoom-2.js (D.uizoom.feedGet),
+//   kit/toast.js (D.ui.toast).
 // Зовут: feat/themes-svoy.js ×3, feat/themes-menu.js ×2, feat/mods-chat.js ×2, feat/context.js ×1,
 //   feat/themes-2.js ×1, feat/ovf.js ×1, feat/ext-api.js ×1, feat/nav-edit.js ×1.
 // Отдаёт D.glass: barColor, closeThemeMenu, REPO, svoyText, promptInsert, nastrojPrompt.
@@ -127,7 +128,7 @@
   const REPO = REPO_URL.replace(/^https?:\/\//, ''); // в промте адрес без https:// — как в прототипе (svoy-4-varianty.png)
   // Прототип главного чата 07:22, вариант «Спроси меня»: один абзац до 400 знаков, отправляется как есть. Перед тире
   // неразрывный пробел (\u00a0), чтобы строка в поле не начиналась с тире.
-  const svoyText = () => (/^ru/.test(html.lang || navigator.language)
+  const svoyText = () => (D.ru()
     ? `Хочу переделать Darhanio под себя. Код открыт: помоги форкнуть ${REPO} и спроси, что поменять\u00a0— цвета, шрифты, раскладку, хоть всё сразу. Правь по моим словам и покажи, как поставить мою версию в Chrome. Получится классная фича\u00a0— напомни отправить её автору пул-реквестом: он просил присылать.`
     : `I want to make Darhanio my own. The code is open: help me fork ${REPO}, then ask what I'd like to change. Colors, fonts, layout, the whole thing if I feel like it. Make the edits as I describe them and show me how to load my version in Chrome. If we build a great feature, remind me to send it to the author as a pull request. He asked for those.`);
   // Текст — в конец поля ввода через пустую строку, черновик не трогаем: одна вставка для всех (kit/prompt.js —
@@ -136,29 +137,29 @@
   /* пункт меню палитры под «По умолчанию» —
      в поле ввода ложится просьба к Claude настроить Darhanio под себя, с тем, что выбрано сейчас. Не отправляем. */
   const nastrojText = () => {
-    const ru = /^ru/.test(html.lang || navigator.language);
+    const ru = D.ru();
     const ac = D.themes.activeCustom();
     const th = ac ? D.themes.customThemes.find((c) => c.id === ac)?.name : D.themes.THEMES.find((t) => t.id === D.themes.theme())?.name;
     const areas = D.themes.AREAS.map(({ id, name }) => `${name.toLowerCase()} — ${(D.themes.AREA_COLORS.find((c) => c.id === D.themes.areaColor(id))?.name || '').toLowerCase()}`).join(', ');
     const pf = D.fonts.panelFontSaved();
     const now = ru
-      ? `Сейчас: тема «${th || 'Claude'}»; цвета: ${areas}; заголовок чата — шрифт «${pf?.name || 'Как в чате'}», ${D.fonts.panelSize()} px, ${D.header.TITLE_POS[D.header.titlePos()].toLowerCase()}; папка — ${D.header.FOLDER_POS[D.header.folderPos()].toLowerCase()}; линия со временем над ответами — ${D.feed.wavesOn() ? 'вкл' : 'выкл'}; разбор длинных сообщений по пунктам — ${D.improve.improveOn() ? `вкл, от ${D.improve.improveMin()} знаков` : 'выкл'}.`
-      : `Now: theme "${th || 'Claude'}"; ${D.header.titleOff() ? 'chat title hidden' : 'chat title shown'}; dividers ${D.feed.wavesOn() ? 'on' : 'off'}; text improvement ${D.improve.improveOn() ? 'on' : 'off'}.`;
+      ? `Сейчас: тема «${th || 'Исходная'}»; цвета: ${areas}; название чата — шрифт «${pf?.name || 'Как в чате'}», ${D.fonts.panelSize()} px, ${D.header.TITLE_POS[D.header.titlePos()].toLowerCase()}; папка — ${D.header.FOLDER_POS[D.header.folderPos()].toLowerCase()}; линия со временем над ответами — ${D.feed.wavesOn() ? 'вкл' : 'выкл'}; разбор длинных сообщений по пунктам — ${D.improve.improveOn() ? `вкл, от ${D.improve.improveMin()} знаков` : 'выкл'}; текст ответов — ${D.align.justifyOn() ? 'по ширине' : 'слева'}; отступы ленты — слева ${D.uizoom.feedGet('left')}, справа ${D.uizoom.feedGet('right')} px.`
+      : `Now: theme "${th || 'Original'}"; ${D.header.titleOff() ? 'chat name hidden' : 'chat name shown'}; dividers ${D.feed.wavesOn() ? 'on' : 'off'}; text improvement ${D.improve.improveOn() ? 'on' : 'off'}; answer text ${D.align.justifyOn() ? 'justified' : 'left-aligned'}; feed margins: left ${D.uizoom.feedGet('left')}, right ${D.uizoom.feedGet('right')} px.`;
     return ru
       ? `Настрой Darhanio под меня. ${now} Спроси, что мне не нравится и чего хочется — цвета, панели, шрифты, раскладка, — и сделай: что есть в меню палитры, скажи, куда нажать; чего нет — правь код Darhanio (${REPO}, форк) и покажи, как поставить мою версию в Chrome.`
       : `Set Darhanio up for me. ${now} Ask what I dislike and what I want (colors, panels, fonts, layout), then do it: if the palette menu has it, tell me what to click; if not, edit the Darhanio code (${REPO}, fork) and show me how to load my version in Chrome.`;
   };
   async function nastrojPrompt() {
     const ed = D.prompt.field();
-    if (/Настрой Darhanio под меня|Set Darhanio up for me/.test(ed?.textContent || '')) { ed.focus(); return D.ui.toast('Просьба уже в поле ввода'); }
+    if (/Настрой Darhanio под меня|Set Darhanio up for me/.test(ed?.textContent || '')) { ed.focus(); return D.ui.toast(D.t('Просьба уже в поле ввода', 'Already in the message box')); }
     const text = nastrojText();
     if (await promptInsert(text)) {
-      D.ui.toast(/^ru/.test(html.lang || navigator.language) ? 'Просьба в поле ввода. Допишите, что хочется, и отправьте' : 'Request added. Add what you want and send', 4200);
+      D.ui.toast(D.t('Просьба в поле ввода. Допишите, что хочется, и отправьте', 'Request added. Add what you want and send'), 4200);
       document.querySelector('.eo-toast')?.setAttribute('data-eo-toast-dot', '');
       return;
     }
-    try { await navigator.clipboard.writeText(text); D.ui.toast('Просьба скопирована — вставьте в поле ввода ⌘V', 4000); }
-    catch { D.ui.toast('Не получилось вставить просьбу: поле ввода не найдено', 4000); }
+    try { await navigator.clipboard.writeText(text); D.ui.toast(D.t('Просьба скопирована — вставьте в поле ввода ⌘V', 'Copied: paste into the message box ⌘V'), 4000); }
+    catch { D.ui.toast(D.t('Не получилось вставить просьбу: поле ввода не найдено', 'Message box not found'), 4000); }
   }
   D.glass = {
     barColor, closeThemeMenu, REPO, svoyText, promptInsert, nastrojPrompt,

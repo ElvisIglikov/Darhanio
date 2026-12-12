@@ -6,8 +6,9 @@
 // Опоры: D.el, D.menu, D.signal, D.t, feat/html.js (D.hv.HV_MODE_KEY, D.hv.HV_MODES, D.hv.HV_MD +11),
 //   feat/html-panel.js (D.hv.hvForeign, D.hv.hvCopyTab, D.hv.hvOpen +7),
 //   feat/html-win.js (D.hvw.hvToFloat, D.hvw.hvOpenWin, D.hvw.hvwLayItems +1),
-//   feat/html-2.js (D.hv.HV_PV_MODE_KEY, D.hv.hvIsHtml), feat/viewer-8.js (D.viewer.ATT_TILE, D.viewer.attShare),
-//   core/store-2.js (D.store.lookSet), kit/toast.js (D.ui.toast), feat/mods-chat.js (D.modsChat.menuItems),
+//   feat/html-2.js (D.hv.HV_PV_MODE_KEY, D.hv.hvIsHtml), feat/html-monitor.js (D.hvMon.show, D.hvMon.items),
+//   feat/viewer-8.js (D.viewer.ATT_TILE, D.viewer.attShare), core/store-2.js (D.store.lookSet),
+//   kit/toast.js (D.ui.toast), feat/select-3.js (D.select.selShare), feat/mods-chat.js (D.modsChat.menuItems),
 //   feat/uizoom.js (D.uizoom.uiZoomAsk).
 // Зовут: feat/html-panel.js ×4, feat/html-tiles-view.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/feed-2.js ×1,
 //   feat/files.js ×1.
@@ -67,6 +68,7 @@
   function hvNewTab(found) {
     D.menu.shut();
     if (!found) return;
+    if (D.hvMon.show(found)) return; // включён «Второй экран» — туда (feat/html-monitor.js)
     if (!found.url) {
       if (!hvRel(found)) return D.ui.toast(HV_TEXT.nopath(found.raw || found.name));
       hvAskFolder(found).then((f) => (f ? hvNewTab(f) : D.ui.toast(HV_TEXT.nopath(found.raw || found.name))));
@@ -87,20 +89,21 @@
     if (/\.pdf$/i.test((D.hv.hv.found.path || D.hv.hv.found.url).split(/[?#]/)[0])) return D.ui.toast(D.t('У PDF печать — кнопкой справа вверху на самом листе', 'To print a PDF, use the button at the top right of the page'));
     hvPost({ cmd: 'print' });
   }
-  /* Поделиться: системное «Поделиться» Мака — файлом (его берёт viewer.js: странице claude.ai file:// не прочесть),
-     сайт — ссылкой; нет «Поделиться» — копируем ссылку или путь. */
+  /* Поделиться: файл — окном «Поделиться» расширения (share.html, как у выбранных файлов: меню «Поделиться» Мака,
+     Telegram, WhatsApp, ZIP). Со страницы чата меню Мака не открывалось (web-share на claude.ai — см. 08c4113; на стенде
+     allowsFeature('web-share') — false), и кнопка лишь молча копировала путь. Файл берёт viewer.js (странице claude.ai
+     file:// не прочесть). Сайт — ссылкой: меню Мака, если страница его даёт, иначе ссылка в буфер (окно — только файлы). */
   async function hvShare(found) {
     if (!found) return;
-    const allowed = document.featurePolicy?.allowsFeature?.('web-share') !== false && !!navigator.share;
-    try {
-      if (allowed && found.kind === 'web') { await navigator.share({ url: found.url, title: found.name }); return; }
-      if (allowed && found.kind === 'file' && D.hv.hv?.state === 'ok') {
-        const blob = await new Promise((res) => { D.hv.hv.fileWait = res; hvPost({ cmd: 'file' }); setTimeout(() => res(null), 3000); });
-        D.hv.hv && (D.hv.hv.fileWait = null);
-        const file = blob && new File([blob], hvBase(found.path || found.url) || found.dlName || found.name, { type: blob.type || 'application/octet-stream' });
-        if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-      }
-    } catch (err) { if (err?.name === 'AbortError') return; }
+    if (found.kind === 'file' && D.hv.hv?.state === 'ok') {
+      const blob = await new Promise((res) => { D.hv.hv.fileWait = res; hvPost({ cmd: 'file' }); setTimeout(() => res(null), 3000); });
+      D.hv.hv && (D.hv.hv.fileWait = null);
+      const name = hvBase(found.path || found.url) || found.dlName || found.name;
+      if (blob && name) return D.select.selShare([{ data: URL.createObjectURL(blob), name, gname: name.replace(/\.[^.]+$/, '') }]);
+    }
+    if (found.kind === 'web' && navigator.share && document.featurePolicy?.allowsFeature?.('web-share') !== false) {
+      try { await navigator.share({ url: found.url, title: found.name }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+    }
     hvCopy(found);
   }
   async function hvCopy(found) {
@@ -127,10 +130,22 @@
     // вложение в поле ввода — те же «Поделиться…» и «Удалить», что у скринов и роликов (tileMenu).
     const tile = found.att ? found.node?.closest?.(D.viewer.ATT_TILE) : null;
     const del = tile?.querySelector('[data-cds-attachment-remove]');
-    D.menu.open({ id: 'hv-file', at: { x, y }, cls: 'eo-hv-ctx', build: (m) => m.prepend(head), items: [
+    /* Шапка — у файла (имя и папка); у ссылки на сайт её нет: длинный адрес человеку ни к чему. Первым — наш
+       «Второй экран» (feat/html-monitor.js) с меткой data-eo-own: «Добавить закладку» (feat/bookmarks-2.js, ownTop)
+       встаёт под ним, черта — под нашими пунктами. */
+    D.menu.open({ id: 'hv-file', at: { x, y }, cls: 'eo-hv-ctx', build: (m) => {
+      if (found.kind !== 'web') m.prepend(head);
+      const own = [...m.querySelectorAll('[data-eo-item="hmon"], [data-eo-item="here"]')];
+      own.forEach((b) => b.setAttribute('data-eo-own', ''));
+      if (own.at(-1)?.nextElementSibling?.classList.contains('eo-ctx-sep')) own.at(-1).nextElementSibling.setAttribute('data-eo-own-sep', '');
+    }, items: [
+      // «Второй экран» с галочкой; включён — под ним «На этом экране»: у чата (feat/html-monitor.js).
+      ...D.hvMon.items(found, () => (D.hv.hvIsHtml(found) && found.url ? D.hvw.hvOpenWin(found) : hvOpen(found))), // как щелчок без второго экрана
+      { sep: true },
       ...(D.modsChat?.menuItems(found) || []), // r6-moduli2: файл *.darhanio.js — «Установить модуль» первым, под чертой
       // «Открыть» — в запомненном положении, затем три положения.
-      item('open', () => hvOpen(found)),
+      // Включён «Второй экран» — «Открыть» ведёт туда, как щелчок; положения ниже — по-прежнему у чата.
+      item('open', () => { if (!D.hvMon.show(found)) hvOpen(found); }),
       // любой файл с адресом — и плавающим окном (HTML так открывает и клик).
       found.kind === 'file' && found.url && item('float', () => D.hvw.hvOpenWin(found)),
       ...HV_MODES.map((mode) => item(mode, () => hvOpen(found, mode))),
@@ -150,6 +165,11 @@
       found.dl ? item('download', () => { const t = document.createElement('a'); t.href = found.dl; t.download = found.dlName; t.click(); })
         : found.dlBtn && item('download', () => found.dlBtn.isConnected && found.dlBtn.click()),
       found.att && found.dl && { id: 'share', icon: svgOf(D.menu.SVG.share), label: D.t('Поделиться…', 'Share…'), run: () => D.viewer.attShare({ kind: 'file', src: found.dl, name: found.dlName }) },
+      // Плитка колонки «Файлы чата» (feat/html-tiles-view.js): «Просмотрено» — галочка руками, «Убрать из списка» —
+      // только из списка (файл и чат на месте), сбор ленты его не вернёт.
+      found.lib && { sep: true },
+      found.lib && { id: 'seen', icon: hvIcon('seen', 16), label: D.t('Просмотрено', 'Viewed'), check: found.lib.seen, run: found.lib.toggle },
+      found.lib && { id: 'untile', icon: hvIcon('close', 16), label: D.t('Убрать из списка', 'Remove from list'), run: found.lib.del },
       del && { sep: true },
       del && { id: 'del', icon: svgOf(D.menu.SVG.del), label: D.t('Удалить', 'Delete'), danger: true, run: () => del.isConnected && del.click() },
     ] });
@@ -174,6 +194,7 @@
     }
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (D.hvMon.show(found)) return; // включён «Второй экран» — туда (feat/html-monitor.js)
     if (D.hv.hvIsHtml(found) && found.url) { D.hvw.hvOpenWin(found); return; } // HTML — плавающим окном (раздел 42б)
     /* файл уже открыт вкладкой Chrome — переключаемся на неё (background.js, focusOnly), нет —
        просмотр рядом, как раньше. Плитки и пункты меню — явный выбор вида, их не трогаем. */
@@ -217,7 +238,7 @@
     if (zk && D.hv.hv?.state === 'ok' && (D.hv.hv.found?.kind === 'file' || D.hv.hv.found?.kind === 'web')) { e.preventDefault(); e.stopImmediatePropagation(); D.uizoom.uiZoomAsk(zk); return; }
     if (e.key !== 'Escape' || !D.hv.hv || e.defaultPrevented || document.querySelector('.eo-ctx')) return;
     // Открыто меню или окно claude.ai — Esc его.
-    if ([...document.querySelectorAll('[role="menu"], [role="dialog"]')].some((d) => d.getClientRects().length)) return;
+    if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some((d) => d.getClientRects().length)) return;
     if (e.target.closest?.('[contenteditable="true"], textarea, input') && !D.hv.hv.box.contains(e.target)) return; // Esc в поле ввода — claude.ai
     e.preventDefault();
     e.stopImmediatePropagation();

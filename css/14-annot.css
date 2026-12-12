@@ -2,9 +2,29 @@
 /* И в копиях панели (просмотр чата .eo-vw-bar, завеса перехода, родной просмотрщик) — панель та же, что у редактора. */
 :is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button[data-eo-hidden] { display: none !important; }
 /* Без «Сохранить», «Очистить всё» и ✕ внизу: закрыть = сохранить. Кнопки на странице, но не видны. */
-[data-image-annotator-popup] [data-eo-gone] { display: none !important; }
+:is([data-image-annotator-popup], .eo-chat-veil-bar) [data-eo-gone] { display: none !important; }
 /* Серые копии «Отменить / Повторить / Очистить всё», пока настоящих нет (content.js, раздел 9) — панель не прыгает. */
 :is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) [data-eo-ghost] { opacity: 0.35; pointer-events: none; }
+/* Панель рисования собирается скрытой и проявляется готовой: claude.ai вставляет её с пятью кнопками, дальше
+   наши кнопки фигур (читаем их из меню «Фигуры» — не сразу), разделители, серые «Отменить / Повторить», запомненные
+   цвет и толщина, «Шаг» — ширина и вид менялись на глазах 3–4 раза. Пока у редактора нет метки data-eo-tb (ставит
+   annotator, feat/annot.js, когда всё встало) — панель прозрачна: opacity, не display — замеры и нажатия меню работают.
+   Собирается ~0,8 с: раскладка просмотра, меню «Фигуры» claude.ai открывает не сразу. С меткой — проявляется (кривая —
+   как у кнопок просмотра, eo-lb-in, CSS 33). Метка не пришла (claude.ai поменял
+   «Фигуры») — панель проявляется сама через --eo-ready-wait; метка после этого вида не меняет (переход 1 → 1).
+   Листание картинок (html.eo-switching) — без перехода: завеса с копией прежней панели держится до метки (feat/viewer-5.js),
+   настоящая под ней скрыта (visibility — не переход) и встаёт тем же кадром, что уходит завеса: без двойной панели.
+   Кнопки «Поделиться ⛶ ✕» просмотра (.eo-vw-ctrl, feat/viewer-3.js) — так же, вместе с панелью: раньше выскакивали
+   на ~170 мс раньше неё и без проявления (r17-anim). */
+[data-image-annotator-popup]:not([data-eo-tb]) [data-cds="EditorToolbar"], [data-image-annotator-popup]:not([data-eo-tb]) .eo-viewer > .eo-vw-ctrl { opacity: 0; animation: eo-ann-tb-late var(--eo-dur-fade) cubic-bezier(0.22, 0.8, 0.24, 1) var(--eo-ready-wait) forwards; }
+[data-image-annotator-popup][data-eo-tb] [data-cds="EditorToolbar"], [data-image-annotator-popup][data-eo-tb] .eo-viewer > .eo-vw-ctrl { transition: opacity var(--eo-dur-fade) cubic-bezier(0.22, 0.8, 0.24, 1); }
+html.eo-switching [data-image-annotator-popup] [data-cds="EditorToolbar"], html.eo-switching [data-image-annotator-popup] .eo-viewer > .eo-vw-ctrl { transition: none; visibility: hidden; }
+@keyframes eo-ann-tb-late { to { opacity: 1; } }
+/* «Уменьшить движение» — без проявления: с меткой сразу, без неё — скачком после той же страховки. */
+@media (prefers-reduced-motion: reduce) {
+  [data-image-annotator-popup]:not([data-eo-tb]) [data-cds="EditorToolbar"], [data-image-annotator-popup]:not([data-eo-tb]) .eo-viewer > .eo-vw-ctrl { animation-timing-function: step-start; }
+  [data-image-annotator-popup][data-eo-tb] [data-cds="EditorToolbar"], [data-image-annotator-popup][data-eo-tb] .eo-viewer > .eo-vw-ctrl { transition: none; }
+}
 html.eo-menu-quiet [role="menu"] { opacity: 0 !important; pointer-events: none !important; }
 /* Липкая фигура в покое: claude.ai на указателе и над пустым местом ставит стрелку, а следующее нажатие там
    рисует фигуру — показываем крестик. Над контуром и ручками остаются его grab и стрелки размера. */
@@ -40,7 +60,9 @@ html.eo-menu-quiet [role="menu"] { opacity: 0 !important; pointer-events: none !
    сразу при открытии (content.js, shapeButtons), поэтому подложка видна с первого кадра.
    подложка непрозрачная — полупрозрачная
    на светлой панели давала бледно-голубую пастель, и белый значок на ней терялся. */
-html:not(.eo-ann-fresh) :is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button:is([aria-pressed="true"], [data-state="on"]):not(:disabled):not([data-eo-mute]) {
+/* Завеса листания (feat/viewer-5.js) — копия прежней панели: новый редактор ставит html.eo-ann-fresh, копия не сереет. */
+html:not(.eo-ann-fresh) :is([data-image-annotator-popup], .eo-lb-tools, .eo-vw-bar, .eo-chat-veil-bar) button:is([aria-pressed="true"], [data-state="on"]):not(:disabled):not([data-eo-mute]),
+.eo-switch-veil .eo-chat-veil-bar button:is([aria-pressed="true"], [data-state="on"]):not(:disabled):not([data-eo-mute]) {
   background: #3b7be8 !important;
   box-shadow: inset 0 0 0 1px rgba(110, 160, 245, 0.9) !important;
   border-radius: 8px !important;

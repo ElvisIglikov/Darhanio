@@ -31,7 +31,9 @@
     // Узкое окно: полю в строке осталось бы меньше 160 px — строку не собираем, поле родное в два этажа (ширину берём у
     // .epitaxy-prompt и у содержимого строки модели — они одни и те же в обоих видах, вид не дрожит).
     const trail = prompt?.querySelector('[data-cds-part="chin-trailing"]');
-    const narrow = html.classList.contains('eo-row') && !!trail && prompt.getBoundingClientRect().width - trail.scrollWidth - 24 < 160;
+    // r21-ramka: порог — не меньше --eo-pmin-w (рамка не уже «+ ^ 🖼 N», 120 px текста и ↵ 🎙, fullview.js pminView):
+    // иначе строка модели, ужатая рамкой до «min», давала малый scrollWidth и «строка» оставалась в колонке 360 px.
+    const narrow = html.classList.contains('eo-row') && !!trail && prompt.getBoundingClientRect().width - trail.scrollWidth - 24 < Math.max(160, parseFloat(html.style.getPropertyValue('--eo-pmin-w')) || 0);
     // свернул человек (раздел 53, pmin) — строка и со скринами, и с текстом; раскроет pminView.
     const open = full && (narrow || !D.fullview.pmin && (performance.now() < dragUntil || !!document.querySelector('.epitaxy-chat-panel .epitaxy-approval-card') ||
       !!prompt?.querySelector('[data-cds-composer-attachments-row] [data-cds-attachment]') ||
@@ -44,7 +46,8 @@
     if (!html.classList.contains('eo-full') || document.hidden) return;
     const ed = document.querySelector(SEL.prompt + ' .ProseMirror');
     const a = document.activeElement;
-    if (!ed || a === ed || a?.closest?.('.epitaxy-prompt')) return;
+    // r21-poloska: ручка и «⌄» поля (в body, не в .epitaxy-prompt) — фокус с них не уводим: Enter и пробел с клавиатуры.
+    if (!ed || a === ed || a?.closest?.('.epitaxy-prompt, .eo-grip, .eo-plead')) return;
     if (!force) {
       // isCollapsed здесь врёт (выделение в ответе — а он true): смотрим текст выделения.
       if (D.context.pointerDown || getSelection()?.toString()) return;

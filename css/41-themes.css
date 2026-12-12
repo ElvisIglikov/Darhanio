@@ -18,9 +18,15 @@ html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo
 .eo-pf-row, .eo-pf-sub .eo-ctx-item { white-space: nowrap; }
 .eo-pf-size { padding-right: 6px; cursor: default; }
 .eo-pf-size:hover { background: transparent !important; } /* строка не кнопка — подсвечиваются только «−», число, «+» */
+/* «Отступы» в «Панели» (feat/themes-cveta.js): строка «Слева» / «Справа» — тоже не кнопка, справа «−», число, «+». */
+.eo-theme-item.eo-pad-row { padding-right: 6px; cursor: default; }
+.eo-theme-item.eo-pad-row:hover { background: transparent; }
 .eo-pf-step { margin-left: auto; display: flex; align-items: center; height: 23px; border-radius: 7px; background: rgba(255, 255, 255, 0.065); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.055); }
 .eo-pf-step button { display: grid; place-items: center; width: 27px; height: 23px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .eo-pf-step button.eo-pf-num { width: auto; min-width: 26px; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Несколько ступеней подряд (правая кнопка в поле → «Шрифт ›»: Размер, Отступ, Яркость, r20-pole) — число одной ширины:
+   «100 %», «32 пкс» и «40 %» не сдвигают края, кнопки встают столбиком. */
+.eo-pf-size:has(+ .eo-pf-size) .eo-pf-num, .eo-pf-size + .eo-pf-size .eo-pf-num { min-width: 52px; }
 .eo-pf-step button:hover, .eo-pf-step button:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }
 .eo-pf-step button:active { background: rgba(255, 255, 255, 0.18); }
 .eo-pf-step button[aria-disabled="true"] { opacity: 0.28; cursor: default; background: transparent !important; } /* граница 12 / 28 */

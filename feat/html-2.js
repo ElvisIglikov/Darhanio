@@ -6,10 +6,11 @@
 // Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.ru, D.signal, D.t,
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvIcon, D.hv.hvExt +4),
 //   feat/html-tiles-view.js (D.hv.hvTileTip, D.hv.hvtCur, D.hv.hvtCurT +1),
-//   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvPost), feat/html-win.js (D.hvw.hvTear, D.hvw.hvOpenWin),
-//   feat/dock.js (D.dock.onCode, D.dock.paneBox), feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR),
-//   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/html-menu.js (D.hv.hvMenu),
-//   feat/html-tiles.js (D.hv.hvTileList), feat/uizoom.js (D.uizoom.uz), feat/bookmarks.js (D.bm.bmBox),
+//   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvPost),
+//   feat/html-monitor.js (D.hvMon.label, D.hvMon.put, D.hvMon.show), feat/html-win.js (D.hvw.hvTear, D.hvw.hvOpenWin),
+//   feat/html-tiles.js (D.hv.hvTileAdd, D.hv.hvTileList), feat/dock.js (D.dock.onCode, D.dock.paneBox),
+//   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR), feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW),
+//   feat/html-menu.js (D.hv.hvMenu), feat/uizoom.js (D.uizoom.uz), feat/bookmarks.js (D.bm.bmBox),
 //   feat/viewer.js (D.viewer.until), kit/toast.js (D.ui.toast).
 // Зовут: feat/html-win.js ×10, feat/html-tiles-view.js ×9, feat/html-panel.js ×6, feat/html-menu.js ×2,
 //   feat/html-3.js ×1, feat/bookmarks-4.js ×1.
@@ -206,6 +207,9 @@
         else if (prose) { if (el.previousElementSibling !== prose) prose.after(el); }
         else { el.remove(); el = null; }
       }
+      // Показан в ленте превью — и в колонке файлов чата: путь в code, файл в строке инструмента — тоже (сбор
+      // hvTileHarvest берёт только ссылки и карточки в тексте ответа). Уже есть — место не меняет, только проверка версии.
+      if (el) for (const f of list) if (f.kind === 'file') D.hv.hvTileAdd(f);
       hvpRows.set(row, { key, el: el || null, n: D.feedN });
     }
     hvpSync();
@@ -241,7 +245,7 @@
     return fig;
   }
   /* над превью — панель «Раскрыть» (большой просмотр, как клик по превью), «Рядом» (просмотр рядом с чатом),
-     «Скачать» (копия с claude.ai или родная кнопка карточки — как пункт меню; нечем качать — кнопки нет). Приглушена до
+     «Второй экран» (окно на втором экране, feat/html-monitor.js), «Скачать» (копия с claude.ai или родная кнопка карточки — как пункт меню; нечем качать — кнопки нет). Приглушена до
      наведения на карточку, как остальные панели (CSS 42б). */
   function hvpBar(fig, f) {
     const bar = document.createElement('div');
@@ -262,6 +266,7 @@
       hvpOpenBig(fig.eoFound, r?.width > 0 ? { r, k: lv.k } : null);
     });
     btn('side', D.t('Рядом', 'Side by side'), () => hvOpen(fig.eoFound, 'side'));
+    btn('hmon', D.hvMon.label(), () => D.hvMon.put(fig.eoFound)); // «Второй экран» (feat/html-monitor.js): выключен — включится
     const nb = () => (f.dlBtn?.isConnected ? f.dlBtn : fig.eoCard?.querySelector(':scope > button[data-cds="Button"]'));
     if (f.dl || nb()) {
       btn('download', HV_TEXT.download, () => {
@@ -347,6 +352,7 @@
      688 у превью): «Весь чат»; сменил человек место у просмотра, открытого так, — его выбор и помним. */
   const HV_PV_MODE_KEY = 'darhanio.hv.pvmode';
   function hvpOpenBig(found, at) {
+    if (D.hvMon.show(found)) return; // включён «Второй экран» — туда (feat/html-monitor.js)
     if (hvIsHtml(found) && found.url) { D.hvw.hvOpenWin(found, at); return; } // HTML — плавающим окном (at — место превью)
     let m = null;
     try { m = localStorage.getItem(HV_PV_MODE_KEY); } catch {}
@@ -583,9 +589,9 @@
     o.fit = fit;
     o.colsShown = shown;
     const b = (o === D.hv.hv ? D.hv.hv.bar : o.box).querySelector('[data-eo-hv="cols"]');
-    if (b && !b.disabled) b.title = shown < want ? D.t(`${HV_TEXT.cols}: ${shown} из ${want}`, `${HV_TEXT.cols}: ${shown} of ${want}`) : HV_TEXT.cols;
+    if (b && !b.disabled) b.title = shown < want ? D.t(`Текст колонками: ${shown} из ${want}`, `Text in columns: ${shown} of ${want}`) : HV_TEXT.cols;
     const old = document.querySelector('.eo-toast[data-eo-cols]');
-    if (shown < want && (was === want || old)) D.ui.toast(D.t(`Колонок ${shown} из ${want}: ${HV_TEXT.colsFit.toLowerCase()}`, `Columns ${shown} of ${want}: ${HV_TEXT.colsFit.toLowerCase()}`)).dataset.eoCols = '';
+    if (shown < want && (was === want || old)) D.ui.toast(D.t(`Колонок ${shown} из ${want}: шире не помещаются (колонка не уже 300 px)`, `Columns ${shown} of ${want}: no room for more (min column 300 px)`)).dataset.eoCols = '';
     else if (shown >= want) old?.remove();
   }
   /* узкий просмотр: кнопки, которые CSS спрятал по ширине (колонки, печать, поделиться), — пунктами меню «Ещё»;
@@ -595,7 +601,7 @@
     for (const t of btn.parentElement.querySelectorAll('.eo-hv-btn')) {
       if (t === btn || t.offsetWidth || !['cols', 'print', 'share'].includes(t.dataset.eoHv)) continue;
       const id = t.dataset.eoHv;
-      items.push({ id, label: id === 'cols' ? `${HV_TEXT.cols}…` : HV_TEXT[id], icon: hvIcon(id, 16),
+      items.push({ id, label: id === 'cols' ? `${HV_TEXT.cols}…` : id === 'share' ? t.title : HV_TEXT[id], icon: hvIcon(id, 16),
         disabled: t.disabled, tip: t.disabled ? t.title : null, run: () => (id === 'cols' ? t.eoOpen(btn) : t.click()) });
     }
     // data-eo-hv у пунктов — как было (сценарии и стили ищут пункт по кнопке); движок ставит data-eo-item

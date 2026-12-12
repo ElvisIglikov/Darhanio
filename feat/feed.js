@@ -3,7 +3,7 @@
 //
 // Разделы: Фейд ленты сверху и снизу; 14. Полосы прокрутки загораются при прокрутке и гаснут;
 //   51. Полные пути в ответах — кликабельные.
-// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/49-feed.css.
+// Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/49-feed.css, css/70-feed.css.
 // Опоры: D.SEL, D.shown, D.signal, feat/html.js (D.hv.HV_SCOPE).
 // Зовут: feat/feed-2.js ×1.
 // Отдаёт D.feed: lentaFade, pathCode.

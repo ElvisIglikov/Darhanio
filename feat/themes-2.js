@@ -10,7 +10,7 @@
 //   feat/viewer.js (D.viewer.VW_KEY, D.viewer.STAR_KEY), feat/viewer-5.js (D.viewer.lookFill),
 //   core/loop.js (D.loop.schedule), feat/glass.js (D.glass.barColor).
 // Зовут: feat/themes-menu.js ×6, feat/viewer-5.js ×5, feat/themes-svoy.js ×5, feat/glass.js ×2,
-//   feat/themes-cveta.js ×2, feat/viewer.js ×1, feat/viewer-7.js ×1.
+//   feat/themes-cveta.js ×2, feat/themes-first.js ×2, feat/viewer.js ×1, feat/viewer-7.js ×1.
 // Отдаёт D.themes: LOOK_DEFAULT, LOOK_MAX, LOOK_PRESETS, lookClean, viewerLook, setViewerLook, hasChromeStore,
 //   customThemes, saveCustomThemes, activeCustom, resetLook, applyTheme.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

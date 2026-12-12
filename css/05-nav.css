@@ -3,7 +3,7 @@
    Текущая сессия остаётся заметной: у неё своя подсветка фоном. */
 aside.dframe-sidebar {
   --cds-text-primary: var(--cds-text-secondary) !important;
-  --df-row-font: 12px !important;
+  --df-row-font: calc(12px * var(--eo-fs-k, 1)) !important; /* × размер шрифта области, раздел 65 */
 }
 aside.dframe-sidebar .text-primary { color: var(--cds-text-secondary) !important; }
 

@@ -7,7 +7,7 @@
 }
 .eo-pdf-page, .eo-pdf-wait {
   flex: none; width: min(190px, calc((100cqw - 24px) / 4));
-  position: relative; display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 8px;
+  position: relative; display: block; min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: var(--eo-tile-r);
   border: 1px solid rgba(255, 255, 255, 0.12); background: #fff; box-sizing: border-box;
 }
 .eo-pdf-page { cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s; }
@@ -33,7 +33,7 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-p
 .eo-imgf { flex: 0 0 100%; order: 1; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .eo-imgf-pic { max-width: 100%; }
 .eo-imgf-pic:is([data-state="wait"], [data-state="error"]) {
-  width: 240px; height: 160px; aspect-ratio: auto; box-sizing: border-box; border-radius: 8px;
+  width: 240px; height: 160px; aspect-ratio: auto; box-sizing: border-box; border-radius: var(--eo-tile-r);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: 13px/1.3 system-ui, sans-serif;
 }
 .eo-imgf-pic[data-state="error"] { border: 1px solid color-mix(in srgb, currentColor 20%, transparent); }

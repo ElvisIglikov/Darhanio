@@ -3,9 +3,9 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/64-ext.css, css/67-ext.css.
-// Опоры: D.signal, core/store.js (D.store.get, D.store.set), feat/ext-dock.js (D.ext.wdockState, D.ext.wdockSet),
-//   feat/ext.js (D.ext.EXT_LIST), feat/html-win.js (D.hvw.extWins), feat/ext-wbar.js (D.ext.wbarPlace),
-//   core/loop.js (D.loop.schedule).
+// Опоры: D.KEYS, D.signal, core/store.js (D.store.get, D.store.set),
+//   feat/ext-dock.js (D.ext.wdockState, D.ext.wdockSet), feat/ext.js (D.ext.EXT_LIST),
+//   feat/html-win.js (D.hvw.extWins), feat/ext-wbar.js (D.ext.wbarPlace), core/loop.js (D.loop.schedule).
 // Зовут: feat/themes-more.js ×2.
 // Отдаёт D.ext: labOn, labSet.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -16,6 +16,8 @@
     { id: 'calendar', ru: 'Календарь', en: 'Calendar', icon: 'calendar' },
     { id: 'notes', ru: 'Заметки', en: 'Notes', icon: 'note' },
   );
+  // Копия заметок в localStorage claude.ai — ключ на заметку (ext/notes.js): переживает удаление расширения.
+  D.KEYS.add('rasshireniya', { 'darhanio.note.': { where: 'local' } });
   /* «Лаборатория» (r7-magazin2, решение 5, 11.12): «Калькулятор» и «Календарь» далеки от claude.ai — выключатели в меню
      «Оформление» → «Лаборатория»; у новых выкл, у прежних вкл (core/store.js). Выкл — строки нет в EXT_LIST: пропадает из
      «…», «Расширений» и кнопок шапки, открытое окно и панель над полем закрываются. */

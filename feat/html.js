@@ -3,17 +3,19 @@
 //
 // Разделы: 42. HTML-файлы — просмотр рядом с чатом.
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.pct, D.t,
+// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.icon, D.t,
 //   feat/header.js (D.header.folderNow, D.header.folderStore, D.header.sidNow +1), feat/html-panel.js (D.hv.HV_MAC),
 //   core/store-2.js (D.store.lookGet), feat/pdf.js (D.pdf.pdfCardOf), feat/limits.js (D.limits.orgId).
-// Зовут: feat/html-panel.js ×17, feat/html-menu.js ×14, feat/html-tiles.js ×7, feat/html-2.js ×7, feat/files.js ×7,
-//   feat/html-win.js ×6, feat/video-feed.js ×6, feat/html-tiles-view.js ×5, feat/viewer-8.js ×4, feat/header.js ×3,
-//   feat/pdf.js ×3, feat/ext.js ×2, feat/mods-okno.js ×2, feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1,
-//   feat/themes-menu.js ×1, feat/nav-newtab.js ×1, feat/feed.js ×1, feat/header-2.js ×1, feat/fonts.js ×1,
-//   feat/uizoom-2.js ×1, feat/feed-2.js ×1, feat/ovf.js ×1, feat/bookmarks-3.js ×1, feat/ext-api.js ×1,
-//   feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/select.js ×1, feat/select-2.js ×1, feat/mods.js ×1,
-//   feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1, feat/nav-edit.js ×1.
-// Отдаёт D.hv: HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvExt, hvBase, hvCwd,
+// Зовут: feat/html-panel.js ×17, feat/html-menu.js ×14, feat/html-monitor.js ×8, feat/html-tiles.js ×7,
+//   feat/html-2.js ×7, feat/files.js ×7, feat/html-win.js ×6, feat/video-feed.js ×6, feat/html-tiles-view.js ×5,
+//   feat/viewer-8.js ×4, feat/header.js ×3, feat/pdf.js ×3, feat/themes-menu.js ×2, feat/pole-menu.js ×2,
+//   feat/ext.js ×2, feat/mods-okno.js ×2, feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1,
+//   feat/themes-cveta.js ×1, feat/themes-first.js ×1, feat/nav-newtab.js ×1, feat/feed.js ×1, feat/header-2.js ×1,
+//   feat/fonts.js ×1, feat/uizoom-2.js ×1, feat/feed-2.js ×1, feat/ovf.js ×1, feat/feed-align.js ×1,
+//   feat/bookmarks-3.js ×1, feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/select.js ×1,
+//   feat/select-2.js ×1, feat/mods.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1,
+//   feat/nav-edit.js ×1.
+// Отдаёт D.hv: HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvPathD, hvExt, hvBase, hvCwd,
 //   hvFileUrl, hvOnMac, HV_COPY, hvRel, hvAskFolder, hvFind, HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN,
 //   HV_TILES_KEY, HV_TILES_OFF, HV_TILES_MAX, hvMode, hvFrac, hvCwdAny, hvPdfCopy, hvAtt.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -92,9 +94,9 @@
     get noext() { return D.t('Darhanio обновился — обнови страницу.', 'Darhanio updated — reload the page.'); }, get code() { return D.t('Показать страницу справа', 'Show page on the right'); }, get download() { return D.t('Скачать', 'Download'); },
     get open() { return D.t('Открыть', 'Open'); }, get folder() { return D.t('Показать в папке', 'Show in folder'); }, get copyPath() { return D.t('Копировать путь', 'Copy path'); },
     get native() { return D.t('Файла нет на этом Маке — показал страницу справа', 'File isn’t on this Mac — showing the page on the right'); }, get nocopy() { return D.t('Копию файла с claude.ai получить не вышло.', 'Couldn’t get a copy of the file from claude.ai.'); },
-    get zout() { return D.t('Уменьшить (⌘−)', 'Zoom out (⌘−)'); }, get zin() { return D.t('Увеличить (⌘+)', 'Zoom in (⌘+)'); }, get zpct() { return D.t(`Вернуть ${D.pct(100)}`, `Reset to ${D.pct(100)}`); }, get print() { return D.t('Печать (⌘P)', 'Print (⌘P)'); },
-    get share() { return D.t('Поделиться…', 'Share…'); }, get more() { return D.t('Ещё', 'More'); },
-    get cols() { return D.t('Текст колонками', 'Text in columns'); }, get place() { return D.t('Место просмотра', 'Preview position'); }, get colsOnly() { return D.t('Только для HTML', 'HTML only'); }, get colsFit() { return D.t('Шире не помещаются (колонка не уже 300 px)', 'No room for more (min column 300 px)'); }, get float() { return D.t('Плавающим окном', 'Floating window'); },
+    get zout() { return D.t('Уменьшить (⌘−)', 'Zoom out (⌘−)'); }, get zin() { return D.t('Увеличить (⌘+)', 'Zoom in (⌘+)'); }, get zpct() { return D.t('Вернуть 100\u00a0%', 'Reset to 100%'); }, get print() { return D.t('Печать (⌘P)', 'Print (⌘P)'); },
+    get share() { return D.t('Поделиться файлом', 'Share file'); }, get shareLink() { return D.t('Поделиться ссылкой', 'Share link'); }, get more() { return D.t('Ещё', 'More'); },
+    get cols() { return D.t('Текст колонками', 'Text in columns'); }, get place() { return D.t('Место просмотра', 'Preview position'); }, get colsOnly() { return D.t('Только для HTML', 'HTML only'); }, get float() { return D.t('Плавающим окном', 'Floating window'); },
   };
   const HV_ERR = {
     get noaccess() { return D.t('Нет доступа к файлам.\nchrome://extensions → Darhanio → «Сведения» → включить «Разрешить доступ к URL файлов».', 'No file access.\nchrome://extensions → Darhanio → “Details” → turn on “Allow access to file URLs”.'); },
@@ -118,7 +120,9 @@
     // колонки текста — строки в две колонки, окна (lay) — окна с шапками.
     cols: ['M3 5h7', 'M3 9h7', 'M3 13h7', 'M3 17h5', 'M14 5h7', 'M14 9h7', 'M14 13h7', 'M14 17h5'],
     float: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M12 12h6v5h-6z'],
-    monitor: ['M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z', 'M8 20h8', 'M12 16v4'], //
+    monitor: ['M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z', 'M8 20h8', 'M12 16v4'], // он же — «Второй экран» (feat/html-monitor.js)
+    // Кнопка «Отобразить на мониторе» у окна HTML — два экрана (выбор из списка мониторов): рядом с «Вторым экраном» не путается.
+    displays: ['M4 8h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M7 21h6', 'M10 18v3', 'M7 5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1'],
     // колонки окон: кнопка в шапке; разместить слева / справа (закрашенная половина), добавить колонку с края.
     // Три окна со скруглёнными углами и толстыми шапками (было два — как «Рядом с чатом»); от «Колонок» текста
     // (cols, три голые полосы) отличают шапки и углы.
@@ -139,9 +143,11 @@
     download: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'],
     folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
     check: ['M5 12l5 5 9-10'],
+    seen: ['M21.8 10A10 10 0 1 1 17 3.34', 'm9 11 3 3L22 4'], // «Просмотрено» у файла колонки (Lucide circle-check-big): не путать с галочкой выбора
     // значки подменю папки «Сверху / Снизу / Скрыть».
     top: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 9h18'],
     bottom: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M3 15h18'],
+    percent: ['M19 5L5 19', 'M6.5 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 'M17.5 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'], // «N% week» в меню надписи
     off: ['M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.4', 'M6.6 6.6A17.4 17.4 0 0 0 2 12s3 8 10 8a9.7 9.7 0 0 0 5.4-1.6', 'M9.9 9.9a3 3 0 0 0 4.2 4.2', 'M2 2l20 20'],
     // строки «Шрифт» и «Размер» меню шапки (пути из прототипа shrifty.html; круг «а» — двумя дугами).
     fontA: ['M2.8 18.5L8.4 5.5 14 18.5', 'M4.9 13.8h7', 'M14.9 15.1a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0', 'M21.5 11.6v6.9'],
@@ -152,17 +158,21 @@
     palette: ['M12 21.5a9.5 9.5 0 1 1 9.5-9.5c0 2.6-2.1 4.2-4.6 4.2h-2.1a1.8 1.8 0 0 0-1.3 3l.3.3a1.2 1.2 0 0 1-.9 2z',
       'M12.6 7.2a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0', 'M16.1 10.7a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0', 'M7.4 8.7a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0', 'M6.1 13.2a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0'],
     minus: ['M6 12h12'],
+    tune: ['m15 4 5 5', 'M17.5 6.5 5 19', 'M8 3v3', 'M6.5 4.5h3', 'M19 13v3', 'M17.5 14.5h3'], // «Настроить под себя» — палочка с искрой, как в меню оформления
     fold: ['m7 20 5-5 5 5', 'm7 4 5 5 5-5'], // «Сворачивать» в меню панели HTML — две стрелки к середине
     plusS: ['M12 6v12', 'M6 12h12'],
   };
   HV_ICONS.copyPath = HV_ICONS.copy;
+  // Части значка — одним путём (r22-bloknot): тот же D.icon.pathD (kit/dom.js), что у D.icon.add списком.
+  const hvPathD = D.icon.pathD;
   // Значок — через createElementNS, без innerHTML (Trusted Types на claude.ai).
   function hvIcon(id, size) {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     for (const [k, val] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
       'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, val);
-    for (const d of HV_ICONS[id] || []) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    const d = hvPathD(HV_ICONS[id] || []);
+    if (d) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
     return svg;
   }
   const hvMode = () => (HV_MODES.includes(D.store.lookGet(HV_MODE_KEY)) ? D.store.lookGet(HV_MODE_KEY) : 'side');
@@ -438,7 +448,8 @@
     const byCopy = (x) => {
       const dlName = x.getAttribute('download') || '';
       // .darhanio.js — модуль Darhanio: текстом, в шапке просмотра «Установить модуль» (feat/mods-chat.js, r6-moduli2).
-      if (!/\.(?:html?|pdf|txt|log|csv|tsv|json|darhanio\.js)$/i.test(dlName)) return null;
+      // .md из облачной сессии — копией, разметкой (viewer.js).
+      if (!/\.(?:html?|pdf|txt|log|csv|tsv|json|md|markdown|darhanio\.js)$/i.test(dlName)) return null;
       if (/\.pdf$/i.test(dlName) && !HV_COPY.test(x.href)) return null; // копию PDF показывает только viewer.js — иначе байты текстом
       // .csv и .tsv по file:// Chrome не показывает, а качает — их всегда копией (copy.js, текстом), без пути.
       const fp = /\.(?:csv|tsv)$/i.test(dlName) ? '' : hvPathFrom(fiberOf(x));
@@ -513,7 +524,7 @@
   }
   D.hv ??= {}; // место частей просмотра HTML (feat/html-*.js): каждая дописывает свои имена ниже
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
-     HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvExt, hvBase, hvCwd, hvFileUrl, hvOnMac,
+     HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvPathD, hvExt, hvBase, hvCwd, hvFileUrl, hvOnMac,
     HV_COPY, hvRel, hvAskFolder, hvFind, HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN, HV_TILES_KEY, HV_TILES_OFF,
     HV_TILES_MAX, hvMode, hvFrac, hvCwdAny, hvPdfCopy, hvAtt,
   }));

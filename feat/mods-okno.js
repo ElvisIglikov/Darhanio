@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.signal, feat/mods.js (D.mods.off, D.mods.setOff, D.mods.setOn +7),
+// Опоры: D.on, D.signal, D.t, feat/mods.js (D.mods.off, D.mods.setOff, D.mods.setOn +7),
 //   feat/ext.js (D.ext.EXT_LIST, D.ext.extRu, D.ext.extFloat +1),
 //   feat/mods-chat.js (D.modsChat.confirm, D.modsChat.askClaude, D.modsChat.howUpdate),
 //   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), kit/download.js (D.download.save), feat/ext-api.js (D.ext.extOpen),
@@ -31,16 +31,18 @@
   // Значок «Мои модули» — lucide «blocks» (лицензия ISC); пазл уже у «Моё расширение».
   D.hv.HV_ICONS.blocks = ['M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3'];
   if (!EXT_LIST.some((e) => e.id === ID)) EXT_LIST.push({ id: ID, ru: 'Мои модули', en: 'My modules', icon: 'blocks' });
-  const T = () => (extRu()
-    ? { title: 'Мои модули', menu: 'Меню', on: 'Включён', off: 'Выключен', open: 'Открыть', save: 'Сохранить файл',
+  // r21-yazyk3: слова — парами D.t (шапка окна, «Меню», aria-label меняют язык общим переводом, kit/text.js); список —
+  // заново по D.on('lang') (draw в openMods): имя модуля — m.ru / m.en, подпись «Включён» и полосы — на новом языке.
+  const RU = { title: 'Мои модули', menu: 'Меню', on: 'Включён', off: 'Выключен', open: 'Открыть', save: 'Сохранить файл',
       del: 'Удалить', add: 'Установить из файла…', safe: 'Без модулей', safeOn: 'Все модули выключены', back: 'Включить', empty: 'Модулей нет. «⋯» → «Установить из файла…»',
       nous: 'Модули не запускаются: нужен тумблер «Разрешить пользовательские скрипты»', perm: 'Открыть',
-      allOff: 'Выключены все', neu: 'Есть Darhanio новее', how: 'Как обновить', ask: 'Попросить Claude обновить' }
-    : { title: 'My modules', menu: 'Menu', on: 'On', off: 'Off', open: 'Open', save: 'Save file',
+      allOff: 'Выключены все', neu: 'Есть Darhanio новее', how: 'Как обновить', ask: 'Попросить Claude обновить' };
+  const EN = { title: 'My modules', menu: 'Menu', on: 'On', off: 'Off', open: 'Open', save: 'Save file',
       del: 'Delete', add: 'Install from file…', safe: 'No modules', safeOn: 'All modules are off', back: 'Turn on', empty: 'No modules. “⋯” → “Install from file…”',
       nous: 'Modules can’t run: turn on “Allow user scripts”', perm: 'Open',
-      allOff: 'All are off', neu: 'Newer Darhanio is out', how: 'How to update', ask: 'Ask Claude to update' });
-  let win = null, root = null, unsub = null;
+      allOff: 'All are off', neu: 'Newer Darhanio is out', how: 'How to update', ask: 'Ask Claude to update' };
+  const T = () => Object.fromEntries(Object.keys(RU).map((k) => [k, D.t(RU[k], EN[k])]));
+  let win = null, root = null, unsub = null, offLang = null;
   const name = (m) => (extRu() ? m.ru : m.en) || m.id;
 
   function pick() { // выбор файла: отмена (Esc в окне выбора) — ничего
@@ -109,6 +111,7 @@
       const nm = document.createElement('span');
       nm.className = 'eo-mods-name';
       nm.textContent = name(m);
+      nm.translate = false; // имя модуля задаёт автор — данные: смена языка его не переводит (kit/text.js, r21-yazyk2)
       const sub = document.createElement('span');
       sub.className = 'eo-mods-sub';
       // «Без модулей» — все строки приглушены, как выключенная, с подписью «Выключены все» (своё вкл/выкл строки цело).
@@ -146,7 +149,7 @@
     win = extFloat({
       id: ID, title: t.title, lim: { w: 240, h: 160 },
       rect: { l: innerWidth - 320 - 24, t: Math.max(56, innerHeight - 300 - 96), w: 320, h: 300 },
-      onClose: () => { unsub?.(); unsub = null; win = null; root = null; },
+      onClose: () => { unsub?.(); offLang?.(); unsub = null; offLang = null; win = null; root = null; },
       onMenu: (e) => { if (!e.target.closest('[data-eo-mod]')) mainMenu(e.clientX, e.clientY); },
       buttons: [{ id: 'mods-menu', icon: 'more', label: t.menu, menu: true, fn: (b) => { const r = b.getBoundingClientRect(); mainMenu(r.left, r.bottom + 4); } }],
     });
@@ -167,10 +170,11 @@
     win.box.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     win.body.append(root);
     unsub = D.mods.onChange(draw);
+    offLang = D.on('lang', draw);
     draw();
     D.mods.askUs().then(() => draw());
     if (!opts.restore) (root.querySelector('.eo-mods-row') || root.querySelector('.eo-mods-bar-btn'))?.focus({ preventScroll: true });
   }
   globalThis.DarhanioExt?.register(ID, { open: openMods });
-  signal.addEventListener('abort', () => { unsub?.(); });
+  signal.addEventListener('abort', () => { unsub?.(); offLang?.(); });
 })();

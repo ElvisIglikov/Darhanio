@@ -14,6 +14,8 @@
 //   - значок — всегда новый узел: один узел в двух местах DOM переехал бы из первого во второе.
 // Камни:
 //   - D.icon.add: занятое имя — ошибка в консоль, значок не меняется (две зоны с одним именем).
+//   - D.icon.add списком — один <path> (D.icon.pathD, r22-ikonki): части отдельными путями при полупрозрачном цвете
+//     ярче на пересечениях; svg строкой — тоже одним path, если части одного вида (обводка без заливки).
 //   - svg строкой разбирает DOMParser (без innerHTML); строка — только своя, не текст страницы.
 //   - D.wait держит свой MutationObserver до ответа: ждать долго — через D.step/D.onMutate (r2-cikl), не D.wait.
 // Проверка: tools/test/kit/yadro/.
@@ -63,12 +65,15 @@
     if (!s) { console.error(`Darhanio: D.icon('${name}') — нет такого значка (D.icon.add)`); return null; }
     return s.cloneNode(true);
   };
+  // Части значка — одним путём (r22-bloknot): цвет строк claude.ai полупрозрачный, а отдельные <path> ложатся друг
+  // на друга — пересечения ярче. Часть с «m» — после «M0 0»: m в середине пути считается от конца прошлой части.
+  icon.pathD = (ds) => ds.map((d) => (/^\s*m/.test(d) ? 'M0 0' + d : d)).join(' ');
   icon.add = (name, svg) => {
     if (icons.has(name)) { console.error(`Darhanio: D.icon.add — имя «${name}» уже занято`); return; }
     let s = null;
     if (Array.isArray(svg)) {
       s = el('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
-        svg.map((d) => el('path', { d })));
+        el('path', { d: icon.pathD(svg) }));
     } else if (svg instanceof Element) s = svg.cloneNode(true);
     else if (typeof svg === 'string') {
       const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
@@ -77,5 +82,20 @@
     if (!s) { console.error(`Darhanio: D.icon.add('${name}') — нужен <svg>: строкой, узлом или списком путей`); return; }
     icons.set(name, s);
   };
-  Object.assign(D, { el, q, wait, esc, icon });
+  /* Появление всплывающего (r17-anim) — один вид на класс, время и кривая — токены css/00-tokens.css (там же
+     «уменьшить движение»: время 0 — видно сразу). motion(kind): { duration, easing } — 'pop' меню, подменю, подсказки;
+     'win' окна; 'fly' перелёт окна в док. popIn(el, kind, dir): 'menu' — проявление и увеличение (как @keyframes
+     eo-pop-in), 'sub' — сдвиг к родителю (dir 1 — подменю слева, −1 — справа), 'win' — окно. */
+  const motion = (kind = 'pop') => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = cs.getPropertyValue(`--eo-${kind}-dur`).trim();
+    return { duration: (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000), easing: cs.getPropertyValue('--eo-pop-ease').trim() || 'ease-out' };
+  };
+  const popIn = (el, kind = 'menu', dir = 1) => {
+    const cs = getComputedStyle(document.documentElement);
+    const from = kind === 'sub' ? `translateX(${dir * (parseFloat(cs.getPropertyValue('--eo-pop-dx')) || 0)}px)`
+      : `scale(${parseFloat(cs.getPropertyValue(kind === 'win' ? '--eo-win-scale' : '--eo-pop-scale')) || 1})`;
+    return el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], motion(kind === 'win' ? 'win' : 'pop'));
+  };
+  Object.assign(D, { el, q, wait, esc, icon, motion, popIn });
 })();

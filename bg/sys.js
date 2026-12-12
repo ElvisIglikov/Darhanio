@@ -14,14 +14,15 @@
 //   - спрашиваем только с необязательным правом на http://127.0.0.1 (KT_ORIGINS); без ответа — раз в 30 с.
 //   - пункт меню закладки создаётся в onInstalled (removeAll → create); пропал — update с ошибкой создаёт заново.
 //     Там же — пункты меню значка iconMenuMake (bg/icon.js): один removeAll на всё меню.
-//   - снимки закладок — chrome.storage.local, не больше BM_SHOTS; переполнение — старшая половина вон.
+//   - снимки закладок — IndexedDB расширения (blobPut, bg/blobs.js; список id — chrome.storage.local «bmshot-index»),
+//     не больше BM_SHOTS; места нет — старшая половина вон.
 // Проверка: прогон зон limity, zakladki, html под замком (tools/test/run.js); node tools/check.js --base main.
 // Образец вызова (со страницы):
 //   chrome.runtime.sendMessage({ type: 'darhanio:title', url: 'file:///…/a.html' }).then((r) => r?.title);
 
 // Заголовок HTML для плитки слева (content.js hvTileTip): <title> или первый <h1>; у .md — первая строка «# …».
 // Только file:// — к ним есть доступ (host_permissions); чужие сайты не трогаем. Ответ: файл прочитан — { ok: true, title }
-// (title '' — заголовка в файле нет), не прочитан — { error: 'read' } (content.js спросит ещё раз).
+// (title '' — заголовка в файле нет; h — отпечаток содержимого), не прочитан — { error: 'read' } (content.js спросит ещё раз).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'darhanio:title' || typeof msg.url !== 'string' || !msg.url.startsWith('file:')) return;
   fetch(msg.url).then((r) => r.text()).then((t) => {
@@ -31,7 +32,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const head = t.slice(0, 200000).replace(/<!--[\s\S]*?-->/g, '');
     const m = head.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || head.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || head.match(/^#\s+(.+)$/m);
     const title = m ? m[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim() : '';
-    reply({ ok: true, title: title.slice(0, 200) });
+    // h — отпечаток содержимого (длина и FNV-1a): сменился — у файла новая версия (плитка слева, feat/html-tiles.js).
+    let f = 0x811c9dc5;
+    for (let i = 0; i < t.length; i += 1) { f ^= t.charCodeAt(i); f = Math.imul(f, 16777619); }
+    reply({ ok: true, title: title.slice(0, 200), h: `${t.length.toString(36)}.${(f >>> 0).toString(36)}` });
   }, () => reply({ error: 'read' }));
   return true;
 });
@@ -97,7 +101,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // Снимок места закладки (content.js раздел 66): видимая вкладка → вырез ленты (rect в CSS px, vw — ширина окна
-// страницы) → до 600 px по ширине, JPEG; в chrome.storage.local «bmshot:<id>», последние 150 (список — «bmshot-index»).
+// страницы) → до 600 px по ширине, JPEG; в IndexedDB расширения «bmshot:<id>» (bg/blobs.js), последние 150 (список —
+// «bmshot-index» в chrome.storage.local).
 // снимок — крупное превью при наведении (было 320 px — для миниатюры); не влезло в хранилище — старые снимки вон.
 const BM_SHOTS = 150;
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -123,13 +128,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const { 'bmshot-index': idx0 = [] } = await chrome.storage.local.get('bmshot-index');
     const idx = [...idx0.filter((x) => x !== msg.id), msg.id];
     const drop = idx.splice(0, Math.max(0, idx.length - BM_SHOTS));
-    if (drop.length) await chrome.storage.local.remove(drop.map((x) => `bmshot:${x}`));
-    const put = () => chrome.storage.local.set({ [key]: { d: `data:image/jpeg;base64,${btoa(bin)}`, at: Date.now() }, 'bmshot-index': idx });
-    try { await put(); } catch {
-      const old = idx.splice(0, Math.ceil((idx.length - 1) / 2)); // переполнено — старшая половина снимков
-      await chrome.storage.local.remove(old.map((x) => `bmshot:${x}`));
-      await put();
+    // r17-hranenie: снимок — в IndexedDB расширения (bg/blobs.js), в chrome.storage.local — только список id.
+    const val = { d: `data:image/jpeg;base64,${btoa(bin)}`, at: Date.now() };
+    try { await blobPut({ [key]: val }, drop.map((x) => `bmshot:${x}`)); } catch (e) {
+      if (e?.name !== 'QuotaExceededError') throw e; // r17-prov-hranenie: сбой базы, а не место — старые снимки не трогаем
+      const old = idx.splice(0, Math.ceil((idx.length - 1) / 2)); // места нет — старшая половина снимков
+      await blobPut({ [key]: val }, [...drop, ...old].map((x) => `bmshot:${x}`));
     }
+    await chrome.storage.local.set({ 'bmshot-index': idx });
     reply({ ok: true });
   })().catch((e) => reply({ ok: false, err: String(e?.message || e) }));
   return true;

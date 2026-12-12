@@ -3,19 +3,19 @@
 //
 // Разделы: 46. ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто.
 // Стили: css/45-nav.css.
-// Опоры: D.SEL, D.html, D.pct, D.qsAll, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.icon, D.menu, D.pct, D.qsAll, D.signal, D.t,
+//   feat/uizoom-2.js (D.uizoom.colsOff, D.uizoom.colsSet, D.uizoom.zoomMenuItems +3),
 //   feat/html-tiles-view.js (D.hv.uzShift, D.hv.hvtDdMake, D.hv.hvtDdShow +1),
-//   feat/html-win.js (D.hvw.hvWins, D.hvw.hvwLast, D.hvw.hvwZoom),
-//   feat/uizoom-2.js (D.uizoom.uiZoomPad, D.uizoom.uzMid, D.uizoom.uiZoomPadPx),
-//   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/html-panel.js (D.hv.hv, D.hv.hvPost),
-//   feat/bookmarks-3.js (D.bm.headEnd, D.bm.bmHeadBtns), core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY),
-//   kit/toast.js (D.ui.toast), feat/viewer-2.js (D.viewer.updOrphan), feat/limits-days.js (D.limits.ancestorShiftX),
+//   feat/html-win.js (D.hvw.hvWins, D.hvw.hvwLast, D.hvw.hvwZoom), core/store-2.js (D.store.lookGet, D.store.lookSet),
+//   feat/html-panel.js (D.hv.hv, D.hv.hvPost), feat/bookmarks-3.js (D.bm.headEnd, D.bm.bmHeadBtns),
+//   core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY), kit/toast.js (D.ui.toast),
+//   feat/viewer-2.js (D.viewer.updOrphan), feat/limits-days.js (D.limits.ancestorShiftX),
 //   feat/dock.js (D.dock.onCode), feat/html-tiles.js (D.hv.hvTileList).
-// Зовут: feat/html-tiles-view.js ×4, feat/bookmarks-3.js ×4, feat/html-panel.js ×3, feat/html-win.js ×3,
-//   feat/limits.js ×1, feat/nav.js ×1, feat/html-menu.js ×1, feat/html-2.js ×1, feat/uizoom-2.js ×1,
-//   feat/bookmarks-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1, feat/select-3.js ×1.
+// Зовут: feat/html-tiles-view.js ×4, feat/uizoom-2.js ×4, feat/bookmarks-3.js ×4, feat/html-panel.js ×3,
+//   feat/html-win.js ×3, feat/bookmarks-2.js ×2, feat/limits.js ×1, feat/nav.js ×1, feat/html-menu.js ×1,
+//   feat/html-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1, feat/select-3.js ×1.
 // Отдаёт D.uizoom: stripK, asideW, SHOW_SB, uz, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons, peekSbFit,
-//   uzHeadSize, uzSbDx.
+//   uzHeadSize, uzSbDx, zoomItems, colsItem, zoomTab.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто; при открытом — «+» справа от ряда шапки меню,
@@ -58,7 +58,17 @@
   }
   stripAsk();
   // Смена масштаба — смена devicePixelRatio и resize: спросить фон (окно на другой монитор — тоже resize, спросить не вредно).
-  addEventListener('resize', () => { if (devicePixelRatio !== stripDpr) { stripDpr = devicePixelRatio; stripAsk(); } }, { signal });
+  // r20-masshtab: окно то же (outerWidth), а CSS-ширина другая — сменился масштаб вкладки: новый берём сразу из отношения
+  // devicePixelRatio, не ждём ответа фона (~200 мс) — колонки на 140 % скрываются в том же кадре, лента не прыгает дважды
+  // (135 ↔ 140 % на стенде: кадр с полями 54 при новом масштабе, через 220 мс — 26). Ответ фона сверяет.
+  let stripIw = innerWidth, stripOw = outerWidth;
+  addEventListener('resize', () => {
+    if (devicePixelRatio !== stripDpr) {
+      if (outerWidth === stripOw && innerWidth !== stripIw) { stripZ = Math.round(stripZ * devicePixelRatio / stripDpr * 1e4) / 1e4; D.loop.schedule(); }
+      stripDpr = devicePixelRatio; stripAsk();
+    }
+    stripIw = innerWidth; stripOw = outerWidth;
+  }, { signal });
   function stripSet(on) {
     const k = on ? stripDef / stripZ : 1;
     on = on && Math.abs(k - 1) > 0.004;
@@ -81,8 +91,8 @@
      zoom-out в сетке 24 — круг с ручкой занимает поле 2…22 ровно по центру (у прежней 20-сетки круг жался влево-вверх,
      ручка торчала за край плашки недели). Штрих 1.8 в 24 → 1,5 px при 20 px: как у значков столбика шапки справа и рамки
      плашки недели. Тот же вид и у «Открытые HTML» (feat/html.js, HVT_DD_ICON). */
-  const UZ_ICON = (plus) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"'
-    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6'
+  const UZ_ICON = (plus, px = 20) => `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"`
+    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0z M21 21l-4.3-4.3M8 11h6'
     + (plus ? 'M11 8v6' : '') + '"/></svg>';
   let uz = null;
   /* Масштаб HTML: открыт просмотр файла —
@@ -114,12 +124,12 @@
       hvZoomShow(next);
       if (uz) {
         const pct = D.pct(Math.round(next * 100));
-        uz.in.title = D.t(`Увеличить (${pct})`, `Zoom in (${pct})`);
-        uz.out.title = D.t(`Уменьшить (${pct})`, `Zoom out (${pct})`);
+        uz.in.dataset.eoTip = D.t(`Увеличить (${pct})`, `Zoom in (${pct})`);
+        uz.out.dataset.eoTip = D.t(`Уменьшить (${pct})`, `Zoom out (${pct})`);
         uz.in.disabled = next >= HV_ZOOMS[HV_ZOOMS.length - 1];
         uz.out.disabled = next <= HV_ZOOMS[0];
       }
-      if (step) D.ui.toast(D.t(`Масштаб HTML: ${D.pct(Math.round(next * 100))}`, `HTML zoom: ${D.pct(Math.round(next * 100))}`), 1200);
+      if (step) D.ui.toast(D.t(`Масштаб HTML: ${Math.round(next * 100)}\u00a0%`, `HTML zoom: ${Math.round(next * 100)}%`), 1200);
       return;
     }
     // Копия отключилась от расширения — окошко сторожа; фон молчит ~3 с или ответил отказом — на нажатие короткая
@@ -138,11 +148,35 @@
       done = true;
       if (!uz) return;
       const pct = D.pct(Math.round(r.zoom * 100));
-      uz.in.title = D.t(`Увеличить (${pct})`, `Zoom in (${pct})`);
-      uz.out.title = D.t(`Уменьшить (${pct})`, `Zoom out (${pct})`);
+      uz.in.dataset.eoTip = D.t(`Увеличить (${pct})`, `Zoom in (${pct})`);
+      uz.out.dataset.eoTip = D.t(`Уменьшить (${pct})`, `Zoom out (${pct})`);
       uz.in.disabled = !!r.max;
       uz.out.disabled = !!r.min;
     }, () => { clearTimeout(wait); fail(); });
+  }
+  /* r20-masshtab: пункты масштаба — то же, что лупы (шаг
+     5 %; клавиши Chrome — серым справа), и «Скрыть / Показать колонки» (feat/uizoom-2.js, colsSet). У луп правой кнопкой
+     масштаб сверху, черта, колонки — везде одним списком (r21-lenta-menu: меню луп, «Масштаб» ленты в uizoom-2.js). */
+  const MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl ';
+  // значки пунктов — по имени (D.icon.add, без innerHTML): лупы те же, что у кнопок, 16 px; 'uz-in' — и у «Масштаб» в меню ленты
+  D.icon.add('uz-in', UZ_ICON(true, 16));
+  D.icon.add('uz-out', UZ_ICON(false, 16));
+  D.icon.add('uz-100', UZ_ICON(false, 16).replace('M8 11h6', ''));
+  D.icon.add('uz-cols', '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z M8.5 4v16M15.5 4v16"/></svg>');
+  const zoomItems = () => [
+    { id: 'zin', icon: 'uz-in', label: D.t('Увеличить', 'Zoom in'), value: `${MOD}+`, run: () => uiZoomAsk(1, true) },
+    { id: 'zout', icon: 'uz-out', label: D.t('Уменьшить', 'Zoom out'), value: `${MOD}−`, run: () => uiZoomAsk(-1, true) },
+    { id: 'z100', icon: 'uz-100', label: D.pct(100), value: `${MOD}0`, run: () => uiZoomAsk('reset') },
+  ];
+  const colsItem = () => {
+    const off = D.uizoom.colsOff();
+    return { id: 'cols', icon: 'uz-cols', label: off ? D.t('Показать колонки', 'Show columns') : D.t('Скрыть колонки', 'Hide columns'),
+      tip: D.t('Лупы и закладки', 'Zoom and bookmarks'), run: () => D.uizoom.colsSet(!off) };
+  };
+  function zoomMenu(e, b) {
+    // r21-lenta-menu: тот же список, что «Масштаб» в меню ленты (feat/uizoom-2.js zoomMenuItems): масштаб, черта, колонки
+    D.menu.open({ id: 'uz', at: { x: e.clientX, y: e.clientY }, anchor: b, head: D.t('Масштаб', 'Zoom'), items: D.uizoom.zoomMenuItems() });
   }
   function hvZoomShow(z) {
     if (!D.hv.hv?.pct) return;
@@ -227,10 +261,11 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('aria-label', plus ? D.t('Увеличить', 'Zoom in') : D.t('Уменьшить', 'Zoom out'));
-        b.title = plus ? D.t(`Увеличить (+${D.pct(5)})`, `Zoom in (+${D.pct(5)})`) : D.t(`Уменьшить (−${D.pct(5)})`, `Zoom out (−${D.pct(5)})`);
+        b.dataset.eoTip = plus ? D.t('Увеличить (+5\u00a0%)', 'Zoom in (+5%)') : D.t('Уменьшить (−5\u00a0%)', 'Zoom out (−5%)');
         b.innerHTML = UZ_ICON(plus);
         b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); uiZoomAsk(plus ? 1 : -1, true); });
         b.addEventListener('pointerenter', () => uiZoomAsk(0));
+        b.addEventListener('contextmenu', (e) => { if (e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); zoomMenu(e, b); });
         return b;
       };
       // число недели — в самом значке панели (раздел 12, weekCorner), в колонке его больше нет.
@@ -398,6 +433,6 @@
   }
   D.uizoom = {
     stripK, asideW, SHOW_SB, get uz() { return uz; }, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons,
-    peekSbFit, uzHeadSize, uzSbDx,
+    peekSbFit, uzHeadSize, uzSbDx, zoomItems, colsItem, get zoomTab() { return stripZ; },
   };
 })();
