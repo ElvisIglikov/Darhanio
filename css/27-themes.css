@@ -19,7 +19,9 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:is([aria-label="Пан
   margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
 .eo-theme-back > span {
-  width: 10px; height: 10px; border-radius: 50%; transition: transform var(--eo-dur-hover) ease;
+  /* кружок со стрелкой «назад» на цвете предыдущей темы (стрелка белая, с тенью — видна на любом цвете). */
+  display: grid; place-items: center; color: var(--eo-badge-fg); filter: drop-shadow(0 0 1px var(--eo-badge-bg));
+  width: 13px; height: 13px; border-radius: 50%; transition: transform var(--eo-dur-hover) ease;
   box-shadow: 0 0 0 1.5px var(--cds-surface-1, #191919), inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
 }
 .eo-theme-back:hover > span { transform: scale(1.3); }

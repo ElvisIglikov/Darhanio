@@ -63,7 +63,7 @@
      оформление»): игровое «тык-тык» — палитра в шапке справа (и в столбике полного просмотра) — «Тема вперёд»: следующая
      по порядку меню «Цвета» (Градиенты, потом Однотонные; за последней — первая), как выбор там (lookPut вкладки). У её
      левого верхнего угла — кружок цвета предыдущей темы (.eo-theme-back), «назад»: шаг по прощёлканным до первой;
-     прощёлканных нет или тему сменили не здесь (меню, другой чат) — предыдущая по порядку. Правая кнопка по обеим — меню
+     прощёлканных нет или тему сменили не здесь (меню, другой чат) — кружка нет (ниже). Правая кнопка по обеим — меню
      «Оформление» (то же, что строка слева — «серьёзное, по классике»; с Shift или Alt — меню Chrome). Кружок — вне потока
      (якорь CSS, css/27-themes.css): ряд и столбик шапки не сдвигаются, прячется и проявляется вместе с группой. */
   const T = () => D.themes;
@@ -72,18 +72,31 @@
   let hist = [], mine = null; // прощёлканные темы вкладки (прежние значения); mine — что поставил последний щелчок
   const histOk = () => { const v = lookNow(); if (!mine || v.t !== mine.t || v.c !== mine.c) hist = []; };
   const stepTo = (k) => { const l = ORDER(), i = l.findIndex((t) => t.id === T().theme()); return l[(i + k + l.length) % l.length].id; };
-  const backTo = () => { histOk(); return hist[hist.length - 1] || { t: stepTo(-1), c: null }; };
   const put = (v) => { D.store.lookPut({ [T().THEME_KEY]: v.t, [T().CUSTOM_ACTIVE]: v.c }); T().applyTheme(); mine = lookNow(); D.loop.schedule(); };
-  function themeNext() { histOk(); hist.push(lookNow()); put({ t: stepTo(1), c: null }); }
-  function themeBack() { const v = backTo(); if (hist.length) hist.pop(); put(v); }
+  /* кружок «назад» — со стрелкой, только пока есть куда вернуться (прощёлканные
+     палитрой темы) и 10 минут после последнего щелчка; назад — строго по прощёлканным, вернулся к первой — кружок гаснет. */
+  const BACK_MS = 10 * 60 * 1000;
+  let backUntil = 0, backTimer = 0;
+  const backKeep = (on) => {
+    clearTimeout(backTimer);
+    backUntil = on ? Date.now() + BACK_MS : 0;
+    if (on) backTimer = setTimeout(() => D.loop.schedule(), BACK_MS + 50);
+  };
+  function themeNext() { histOk(); hist.push(lookNow()); put({ t: stepTo(1), c: null }); backKeep(true); }
+  function themeBack() { histOk(); const v = hist.pop(); if (!v) return backKeep(false), D.loop.schedule(); put(v); backKeep(hist.length > 0); }
   function themeBackBtn(b) {
     let x = b.parentElement.querySelector(':scope > .eo-theme-back');
     for (const y of document.querySelectorAll('.eo-theme-back')) if (y !== x) y.remove();
+    histOk(); // тему сменили не палитрой (меню, другой чат) — прощёлканных нет, кружка нет
+    if (!hist.length || Date.now() >= backUntil) { x?.remove(); return; }
     if (!x) {
       x = document.createElement('button');
       x.type = 'button';
       x.className = 'eo-theme-back';
-      x.append(document.createElement('span'));
+      const dot = document.createElement('span');
+      dot.append(D.el('svg', { viewBox: '0 0 12 12', width: 9, height: 9, 'aria-hidden': 'true' },
+        D.el('path', { d: 'M4.5 2.5 2 5l2.5 2.5M2.3 5H7a2.5 2.5 0 0 1 0 5H5.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+      x.append(dot);
       x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); themeBack(); });
       x.addEventListener('contextmenu', (e) => {
         if (e.shiftKey || e.altKey) return;
@@ -93,7 +106,7 @@
       });
       b.before(x); // порядок в группе не держим: кружок вне потока, перед палитрой встают и ✕ вкладки, и кнопки расширений
     }
-    const v = backTo(), id = T().themeId(v.t);
+    const v = hist[hist.length - 1], id = T().themeId(v.t);
     const t = T().THEMES.find((y) => y.id === id) || T().THEMES.find((y) => y.id === T().DEFAULT_THEME);
     const sw = T().themeSwatch(t), tip = D.t(`Назад: ${t.name}`, `Back: ${t.name}`);
     if (x.dataset.sw !== sw) { x.dataset.sw = sw; x.firstChild.style.background = sw; }
