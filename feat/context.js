@@ -4,8 +4,8 @@
 // Разделы: 2. Кнопка с числом токенов; 6б. Окошко контекста по нажатию на число и кольцо.
 // Стили: css/06-context.css, css/13-context.css, css/18-context.css, css/35-context.css, css/58-context.css.
 // Опоры: D.SEL, D.html, D.pct, D.ru, D.signal, D.t, D.unit,
-//   feat/limits-sys.js (D.limits.CLAWD_SVG, D.limits.sys, D.limits.sysHtml +4),
 //   feat/limits-pop.js (D.limits.LIM_RIGHT, D.limits.limPut, D.limits.limHtml +3),
+//   feat/limits-sys.js (D.limits.sys, D.limits.sysHtml, D.limits.sysPoll +1),
 //   feat/context-2.js (D.context.ctxNum, D.context.ctxFetch), feat/limits.js (D.limits.week, D.limits.weekFetch),
 //   feat/annot.js (D.annot.outer), feat/dock-2.js (D.dock.railShown), core/loop.js (D.loop.schedule),
 //   feat/nav.js (D.nav.toggleRail), kit/toast.js (D.ui.toast), feat/glass.js (D.glass.promptInsert).
@@ -197,10 +197,9 @@
      ввода (не отправляем — отправляет человек); «Подробнее» — та самая «Панель активности». Повторное нажатие, Esc,
      щелчок мимо, уход со вкладки — закрывают.
      Окошко стало виджетом: сверху контекст, под ним свёрнутые строки лимитов
-     (limHtml(true), раздел 53), блок «Процессор и оперативка» (sysHtml, раздел 53б), внизу Clawd (те же анимации, клик —
+     (limHtml(true), раздел 53), блок «Процессор и оперативка» (sysHtml, раздел 53б), внизу (было до) Clawd (клик —
      другая) и «Сжать», «Подробнее».: «Сжать» и строка «Автосжатие» — ссылки «сжать» и «автосжатия» в карточке
-     контекста, «Разрешить» — маленькая в ряду с Clawd. Части пишутся каждая по своей подписи — рамка «Разрешить» и Clawd
-     не пересоздаются.
+     контекста, «Разрешить» — маленькая в ряду (раньше — с Clawd). Части пишутся каждая по своей подписи.: Clawd в виджете лишний — убран (ряд .eo-cw-act); человечек остаётся в ленте и в окошке лимитов.
      Класс — eo-cw, не eo-ctx: eo-ctx у меню плиток (раздел 16), их общие закрывалки снимали бы и виджет. */
   let ctxPop = null;
   const CTX_HIT = '.epitaxy-prompt :is(.eo-tokens, button:has(> .eo-ring))';
@@ -251,14 +250,6 @@
       + `<div class="eo-lim-bar"${level ? ` data-eo-level="${level}"` : ''}>${s && pct > 0 ? `<i style="width:${Math.round(pct * 10) / 10}%"></i>` : ''}</div>`
       + `<div class="eo-lim-n">${s ? (used >= max ? (ru ? `Порог ${acLink('автосжатия')} пройден — нажмите «сжать»` : `${acLink('Auto-compact')} threshold passed — press “compact”`) : (ru ? `Осталось ${esc(left)} до ${acLink('автосжатия')}` : `${esc(left)} left before ${acLink('auto-compact')}`)) : (ru ? 'Число появится, когда откроете «подробнее»' : 'Open “details” to get the number')}</div></div>`;
   }
-  // Верх виджета (был низ справа): только Clawd слева — кнопка (нажатие — другая анимация).: «ЦП и память»
-  // с «Разрешить» здесь нет — процессор и оперативка в окошке лимитов (раздел 53б).
-  function ctxActHtml() {
-    const ru = D.ru();
-    const svg = D.limits.CLAWD_SVG; // рисунка нет (пакет магазина) — верх виджета пустой и скрыт
-    if (!svg) return '';
-    return `<button type="button" class="eo-cw-clawd" data-act="clawd" aria-label="${ru ? 'Clawd — другая анимация' : 'Clawd — another move'}">${svg}</button>`;
-  }
   function ctxPlace() {
     const btns = [...document.querySelectorAll(CTX_HIT)].filter((b) => b.checkVisibility());
     if (!btns.length) return false;
@@ -275,12 +266,11 @@
   function ctxSync() {
     if (!ctxPop) return;
     if (!ctxPlace()) { ctxClose(); return; } // кольцо пропало (ушли из сессии, поле спрятано) — и окошко с ним
-    const [top, ac, grid, box, act] = ctxPop.children;
+    const [top, ac, grid, box] = ctxPop.children;
     D.limits.limPut(top, ctxHtml());
     D.limits.limPut(ac, ctxAcHtml());
     D.limits.limPut(grid, D.limits.week ? D.limits.limHtml(true) : ''); // недели ещё нет (ответ /usage не пришёл) — без строк лимитов
     D.limits.limPut(box, D.limits.sys.granted ? D.limits.sysHtml() : ''); // права нет — блока нет («Разрешить» — в окошке лимитов)
-    if (D.limits.limPut(act, ctxActHtml())) D.limits.clawdDraw();
     ctxPlace();
   }
   function ctxOpen() {
@@ -293,7 +283,6 @@
     ctxPop.addEventListener('pointerdown', (e) => e.stopPropagation());
     ctxPop.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (e.target.closest?.('.eo-clawd, .eo-cw-clawd')) { D.limits.clawdNext(); return; }
       const pick = e.target.closest?.('.eo-cw-aco')?.dataset.ac;
       if (pick) { // порог здесь (кольцо — тоже до него) и просьба к Claude в поле ввода
         try { localStorage.setItem(AC_KEY, pick); } catch {}
@@ -309,10 +298,9 @@
       else if (act === 'compact') ctxCompact();
       else if (act === 'ac') { ctxAcOpen = !ctxAcOpen; ctxSync(); }
     });
-    ctxPop.innerHTML = '<div class="eo-cw-top"></div><div class="eo-cw-ac"></div><div class="eo-lim-g"></div><div class="eo-sys"></div><div class="eo-cw-act"></div>';
+    ctxPop.innerHTML = '<div class="eo-cw-top"></div><div class="eo-cw-ac"></div><div class="eo-lim-g"></div><div class="eo-sys"></div>';
     document.body.append(ctxPop);
     ctxSync();
-    D.limits.clawdNext();
     D.limits.limTick();
     D.limits.sysPoll();
     D.context.ctxFetch(); // число свежее; пришёл ответ — schedule() → update() → ctxSync()

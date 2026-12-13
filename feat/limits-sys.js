@@ -6,9 +6,8 @@
 //   feat/limits-pop.js (D.limits.lim, D.limits.LIM_RIGHT, D.limits.limTickT +3),
 //   feat/context.js (D.context.ctxPop, D.context.ctxSync, D.context.ctxClose),
 //   feat/clawd-art.js (D.clawd.art, D.clawd.work), feat/limits-days.js (D.limits.mascotCalm).
-// Зовут: feat/limits-pop.js ×9, feat/context.js ×7, feat/clawd-work.js ×1.
-// Отдаёт D.limits: CLAWD_SVG, clawdDraw, clawdNext, clawdStop, clawdWork, sys, sysT, limHead, popOpen, popIdle,
-//   sysPoll, sysHtml.
+// Зовут: feat/limits-pop.js ×9, feat/context.js ×4, feat/clawd-work.js ×1.
+// Отдаёт D.limits: clawdDraw, clawdNext, clawdStop, clawdWork, sys, sysT, limHead, popOpen, popIdle, sysPoll, sysHtml.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - распил-2 (10.12): раздел 53б прежнего limits.js (строки 871–1203) без правок, кроме обращений к окошку
@@ -19,8 +18,8 @@
 //     слушатель message и таймеры — в прежнем порядке.
 //   - стили блоков и Clawd (.eo-sys*, .eo-clawd) — в css/56-limits.css вместе с окошком: генератор связей их здесь не
 //     видит (раздел CSS один на 53 и 53б).
-//   - popOpen / popIdle — общие таймеры окошка лимитов и виджета контекста (feat/context*.js, раздел 6б): тик, опрос,
-//     Clawd живут, пока открыто хоть одно.
+//   - popOpen / popIdle — общие таймеры окошка лимитов и виджета контекста (feat/context*.js, раздел 6б): тик и опрос
+//     живут, пока открыто хоть одно; Clawd — только у окошка лимитов, гасит limClose.
 //   - блок «clawd-moves» сгенерирован tools/clawd_moves.py — после распила-2 его место здесь:
 //     `python3 -I tools/clawd_moves.py --js <Darhanio>/extension/feat/limits-sys.js`; руками не править.
 // Камни:
@@ -92,10 +91,9 @@
     const frames = clawdMove.seq;
     const f = mascotCalm() ? clawdMove.still : frames[Math.floor((Date.now() - clawdStart) * CLAWD_ART.fps / 1000) % frames.length];
     const key = clawdFrame(clawdMove.sprite, f);
-    // Окошко лимитов и виджет контекста (раздел 6б) могут быть открыты разом — кадр один на оба.
-    for (const g of [D.limits.lim, D.context.ctxPop].map((el) => el?.querySelector('.eo-clawd > g'))) {
-      if (g && g.dataset.f !== key) { g.innerHTML = clawdHtml.get(key); g.dataset.f = key; }
-    }
+    // Только окошко лимитов: в виджете контекста (раздел 6б) Clawd нет.
+    const g = D.limits.lim?.querySelector('.eo-clawd > g');
+    if (g && g.dataset.f !== key) { g.innerHTML = clawdHtml.get(key); g.dataset.f = key; }
   }
   function clawdStop() { clearInterval(clawdTimer); clawdTimer = 0; }
   function clawdNext() {
@@ -132,7 +130,6 @@
     if (popOpen()) return;
     clearTimeout(D.limits.limTickT);
     clearTimeout(sysT);
-    clawdStop();
   }
   function sysPoll() {
     clearTimeout(sysT);
@@ -234,7 +231,7 @@
     return rows.join('');
   }
   Object.defineProperties(D.limits, Object.getOwnPropertyDescriptors({
-    get CLAWD_SVG() { return CLAWD_SVG(); }, clawdDraw, clawdNext, clawdStop, clawdWork, sys, get sysT() { return sysT; }, limHead, popOpen, popIdle, sysPoll,
+    clawdDraw, clawdNext, clawdStop, clawdWork, sys, get sysT() { return sysT; }, limHead, popOpen, popIdle, sysPoll,
     sysHtml,
   }));
 })();

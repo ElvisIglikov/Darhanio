@@ -266,6 +266,7 @@
     lim.innerHTML = '<div class="eo-lim-hd"></div><div class="eo-lim-g"></div><div class="eo-sys"></div><div class="eo-lim-f"></div>';
     document.body.append(lim);
     limSync();
+    if (!lim) return; // limSync закрыл окошко (нет видимой опоры) — Clawd и опросы без окна не запускаем
     clawdNext();
     limTick();
     sysPoll();
@@ -277,6 +278,7 @@
     lim = null;
     limAnchor = null;
     limPinned = false;
+    clawdStop(); // Clawd живёт только в окошке лимитов — открытый виджет контекста его не держит
     popIdle();
   }
   // Смена языка (r21-hvosty4): окошко и виджет контекста — заново, как «Мои модули» (feat/mods-okno.js): день сброса
