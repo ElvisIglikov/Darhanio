@@ -83,7 +83,11 @@
     // r23-simmetriya (замер r23-bystro: «23%» в 41 px от левого края, столбик кнопок — в 18): колонки скрыты —
     // не середина поля: оно наше (COLS_PAD, 26 px), а текст claude.ai по центру стоит дальше (в 1440 — 352 px), ось
     // уходила к краю окна (--eo-ax-r упирался в 4 px). Лупы слева — посередине до текста; справа — их зеркало, как с колонками.
-    if (x != null && !bmCol && !D.uizoom.colsOff() && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
+    // (ревью Astra): и при скрытых колонках — мера ленты теперь во всё окно (CSS 39), поле справа наше и там; зеркало
+    // луп при «Слева +» (150 %, 110/54: лупы в 52 px от края, поле справа 48) ставило кнопки шапки на текст на 18 px.
+    // Правило — после ветвей ниже: с колонками поле под закладки (bmPadFit) не шире текста BM_PAD_TEXT и не всегда
+    // отодвигает текст от зеркала (круг 3: 664 px, 250/54 — кнопка на тексте на 25 px).
+    const mirror = x != null;
     if (x == null) { x = ((D.uizoom.uzMidR ?? p.right - 2 * c.width) + p.right) / 2; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — как было
     else if (!bmCol) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); }
     else {
@@ -99,6 +103,12 @@
       // пустая полоса справа от рейки. Зеркало ближе к краю — ось на нём, отступы слева и справа одинаковые.
       if (edge === hr) x = Math.max(x, p.right - gap - c.width / 2);
       bmPadFit(x - c.width / 2 - gap, p);
+    }
+    // Кнопка не влезает в правое поле (наше feedRpx и поле под закладки bmPadV) с зазором 6 px до текста (наименьший, как
+    // у поля под закладки) — посередине поля. Колонки видны или скрыты — одинаково.
+    if (mirror && html.classList.contains('eo-feed-m')) {
+      const fr = D.uizoom.feedRpx + D.uizoom.bmPadV;
+      if (fr < p.right - x + c.width / 2 + 6) x = p.right - fr / 2;
     }
     let t = c.top;
     // кнопка панели с числом недели стоит над «+» — верх ленточки первой плитки

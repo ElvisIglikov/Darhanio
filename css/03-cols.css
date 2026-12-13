@@ -4,4 +4,15 @@ html.eo-pa:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt {
   margin-left: var(--eo-pa-x) !important; margin-right: 0 !important; width: var(--eo-pa-w) !important; max-width: none !important;
   align-self: flex-start !important; justify-self: start !important; box-sizing: border-box !important;
 }
+/* п. 2: системные плашки
+   claude.ai над полем — соседи поля в его колонке [data-box-column]: уведомления (лимит, баннеры, «только чтение» —
+   [data-code-column-notices]), реклама дока, карточки разрешений и вопросов (ряды дока, слой рамки карточки). Шли во всю
+   колонку claude.ai, шире поля. Ставим рамку поля из того же замера (promptAlign: --eo-pa-fx, --eo-pa-fw — края текста
+   ленты; у самого поля — та же рамка плюс его поля до карточки, в «строке» справа шире): родитель общий, место одно.
+   eo-pa-n — и без eo-pa: при правой панели поле в ней, плашки внизу колонки чата — по краям её текста.
+   (kosyaki п. 2): плашка «Недельный лимит» у claude.ai теперь в полосе [data-toast-may-cover] (w-full) — шла во
+   всю колонку: при наших полях на 34 px шире текста с каждой стороны. Та же рамка. */
+html.eo-pa-n .epitaxy-chat-panel [data-box-column] > :is([data-code-column-notices], [data-toast-may-cover], [data-cds-dock-promotion], [data-code-column-dock], .epitaxy-card-outline-layer) {
+  margin-left: var(--eo-pa-fx); width: var(--eo-pa-fw); /* без важности: у claude.ai им боковых отступов не задано, ширина — w-full в слое утилит */
+}
 

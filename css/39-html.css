@@ -168,7 +168,11 @@ html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] { 
 html.eo-bm-pad .epitaxy-chat-panel [data-epitaxy-chat-column]:has(.epitaxy-prompt) { padding-right: var(--eo-bm-pad-c) !important; }
 /* Поля ленты (r11-lenta, feedFit в feat/uizoom-2.js): свои поля строк ленты и колонки поля ввода — узкие и одинаковые,
    справа без закладок уже; claude.ai задаёт их переменными у каждой строки — меняем переменные, его отступ строк остаётся. */
-html.eo-feed-m .epitaxy-chat-panel [class*="[--chat-column-gutter-start:"] { --chat-column-gutter-start: var(--eo-feed-s); --chat-column-gutter-end: var(--eo-feed-e); }
+/* наши поля — всё поле ленты, без потолка ширины claude.ai. Его колонка — не шире --max-content-width (мера
+   строки ~736 px) и по центру (mx-auto): лишнее место окна уходило поровну в поля слева и справа, лупы (середина левого
+   поля, uzMid) и колонка справа (её зеркало, bmAxis) уезжали от краёв окна, подложка правого поля (feed-polya) росла
+   и обрывала фон на краю текста. Мера — во всё окно (100vw не уже колонки при любом масштабе): растёт только лента. */
+html.eo-feed-m .epitaxy-chat-panel [class*="[--chat-column-gutter-start:"] { --chat-column-gutter-start: var(--eo-feed-s); --chat-column-gutter-end: var(--eo-feed-e); --max-content-width: 100vw; }
 /* r14-otstupy: отступ текста — только наши поля. claude.ai сверх поля сдвигает абзацы, заголовки и списки ответа:
    слева на 4 px, справа — на «стоп» до 56 px (растёт с шириной ленты), а линии со временем, свёртки, плашки и блоки кода
    идут во всю ширину — правый край текста не доходил до края линии. Обе добавки снимаем: всё на одних вертикалях. */
