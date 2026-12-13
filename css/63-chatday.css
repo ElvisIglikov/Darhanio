@@ -3,7 +3,8 @@
   position: fixed; left: 50%; top: 14vh; transform: translate(-50%, 0); z-index: 40; box-sizing: border-box;
   width: min(560px, calc(100vw - 48px)); padding: 14px 14px 10px; border-radius: 16px;
   background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
-  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent), 0 14px 40px rgba(0, 0, 0, 0.35);
+  /* Тень — как у плавающего окна, самого приподнятого у нас (--eo-shadow-win):. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent), var(--eo-shadow-win);
   font: 14px/1.3 var(--cds-font-sans, system-ui, -apple-system, sans-serif);
 }
 .eo-cont-go {

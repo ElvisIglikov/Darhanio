@@ -59,11 +59,39 @@
   // Карточка «Продолжить».
   const openedOnNew = location.pathname === '/code';
   let contEl = null, contDone = !openedOnNew, contAsk = false;
+  let contRo = null, contCol = null; // наблюдение за колонкой, пока карточка открыта
+  const contUnwatch = () => { contRo?.disconnect(); contRo = null; contCol = null; };
   const contClose = () => {
     contDone = true;
+    contUnwatch();
     if (!contEl) return;
     const el = contEl; contEl = null;
     el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, -6px)' }], { duration: D.motion(140).duration, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+  };
+  // Центр — по оси поля (и заголовка над ним), не окна: открытая левая панель сдвигает колонку. Шире поля карточка не бывает; поле у края окна — берём его видимую часть
+  // с полями CONT_GAP (крестик выступает на 16 px — остаётся в окне, как при прежних 100vw − 48px). Зовут показ, каждый
+  // кадр (chatDay) и ResizeObserver колонки (граница левой панели двигает поле без смены его размера): стиль пишем только
+  // при перемене чисел. Поля нет — встроенные left и max-width снимаем: снова центр окна из CSS.
+  const CONT_GAP = 24;
+  const contPlace = (el = contEl) => {
+    if (!el) return;
+    const pr = document.querySelector(D.SEL.prompt);
+    const r = pr?.getBoundingClientRect();
+    const a = r && Math.max(r.left, CONT_GAP), b = r && Math.min(r.right, innerWidth - CONT_GAP);
+    const pos = r?.width && b > a ? [(a + b) / 2, b - a] : null;
+    const key = pos ? pos.join(' ') : '';
+    if (el.eoPos !== key) {
+      el.eoPos = key;
+      el.style.left = pos ? `${pos[0]}px` : '';
+      el.style.maxWidth = pos ? `${pos[1]}px` : '';
+    }
+    const col = pr?.closest(D.SEL.chatPanelSel) ?? null;
+    if (el !== contEl || col === contCol) return;
+    contUnwatch();
+    if (!col) return;
+    contCol = col;
+    contRo = new ResizeObserver(() => contPlace());
+    contRo.observe(col);
   };
   const goChat = (p) => {
     const a = document.querySelector(`aside a[href="${CSS.escape(p)}"], nav a[href="${CSS.escape(p)}"]`);
@@ -107,6 +135,7 @@
     document.body.append(box);
     box.animate([{ opacity: 0, transform: 'translate(-50%, 8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: D.motion(180).duration, easing: 'ease-out' });
     contEl = box;
+    contPlace();
   }
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !contEl || document.querySelector('.eo-theme-menu, .eo-bmm-veil, [role="menu"]')) return;
@@ -165,11 +194,12 @@
   function chatDay() {
     if (!contDone && !contEl && !contAsk && location.pathname === '/code' && contOn() && document.visibilityState === 'visible') contCheck();
     if (location.pathname !== '/code' && (contEl || !contDone)) contClose();
+    contPlace();
     if (dayPend && Date.now() - dayPend > 60e3) dayPend = 0;
     const id = dayPend && location.pathname.match(/^\/code\/(session_[\w-]+)$/)?.[1];
     if (id && !dayJob) { dayPend = 0; dayJob = dayRename(id).finally(() => { dayJob = null; }); }
   }
-  signal.addEventListener('abort', () => { contEl?.remove(); contEl = null; });
+  signal.addEventListener('abort', () => { contUnwatch(); contEl?.remove(); contEl = null; });
   D.chatday = {
     CONT_OFF, CHATDAY_KEY, chatDayOn, contOn, dayName, chatDay,
   };
