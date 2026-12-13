@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.signal, feat/sync.js (D.sync.SYNC_ROW, D.sync.rowIdx, D.sync.rowId +10).
+// Опоры: D.SEL, D.feedRows, D.signal, feat/sync.js (D.sync.SYNC_ROW, D.sync.rowIdx, D.sync.rowId +10).
 // Зовут: feat/sync.js ×2.
 // Отдаёт D.syncScroll: anchorGet, scrollRecv.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -128,10 +128,9 @@
     });
   }
   // Строка ведущего здесь — по сдвигу индексов (у окон разная догруженная история сверху).
-  function rowFind(rows, a) {
+  function rowFind(rows, a, here) {
     const st = D.sync.syncSt;
     const seen = st.ids;
-    const here = new Map();
     for (const r of rows) { const id = rowId(r); here.set(id, here.has(id) ? -1 : rowIdx(r)); }
     for (const [id, i] of here) {
       if (id.startsWith('t:') || i < 0) continue;
@@ -177,17 +176,71 @@
     if (i0 >= 0 && (a.s0 === '' || i0 > 0) && i1 > i0) return lerp(i0, i1);
     return P[0] + (a.rt || 0) * (P[P.length - 1] - P[0]);
   }
+  //
+  // Для границы истории годятся только уникальные data-item-key в текущих списках. Без прямого совпадения
+  // первой строки нужны хотя бы два согласных соседа. Старый st.shift и повторяемые ключи хода здесь ненадёжны.
+  function packetRows(a) {
+    const ids = new Map();
+    for (const [id, i] of a.ids || []) if (!id.startsWith('t:')) ids.set(id, ids.has(id) ? -1 : i);
+    return ids;
+  }
+  // undefined — мало данных, null — совпадения противоречат друг другу (прежнюю границу тоже снимаем).
+  function commonShift(ids, other) {
+    let shift = null, n = 0;
+    for (const [id, i] of ids) {
+      const j = other.get(id);
+      if (i < 0 || j === undefined || j < 0) continue;
+      if (n && shift !== j - i) return null;
+      shift = j - i;
+      n++;
+    }
+    return n >= 2 ? shift : undefined;
+  }
+  const edgeLive = (goal, st) => goal.lead === st.lead && goal.tok === st.tok && goal.wheel === D.sync.scrollHumanAt &&
+    D.sync.lastHuman <= st.glAt && performance.now() - st.glAt < 5000;
+  // На 24-й строке вверх первая наша строка выпадает из пакета. Сопоставляем соседние пакеты ведущего:
+  // индексы и у него могут сдвинуться при вставке. Последний пакет после остановки повторяет то же место.
+  function carryEdge(prev, goal, st) {
+    const a = goal.a;
+    if (!prev?.edge || !edgeLive(prev, st) || a.dir > 0 || a.mv > 0) return null;
+    goal.ids = packetRows(a);
+    const shift = commonShift(goal.ids, prev.ids);
+    if (shift == null) return null;
+    const i = a.ri + shift;
+    return i < prev.a.ri || (i === prev.a.ri && a.id === prev.a.id && !(a.rt > prev.a.rt)) ? prev.edge : null;
+  }
   // Цель — scrollTop этого окна для якоря a.
-  function anchorTarget(s, a) {
+  function anchorTarget(s, a, glide) {
     const st = D.sync.syncSt;
+    const edge = glide?.edge;
+    if (glide) glide.edge = null;
     const max = Math.max(0, s.scrollHeight - s.clientHeight);
     if (a.bot) return max;
     const { sr, tau } = readBox(s);
     const rows = [...s.querySelectorAll(SYNC_ROW)];
-    const row = rows.length ? rowFind(rows, a) : null;
+    const here = new Map();
+    const row = rows.length ? rowFind(rows, a, here) : null;
     let T0;
-    if (!row) { T0 = s.scrollHeight - (a.fe || 0) * st.rho - tau; D.sync.syncDbg('fe'); } // строки нет в DOM — по расстоянию до конца ленты
-    else {
+    if (!row) {
+      T0 = s.scrollHeight - (a.fe || 0) * st.rho - tau;
+      D.sync.syncDbg('fe');
+      // У окон картинки разной высоты: оценка от низа может увести вниз, мимо догрузки. Верх первой
+      // отрисованной строки ограничивает цель (в виртуальной ленте это не обязательно начало прокрутки).
+      const first = rows[0];
+      if (first) {
+        const id = rowId(first), index = rowIdx(first);
+        const ids = glide ? (glide.ids ||= packetRows(a)) : packetRows(a);
+        const direct = here.get(id) >= 0 && ids.get(id) >= 0;
+        const shift = direct ? index - ids.get(id) : commonShift(ids, here);
+        const above = shift === undefined ? edge?.first === first && edge.id === id && edge.index === index :
+          shift !== null && a.ri + shift < index;
+        const r = above ? first.getBoundingClientRect() : null;
+        if (r?.height) {
+          T0 = Math.min(T0, s.scrollTop + r.top - sr.top - tau);
+          if (glide) glide.edge = { first, id, index };
+        }
+      }
+    } else {
       const rb = row.getBoundingClientRect();
       let y;
       if (a.hd != null) y = rb.top - a.hd;
@@ -323,17 +376,20 @@
   const GLIDE = 0.3;
   function glideTo(a) {
     const st = D.sync.syncSt;
-    st.tok++; // «держать якорь» после hello — долой, ведёт живой якорь
-    st.glA = a;
+    const glide = { a, lead: st.lead, wheel: D.sync.scrollHumanAt };
+    glide.edge = carryEdge(st.glA, glide, st);
+    // Смена цели отменяет и «держать якорь» после hello, и ожидание старой догрузки.
+    glide.tok = ++st.tok;
+    st.glA = glide;
     st.glAt = performance.now();
     st.mvAcc += Math.abs(a.mv || 0);
     if (Math.abs(a.mv || 0) > 400) st.jmpAt = performance.now(); // ведущее само прыгнуло (End, Home, полоса)
     if (document.visibilityState !== 'visible') {
       clearTimeout(st.hidT);
       const go = (n) => {
-        if (st !== D.sync.syncSt || st.glA !== a || st.lead === D.sync.SYNC_WIN || !D.sync.syncOn() || signal.aborted) return;
+        if (st !== D.sync.syncSt || st.glA !== glide || st.lead === D.sync.SYNC_WIN || !D.sync.syncOn() || signal.aborted) return;
         const s = D.sync.syncScroller();
-        if (s?.querySelector(SYNC_ROW)) syncSet(s, anchorTarget(s, a));
+        if (s?.querySelector(SYNC_ROW)) syncSet(s, anchorTarget(s, a, glide));
         if (n < 2) st.hidT = setTimeout(() => go(n + 1), n ? 350 : 150);
       };
       go(0);
@@ -346,9 +402,18 @@
     let holdTo = 0;
     let holdFrom = 0;
     const hist = [];
+    // у верха дождаться поздней вставки в пределах тех же 5 с. В покое только сверка ссылки на
+    // список, без покадрового разбора ленты. Смена цели или местный жест снимает ожидание.
+    const waitRows = (goal, rows) => {
+      if (st !== D.sync.syncSt || signal.aborted || st.glA !== goal || !D.sync.syncOn()) return;
+      if (!edgeLive(goal, st)) { goal.edge = null; return; }
+      if (rows !== D.feedRows()) { st.glRaf = requestAnimationFrame(step); return; }
+      setTimeout(() => waitRows(goal, rows), Math.min(150, 5000 - (performance.now() - st.glAt)));
+    };
     const step = () => {
       st.glRaf = 0;
       if (st !== D.sync.syncSt || signal.aborted || !D.sync.syncOn() || !st.glA || st.lead === D.sync.SYNC_WIN) return;
+      if (st.glA.edge && !edgeLive(st.glA, st)) { st.glA.edge = null; return; }
       const now = performance.now();
       const dt = Math.min(100, now - last);
       last = now;
@@ -356,7 +421,7 @@
       if (!s?.querySelector(SYNC_ROW)) { if (now - st.glAt < 6000) st.glRaf = requestAnimationFrame(step); return; }
       let busy = Date.now() - D.sync.scrollHumanAt < 120; // человек крутит здесь (и хвост его инерции, паузы до 120 мс) — ждём
       if (!busy) {
-        const T = anchorTarget(s, st.glA);
+        const T = anchorTarget(s, st.glA.a, st.glA);
         // Цель скакнула за кадр сильнее, чем сдвинулось ведущее на экране (×4 + 64 px), — раскладка здесь или у ведущего на
         // ходу: claude.ai дорисовывает строки сверху, подмеряет их и поправляет прокрутку кадром позже. Стоим 50 мс, пока цель
         // не устоится, скорость цели — заново (замер: +539 и сразу −299 px, −428 и назад).
@@ -380,7 +445,7 @@
         else if (farAt && now - farAt >= 50) { D.sync.syncDbg('mv', T - s.scrollTop); syncSet(s, T); farAt = 0; busy = true; }
         else if (ae >= q) {
           const dir = Math.sign(e);
-          const ld = st.glA.dir || 0;
+          const ld = st.glA.a.dir || 0;
           const back = ld ? dir === -ld : st.glDir === -dir;
           if (!back || ae >= (ld ? 24 : 3)) {
             const vT = hist.length > 1 ? Math.abs(T - hist[0][1]) / Math.max(1, now - hist[0][0]) : 0;
@@ -396,6 +461,7 @@
         }
       }
       if (now - st.glAt < 1000 || (busy && now - st.glAt < 5000)) st.glRaf = requestAnimationFrame(step);
+      else if (st.glA.edge) waitRows(st.glA, D.feedRows());
     };
     st.glRaf = requestAnimationFrame(step);
   }
