@@ -15,7 +15,7 @@
 //     заход, счётчики коротких ссылок растут. Ссылки входа, с ключами, отписки и удаления (lkRisky) и адреса
 //     локальной сети (lkLocal) не грузим вовсе — карточка с доменом и причиной.
 //   - карточка — сама ссылка (a.eo-lk-a, её ::after на всю карточку): щелчок, правая кнопка, Enter и ⌘-щелчок — те же,
-//     что у ссылки в тексте (feat/html-menu.js → hvFind: сайт рядом с чатом или вкладкой). Имя для панели — заголовок.
+//     что у ссылки в тексте (feat/html-menu.js → hvFind: сайт вкладкой, рядом с чатом — из меню). Имя для панели — заголовок.
 //   - размер карточки после ответа сайта не меняется (место под картинку есть сразу) — лента не прыгает; карточка без
 //     загрузки — без места под картинку с самого начала.
 //   - ответ, пока Claude его печатает, не трогаем — карточки, когда текст готов (как превью HTML, feat/html-2.js).
@@ -221,13 +221,14 @@
   /* Проход по строкам ленты (шаг цикла, не чаще LK_SCAN_MS): строка не менялась с разбора — её ряд на месте. */
   const lkRows = new WeakMap(); // строка ленты → { el, n }
   let lkT = 0;
-  function lkScan() {
-    for (const row of D.feedRows()) {
+  function lkScan(changed) {
+    for (const row of changed || D.feedRows()) {
       const was = lkRows.get(row);
-      if (D.feedFresh(row, was) && (!was.el || row.contains(was.el))) continue;
+      if (!changed && D.feedFresh(row, was) && (!was.el || row.contains(was.el))) continue;
       if (row.matches(D.SEL.lkBusy) || row.querySelector(D.SEL.lkBusy)) continue;
       const { list, after, human } = lkFind(row);
-      const sig = list.map((x) => x.key).join('\n');
+      // при смене одного #якоря адрес карточки тоже должен обновиться.
+      const sig = list.map((x) => x.href).join('\n');
       let el = was?.el || null;
       if (el && (el.dataset.sig !== sig || !row.contains(el))) { el.remove(); el = null; }
       if (list.length && after && !el) {
@@ -245,8 +246,21 @@
   function feedLinks() {
     if (!lkT) lkT = setTimeout(() => { lkT = 0; lkScan(); }, LK_SCAN_MS);
   }
+  // смена одного href не будит общий цикл.
+  // Обновляем только затронутые строки до следующего клика, без ожидания прохода всей ленты.
+  const lkHref = new MutationObserver((changes) => {
+    const rows = new Set();
+    for (const { target } of changes) {
+      if (target.localName !== 'a' || !target.isConnected || target.closest('.eo-lk-row')) continue;
+      const row = target.closest(D.SEL.feedRow);
+      if (lkRows.has(row)) rows.add(row);
+    }
+    if (rows.size) lkScan(rows);
+  });
+  D.onStart(() => lkHref.observe(document.body, { subtree: true, attributeFilter: ['href'] }));
   signal.addEventListener('abort', () => {
     clearTimeout(lkT);
+    lkHref.disconnect();
     lkIO.disconnect();
     for (const x of document.querySelectorAll('.eo-lk-row')) x.remove();
   });

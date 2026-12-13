@@ -15,7 +15,7 @@
 //   - части фона — обычные скрипты в одном глобальном окружении: верхние const/let/function видны всем частям bg/.
 //     Новое имя верхнего уровня не должно повторять имя другой части (SyntaxError — фон не запустится).
 //   - адреса вкладок claude.ai и file:// видны без права «tabs» только благодаря host_permissions; адрес чужого сайта
-//     tabs.query не отдаёт — поэтому OPENED (id вкладки, открытой нами) в storage.session.
+//     tabs.query может не отдать — помним свои веб-вкладки до закрытия или следующей загрузки.
 //   - слушатель с ответом позже — return true; без него Chrome закроет канал до reply.
 // Проверка: node tools/check.js --base main; прогон зон html (sboku, rezhimy) и rasshireniya под замком (tools/test/run.js).
 // Образец вызова (со страницы):
@@ -44,15 +44,145 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   })().catch(() => {});
 });
 
+// без права tabs у чужого сайта не видно адреса.
+// Помним только открытые нами вкладки. Старые openedTabs без запроса и якоря для этого не годятся.
+const OPENED = 'openedWebTabs';
+const WEB_MAX = 50; // предел записей: старые уходят первыми
+const WEB_SAVE_MS = 100; // пачка событий (закрытие окна) — одной записью
+let webList = {};
+const webOpening = new Map(); // полный URL → незаконченный переход по этому адресу
+const webEarly = new Map(); // id вкладки → её события до записи (пока идёт открытие, запись ещё не легла)
+let webSaveT = 0;
+const webAsked = new Map(); // rid запроса open-file → его ответ: повтор того же запроса не открывает вкладку второй раз
+const ASKED_MAX = 20;
+let webKnown = false; // список из storage.session прочитан (или заменён своим — см. webEvent)
+const WEB_TRIES = 3; // сбой storage.session — ещё две попытки с паузой
+const WEB_PAUSE_MS = 100;
+const webPause = () => new Promise((r) => setTimeout(r, WEB_PAUSE_MS));
+// Предел ожидания chrome.* внутри шага очереди (Astra, круг 6): один зависший запрос держал все веб-ссылки. По пределу
+// шаг кончается ошибкой webSlow, очередь идёт дальше; запоздалый ответ отброшен — список и фокус не трогает.
+const WEB_WAIT_MS = 2000;
+const webSlow = new Error('chrome.* не ответил за 2 с');
+function webWait(p) {
+  let t;
+  const late = new Promise((_, no) => { t = setTimeout(() => no(webSlow), WEB_WAIT_MS); });
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+// now — сразу: новая запись, подтверждение и снятие при переходе должны пережить обрыв фона (иначе после перезапуска
+// вернётся устаревшая A). Иначе — одной записью на пачку: закрытие окна с N вкладками — N onRemoved, список пишется раз.
+// Сбой записи (Astra, круг 5): снятие уже в памяти — пишем ещё раз; не вышло — стираем ключ: устаревший список после
+// перезапуска фона вывел бы чужую вкладку, пустой даст только вторую. Стирает только последний по номеру вызов (Astra,
+// круг 7): запоздалый таймаут старой записи стирал уже подтверждённую новую — после перезапуска фона был дубль.
+let webPutN = 0;
+async function webPut() {
+  const n = ++webPutN;
+  for (let i = 0; i < WEB_TRIES; i++) {
+    if (i) await webPause();
+    const done = await webWait(chrome.storage.session.set({ [OPENED]: webList })).then(() => true, (e) => (e === webSlow ? null : false));
+    if (done) return;
+    if (done === null) break; // завис — ещё две попытки по 2 с держали бы очередь
+  }
+  if (n !== webPutN) return;
+  await webWait(chrome.storage.session.remove(OPENED)).catch(() => {});
+}
+function saveWebTabs(now) {
+  clearTimeout(webSaveT);
+  const put = webPut;
+  if (now) return put();
+  webSaveT = setTimeout(put, WEB_SAVE_MS);
+}
+// Фильтр { properties } у onUpdated есть только в Firefox: Chrome бросает «This event does not support filters», и
+// остаток файла не ставится. Чтобы не будить фон на каждой загрузке любой вкладки, слушатель стоит, только пока есть
+// записи или идёт открытие. При старте ставим сразу (иначе событие, разбудившее фон, потеряется), пустой список — снимаем.
+const webOnUpdated = (id, change) => { if (change.status || change.url) webTabChanged(id, change); };
+function webListen() {
+  const need = !webKnown || webOpening.size > 0 || Object.keys(webList).length > 0;
+  if (need !== chrome.tabs.onUpdated.hasListener(webOnUpdated)) chrome.tabs.onUpdated[need ? 'addListener' : 'removeListener'](webOnUpdated);
+}
+chrome.tabs.onUpdated.addListener(webOnUpdated);
+// Одна очередь (Astra, круг 5): чтение списка, события вкладок и выбор вкладки кликом — строго по порядку прихода. Клик
+// встаёт в неё, только когда список прочитан, то есть после событий, пришедших за время чтения (сон фона): иначе он брал
+// id A раньше, чем применялся уход этой вкладки на B, и выводил B.
+let webQ = Promise.resolve();
+function webStep(fn) { const p = webQ.then(fn); webQ = p.catch(() => {}); return p; }
+// Сбой чтения — не пустой список (Astra, круг 5): ещё две попытки; не вышло — список неизвестен, слушатель остаётся, клик
+// по сайту без видимого адреса открывает вкладку обычным путём и перед этим пробует прочитать снова.
+async function webLoad() {
+  if (webKnown) return;
+  let list = null;
+  for (let i = 0; i < WEB_TRIES && !list; i++) {
+    if (i) await webPause();
+    list = await webWait(chrome.storage.session.get(OPENED)).then((s) => s[OPENED] || {}, (e) => { if (e === webSlow) throw e; return null; });
+  }
+  if (list) {
+    for (const u of Object.keys(webList)) { delete list[u]; list[u] = webList[u]; } // открытые за время сбоя — новее
+    webList = list;
+    webKnown = true;
+  }
+  webListen();
+}
+const webTabs = webStep(webLoad).catch(() => {}); // завис — список неизвестен, клик перечитает (find)
+// Адрес вкладки не виден — подтверждаем запись только по статусам. До первого complete loading не считаем: Chrome шлёт их
+// по нескольку на одну загрузку (tabs.create, редирект http→https, www, вход через SSO). Первый complete подтверждает
+// адрес; любой loading после него (переход, а также обновление той же страницы — их не различить) запись снимает: лучше
+// дубль, чем чужая вкладка. Исключения П-лента-09 (docs/povedenie/lenta.md): обновление A и повторный клик — вторая
+// вкладка; уход на B, пока A ещё грузился, — клик по A выведет B (редко). Стенд 14.12 (адрес скрыт): открытие —
+// loading, {}, complete; редирект http→https — пять loading до complete; смена #якоря и pushState без загрузки — тоже
+// loading → complete (запись снимается); смена заголовка — пустой {} (не сигнал: бывает и при обычной загрузке).
+function webApply(url, change) {
+  const tab = webList[url];
+  if (!change || (change.url && change.url !== url) || (change.status === 'loading' && tab.ready)) delete webList[url];
+  else if (change.status === 'complete' && !tab.ready) tab.ready = true;
+  else return false;
+  return true;
+}
+// Событие вкладки — в очередь. Внутри шага очереди звать webEvent напрямую (ждать свой же шаг — тупик).
+// Сразу при получении — отметка «у id есть неприменённое событие» (Astra, круг 7): активация скрытой вкладки при отметке
+// ждёт, пока события применятся (Astra, круг 8). Снимает отметку шаг последнего события этого id.
+const webPending = new Map(); // id вкладки → отметка последнего события в очереди
+function webTabChanged(id, change, later) {
+  const mark = {};
+  webPending.set(id, mark);
+  return webStep(() => {
+    if (webPending.get(id) === mark) webPending.delete(id);
+    return webEvent(id, change, later);
+  });
+}
+// Список не прочитан (сбой чтения): событие могло касаться записи, которой не видно, — прочитанный позже список был бы
+// устаревшим (A ушла на B, а клик по A вывел бы B). Отказываемся от него: правда — список в памяти, пишем его поверх.
+function webEvent(id, change, later) {
+  const lost = !webKnown;
+  webKnown = true;
+  const urls = Object.keys(webList).filter((u) => webList[u].id === id);
+  if (!urls.length && change?.status && webOpening.size) webEarly.set(id, [...(webEarly.get(id) || []), change]);
+  let dirty = lost;
+  for (const u of urls) dirty = webApply(u, change) || dirty;
+  if (dirty) { saveWebTabs(lost || !later); webListen(); }
+}
+chrome.tabs.onRemoved.addListener((id) => webTabChanged(id, undefined, true)); // закрытой вкладки уже нет — можно пачкой
+// Предзагрузка или выгрузка подменяет вкладку новой с другим id. Что в новой, без адреса не проверить — запись снимаем;
+// видимый точный адрес найдёт ownTab.
+chrome.tabs.onReplaced.addListener((added, removed) => webTabChanged(removed));
+
 // «Новая вкладка» у просмотра HTML (content.js, раздел 42): файл или ссылка — вкладкой Chrome рядом.
 // Локальный файл Chrome открывает расширению только с доступом к файлам; не вышло — та же страница просмотра
 // вкладкой (она сама скажет, почему файла нет). Ответ — { ok } или { error }.
-const OPENED = 'openedTabs'; // адрес (norm) → id вкладки, открытой «Новой вкладкой» или сайтом без рамки
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'darhanio:open-file' || typeof msg.url !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { reply({ error: 'bad' }); return; }
   if (!['file:', 'http:', 'https:'].includes(url.protocol)) { reply({ error: 'bad' }); return; }
+  // Повтор с тем же rid (Astra, круг 5: «Рядом с чатом» переспрашивает, если ответ фона потерялся) — прежний ответ, без
+  // второй вкладки. Помним последние ASKED_MAX; после сна фона rid забыт — тогда спасает поиск вкладки ниже.
+  const rid = typeof msg.rid === 'string' ? msg.rid : '';
+  if (rid && webAsked.has(rid)) { webAsked.get(rid).then(reply); return true; }
+  if (rid) {
+    const answer = reply;
+    let keep;
+    webAsked.set(rid, new Promise((r) => { keep = r; }));
+    for (const k of [...webAsked.keys()].slice(0, -ASKED_MAX)) webAsked.delete(k);
+    reply = (r) => { keep(r); answer(r); };
+  }
   const from = sender.tab;
   // Копия PDF на claude.ai: файла нет на этом Маке — страница просмотра покажет её (viewer.js проверяет адрес так же).
   const copy = typeof msg.copy === 'string' && /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/.test(msg.copy) ? msg.copy : '';
@@ -61,51 +191,82 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const viewer = () => chrome.runtime.getURL(`viewer.html?u=${encodeURIComponent(url.href)}${copy ? `&c=${encodeURIComponent(copy)}` : ''}${page ? `&pg=${page}` : ''}`);
   // Файл уже открыт вкладкой — переключаемся на неё, вторую не открываем. Адреса file:// видны благодаря host_permissions.
   const norm = (u) => { try { return decodeURIComponent(u || '').replace(/[?#].*$/, ''); } catch { return u || ''; } };
-  const want = [norm(url.href)];
-  const ownTab = (t) => [t.url, t.pendingUrl].some((u) => {
+  // у сайта запрос и якорь меняют цель. Путь упрощаем только у файла.
+  const web = url.protocol !== 'file:';
+  const want = web ? url.href : norm(url.href);
+  const ownTab = (t) => web ? (t.pendingUrl || t.url) === want : [t.url, t.pendingUrl].some((u) => {
     if (!u) return false;
-    if (want.includes(norm(u))) return true;
+    if (norm(u) === want) return true;
     if (!u.startsWith(chrome.runtime.getURL('viewer.html'))) return false;
-    try { return want.includes(norm(new URL(u).searchParams.get('u'))); } catch { return false; }
+    try { return norm(new URL(u).searchParams.get('u')) === want; } catch { return false; }
   });
   // Только вкладки обычных окон Chrome: файл, открытый в окне без интерфейса Chrome (popup «Отдельным окном» 0.7.3,
   // оставшееся или восстановленное после перезапуска), не берём — иначе ↗ выводит в фокус «непонятное окно» (сн.5).
   const normalWin = (id) => chrome.windows.get(id).then((w) => w.type === 'normal', () => false);
-  chrome.tabs.query({ windowType: 'normal' }).then(async (tabs) => {
+  // Вкладка уже активна. Ошибка фокуса окна не должна открыть сайт второй раз.
+  const focusWin = async (id) => {
+    try { await chrome.windows.update(id, { focused: true }); }
+    catch (err) {
+      if (!web) throw err;
+      return { ok: true, focused: false, otherWindow: id !== from?.windowId };
+    }
+    return { ok: true };
+  };
+  const find = async () => {
+    // Список неизвестен — ещё попытка до query (Claude, круг 6); нет — честное «не знаю»: без фокуса, вкладкой.
+    if (web) await webLoad();
+    const tabs = await (web ? webWait(chrome.tabs.query({ windowType: 'normal' })) : chrome.tabs.query({ windowType: 'normal' }));
     let same = tabs.find(ownTab);
-    // Вкладка, которую открыли мы сами: адрес сайта без права на него (github) tabs.query не отдаёт — узнаём по id
-    // (круг 3 проверки: сайт без рамки на каждый клик открывал ещё вкладку). Адрес виден и уже другой — не она.
-    if (!same) {
-      const opened = (await chrome.storage.session.get(OPENED))[OPENED] || {};
-      const id = opened[want[0]];
-      const t = id != null && tabs.find((x) => x.id === id);
-      // Пустой адрес — «та же» только для сайта: адрес file: виден всегда, пуст — вкладка ушла на чужой сайт (
-      // r3: фокус уходил туда, а в чате ничего). Устаревшую запись убираем.
-      if (t && ((!(t.url || t.pendingUrl) && /^https?:$/.test(url.protocol)) || ownTab(t))) same = t;
-      else if (id != null) {
-        delete opened[want[0]];
-        await chrome.storage.session.set({ [OPENED]: opened }).catch(() => {});
+    if (!same && web && webKnown) {
+      const saved = webList[want];
+      if (saved) {
+        same = tabs.find((t) => t.id === saved.id && !t.url && !t.pendingUrl);
+        if (!same) webEvent(saved.id);
       }
     }
     // Свою страницу просмотра tabs.query без права tabs отдаёт без адреса — ищем её среди страниц расширения. Только
     // страницу вкладки в другой вкладке: рамка просмотра в самом чате — тоже «TAB», с ней кнопка ↗ не открывала ничего.
-    if (!same && chrome.runtime.getContexts) {
+    if (!same && !web && chrome.runtime.getContexts) {
       for (const x of await chrome.runtime.getContexts({ contextTypes: ['TAB'] })) {
         if (!(x.tabId >= 0 && x.frameId === 0 && x.tabId !== sender.tab?.id && ownTab({ url: x.documentUrl }))) continue;
         if (await normalWin(x.windowId)) { same = { id: x.tabId, windowId: x.windowId }; break; }
       }
     }
+    return same;
+  };
+  // Сайт: поиск — шагом очереди, после прочитанного списка и всех событий до него.
+  const run = () => (web ? webTabs.then(() => webStep(find)) : find()).then(async (same) => {
     if (!same) return false;
     // Клик по ссылке: сами не переключаем — называем вкладку чату; переключит он (darhanio:focus-tab), только
     // если ещё ждёт. Срок у чата 1 с: проверка срока здесь не спасала — переключение могло кончиться после него, и
     // выходило два исхода сразу (просмотр рядом и фокус на вкладку).
     if (msg.focusOnly) return same;
-    await chrome.tabs.update(same.id, { active: true });
-    await chrome.windows.update(same.windowId, { focused: true });
-    return true;
-  }).catch(() => false).then((done) => {
+    try {
+      // Скрытый адрес (Astra, круг 6): пока find ждал query, могли прийти события ухода A на B — они в очереди за find.
+      // Проверка привязки — шагом в хвост очереди, после них, и активация в том же шаге; привязка снята — обычное открытие.
+      // События, пришедшие уже за этим шагом (очередь была занята другой ссылкой, Astra круг 7), — по отметке webPending:
+      // проверка уходит новым шагом за них (Astra, круг 8: первый complete A подтверждает запись, отказ давал вторую A) и
+      // смотрит отметку и id снова. Новый шаг — снаружи текущего: ждать свой шаг изнутри — тупик.
+      if (web && !same.url && !same.pendingUrl) {
+        const activate = async () => {
+          if (webList[want]?.id !== same.id) return false;
+          if (webPending.has(same.id)) return null;
+          await webWait(chrome.tabs.update(same.id, { active: true }));
+          return true;
+        };
+        let still;
+        do { still = await webStep(activate); } while (still === null);
+        if (!still) return false;
+      } else await chrome.tabs.update(same.id, { active: true });
+    } catch (err) {
+      if (!web) throw err;
+      return { error: 'activate' };
+    }
+    return focusWin(same.windowId);
+  }).catch((e) => (web && e !== webSlow ? { error: 'query' } : false)).then((done) => { // сбой поиска у сайта — не «вкладки нет»: ошибка (hvTabFail), без дубля; завис — обычным путём
     if (done && msg.focusOnly) { reply({ ok: true, tabId: done.id, windowId: done.windowId }); return; }
-    if (done) { reply({ ok: true, reused: true }); return; }
+    if (done?.error) { reply(done); return; }
+    if (done) { reply({ ...done, reused: true }); return; }
     // Клик по ссылке на файл: только переключить на уже открытую вкладку; нет её — чат откроет просмотр рядом.
     if (msg.focusOnly) { reply({ ok: false }); return; }
     // Новой вкладкой Chrome рядом с чатом, в фокусе. .md и локальный файл без доступа — страницей просмотра.
@@ -114,18 +275,36 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const near = from && await normalWin(from.windowId) ? { index: from.index + 1, windowId: from.windowId, openerTabId: from.id }
         : await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).then((w) => ({ windowId: w.id }), () => ({}));
       const t = await chrome.tabs.create({ url: u, active: true, ...near });
-      chrome.storage.session.get(OPENED).then((v) => chrome.storage.session.set({
-        [OPENED]: Object.fromEntries([...Object.entries(v[OPENED] || {}).filter(([k]) => k !== want[0]), [want[0], t.id]].slice(-50)),
-      })).catch(() => {});
-      await chrome.windows.update(t.windowId, { focused: true });
-      return t;
+      if (web) await webStep(async () => {
+        delete webList[want]; // новая запись — в конец, старые уходят первыми
+        webList[want] = { id: t.id, ready: false };
+        // События, пришедшие раньше записи (loading, а то и complete), — по порядку с пустого состояния, иначе ready
+        // застрял бы; затем статус из ответа tabs.create. Ответ — снимок вкладки на момент создания, не позднее событий;
+        // complete в нём (страница уже была загружена) лишь подтверждает уцелевшую запись, loading ничего не меняет.
+        for (const c of webEarly.get(t.id) || []) if (webList[want]) webApply(want, c);
+        webEarly.delete(t.id);
+        if (webList[want] && t.status === 'complete') webList[want].ready = true;
+        for (const u of Object.keys(webList).slice(0, -WEB_MAX)) delete webList[u];
+        webListen();
+        await saveWebTabs(true);
+      });
+      return focusWin(t.windowId);
     };
     // Локальный файл — через страницу просмотра: она проверит, что он есть на Маке, и перейдёт на него (файл облачной
     // сессии напрямую давал страницу ошибки Chrome).
-    (msg.viewer ? tab(viewer()) : url.protocol === 'file:' ? tab(`${viewer()}&go=1`) : tab(url.href))
-      .catch(() => tab(viewer()))
-      .then(() => reply({ ok: true }), (e) => reply({ error: String(e?.message || e) }));
+    return (web ? tab(url.href) : tab(msg.viewer ? viewer() : `${viewer()}&go=1`).catch(() => tab(viewer())))
+      .then(reply, (e) => reply({ error: String(e?.message || e) }));
   });
+  // Два быстрых щелчка: второй ищет вкладку, когда первый уже получил её id.
+  if (web) {
+    const task = (webOpening.get(want) || Promise.resolve()).catch(() => {}).then(run);
+    webOpening.set(want, task);
+    webListen();
+    task.finally(() => {
+      if (webOpening.get(want) === task) webOpening.delete(want);
+      if (!webOpening.size) { webEarly.clear(); webListen(); }
+    });
+  } else run();
   return true;
 });
 /* «Отобразить на мониторе» у плавающего HTML-окна. darhanio:displays —

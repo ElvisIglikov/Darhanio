@@ -108,7 +108,8 @@
     const copy = D.hv.hvPdfCopy(found);
     let msg = null;
     if (found.url && (found.kind === 'web' || (found.kind === 'file' && /\.(?:html?|md|markdown|pdf)$/i.test(p)))) {
-      msg = { url: found.url, viewer: D.hv.HV_MD.test(p), copy, page: found.page || 0 };
+      // внешний .md идёт на монитор напрямую, в viewer — только файл.
+      msg = { url: found.url, viewer: found.kind === 'file' && D.hv.HV_MD.test(p), copy, page: found.page || 0 };
     } else if (!found.url && found.dl && D.hv.HV_COPY.test(found.dl)) {
       msg = { copy: found.dl, pdf: !!copy, name: found.dlName || found.name || '' };
     } else if (D.hv.hvRel(found) && /\.(?:html?|md|markdown|pdf)$/i.test(found.raw)) {

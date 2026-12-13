@@ -6,7 +6,7 @@
 // Опоры: D.html, D.menu, D.motion, D.pct, D.ru, D.sidePane, D.signal, D.t,
 //   feat/html.js (D.hv.HV_MODE_KEY, D.hv.HV_W_KEY, D.hv.HV_WIDE +14),
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvColsN, D.hv.HV_COLS_KEY +3),
-//   feat/html-menu.js (D.hv.hvPrint, D.hv.hvShare, D.hv.hvPlaceMenu +1),
+//   feat/html-menu.js (D.hv.hvPrint, D.hv.hvShare, D.hv.hvPlaceMenu +2),
 //   feat/dock.js (D.dock.paneBox, D.dock.sideButton, D.dock.onCode +1),
 //   feat/uizoom.js (D.uizoom.uiZoomAsk, D.uizoom.hvZoom, D.uizoom.hvZoomShow),
 //   feat/html-tiles.js (D.hv.hvTileSave, D.hv.hvTileList, D.hv.hvTileAdd),
@@ -603,11 +603,23 @@
       D.hv.hvTileSave(D.hv.hvTileList().filter((y) => y.url !== url));
       hvClose();
       const done = () => D.ui.toast(D.t('Сайт не открывается рядом с чатом — открыл вкладкой', 'Site won’t open beside the chat — opened in a tab'));
-      // Тост — по ответу фона; фон не ответил или ошибся — открываем сами.
-      const fallback = () => { open(url, '_blank', 'noopener'); done(); };
-      try {
-        chrome.runtime.sendMessage({ type: 'darhanio:open-file', url }, (r) => (chrome.runtime.lastError || !r?.ok ? fallback() : done()));
-      } catch { fallback(); }
+      // Тост — по ответу фона. Фон ответил ошибкой (activate: вкладка уже есть) или окно не вывелось — тост об этом, второй
+      // раз не открываем (как «Новая вкладка»). Ответ потерялся — фон мог уже открыть вкладку (Astra, круг 5):
+      // переспрашиваем с тем же rid, фон ответит прежним; снова нет — ошибка, как у «Новой вкладки». Сами открываем, только
+      // если сообщение заведомо не ушло (sendMessage бросил сразу).
+      const msg = { type: 'darhanio:open-file', url, rid: crypto.randomUUID() };
+      const fail = () => D.ui.toast(D.t('Не вышло открыть вкладку', 'Couldn’t open tab'));
+      const send = (again) => {
+        try {
+          chrome.runtime.sendMessage(msg, (r) => {
+            if (!chrome.runtime.lastError && r) { if (!D.hv.hvTabFail(r)) done(); return; }
+            if (again) fail(); else send(true);
+          });
+        } catch {
+          if (again) fail(); else { open(url, '_blank', 'noopener'); done(); }
+        }
+      };
+      send(false);
       return;
     }
     if (d.state === 'error' && d.code === 'missing' && hv.found?.kind === 'file') {

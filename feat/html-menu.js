@@ -10,9 +10,9 @@
 //   feat/viewer-8.js (D.viewer.ATT_TILE, D.viewer.attShare), core/store-2.js (D.store.lookSet),
 //   kit/toast.js (D.ui.toast), feat/select-3.js (D.select.selShare), feat/mods-chat.js (D.modsChat.menuItems),
 //   feat/uizoom.js (D.uizoom.uiZoomAsk).
-// Зовут: feat/html-panel.js ×4, feat/html-tiles-view.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/feed-2.js ×1,
+// Зовут: feat/html-panel.js ×5, feat/html-tiles-view.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/feed-2.js ×1,
 //   feat/files.js ×1.
-// Отдаёт D.hv: hvNewTab, hvPlaceMenu, hvPrint, hvShare, hvMenu.
+// Отдаёт D.hv: hvNewTab, hvTabFail, hvPlaceMenu, hvPrint, hvShare, hvMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вход просмотра в одном файле: «щелчок открыл не то, нет пункта в меню, ⌘S или ⌘± не работают» — здесь; сама
@@ -23,7 +23,7 @@
 //   - меню места — по образцу меню панели номеров: шапка, места-радио с галочкой, «Плавающим окном».
 //   - с Cmd/Ctrl/Shift/Option щелчок и правая кнопка — как у claude.ai (код справа, меню Chrome).
 // Камни:
-//   - клик по файлу не HTML или сайту — исход ровно один (47eabee). Спрашиваем фон open-file с focusOnly, фон вкладку
+//   - клик по файлу не HTML — исход ровно один (47eabee). Спрашиваем фон open-file с focusOnly, фон вкладку
 //     только называет, переключаем отсюда (darhanio:focus-tab). Нет ответа за 1 с — просмотр рядом, поздний ответ
 //     ничего не делает; закрыли вкладку в этот миг — тоже просмотр рядом. Срок и флаг settled не убирать — откроются оба.
 //   - пункты «Новая вкладка» и «Показать в папке» решает hvForeign (feat/html-panel.js), а не регулярка пути (c3f24a8).
@@ -65,9 +65,22 @@
     const rm = m.remove;
     m.remove = () => { const had = m.contains(document.activeElement); rm(); if (had && b.isConnected) b.focus({ preventScroll: true }); };
   }
+  // Ответ фона на «вкладку» (bg/tabs.js, open-file): ошибка или окно не вывелось — тост; true — сказали об отказе.
+  // Второй раз не открываем: при error:'activate' вкладка уже есть.
+  function hvTabFail(r) {
+    if (r?.error) { D.ui.toast(D.t('Не вышло открыть вкладку', 'Couldn’t open tab')); return true; }
+    if (r?.focused !== false) return false;
+    D.ui.toast(r.otherWindow
+      ? D.t('Вкладка открыта в другом окне. Не удалось переключиться', 'Tab opened in another window. Couldn’t switch to it')
+      : D.t('Вкладка открыта. Не удалось вывести окно на передний план', 'Tab opened. Couldn’t bring the window to the front'));
+    return true;
+  }
   function hvNewTab(found) {
     D.menu.shut();
     if (!found) return;
+    // поздний blocked загружаемого сайта рядом открыл бы его поверх новой вкладки — при любом пути сюда (клик,
+    // «Открыть», «Новая вкладка»), и до второго экрана. Готовый просмотр и файлы оставляем.
+    if (found.kind === 'web' && D.hv.hv?.found?.kind === 'web' && D.hv.hv.state === 'loading') hvClose();
     if (D.hvMon.show(found)) return; // включён «Второй экран» — туда (feat/html-monitor.js)
     if (!found.url) {
       if (!hvRel(found)) return D.ui.toast(HV_TEXT.nopath(found.raw || found.name));
@@ -75,8 +88,9 @@
       return;
     }
     try {
-      chrome.runtime.sendMessage({ type: 'darhanio:open-file', url: found.url, viewer: HV_MD.test(found.path || found.url), copy: hvPdfCopy(found), page: found.page || 0 }, (r) => {
-        if (chrome.runtime.lastError || r?.error) D.ui.toast(D.t('Не вышло открыть вкладку', 'Couldn’t open tab'));
+      chrome.runtime.sendMessage({ type: 'darhanio:open-file', url: found.url, viewer: found.kind === 'file' && HV_MD.test(found.path || found.url), copy: hvPdfCopy(found), page: found.page || 0 }, (r) => {
+        if (chrome.runtime.lastError) D.ui.toast(D.t('Не вышло открыть вкладку', 'Couldn’t open tab'));
+        else hvTabFail(r);
       });
     } catch {
       if (found.kind === 'web') open(found.url, '_blank', 'noopener'); else D.ui.toast(HV_TEXT.noext);
@@ -145,7 +159,8 @@
       ...(D.modsChat?.menuItems(found) || []), // r6-moduli2: файл *.darhanio.js — «Установить модуль» первым, под чертой
       // «Открыть» — в запомненном положении, затем три положения.
       // Включён «Второй экран» — «Открыть» ведёт туда, как щелчок; положения ниже — по-прежнему у чата.
-      item('open', () => { if (!D.hvMon.show(found)) hvOpen(found); }),
+      // Сайт — как щелчок: вкладкой; рядом с чатом — пунктом «Рядом с чатом».
+      item('open', () => { if (found.kind === 'web') hvNewTab(found); else if (!D.hvMon.show(found)) hvOpen(found); }),
       // любой файл с адресом — и плавающим окном (HTML так открывает и клик).
       found.kind === 'file' && found.url && item('float', () => D.hvw.hvOpenWin(found)),
       ...HV_MODES.map((mode) => item(mode, () => hvOpen(found, mode))),
@@ -178,6 +193,16 @@
     if (!e.isTrusted || e.button !== 0 || e.shiftKey || e.altKey) return;
     const found = hvAtt(e.target) || hvFind(e.target, false);
     if (!found) return;
+    /*
+       по П-лента-09 сайт открываем вкладкой. «Рядом с чатом» остаётся в меню. */
+    if (found.kind === 'web') {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const sel = getSelection();
+      if (e.detail && sel?.rangeCount && !sel.isCollapsed && sel.getRangeAt(0).intersectsNode(found.node)) return;
+      return hvNewTab(found); // включён «Второй экран» — туда, как в main; загружаемый сайт рядом hvNewTab закроет
+    }
     // ⌘-клик по вложению — копия во вкладке, если её можно взять по адресу; нет — просмотр рядом.
     if ((e.metaKey || e.ctrlKey) && found.att) {
       e.preventDefault();
@@ -198,7 +223,6 @@
     if (D.hv.hvIsHtml(found) && found.url) { D.hvw.hvOpenWin(found); return; } // HTML — плавающим окном (раздел 42б)
     /* файл уже открыт вкладкой Chrome — переключаемся на неё (background.js, focusOnly), нет —
        просмотр рядом, как раньше. Плитки и пункты меню — явный выбор вида, их не трогаем. */
-    // Сайт — так же (круг 3 проверки: github рамки не даёт и уходит вкладкой — каждый клик открывал ещё одну).
     // Срок ответа (круг 3: SW не ответил — просмотр не открылся вовсе): нет ответа за 1 с — просмотр рядом; поздний
     // ответ ничего не делает. Background вкладку только называет, переключаем по ней отсюда — исход один: фокус на
     // вкладку или просмотр рядом. Вкладку закрыли в этот миг — просмотр рядом.
@@ -245,6 +269,6 @@
     if (D.hv.hv.then) hvAsk(null); else if (D.hv.hv.edit) hvLeave(); else hvClose();
   }, { capture: true, signal });
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
-     hvNewTab, hvPlaceMenu, hvPrint, hvShare, hvMenu,
+     hvNewTab, hvTabFail, hvPlaceMenu, hvPrint, hvShare, hvMenu,
   }));
 })();

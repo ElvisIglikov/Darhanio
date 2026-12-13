@@ -393,7 +393,7 @@
   }
 
   // Что под курсором: { node, kind: 'file' | 'web', name, path (полный; '' — не нашли), url }; не наше — null.
-  // Левая кнопка — только локальные .html/.htm; правая — ещё и веб-ссылки ленты.
+  // Ссылки на сайты и файлы ленты разбираем и для щелчка, и для меню.
   // any — любой файл, не только наш (PDF, HTML, .md): правая кнопка по ссылке на файл ради «Скачать файл» (раздел 58).
   function hvFind(target, menu, any = false) {
     const el = target instanceof Element ? target : target?.parentElement;
@@ -461,8 +461,7 @@
     if (a?.matches('[data-cds="CardLink"][download]') && !card) return byCopy(a);
     if (a && !card) {
       const href = a.getAttribute('href') || '';
-      // Ссылка на сайт — рядом с чатом и обычным кликом; ⌘-клик — вкладкой, как раньше. Сайт, что не даёт показать себя в рамке, —
-      // вкладкой (viewer.js, 'blocked').
+      // сайт — вкладкой, «Рядом с чатом» остаётся в меню.
       // ── dev:start
       if (/^https?:/i.test(href)) return !/^https?:\/\/claude\.ai\//i.test(a.href) ? { node: a, kind: 'web', name: a.textContent.trim() || a.href, url: a.href, path: '' } : null;
       // ── dev:end
