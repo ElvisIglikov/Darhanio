@@ -91,7 +91,7 @@ html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { font-size: ca
    «Дополнительно → Шрифты» и правая кнопка в поле → «Шрифт ›»). Нет атрибута — вид claude.ai как был.
    Поле: отступ — padding самого ProseMirror и подсказки-заглушки (обе лежат в одной точке), рамка и кнопки поля на месте.
    Лента: отступ — межстрочный (--cds-leading-prose, его claude.ai объявляет на каждом .cds-root; атрибут повторён —
-   сильнее правила размера выше). Яркость — opacity текста: у поля — ProseMirror, у ленты — текстовые блоки ответов
+   сильнее правила размера выше). Яркость поля задаёт цвет текста. В ленте через opacity тускнеют текстовые блоки ответов
    (верхний из вложенных, чтобы доли не перемножались; заголовки свёрток — тоже; блоки кода и картинки — без, их фон
    иначе просвечивал) и текст
    своих сообщений (без пузыря). */
@@ -108,7 +108,12 @@ html[data-eo-fpad-chat] [data-epitaxy-behind-title-bar="scroller"][data-epitaxy-
 html[data-eo-fpad-chat] [data-epitaxy-behind-title-bar="scroller"] .cds-root.cds-root {
   --cds-leading-prose: calc(1.3125rem * var(--eo-fs-k, 1) * var(--eo-fpad-chat));
 }
-html[data-eo-fbr-input] .epitaxy-prompt .ProseMirror { opacity: var(--eo-fbr-input); }
+/* меняем цвет текста один раз, у верхнего блока.
+   Заголовки при вставке — тоже блоки поля (kit/prompt.js, promptBlock).
+   Пустая строка с «Спросить Claude» (::after, css/29-dock.css) остаётся исходного цвета. */
+html[data-eo-fbr-input] .epitaxy-prompt .ProseMirror:not([data-doc-empty="true"]) > :is(p, pre, blockquote, ul, ol, h1, h2, h3, h4, h5, h6):not(.is-editor-empty, .is-empty) {
+  color: color-mix(in srgb, currentColor calc(var(--eo-fbr-input) * 100%), transparent);
+}
 html[data-eo-fbr-chat] [data-epitaxy-behind-title-bar="scroller"] :is(.prose :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, summary, dt, dd, th, td, [data-eo-fold-head]):not(:is(li, blockquote, summary, dd, th, td) *), .cds-user-message-body p) {
   opacity: var(--eo-fbr-chat);
 }

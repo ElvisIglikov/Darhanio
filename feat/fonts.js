@@ -162,7 +162,7 @@
   /* Отступ и яркость текста (r20-pole, ~). Только у ленты и поля ввода (LOOK_AREAS), раскладка у обеих одна: «Размер»,
      «Отступ», «Яркость». Отступ поля — от краёв поля, px (0…32, шаг 4; 0 — как было); отступ ленты — межстрочный, % от
      обычного (100…180, шаг 10): поля колонки ленты — не тут, feat/uizoom-2.js. Яркость — непрозрачность текста, %
-     (40…100, шаг 10, как «Яркость» номеров скринов 100 / 70 / 40; 100 — как было). Ключи darhanio.fontpad.<область> и
+     (40…100, шаг 10 у ленты, 1 у поля; 100 — как было). Ключи darhanio.fontpad.<область> и
      darhanio.fontbright.<область> (нет ключа — по умолчанию), общие для всех вкладок, как размер; на <html> —
      data-eo-fpad-<область> / --eo-fpad-<область> и data-eo-fbr-… / --eo-fbr-…, CSS — css/61-themes.css. */
   D.KEYS.add('temy', { 'darhanio.fontpad.': { where: 'local' }, 'darhanio.fontbright.': { where: 'local' } });
@@ -170,13 +170,15 @@
   const LOOK_KEY = { pad: 'darhanio.fontpad.', bright: 'darhanio.fontbright.' };
   const LOOK_ATTR = { pad: 'fpad', bright: 'fbr' };
   // hint — подсказка строки (1–3 слова): что именно двигает ступень.
-  const BRIGHT = { min: 40, max: 100, step: 10, def: 100, get hint() { return D.t('Яркость текста', 'Text brightness'); } };
+  //
+  // у подписей --eo-dim = 55 % основного цвета. Шаг 1 даёт и 55 %, и поправку на разницу фонов поля и панели.
+  const bright = (step) => ({ min: 40, max: 100, step, def: 100, get hint() { return D.t('Яркость текста', 'Text brightness'); } });
   const LOOK = {
     pad: {
       chat: { min: 100, max: 180, step: 10, def: 100, get hint() { return D.t('Между строками', 'Line spacing'); } },
       input: { min: 0, max: 32, step: 4, def: 0, px: true, get hint() { return D.t('От краёв поля', 'From box edges'); } },
     },
-    bright: { chat: BRIGHT, input: BRIGHT },
+    bright: { chat: bright(10), input: bright(1) },
   };
   const lookOf = (kind, area) => {
     const s = LOOK[kind][area];
@@ -191,8 +193,18 @@
     D.loop.schedule(); // строки сменили высоту — шапку и колонки перемерить
     return n;
   }
-  // Шаг: d = −1 / +1, 0 — вернуть по умолчанию. Подпись значения: px — «12 пкс», иначе проценты.
-  const lookStep = (kind, area, d) => lookSet(kind, area, d ? lookOf(kind, area) + d * LOOK[kind][area].step : LOOK[kind][area].def);
+  // («в общем поиграться.»): у яркости поля ползунок точный до 1 %, кнопки идут до соседней
+  // отметки через 5 % (с 51 % — на 50 или 55 %). Щелчок по числу (d = 0) — сброс.
+  function lookStep(kind, area, d) {
+    const s = LOOK[kind][area];
+    if (!d) return lookSet(kind, area, s.def);
+    const n = lookOf(kind, area);
+    if (kind === 'bright' && area === 'input') {
+      const next = d < 0 ? Math.ceil(n / 5) - 1 : Math.floor(n / 5) + 1;
+      return lookSet(kind, area, next * 5);
+    }
+    return lookSet(kind, area, n + d * s.step);
+  }
   const lookText = (kind, area, n) => (LOOK[kind][area].px ? `${n}${D.t(' пкс', ' px')}` : D.pct(n));
   function applyFonts() {
     for (const { id } of FONT_AREAS) {
