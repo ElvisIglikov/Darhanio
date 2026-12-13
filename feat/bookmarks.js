@@ -269,6 +269,9 @@
       const r = b.getBoundingClientRect();
       if (!r.height || r.width <= 4) continue;
       const d = Math.max(0, r.top - y, y - r.bottom);
+      // у фото в ряду одна высота.
+      // Под обёрткой кнопки тоже берём снимок под точкой, до выбора ближайшего блока по вертикали.
+      if (b instanceof HTMLImageElement && !d && y < r.bottom && x >= r.left && x < r.right) return { el: b, row, s, blocks };
       if (d < bd || (d === bd && r.height < bh)) { best = b; bd = d; bh = r.height; }
     }
     return { el: best && bd < 40 ? best : row, row, s, blocks };
@@ -287,7 +290,9 @@
       if (bm.sig === 'ROW') return { el: row, row, blocks: [], s: row.closest(D.sync.SYNC_SCROLLER) };
       const blocks = bmBlocks(row);
       const same = blocks.filter((b) => bmSig(b) === bm.sig);
-      const el = same[bm.n] || same[0];
+      // пока второе фото с тем же
+      // адресом не дорисовано, первое не годится ни для перехода, ни для обновления сохранённой копии.
+      const el = bm.n != null && same[0] instanceof HTMLImageElement ? same[bm.n] : same[bm.n] || same[0];
       if (el) return { el, row, blocks, s: row.closest(D.sync.SYNC_SCROLLER) };
     }
     return null;

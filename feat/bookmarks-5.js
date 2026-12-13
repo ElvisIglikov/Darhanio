@@ -87,6 +87,9 @@
     const hide = () => { if (hidden()) return; bmShow(); bmHid = tr; bmHidRun = run; tr.style.setProperty('opacity', '0', 'important'); };
     if (!f) {
       const start = s.scrollTop;
+      // фото с известным номером
+      // даём дорисоваться. Если его так и нет, не переходим к целой строке и не снимаем её вместо фото.
+      const photo = bm.n != null && bm.sig?.startsWith('IMG');
       hide();
       // Блок видели в этой вкладке, лента с тех пор не меняла высоту — сразу туда.
       const pos = bmPosLive.get(bm.id);
@@ -96,10 +99,9 @@
       for (let i = 0; i < 2000 && live(); i++) {
         if (hidden() && performance.now() - t0 > 1500) { bmShow(); shown = true; } // скрыта дольше 1,5 с — показать как есть
         if (bmRowOf(bm)) {
-          // Строка есть, блок в ней дорисовывается — проверяем каждый кадр до 60 мс; нет (свёртка закрыта, текст
-          // изменился) — к самой строке.
+          // Строка есть, блок дорисовывается. Для текста через 60 мс остаётся переход к строке.
           const t1 = performance.now();
-          while (!(f = bmFind(bm)) && performance.now() - t1 < 60 && live()) await bmFrame();
+          while (!(f = bmFind(bm)) && performance.now() - t1 < (photo ? 600 : 60) && live()) await bmFrame();
           break;
         }
         const rows = [...s.querySelectorAll(D.sync.SYNC_ROW)];
@@ -140,7 +142,7 @@
         } else still = 0;
       }
       if (!live()) { if (bmHidRun === run) bmShow(); return; } // скрытие нового перехода не трогаем
-      const row = !f && bmRowOf(bm);
+      const row = !f && !photo && bmRowOf(bm);
       if (!f && !row) {
         bmScrollBy(s, start - s.scrollTop);
         bmShow();

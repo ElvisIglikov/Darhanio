@@ -15,7 +15,7 @@
 //   - превью и его хранилища (bmfrag:<id>, bmshot:<id> в IndexedDB расширения через фон, bg/blobs.js) — отдельно: своих слушателей при
 //     загрузке нет, а окно закладок (feat/bm-manager.js) берёт отсюда bmPeek, bmFragNode, bmWhen. Ищешь «нет превью
 //     при наведении», «в превью задвоились свёртки», «превью не той высоты» — здесь.
-//   - место в DOM этого чата — превью строится из ленты сейчас (клон места с соседями); нет — сохранённый фрагмент,
+//   - место в DOM этого чата — превью строится из ленты сейчас (клон места и строк ниже); нет — сохранённый фрагмент,
 //     потом снимок; ничего нет — только имя плашкой.
 // Камни:
 //   - снимок места: captureVisibleTab Chrome даёт только с activeTab — иначе фрагмент ленты, иначе имя (bmCapNo).
@@ -43,26 +43,28 @@
      первого перехода к ним (bmGo); снимка нет — живой фрагмент ленты (копия строки, место — на трети сверху), строки в
      ленте нет — имя целиком. Подпись — номер, имя, время. Плашки с обрезанным именем больше нет.
 
-     место в DOM этого чата — превью строится из ленты сейчас (клон места с соседями), во всю колонку текста, как превью
+     место в DOM этого чата — превью строится из ленты сейчас (клон места и строк ниже), во всю колонку текста, как превью
      HTML; места в DOM нет — сохранённый фрагмент, потом снимок; ничего нет — только имя плашкой, без пояснений и
      подписи. */
-  let bmTipT = 0, bmPrevEl = null, bmPrevFor = null, bmTipEl = null;
+  let bmTipT = 0, bmPrevEl = null, bmPrevRun = null, bmTipEl = null;
+  signal.addEventListener('abort', () => { clearTimeout(bmTipT); bmPrevRun?.abort(); });
   function bmTip(b) {
     clearTimeout(bmTipT);
     if (!b) { bmPeek(null); return; }
     bmTipT = setTimeout(() => {
       if (!b.isConnected || !b.matches(':hover') || b.hasAttribute('data-eo-drag')) return;
-      const r = b.getBoundingClientRect();
-      // Колонка текста ленты (как превью HTML у плитки, hvpPopCol) левее плитки; нет её — окно у плитки.
-      const col = D.hv.hvpPopCol({ right: -Infinity }), cr = col && Math.min(col.left + col.w, r.left - 10);
-      let box = col && cr - col.left >= 320 ? { l: col.left, r: cr, t: col.top, h: col.h } : { l: 8, r: r.left - 10, t: r.top };
-      // Колонка слева — правее плитки: колонка текста, нет места — окно у плитки (до 520 px, как справа).
-      if (b.closest('.eo-bmc') && bmLeft()) {
-        const cl = col && Math.max(col.left, r.right + 10);
-        box = col && col.left + col.w - cl >= 320 ? { l: cl, r: col.left + col.w, t: col.top, h: col.h } : { l: r.right + 10, r: Math.min(innerWidth - 8, r.right + 530), t: r.top };
-      }
-      bmPeek(b.eoBm, location.pathname, box, b);
+      bmPeek(b.eoBm, location.pathname, () => bmTileBox(b), b);
     }, D.hv.HVT_DELAY);
+  }
+  function bmTileBox(b) {
+    const r = b.getBoundingClientRect(), col = D.hv.hvpPopCol({ right: -Infinity });
+    // Колонка слева — правее плитки: колонка текста, нет места — окно у плитки (до 520 px, как справа).
+    if (b.closest('.eo-bmc') && bmLeft()) {
+      const cl = col && Math.max(col.left, r.right + 10);
+      return col && col.left + col.w - cl >= 320 ? { l: cl, r: col.left + col.w, t: col.top, h: col.h } : { l: r.right + 10, r: Math.min(innerWidth - 8, r.right + 530), t: r.top };
+    }
+    const cr = col && Math.min(col.left + col.w, r.left - 10);
+    return col && cr - col.left >= 320 ? { l: col.left, r: cr, t: col.top, h: col.h } : { l: 8, r: r.left - 10, t: r.top };
   }
   // Превью нет — имя плашкой из-под плитки (как у плиток HTML, .eo-hvt-tip).
   function bmNameTip(b) {
@@ -110,43 +112,65 @@
   let bmCapNo = false; // снимок экрана не дали (нет activeTab) — до пункта в меню Chrome не просим, окна не прячем
   const BMFRAG_MAX = 150, BMFRAG_SIZE = 300000;
   const bmFragMem = new Map();
-  // Фрагмент — как снимок экрана: строка места и соседние строки ленты (выше — треть, ниже — до высоты превью 16:10),
+  // только в копии, с сохранением
+  // обёрток фото. У новых фрагментов — до подсчёта размера, у старых — при показе.
+  function bmFromPhoto(root, img) {
+    const range = document.createRange();
+    range.setStart(root, 0);
+    range.setEndBefore(img);
+    range.deleteContents();
+  }
+  // Фрагмент — как снимок экрана: строка места и строки ленты ниже (до высоты превью 16:10),
   // каждая — своей обёрткой с классами строки; место помечено data-eo-bm-at.
   function bmFragOf(row, el) {
     if (!row?.isConnected) return null;
+    // Вложенные строки уже входят в копию внешней. Она же содержит продолжение под фото,
+    // даже если просмотрщик передал ближайшую к нему внутреннюю строку.
+    const s = row.closest(D.sync.SYNC_SCROLLER);
+    let outer = row;
+    for (let up = row.parentElement?.closest(D.sync.SYNC_ROW); up && s?.contains(up); up = up.parentElement?.closest(D.sync.SYNC_ROW)) outer = up;
+    if (el instanceof HTMLImageElement) row = outer;
     const rr = row.getBoundingClientRect();
     if (rr.width < 40) return null;
     const ser = (n) => {
+      if (!n.getHTML || n instanceof HTMLTemplateElement) return n.innerHTML;
       try {
         const sr = [...n.querySelectorAll('*')].map((x) => x.shadowRoot).filter(Boolean);
-        return n.getHTML ? n.getHTML({ shadowRoots: sr }) : n.innerHTML;
+        return n.getHTML({ shadowRoots: sr });
       } catch { return n.innerHTML; }
     };
-    const wrap = (n, mark) => `<div class="${(typeof n.className === 'string' ? n.className : '').replace(/"/g, '&quot;')}"${mark ? ' data-eo-bm-at=""' : ''}>${ser(n)}</div>`;
+    const wrap = (n, mark, content = ser(n)) => `<div class="${(typeof n.className === 'string' ? n.className : '').replace(/"/g, '&quot;')}"${mark ? ' data-eo-bm-at=""' : ''}>${content}</div>`;
     const at = el && el !== row && el.isConnected ? el : null;
-    at?.setAttribute('data-eo-bm-at', '');
     let h = '';
-    try { h = wrap(row, !at); } finally { at?.removeAttribute('data-eo-bm-at'); }
+    if (at instanceof HTMLImageElement) {
+      // В template не загружаются картинки и сохраняются шаблоны теневого DOM кода после фото.
+      const copy = document.createElement('template');
+      copy.innerHTML = ser(row);
+      const i = [...row.querySelectorAll(at.localName)].indexOf(at);
+      const img = copy.content.querySelectorAll(at.localName)[i];
+      if (!img) return null;
+      img.setAttribute('data-eo-bm-at', '');
+      bmFromPhoto(copy.content, img);
+      h = wrap(row, false, ser(copy));
+    } else {
+      at?.setAttribute('data-eo-bm-at', '');
+      try { h = wrap(row, !at); } finally { at?.removeAttribute('data-eo-bm-at'); }
+    }
     if (!h || h.length > BMFRAG_SIZE) return null;
     // Соседи — по месту на экране (лента виртуальная: в DOM — отрисованный кусок, порядок узлов не обязательно тот же).
-    const s = row.closest(D.sync.SYNC_SCROLLER);
-    const rows = s ? [...s.querySelectorAll(D.sync.SYNC_ROW)].map((r) => ({ r, q: r.getBoundingClientRect() })).filter((x) => x.q.height).sort((a, b) => a.q.top - b.q.top) : [];
-    const i = rows.findIndex((x) => x.r === row);
+    const rows = s ? [...s.querySelectorAll(D.sync.SYNC_ROW)].filter((r) => !r.parentElement?.closest(D.sync.SYNC_ROW))
+      .map((r) => ({ r, q: r.getBoundingClientRect() })).filter((x) => x.q.height).sort((a, b) => a.q.top - b.q.top) : [];
+    const i = rows.findIndex((x) => x.r === outer);
     // Высота — на окно ленты: превью у плитки во всю колонку текста (bmPeek), миниатюра окна берёт свою долю.
     const y0 = (at || row).getBoundingClientRect().top, need = Math.max(rr.width * 0.625, innerHeight);
-    let before = '', after = '';
-    // Выше — строки, видные в верхней трети (по нижнему краю: длинный ответ прямо над местом — тоже сосед).
-    for (let j = i - 1; j >= 0 && y0 - rows[j].q.bottom < need * 0.35; j--) {
-      const x = wrap(rows[j].r);
-      if (h.length + before.length + after.length + x.length > BMFRAG_SIZE) break;
-      before = x + before;
-    }
+    let after = '';
+    // строк выше места не берём — превью начинается с отмеченного сообщения (как у фото).
     for (let j = i + 1; i >= 0 && j < rows.length && rows[j].q.top - y0 < need; j++) {
       const x = wrap(rows[j].r);
-      if (h.length + before.length + after.length + x.length > BMFRAG_SIZE) break;
+      if (h.length + after.length + x.length > BMFRAG_SIZE) break;
       after += x;
     }
-    return { h: before + h + after, w: Math.round(rr.width), v: 2 };
+    return { h: h + after, w: Math.round(rr.width), v: 2 };
   }
   function bmFragSave(id, row, el, f = bmFragOf(row, el)) {
     if (!f) return;
@@ -174,7 +198,7 @@
     box.style.width = `${f.w}px`;
     const row = document.createElement('div');
     row.setAttribute('inert', '');
-    try { if (row.setHTMLUnsafe) row.setHTMLUnsafe(f.h); else row.innerHTML = f.h; } catch { row.innerHTML = f.h; }
+    try { row.setHTMLUnsafe(f.h); } catch { row.innerHTML = f.h; }
     const clean = (root) => {
       for (const x of root.querySelectorAll('script, iframe, object, embed, link, meta, base, form')) x.remove();
       for (const x of root.querySelectorAll('*')) {
@@ -183,29 +207,59 @@
       }
     };
     clean(row);
+    const at = row.querySelector('[data-eo-bm-at]');
+    if (at instanceof HTMLImageElement) {
+      // Старый сборщик мог приложить вложенную строку ещё раз отдельной обёрткой без метки.
+      // Снимаем только точную копию сразу за внешней строкой, до обрезки её начала.
+      let outer = at;
+      while (outer.parentElement !== row) outer = outer.parentElement;
+      at.removeAttribute('data-eo-bm-at');
+      for (const nested of outer.querySelectorAll(D.sync.SYNC_ROW)) {
+        const next = outer.nextElementSibling;
+        if (next && next.className === nested.className && next.childNodes.length === nested.childNodes.length &&
+            [...nested.childNodes].every((n, i) => n.isEqualNode(next.childNodes[i]))) next.remove();
+      }
+      at.setAttribute('data-eo-bm-at', '');
+      bmFromPhoto(row, at);
+    } else if (at) {
+      // Старые фрагменты несут строки выше места — превью начинаем с отмеченного сообщения.
+      let outer = at;
+      while (outer.parentElement !== row) outer = outer.parentElement;
+      while (outer.previousSibling) outer.previousSibling.remove();
+    }
     box.append(row);
     return box;
   }
-  // Превью закладки bm (чат path) в полосе box: { l, r } — левый и правый край места (окно встаёт к правому), t — верх,
-  // h — высота (колонка ленты у плитки; нет — 16:10). owner — плитка или строка окна: ушла мышь — превью не показываем.
-  function bmPeek(bm, path, box, owner) {
-    if (!bm) { bmPrevFor = null; bmPrevEl?.classList.remove('eo-on'); bmNameTip(null); return; }
-    const W = Math.round(box.h ? box.r - box.l : Math.min(520, box.r - box.l));
-    if (W < 200) { bmPeek(null); return; }
-    bmPrevFor = owner;
+  // area — полоса или функция её замера: { l, r } — края места (окно встаёт к правому), t — верх,
+  // h — предел высоты колонки ленты. owner — плитка или строка окна: ушла мышь — превью не показываем.
+  function bmPeek(bm, path, area, owner) {
+    bmPrevRun?.abort();
+    bmPrevEl?.classList.remove('eo-on');
+    bmNameTip(null);
+    if (!bm || signal.aborted) return;
+    const run = bmPrevRun = new AbortController();
+    const active = () => !run.signal.aborted && owner.isConnected && owner.matches(':hover, :focus-visible');
     // Место в DOM этого чата — фрагмент из ленты сейчас; сохранённого нет — сохранить.
     const x = path === location.pathname ? bmFind(bm) : null;
     const fx = x && bmFragOf(x.row, x.el);
     if (fx && !D.bm.bmFragIdx?.has(bm.id)) bmFragSave(bm.id, x.row, x.el, fx);
     Promise.all([fx || bmFragGet(bm.id), fx ? '' : bmShotGet(bm.id)]).then(([f, d]) => {
-      if (bmPrevFor !== owner || !owner.isConnected || !owner.matches(':hover, :focus-visible')) return;
+      if (!active()) return;
+      // Удаление плитки в другой вкладке может не вызвать pointerleave.
+      const watch = (update) => {
+        const ro = new ResizeObserver(update);
+        ro.observe(owner);
+        run.signal.addEventListener('abort', () => ro.disconnect());
+        return ro;
+      };
       if (!f && !d) {
         // Показать нечего — без плашки с пояснением: у плитки имя, у строки окна ничего (имя в строке).
-        bmPrevEl?.classList.remove('eo-on');
-        if (owner.matches('.eo-bmt')) bmNameTip(owner);
+        if (owner.matches('.eo-bmt')) {
+          bmNameTip(owner);
+          watch(() => { if (!run.signal.aborted && !active()) bmPeek(null); });
+        }
         return;
       }
-      bmNameTip(null);
       if (!bmPrevEl) {
         bmPrevEl = document.createElement('div');
         bmPrevEl.className = 'eo-bm-prev';
@@ -214,21 +268,16 @@
         document.body.append(bmPrevEl);
         signal.addEventListener('abort', () => bmPrevEl?.remove());
       }
-      const pic = bmPrevEl.firstChild, H = box.h ? Math.round(box.h) : Math.round(W * 0.625);
-      bmPrevEl.style.width = `${W}px`;
-      pic.style.height = `${H}px`;
+      // высоту даёт сама
+      // копия с учётом масштаба, окно её только ограничивает. После загрузки фото место меряем заново.
+      const pic = bmPrevEl.firstChild;
       pic.replaceChildren();
+      let at = null;
       if (f) {
-        // Фрагмент ленты в её ширину, уменьшен под превью с полями 12 px; место закладки — на трети сверху
-        // (выше нечего показать — место у верха, тоже с полем).
-        const P = 12, k = Math.min(1, (W - 2 * P) / f.w);
         const live = bmFragNode(f);
+        at = live.querySelector('[data-eo-bm-at]');
         pic.append(live);
         pic.setAttribute('data-kind', 'live');
-        const at = live.querySelector('[data-eo-bm-at]');
-        const y = at ? at.getBoundingClientRect().top - live.getBoundingClientRect().top : 0;
-        const sh = Math.round(Math.max(0, y - (H / k) * 0.3));
-        Object.assign(live.style, { left: `${Math.round((W - f.w * k) / 2)}px`, top: sh ? '0' : `${P}px`, transform: `scale(${k}) translateY(${-sh}px)` });
       } else {
         const im = document.createElement('img');
         im.alt = '';
@@ -236,14 +285,43 @@
         pic.append(im);
         pic.setAttribute('data-kind', 'shot');
       }
+      pic.scrollTop = 0;
+      let scrolled = false;
       const place = () => {
-        if (bmPrevFor !== owner) return;
-        const t = box.h ? box.t : Math.max(8, Math.min(box.t, innerHeight - bmPrevEl.offsetHeight - 8));
-        Object.assign(bmPrevEl.style, { left: `${Math.round(box.r - W)}px`, top: `${Math.round(t)}px` });
+        if (run.signal.aborted) return;
+        if (!active()) { bmPeek(null); return; }
+        // при сужении окна заново выбираем свободную сторону, не накрывая строку.
+        let box = typeof area === 'function' ? area() : area;
+        if (box.r - box.l < 200) {
+          const r = owner.getBoundingClientRect(), above = r.top > innerHeight - r.bottom;
+          box = { l: 8, r: innerWidth - 8, t: above ? 8 : r.bottom + 8, h: (above ? r.top : innerHeight - r.bottom) - 16 };
+        }
+        const maxW = Math.round(box.h != null ? box.r - box.l : Math.min(520, box.r - box.l));
+        const W = Math.min(maxW, innerWidth - 16);
+        const H = Math.min(box.h ?? innerHeight, innerHeight - 16);
+        if (W < 200 || H <= 0) { bmPeek(null); return; }
+        bmPrevEl.style.width = `${W}px`;
+        if (f) pic.firstChild.style.zoom = Math.min(1, (W - 24) / f.w);
+        pic.style.maxHeight = `${H}px`;
+        if (!scrolled && at && !(at instanceof HTMLImageElement)) {
+          const y = at.getBoundingClientRect().top - pic.getBoundingClientRect().top + pic.scrollTop;
+          pic.scrollTop = Math.max(0, y - pic.clientHeight * 0.3);
+        }
+        const t = Math.max(8, Math.min(box.t, innerHeight - bmPrevEl.offsetHeight - 8));
+        const l = Math.max(8, Math.min(box.r, innerWidth - 8) - W);
+        Object.assign(bmPrevEl.style, { left: `${Math.round(l)}px`, top: `${Math.round(t)}px` });
         bmPrevEl.classList.add('eo-on');
       };
-      const im = pic.querySelector('img');
-      if (im && !im.complete) im.decode().then(place, place); else place();
+      watch(place).observe(pic.firstChild);
+      addEventListener('resize', place, { signal: run.signal });
+      // Сама копия мышь не ловит. Листаем над плиткой или строкой, на границе отдаём колесо списку.
+      owner.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || !e.deltaY || !active()) return;
+        const start = pic.scrollTop;
+        pic.scrollTop += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? pic.clientHeight : 1);
+        if (pic.scrollTop !== start) { scrolled = true; e.preventDefault(); }
+      }, { passive: false, signal: run.signal });
+      place();
     });
   }
   Object.defineProperties(D.bm, Object.getOwnPropertyDescriptors({

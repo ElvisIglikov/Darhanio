@@ -304,11 +304,13 @@
     const peek = (r, path, b) => {
       clearTimeout(peekT);
       if (!r) { D.bm.bmPeek(null); return; }
-      peekT = setTimeout(() => {
+      // после изменения окна
+      // bmPeek заново запрашивает место у строки, в том числе при смене стороны.
+      const box = () => {
         const w = m.getBoundingClientRect(), rr = r.getBoundingClientRect();
-        const box = w.left - 18 >= 260 ? { l: 8, r: w.left - 10, t: rr.top } : { l: w.right + 10, r: Math.min(innerWidth - 8, w.right + 530), t: rr.top };
-        D.bm.bmPeek(b, path, box, r);
-      }, 300);
+        return w.left - 18 >= 260 ? { l: 8, r: w.left - 10, t: rr.top } : { l: w.right + 10, r: Math.min(innerWidth - 8, w.right + 530), t: rr.top };
+      };
+      peekT = setTimeout(() => D.bm.bmPeek(b, path, box, r), 300);
     };
     let shownRaw = null; // закладки, которые окно сейчас показывает (JSON) — bmmRefresh сверяет с ним
     const render = () => {

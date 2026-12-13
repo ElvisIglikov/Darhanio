@@ -28,9 +28,13 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-b
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #eee) 22%, transparent), 0 3px 10px rgba(0, 0, 0, 0.35), 0 16px 40px rgba(0, 0, 0, 0.5);
   font: 13px/1.3 var(--cds-font-sans, system-ui, sans-serif); transition: opacity 0.12s ease, visibility 0s linear 0.12s; }
 .eo-bm-prev.eo-on { opacity: 1; visibility: visible; transition: opacity 0.12s ease; }
-.eo-bm-prev-pic { position: relative; overflow: hidden; }
-.eo-bm-prev-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+/* фрагмент задаёт высоту в потоке.
+   Снимок тянем по ширине, а фото внутри фрагмента оставляем в сетке сообщения. */
+.eo-bm-prev-pic { position: relative; overflow: hidden; overflow-anchor: none; box-sizing: border-box; }
+.eo-bm-prev-pic[data-kind="live"] { padding-block: 12px; }
+.eo-bm-prev-pic > img { display: block; width: 100%; height: auto; }
 .eo-bm-prev-live { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.eo-bm-prev-pic > .eo-bm-prev-live { position: relative; display: flow-root; margin-inline: auto; }
 /* Превью нет — имя плашкой (bmNameTip): раздвигается влево из-под плитки, отступ справа — под плитку. */
 .eo-hvt-tip.eo-bm-tip { padding: 0 42px 0 14px; }
 .eo-hvt-tip.eo-bm-tip:not(.eo-on) { clip-path: inset(0 0 0 calc(100% - 32px) round 9px); }
