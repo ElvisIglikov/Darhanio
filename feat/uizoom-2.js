@@ -7,9 +7,9 @@
 //   feat/uizoom.js (D.uizoom.uzSbDx, D.uizoom.zoomTab, D.uizoom.zoomItems +1),
 //   feat/html.js (D.hv.HV_SCOPE, D.hv.HV_ICONS, D.hv.hvIcon), core/store.js (D.store.get, D.store.set),
 //   core/loop.js (D.loop.schedule).
-// Зовут: feat/bookmarks-3.js ×13, feat/uizoom.js ×6, feat/feed-polya.js ×5, feat/themes-cveta.js ×2,
-//   feat/html-2.js ×2, feat/pole-menu.js ×2, feat/bm-manager.js ×2, feat/glass.js ×1, feat/html-tiles-view.js ×1,
-//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1.
+// Зовут: feat/bookmarks-3.js ×13, feat/uizoom.js ×6, feat/feed-polya.js ×5, feat/pole-menu.js ×3,
+//   feat/themes-cveta.js ×2, feat/html-2.js ×2, feat/bm-manager.js ×2, feat/glass.js ×1, feat/html-tiles-view.js ×1,
+//   feat/bookmarks-5.js ×1.
 // Отдаёт D.uizoom: uzMidR, uzMidL, uzMidPad, bmPadBase, bmPadKey, bmPadV, uzMidLay, uzMid, uzLay, uzGeo, uiZoomPad,
 //   uiZoomPadPx, feedFit, feedOff, feedGet, feedSet, feedRoom, feedRpx, FEED_DEF, FEED_STEP, FEED_MAX, FEED_MIN,
 //   COLS_PAD, colsOff, colsSet, zoomMenuItems, padRows, padsVal.

@@ -4,7 +4,7 @@
 // Стили: css/70-feed.css.
 // Опоры: D.KEYS, D.SEL, D.feedFresh, D.feedN, D.html, D.onStart, D.step, core/store.js (D.store.get, D.store.set),
 //   core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_ICONS).
-// Зовут: feat/themes-more.js ×2, feat/glass.js ×1.
+// Зовут: feat/themes-more.js ×2, feat/pole-menu.js ×2, feat/glass.js ×1.
 // Отдаёт D.align: ALIGN_KEY, justifyOn, setJustify.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

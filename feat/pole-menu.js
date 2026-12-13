@@ -4,8 +4,10 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.menu, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
 //   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +3),
+//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows, D.uizoom.zoomMenuItems),
 //   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set),
-//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows), kit/toast.js (D.ui.toast), core/loop.js (D.loop.schedule).
+//   feat/feed-align.js (D.align.justifyOn, D.align.setJustify), feat/bookmarks.js (D.bm.bmFeed, D.bm.bmAt),
+//   kit/toast.js (D.ui.toast), core/loop.js (D.loop.schedule).
 // Зовут: core/loop.js ×1, feat/fullview.js ×1.
 // Отдаёт D.pole: fit, pads.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -153,9 +155,12 @@
      Не уже колонки луп (FEED_MIN.left); тексту некуда сужаться — «+» гаснет (feedRoom). Колонки скрыты (масштаб от 140 %
      или выбор человека) — ступени те же: поля от узкого COLS_PAD, добавка сверх обычных (r24-otstupy, feedSide).
      Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
+  // Значение строки «Отступы ›» открытого меню ленты (feat/feed-polya.js, пустое место и закладка) — свежее: движок
+  // меню считает его при построении, а поля ленты меняют и «Отступы ›», и «Шрифт ленты › Отступ» (ревью).
+  const padsFresh = () => { for (const v of document.querySelectorAll('.eo-ctx > [data-eo-sub="pads"] > .eo-ctx-val')) v.textContent = D.uizoom.padsVal(); };
   function feedPadRow(tips) {
     const U = D.uizoom;
-    const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedGet(s) + d * U.FEED_STEP : U.FEED_DEF[s]); };
+    const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedGet(s) + d * U.FEED_STEP : U.FEED_DEF[s]); padsFresh(); };
     return stepRow({ label: D.t('Отступ', 'Padding'), icon: 'fontPad', title: D.t('Поля ленты слева и справа', 'Feed margins, left and right'),
       tips, get: () => U.feedGet('left'), step: both,
       min: () => U.FEED_MIN.left, max: () => (U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
@@ -353,4 +358,46 @@
         } }];
     },
   }));
+
+  /* пустое место ленты (между строками, ниже последней — там, где нет ни строки под закладку, ни текста) — наше
+     меню ленты вместо меню Chrome: «Выравнивание ›», «Отступы ›», «Шрифт ленты ›» (те же вылетки, что у поля ввода, но
+     для ленты), «Масштаб ›». Слушатель — всплытие на окне, как C13 (feat/bookmarks-2.js): срабатывает после claude.ai и
+     всех ранних (capture); событие уже погашено — меню открыл кто-то из них (claude.ai у сообщения, боковые поля, волны,
+     вложения) — не трогаем. Строка ленты под
+     точкой — меню закладки (bmAt), текст, ссылка, картинка, код, свёртка, кнопка и выделение — меню Chrome, как было. */
+  const onText = (x, y) => {
+    const c = document.caretRangeFromPoint?.(x, y), n = c?.startContainer;
+    if (n?.nodeType !== 3) return false;
+    const r = document.createRange();
+    for (const o of [c.startOffset - 1, c.startOffset]) {
+      if (o < 0 || o >= n.length) continue;
+      r.setStart(n, o); r.setEnd(n, o + 1);
+      for (const q of r.getClientRects()) if (x >= q.left - 2 && x <= q.right + 2 && y >= q.top - 2 && y <= q.bottom + 2) return true;
+    }
+    return false;
+  };
+  // Пункты меню ленты — одни на пустое место и меню закладки на строке ленты (feat/bookmarks-2.js, D.pole.feedItems).
+  const feedItems = () => [
+    { id: 'align', icon: ic(D.align.justifyOn() ? 'alignJustify' : 'alignLeft'), label: D.t('Выравнивание', 'Align'), value: () => alignName(D.align.justifyOn()),
+      sub: () => [true, false].map((on) => ({ id: on ? 'align-justify' : 'align-left', icon: ic(on ? 'alignJustify' : 'alignLeft'),
+        label: alignName(on), check: D.align.justifyOn() === on, run: () => D.align.setJustify(on) })) },
+    { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(), build: (sub) => sub.append(...D.uizoom.padRows(ic, padsFresh)) },
+    // «Шрифт ленты» — как пункт в родном меню сообщения (выше): одно название в ленте
+    { id: 'font', icon: ic('fontA'), label: D.t('Шрифт ленты', 'Feed font'), value: () => face(D.fonts.fontOf('chat')), sub: () => fontItems('chat'), build: lookRows('chat') },
+    { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
+  ];
+  D.pole.feedItems = feedItems;
+  const FEED_OWN = 'a[href], img, video, canvas, svg, button, input, textarea, select, [contenteditable="true"], [role="button"], [role="menu"], [role="dialog"], pre, code, .epitaxy-codeblock, details, summary';
+  addEventListener('contextmenu', (e) => {
+    const t = e.target;
+    if (e.defaultPrevented || e.shiftKey || e.altKey || !(t instanceof Element) || t.closest(FEED_OWN)) return; // правило 13: с Shift/Option — меню Chrome
+    const x = e.clientX, y = e.clientY, s = D.bm.bmFeed(x, y, t), col = s?.closest(SEL.chatPanelSel);
+    if (!col || D.bm.bmAt(x, y, t) || onText(x, y) || String(getSelection() || '').trim()) return;
+    e.preventDefault();
+    D.menu.open({
+      id: 'feed-empty', at: { x, y }, anchor: col, // якорь — колонка чата: подкрутка ленты меню не закрывает
+      items: feedItems(),
+      build: (m) => m.append(D.el('div', { class: 'eo-ctx-hint' }, D.t('⇧ + правая кнопка — меню Chrome', '⇧ + right-click for Chrome’s menu'))), // как у меню закладки
+    });
+  }, { signal });
 })();

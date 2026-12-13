@@ -131,6 +131,26 @@
 
   let cur = null; // открытое меню: { id, anchor, el, close }
   let shut = null; // { anchor, id, t } — меню id закрыто нажатием на свой якорь
+  let offShut = null; // снять запрет повтора и его слушатель
+  /* Запрет повтора — только для левой кнопки: click того же нажатия меню заново не открывает. (ревью): якорь —
+     вся колонка чата; щелчок по ней закрыл меню, и правая кнопка в те же 0,5 с не давала ни нашего меню (toggled), ни
+     меню Chrome (его уже погасил preventDefault). Правая кнопка — новое меню всегда (п. «Почему так»): пока запрет
+     стоит, нажатие не левой кнопкой (и Ctrl+щелчок — правая кнопка macOS) его снимает, до своего contextmenu. */
+  function shutSet(anchor, id) {
+    offShut?.();
+    shut = { anchor, id, t: performance.now() };
+    const off = D.early('pointerdown', (e) => { if (e.button !== 0 || e.ctrlKey) drop(); }, 3002);
+    const tm = setTimeout(drop, SHUT_MS);
+    function drop() { off(); clearTimeout(tm); if (offShut === drop) { offShut = null; shut = null; } }
+    offShut = drop;
+  }
+  // Открытие меню id у якоря anchor: true — его только что закрыло нажатие на этот якорь (не открывать). Запрет — разовый.
+  function shutBlocks(anchor, id) {
+    const hit = !!anchor && shut?.anchor === anchor && shut.id === id && performance.now() - shut.t < SHUT_MS;
+    offShut?.();
+    shut = null;
+    return hit;
+  }
 
   // Место под галочку — у всех пунктов списка, если в нём есть пункт с check или строка подменю (у неё место всегда):
   // значки одним столбцом, как у меню macOS и Chrome (glaza-E). checkSpace у меню — то же и без них.
@@ -328,8 +348,7 @@
     // нажатие на якорь закрыло меню — тот же вид ответа, что у открытого (п. 3.1): .el и .close() не падают
     const toggled = { el: null, close() {}, toggled: true };
     if (cur && anchor && cur.id === id && cur.anchor === anchor) { cur.close('toggle'); return toggled; } // Enter или пробел по якорю
-    if (anchor && shut?.anchor === anchor && shut.id === id && performance.now() - shut.t < SHUT_MS) { shut = null; return toggled; }
-    shut = null;
+    if (shutBlocks(anchor, id)) return toggled;
     // у точки без якоря фокус после Esc и выбора — туда, где был до меню (плитка, поле); до закрытия прежнего меню.
     // r21-hvosty2: и с якорем, который фокус не берёт (колонка чата у «Шрифт ленты ›», «Масштаб ›» из меню сообщения).
     const prev = at ? document.activeElement : null;
@@ -416,7 +435,7 @@
       if (!m.isConnected) { close('removed'); return; }
       const t = e.target;
       if (m.contains(t) || native?.contains(t)) return;
-      if (anchor?.contains(t) && !native && e.button === 0) { shut = { anchor, id, t: performance.now() }; close('toggle'); return; }
+      if (anchor?.contains(t) && !native && e.button === 0 && !e.ctrlKey) { shutSet(anchor, id); close('toggle'); return; }
       close('outside');
     }, 3000, so);
     D.early('keydown', (e) => {

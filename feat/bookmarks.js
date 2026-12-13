@@ -8,8 +8,8 @@
 //   kit/toast.js (D.ui.toast, D.ui.undoToast), feat/bookmarks-4.js (D.bm.bmFragSave, D.bm.bmTip),
 //   feat/dock.js (D.dock.onCode), feat/bookmarks-3.js (D.bm.bmPlace).
 // Зовут: feat/bookmarks-3.js ×14, feat/bm-manager.js ×12, feat/bookmarks-2.js ×11, feat/bookmarks-5.js ×11,
-//   feat/viewer-7.js ×7, feat/attach-menu.js ×2, feat/feed-3.js ×2, feat/feed-polya.js ×2, feat/html-2.js ×1,
-//   feat/bookmarks-4.js ×1, feat/bookmarks-send.js ×1, feat/select-2.js ×1.
+//   feat/viewer-7.js ×7, feat/attach-menu.js ×2, feat/pole-menu.js ×2, feat/feed-3.js ×2, feat/feed-polya.js ×2,
+//   feat/html-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-send.js ×1, feat/select-2.js ×1.
 // Отдаёт D.bm: BM_KEY, BM_SVG, BM_NUM, BM_X, bmCache, bmAll, bmList, bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind,
 //   bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmAt, bmName, bmDelUndo, bmBoxMem.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

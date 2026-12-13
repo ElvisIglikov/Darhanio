@@ -3,12 +3,11 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.el, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmAt +8),
+// Опоры: D.SEL, D.el, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmAt +8),
 //   feat/bookmarks-3.js (D.bm.bmLayerEl, D.bm.bmAxis, D.bm.bmBusy +2),
 //   feat/sync.js (D.sync.rowId, D.sync.SYNC_SCROLLER), feat/uizoom.js (D.uizoom.stripK, D.uizoom.colsItem),
 //   kit/toast.js (D.ui.toast), feat/files.js (D.files.miTop), feat/nav-newtab.js (D.newtab.NEWTAB_SVG),
-//   feat/uizoom-2.js (D.uizoom.zoomMenuItems), feat/html-tiles-view.js (D.hv.HVT_DELAY),
-//   feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
+//   feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
 // Зовут: feat/bookmarks-3.js ×2, core/ns.js ×1, feat/viewer-2.js ×1, feat/attach-menu.js ×1, feat/feed-3.js ×1.
 // Отдаёт D.bm: bmCtxOn, bmCtxAdd, bmHoverPlace, bmMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -170,9 +169,10 @@
   }
   // значок строкой svg (BM_SVG, D.menu.svg, NEWTAB_SVG) — узлом для движка меню (kit/menu.js берёт узел или имя)
   const bmIcon = (svg) => { const t = document.createElement('template'); t.innerHTML = svg; return t.content.firstElementChild; };
-  // Меню — движок D.menu у точки нажатия (стрелки, Esc, щелчок мимо, посадка у края); якоря нет: прокрутка ленты
-  // закрывает меню, как старая закрывалка .eo-ctx. Наш пункт и черта под ним — с метками data-eo-bm-item, data-eo-own,
-  // data-eo-own-sep: по ним bmCtxItem (событие этого же нажатия) не ставит пункт второй раз.
+  // Меню — движок D.menu у точки нажатия (стрелки, Esc, щелчок мимо, посадка у края). Якорь — колонка чата (как
+  // у меню пустого места, feat/pole-menu.js): «−» размера и полей внизу ленты подкручивает её, без якоря меню
+  // закрывалось. Наш пункт и черта под ним — с метками data-eo-bm-item, data-eo-own, data-eo-own-sep: по ним bmCtxItem
+  // (событие этого же нажатия) не ставит пункт второй раз.
   function bmFeedMenu(e, c) {
     const id = bmIdOf(c);
     const had = bmList().find((b) => b.rid === id.rid && b.sig === id.sig && b.n === id.n);
@@ -189,13 +189,14 @@
       { id: 'link', icon: bmIcon(D.menu.svg(BM_LINK)), label: D.t('Копировать адрес ссылки', 'Copy link address'), run: () => bmCopyText(a.href) });
     if (img?.src) rest.push({ id: 'img', icon: bmIcon(D.menu.svg(BM_COPY)), label: D.t('Копировать картинку', 'Copy image'), run: () => bmCopyImg(img) });
     D.menu.open({
-      id: 'bm-feed', at: { x: e.clientX, y: e.clientY },
+      id: 'bm-feed', at: { x: e.clientX, y: e.clientY }, anchor: c.s.closest(D.SEL.chatPanelSel) || c.s,
       items: [
         had ? { id: 'bm', icon: bmIcon(BM_SVG(true)), label: D.t('Снять закладку', 'Remove bookmark'), run: () => bmDelUndo(had.id) }
           : { id: 'bm', icon: bmIcon(BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: () => bmAdd(id, bmName(c.el)) },
         { sep: true },
-        // r20-masshtab: «Масштаб ›» — как в родном меню сообщения (feat/uizoom-2.js): масштаб и колонки
-        { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
+        // «Выравнивание › Отступы › Шрифт ленты › Масштаб» — те же, что на пустом месте ленты (feat/pole-menu.js);
+        // «Масштаб ›» (r20-masshtab) — как в родном меню сообщения (feat/uizoom-2.js): масштаб и колонки
+        ...D.pole.feedItems(),
         rest.length && { sep: true },
         ...rest,
       ],
