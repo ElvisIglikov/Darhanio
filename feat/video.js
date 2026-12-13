@@ -3,13 +3,12 @@
 //
 // Разделы: 45. Видео в ленте и в поле ввода — свой плеер вместо скачивания.
 // Стили: css/44-viewer.css.
-// Опоры: D.T, D.motion, D.signal, D.t,
-//   feat/viewer.js (D.viewer.rightPanelWidth, D.viewer.wantLeft, D.viewer.ICON_FULL +3),
+// Опоры: D.T, D.signal, D.t, feat/viewer.js (D.viewer.rightPanelWidth, D.viewer.wantLeft, D.viewer.ICON_FULL +3),
 //   feat/viewer-8.js (D.viewer.numPlace, D.viewer.numBadge), feat/video-feed.js (D.vfeed.vfCardAt),
 //   kit/overlay.js (D.overlay.closeOtherViewers), core/store-2.js (D.store.lookSet).
-// Зовут: feat/attach-menu.js ×6, feat/viewer-8.js ×4, feat/files.js ×4, feat/video-feed.js ×3, feat/select.js ×2,
-//   feat/annot-panel.js ×1, kit/overlay.js ×1, feat/viewer-5.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1.
-// Отдаёт D.video: VID_NAME, VID_FILE, mediaSrc, videoSrcOf, vid, numVid, vidClose, vidOpen.
+// Зовут: feat/attach-menu.js ×5, feat/viewer-8.js ×4, feat/files.js ×3, feat/video-feed.js ×3, feat/annot-panel.js ×1,
+//   kit/overlay.js ×1, feat/viewer-5.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1, feat/select.js ×1.
+// Отдаёт D.video: VID_NAME, VID_FILE, videoSrcOf, vid, numVid, vidClose, vidOpen.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - щелчок по видео открывает свой плеер, а не скачивание: видео идёт тем же путём, что картинка.
@@ -34,16 +33,7 @@
      надпись и ссылка «Скачать». Адрес файла — /api/…/files/<id>/contents;
      у превью /preview или /thumbnail меняем на /contents. */
   const VID_NAME = /\.(mp4|mov|m4v|webm)\b/i;
-  const VID_FILE = /^((?:https:\/\/claude\.ai)?\/api\/organizations\/[\w-]+\/files\/[\w-]+\/)(?:contents|preview|thumbnail)(?=[?#]|$)/;
-  // Адрес попадает и в ссылку «Скачать» при ошибке плеера. Из превью в файл меняем только последний сегмент.
-  function mediaSrc(s, image = false) {
-    if (typeof s !== 'string' || !s.trim()) return '';
-    if (image ? /^data:image\//i.test(s) : /^data:video\//i.test(s)) return s;
-    let u;
-    try { u = new URL(s.replace(VID_FILE, '$1contents'), location.href); } catch { return ''; }
-    if (u.username || u.password) return '';
-    return /^https?:$/.test(u.protocol) || (u.protocol === 'blob:' && u.origin === location.origin) ? u.href : '';
-  }
+  const VID_FILE = /\/files\/[^/?#]+\/(contents|preview|thumbnail)(?=[?#]|$)/;
   // Ролик под щелчком: { src, name } или null. name — имя файла для «Скачать» (у blob из поля иначе будет UUID).
   function videoSrcOf(t) {
     if (!(t instanceof Element) || !t.closest('.epitaxy-chat-panel, [data-perf-region="transcript"]')) return null;
@@ -55,7 +45,7 @@
     const name = [box?.getAttribute('download'), box?.getAttribute('title')].find((n) => n && VID_NAME.test(n)) || 'video';
     const v = v0 || box?.querySelector('video');
     const vs = v && (v.getAttribute('src') || v.querySelector('source[src]')?.getAttribute('src'));
-    if (vs) { const src = mediaSrc(vs); return src ? { src, name } : null; }
+    if (vs) return { src: new URL(vs, location.href).href, name };
     const im = t.closest('img') || box?.querySelector('img');
     if (!box && !im) return null;
     const names = [box?.getAttribute('title'), box?.getAttribute('aria-label'), box?.getAttribute('download'),
@@ -63,8 +53,7 @@
     const href = box?.matches('a[href]') ? box.getAttribute('href') : '';
     if (!names.some((n) => n && VID_NAME.test(n)) && !VID_NAME.test(href)) return null;
     const url = [href, im?.getAttribute('data-image-original-src'), im?.getAttribute('src')].find((u) => u && (VID_FILE.test(u) || VID_NAME.test(u)));
-    const src = mediaSrc(url);
-    return src ? { src, name } : null;
+    return url ? { src: new URL(url.replace(VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href, name } : null;
   }
   let vid = null; // { box, video, off, num, n }
   // Кругляш с номером ролика («так же заметно, как в полоске») — в углу кадра, как в просмотре картинок;
@@ -95,11 +84,9 @@
     vid = null;
     off.abort();
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
-    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.finally(() => box.remove());
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.finally(() => box.remove());
   }
   function vidOpen({ src, name, n, from }) {
-    src = mediaSrc(src);
-    if (!src) return;
     vidClose();
     D.overlay.closeOtherViewers('video'); // плеер поверх просмотрщика ленты или поля — не вдвоём
     const box = document.createElement('div');
@@ -144,7 +131,7 @@
     document.body.append(box);
     video.focus({ preventScroll: true }); // стандарт плеера: пробел — пауза, ←→ — перемотка (родные клавиши <video>)
     vidPlace();
-    box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(160).duration, easing: 'ease-out' });
+    box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
   }
   const vidNum = (t) => t.closest?.('[data-eo-n]')?.getAttribute('data-eo-n') || null; // номер плитки (раздел номеров)
   // Свой ролик ловим раньше claude.ai: и нажатие (он мог бы открыть просмотр на pointerdown), и сам клик.
@@ -171,6 +158,6 @@
     }, { capture: true, signal });
   }
   D.video = {
-    VID_NAME, VID_FILE, mediaSrc, videoSrcOf, get vid() { return vid; }, numVid, vidClose, vidOpen,
+    VID_NAME, VID_FILE, videoSrcOf, get vid() { return vid; }, numVid, vidClose, vidOpen,
   };
 })();

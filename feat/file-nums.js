@@ -6,10 +6,9 @@
 // Опоры: D.KEYS, D.html, D.onStart, D.signal, D.t, feat/tiles.js (D.tiles.shotStore, D.tiles.domSid),
 //   kit/prompt.js (D.prompt.field, D.prompt.insert), core/store.js (D.store.get, D.store.set),
 //   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast).
-// Зовут: feat/viewer-8.js ×6, core/ns.js ×3, feat/attach-menu.js ×3, feat/themes-more.js ×2, feat/bookmarks-3.js ×2,
-//   feat/tiles.js ×1.
-// Отдаёт D.cn: CF_PRE, cfCards, claudeNums, cnHit, cnHover, cnInsert, NUM_KEY, TILE_SIZES, FEED_IMG, feedImg, numCfg,
-//   numLoad, scrollRowEnd.
+// Зовут: feat/viewer-8.js ×6, core/ns.js ×3, feat/bookmarks-3.js ×2, feat/tiles.js ×1, feat/attach-menu.js ×1.
+// Отдаёт D.cn: CF_PRE, cfCards, claudeNums, cnHit, cnHover, cnInsert, NUM_KEY, TILE_SIZES, numCfg, numLoad,
+//   scrollRowEnd.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - файлам и картинкам Claude — номера «К1», «К2»…: буква К отличает их от скринов человека, у тех — просто числа.
@@ -19,7 +18,7 @@
 // Камни:
 //   - номер выдаётся по порядку появления в чате один раз и держится после перезагрузки (chrome.storage.local):
 //     пересчитывать по месту в ленте нельзя — ссылки в тексте разъедутся.
-//   - у карточки без картинки (Workflow) номер налезал на имя: ей сверху строка номера и 4 px, исходный отступ — в
+//   - у карточки без картинки (Workflow) номер налезал на имя: ей сверху +20 px, исходный отступ — в
 //     data-eo-cn-room, ставится один раз.
 // Проверка: tools/test/zones/prosmotr/, tools/test/zones/fajly/; подробно — docs/resheniya/prosmotr.md.
 (() => {
@@ -89,7 +88,7 @@
     }
   }
   /* у карточки без картинки (Workflow: имя, «Рабочий процесс», точки) номер в углу
-     налезал на имя. Ей сверху место под номер: --eo-cn-line и 4 px (исходный отступ — в data-eo-cn-room, ставим один
+     налезал на имя. Ей сверху место под номер: верхний отступ карточки +20 px (исходный — в data-eo-cn-room, ставим один
      раз), номер — строкой над именем, вровень с его началом (--eo-cn-x), цветом подписи, как у номера файла. */
   function cnRoom(card) {
     if (card.hasAttribute('data-eo-cn-room')) return;
@@ -106,7 +105,7 @@
     }
     card.setAttribute('data-eo-cn-room', String(pt));
     card.style.setProperty('--eo-cn-x', `${Math.max(6, Math.round(x ?? 12))}px`);
-    card.style.paddingTop = `calc(${pt + 4}px + var(--eo-cn-line, 16px))`;
+    card.style.paddingTop = `${pt + 20}px`;
   }
   function cnRoomOff(card) {
     if (!card.hasAttribute('data-eo-cn-room')) return;
@@ -152,11 +151,9 @@
   }
   // Номер — в поле у курсора (нет курсора — в конец), через пробел от слова перед ним и с пробелом после: общая вставка
   // D.prompt.insert (kit/prompt.js — ⌘Z снимает, не лёг — событием paste).
-  async function cnInsert(v) {
+  function cnInsert(v) {
     if (!v || !D.prompt.field()) { D.ui.toast(D.t('Нет поля ввода', 'No input field'), 1600); return; }
-    if (!await D.prompt.insert(`${v} `, { gap: ' ' }) && !signal.aborted) {
-      D.ui.toast(D.t(`Номер не вставился. Введите «${v}» вручную`, `Couldn’t insert the number. Type “${v}” manually`), 3500);
-    }
+    D.prompt.insert(`${v} `, { gap: ' ' });
   }
 
   // Тот же чат в другой вкладке: номера — объединить, следующий — больший.
@@ -186,12 +183,7 @@
   /* угол по
      умолчанию — слева сверху (с был слева снизу). Сохранённый старый «слева снизу» — почти всегда не выбор:
      numSet пишет всю настройку разом — сбрасываем его один раз (метка darhanio.num.tl), дальше выбор в меню держится. */
-  /* r25-skriny: feed — размер картинок и роликов в сообщениях ленты, % от вида claude.ai (FEED_IMG).
-     Меняют «Оформление → Ещё → Дополнительно → Размер скриншотов» (ползунок) и правая кнопка по скрину ленты
-     («Размер скриншотов ›»). 100 % — атрибута нет, лента как у claude.ai; CSS 29 — html[data-eo-feed-img], --eo-feed-img. */
-  const FEED_IMG = { min: 50, max: 200, step: 10, def: 100 };
-  const NUM_DEF = { list: 'tl', view: 'tl', listOff: false, viewOff: false, sizeList: 'm', sizeView: 'm', opList: 100, opView: 100, tile: 'm', bmAt: 'right', feed: FEED_IMG.def }; // bmAt — колонка закладок справа / слева
-  const feedImg = () => Math.min(FEED_IMG.max, Math.max(FEED_IMG.min, Math.round(+numCfg.feed / FEED_IMG.step) * FEED_IMG.step || FEED_IMG.def));
+  const NUM_DEF = { list: 'tl', view: 'tl', listOff: false, viewOff: false, sizeList: 'm', sizeView: 'm', opList: 100, opView: 100, tile: 'm', bmAt: 'right' }; // bmAt — колонка закладок справа / слева
   let numCfg = { ...NUM_DEF };
   function numLoad() {
     let raw = {};
@@ -211,30 +203,23 @@
     html.toggleAttribute('data-eo-num-view-off', !!numCfg.viewOff);
     html.style.setProperty('--eo-num-op-list', String((+numCfg.opList || 100) / 100));
     html.style.setProperty('--eo-num-op-view', String((+numCfg.opView || 100) / 100));
-    const fk = feedImg();
-    if (fk === FEED_IMG.def) { html.removeAttribute('data-eo-feed-img'); html.style.removeProperty('--eo-feed-img'); } else {
-      html.setAttribute('data-eo-feed-img', fk < FEED_IMG.def ? 'down' : 'up'); // мельче — и не шире половины ленты, как у claude.ai
-      html.style.setProperty('--eo-feed-img', String(fk / 100));
-    }
   }
   numLoad();
   // разовый сброс старого умолчания «слева снизу» (метка в описи; D.store — core/store.js, ниже по манифесту).
   D.KEYS.add('prosmotr', { 'darhanio.num.tl': { where: 'local' } });
   D.onStart(() => {
     if (D.store.get('darhanio.num.tl')) return;
-    const raw = D.store.get(NUM_KEY, { json: true });
-    if (raw?.list === 'bl') {
-      if (!D.store.set(NUM_KEY, { ...raw, list: 'tl', view: 'tl' })) return;
-      numLoad();
-    }
     D.store.set('darhanio.num.tl', '1');
+    const raw = D.store.get(NUM_KEY, { json: true });
+    if (raw?.list !== 'bl') return;
+    D.store.set(NUM_KEY, { ...raw, list: 'tl', view: 'tl' });
+    numLoad();
   });
-  addEventListener('storage', (e) => { if (e.key === NUM_KEY || e.key === null) { numLoad(); D.loop.schedule(); } }, { signal });
+  addEventListener('storage', (e) => { if (e.key === NUM_KEY) { numLoad(); D.loop.schedule(); } }, { signal });
   signal.addEventListener('abort', () => {
-    for (const a of ['data-eo-num-list', 'data-eo-num-view', 'data-eo-num-size-list', 'data-eo-num-size-view', 'data-eo-num-list-off', 'data-eo-num-view-off', 'data-eo-tile-size', 'data-eo-feed-img']) html.removeAttribute(a);
+    for (const a of ['data-eo-num-list', 'data-eo-num-view', 'data-eo-num-size-list', 'data-eo-num-size-view', 'data-eo-num-list-off', 'data-eo-num-view-off', 'data-eo-tile-size']) html.removeAttribute(a);
     html.style.removeProperty('--eo-num-op-list');
     html.style.removeProperty('--eo-num-op-view');
-    html.style.removeProperty('--eo-feed-img');
   });
   function scrollRowEnd(tile) {
     const row = tile.parentElement;
@@ -245,7 +230,7 @@
   // Картинка догрузилась (событие load не всплывает — ловим на подъёме).
   document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') D.loop.schedule(); }, { capture: true, signal });
   D.cn = {
-    CF_PRE, cfCards, claudeNums, cnHit, cnHover, cnInsert, NUM_KEY, TILE_SIZES, FEED_IMG, feedImg,
+    CF_PRE, cfCards, claudeNums, cnHit, cnHover, cnInsert, NUM_KEY, TILE_SIZES,
     get numCfg() { return numCfg; }, set numCfg(v$) { numCfg = v$; }, numLoad, scrollRowEnd,
   };
 })();

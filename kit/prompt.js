@@ -3,8 +3,7 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.SEL, D.early, D.signal.
-// Зовут: feat/file-nums.js ×2, feat/glass.js ×2, feat/mods-chat.js ×2, feat/folds-ans.js ×2, feat/viewer-6.js ×1,
-//   feat/chatday.js ×1.
+// Зовут: feat/file-nums.js ×2, feat/glass.js ×2, feat/mods-chat.js ×2, feat/chatday.js ×1.
 // Отдаёт D.prompt: field, insert, attach, onSent.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -30,23 +29,22 @@
 //   - ProseMirror сам переставляет курсор при фокусе: место вставки (at) выставляем после focus, иначе текст ляжет в
 //     начало поля.
 //   - onSent срабатывает и на Enter в пустом поле (claude.ai тогда ничего не шлёт), как прежний ovfSent: пустое поле
-//     проверяет потребитель. Enter на кнопке внутри .epitaxy-prompt (например «+») — не отправка,
-//     Enter на «Отправить» — одна отправка по click, не две. Порядок с ovfSent: он 1004–1005,
+//     проверяет потребитель. Отличие от ovfSent: Enter на кнопке внутри .epitaxy-prompt (например «+») — не отправка
+//     (ovfSent считал), Enter на «Отправить» — одна отправка по click, не две. Порядок с ovfSent: он 1004–1005,
 //     onSent — 1009, оба до всех слушателей страницы.
 //   - insert отвечает true по изменению текста поля: вставка того же текста поверх (at: 'replace') — тоже true.
-//     Отказ DOM — false, чтобы кнопка могла предложить буфер. attach подтверждает передачу полю, не загрузку на сервер.
 //   - onSent не смотрит isTrusted и клавиши-модификаторы: программный btn.click() (автоотправка очереди вложений,
 //     feat/ovf.js) — тоже 'button', Alt+Enter и ⌘/Ctrl+Enter — тоже 'enter'. Потребителю приходит событие e: только
 //     руками — проверить e.isTrusted, без модификаторов — e.altKey, e.metaKey, e.ctrlKey. «Отправили» сейчас в четырёх
 //     местах, у каждого своё (поведение старых не трогаем):
 //       место                            Enter где              isTrusted  ⌘/Ctrl+Enter  Alt+Enter  кнопка
-//       ovfSent (core/ns.js, 1004–1005)  только в поле          не смотрит да            да         D.dock.SEND_BTN + ovfSendBtn
+//       ovfSent (core/ns.js, 1004–1005)  в .epitaxy-prompt      не смотрит да            да         D.dock.SEND_BTN
 //       onSent (здесь, 1009)             только в поле          не смотрит да            да         D.SEL.promptSend
 //       daySend (feat/chatday.js)        в .epitaxy-prompt      только да  нет           нет        D.dock.SEND_BTN
 //       sentArm (feat/sync.js)           в .epitaxy-prompt      только да  да            нет        D.dock.SEND_BTN
 //     Переход зоны на onSent: прежнее поведение зоны держит фильтр в её fn (chatday — e.isTrusted и без модификаторов,
 //     sync — e.isTrusted и без Alt, ovf — как есть, ей своя автоотправка нужна). Enter на кнопке внутри
-//     .epitaxy-prompt (chatday, sync — считают) onSent не видит: если зоне он нужен — сказать в отчёте, не
+//     .epitaxy-prompt (ovfSent, chatday, sync — считают) onSent не видит: если зоне он нужен — сказать в отчёте, не
 //     расширять onSent молча.
 // Проверка: tools/test/kit/pole-api/ (вставка: курсор, конец, замена, абзац, лента на месте; файл; Enter, Shift+Enter,
 //   кнопка).
@@ -54,7 +52,7 @@
 //   if (!await D.prompt.insert(`${num}`, { gap: ' ' })) D.ui.toast(D.t('Нет поля ввода', 'No input field'), 1600);
 //   await D.prompt.insert(text, { at: 'end', gap: '\n\n' });     // в конец, черновик не трогаем
 //   await D.prompt.insert(line, { at: paragraphEl });            // заменить абзац поля (узел внутри поля)
-//   D.prompt.attach(blob, 'Рисунок.png');                        // false — файл не добавился
+//   D.prompt.attach(blob, 'Рисунок.png');                        // false — поля файлов нет
 //   const off = D.prompt.onSent((e, how) => { if (e.isTrusted) ... });  // how: 'enter' | 'button'; off() — снять
 //   D.prompt.field()                                             // поле (ProseMirror) или null
 (() => {
@@ -96,28 +94,24 @@
   async function insert(text, { at = 'caret', gap = '' } = {}) {
     const ed = field();
     if (!ed || typeof text !== 'string' || !text) return false;
-    try {
-      ed.focus({ preventScroll: true });
-      const r = place(ed, at);
-      const prev = r.collapsed && gap ? before(ed, r) : '';
-      // gap с перевода строки не нужен в пустом абзаце или сразу после перевода строки, пробел — после любого пробела.
-      const need = gap.startsWith('\n') ? prev && prev !== '\n' : prev && !/\s/.test(prev);
-      const full = (need ? gap : '') + text;
-      const sel = getSelection();
-      sel.removeAllRanges(); sel.addRange(r);
-      const was = ed.textContent;
-      const ok = () => ed.isConnected && !signal.aborted && (ed.textContent !== was || (at === 'replace' && ed.textContent === text));
-      try { document.execCommand('insertText', false, full); } catch { /* остаётся paste */ }
-      if (ok()) return true;
-      if (!ed.isConnected || signal.aborted) return false;
-      const d = new DataTransfer();
-      d.setData('text/plain', full);
-      ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
-      await pause(80);
-      // Пока ждали, человек мог сам что-то набрать. Переносы абзацев в textContent не сохраняются.
-      const flat = (s) => s.replace(/\s/g, '');
-      return ok() && flat(ed.textContent).includes(flat(text));
-    } catch { return false; }
+    ed.focus({ preventScroll: true });
+    const r = place(ed, at);
+    const prev = r.collapsed && gap ? before(ed, r) : '';
+    // gap с перевода строки (абзац, пустая строка) не нужен только в пустом абзаце или сразу после перевода строки;
+    // пробел — ещё и после любого пробела.
+    const need = gap.startsWith('\n') ? prev && prev !== '\n' : prev && !/\s/.test(prev);
+    const full = (need ? gap : '') + text;
+    const sel = getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+    const was = ed.textContent;
+    const ok = () => ed.textContent !== was || (at === 'replace' && ed.textContent === text);
+    document.execCommand('insertText', false, full);
+    if (ok()) return true;
+    const d = new DataTransfer();
+    d.setData('text/plain', full);
+    ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+    await pause(80);
+    return ok();
   }
 
   // Blob без имени — «image.png» / «file.pdf» по типу (как «Окна вместе» в feat/sync.js).
@@ -131,16 +125,13 @@
   function attach(what, name) {
     const list = (Array.isArray(what) ? what : [what]).filter((b) => b instanceof Blob);
     const input = fileInput();
-    if (!input || input.disabled || !list.length) return false;
-    try {
-      const dt = new DataTransfer();
-      for (const b of list) dt.items.add(named(b, list.length === 1 ? name : ''));
-      input.files = dt.files;
-      if (input.files?.length !== list.length) return false;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    } catch { return false; }
+    if (!input || !list.length) return false;
+    const dt = new DataTransfer();
+    for (const b of list) dt.items.add(named(b, list.length === 1 ? name : ''));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
   }
 
   const sent = new Set();

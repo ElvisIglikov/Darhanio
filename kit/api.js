@@ -3,9 +3,8 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.signal, D.t.
-// Зовут: feat/ext-api.js ×4, feat/improve.js ×1, feat/tiles.js ×1, feat/viewer-6.js ×1, feat/html-panel.js ×1,
-//   feat/chatday.js ×1, feat/mods-chat.js ×1.
-// Отдаёт D.api: org, ask, warm, release, chatFile, httpErr, usage, session, sessionId, FAST, TIMES.
+// Зовут: feat/ext-api.js ×4, feat/improve.js ×1.
+// Отдаёт D.api: org, ask, warm, release, usage, session, sessionId, FAST, TIMES.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вся неизвестность внутреннего API claude.ai — здесь (план распила, п. 3.6): адреса, формы тел, поток событий,
@@ -15,7 +14,7 @@
 //   - вопрос — во временном служебном чате (is_temporary), размышление выключено только у него (PUT settings
 //     thinking_mode 'off'): с ним первый текст шёл через 8–14 с, без него ~0,7 с (проверено 06.12 на стенде, раздел 55).
 //     Настройки аккаунта не трогаем. Не приняли is_temporary — повтор без него; такой чат удаляем и при уходе со страницы.
-//   - модель — имя или список по порядку; claude.ai не принял имя (4xx кроме 401/403/404/408/429) — следующее, затем без
+//   - модель — имя или список по порядку; claude.ai не принял имя (4xx кроме 401/403/404/429) — следующее, затем без
 //     поля model (модель чата по умолчанию): имена моделей стареют. Отвергнутые имена помним до перезагрузки.
 //   - owner — один чат на владельца (окно калькулятора): вопрос — один запрос completion без создания и удаления;
 //     каждый вопрос — новая ветка от корня (parent — нулевой uuid), прошлые вопросы модель не видит; чат удаляет
@@ -69,18 +68,14 @@
 
   // why — строка на языке страницы; pair — [ru, en] той же причины: хранить на потом — пару (r21-yazyk5).
   const err = (code, [r, en], status = 0) => { const why = D.t(r, en); return Object.assign(new Error(why), { code, why, pair: [r, en], status }); };
-  function httpErr(s) {
-    if (s === 429) return err('limit', ['лимит claude.ai исчерпан', 'claude.ai limit reached'], s);
-    if (s === 401) return err('auth', ['войдите в claude.ai', 'sign in to claude.ai'], s);
-    if (s === 403) return err('auth', ['claude.ai отказал в доступе', 'claude.ai denied access'], s);
-    if (s === 408) return err('timeout', ['истекло время запроса к claude.ai', 'claude.ai request timed out'], s);
-    return err('http', [`ошибка claude.ai (код ${s})`, `claude.ai error (code ${s})`], s);
-  }
+  const httpErr = (s) => (s === 429 ? err('limit', ['лимит claude.ai исчерпан', 'claude.ai limit reached'], s)
+    : s === 401 || s === 403 ? err('auth', ['нет входа в claude.ai', 'not signed in to claude.ai'], s)
+      : err('http', [`ошибка claude.ai (код ${s})`, `claude.ai error (code ${s})`], s));
   const json = (url, method, body, sig) => fetch(url, { method, credentials: 'include', signal: sig,
     headers: { accept: 'application/json', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const del = (b, conv) => fetch(`${b}/${conv}`, { method: 'DELETE', credentials: 'include', keepalive: true });
   // Форму не приняли (лишнее поле, имя модели) — повтор без него; вход, лимит и «нет чата» — не форма.
-  const soft = (r) => r.status >= 400 && r.status < 500 && ![401, 403, 404, 408, 429].includes(r.status);
+  const soft = (r) => r.status >= 400 && r.status < 500 && ![401, 403, 404, 429].includes(r.status);
 
   const NIL = '00000000-0000-4000-8000-000000000000';
   const FAST = Object.freeze(['claude-haiku-4-5', 'claude-haiku-4-5-20251001']); // быстрые, по порядку (раздел 68)
@@ -130,7 +125,6 @@
 
   // Вопрос модели. → Promise<текст>; ошибка — Error { code, why, status }: org, cancel, limit, auth, http, api, timeout,
   // net, empty. stat (свой объект) — заполняется: model (ответила), asked, ms, first (мс до первого текста), temp, del.
-  // stat.stop === 'max_tokens' — текст есть, но достигнут предел длины. Показываем как часть ответа.
   async function ask({ prompt, model = null, signal: sg, onChunk, owner = '', system = '', times = {}, stat = {} } = {}) {
     if (typeof prompt !== 'string' || !prompt) throw new TypeError('D.api.ask({ prompt })');
     const T = { ...TIMES, ...times };
@@ -147,7 +141,7 @@
     const step = (name, t) => { stage = name; stat.stage = name; clearTimeout(tStage); tStage = t ? setTimeout(fire('stage'), t) : 0; };
     const idle = () => { clearTimeout(tIdle); tIdle = setTimeout(fire('idle'), T.idle); };
     const models = (Array.isArray(model) ? model : model ? [model] : []).filter((m) => !rejected.has(m));
-    let b = '', chat = null, mine = null, out = '', rd; // mine — свой чат вопроса (без owner): удаляем в finally
+    let b = '', chat = null, mine = null, out = ''; // mine — свой чат вопроса (без owner): удаляем в finally
     const ph = new AbortController(); // уборка не временного чата при закрытии вкладки
     Object.assign(stat, { model: '', asked: '', ms: 0, first: -1, temp: null, del: 0, stage: '', why: '', stop: '' });
     try {
@@ -178,11 +172,10 @@
       if (r.status === 404 && owner) { owners.delete(owner); chat = await ownerChat(owner, sig); r = await send(); } // чат пропал
       if (!r.ok) throw httpErr(r.status);
       step('stream', 0);
-      if (!r.body) throw err('empty', ['пустой ответ', 'empty answer']);
       idle();
-      rd = r.body.getReader();
+      const rd = r.body.getReader();
       const dec = new TextDecoder();
-      let buf = '', stop = false, deltas = false, limited = false;
+      let buf = '', stop = false;
       for (let end = false; !end && !stop;) {
         const ch = await rd.read();
         idle();
@@ -193,55 +186,36 @@
         for (const line of lines) {
           if (!line.startsWith('data:')) continue;
           let ev = null;
-          const data = line.slice(5).trim();
-          if (!data || data === 'ping' || data === '[DONE]') continue;
-          try { ev = JSON.parse(data); } catch { throw err('api', ['ответ claude.ai повреждён', 'invalid response from claude.ai']); }
+          try { ev = JSON.parse(line.slice(5)); } catch { continue; }
           let d = '';
-          if (ev?.type === 'error') {
-            const type = ev.error?.type;
-            if (type === 'rate_limit_error') throw httpErr(429);
-            if (type === 'authentication_error') throw httpErr(401);
-            if (type === 'permission_error') throw httpErr(403);
-            if (type === 'timeout_error') throw httpErr(408);
-            throw err('api', ['ошибка claude.ai', 'claude.ai error']);
-          }
-          // Причина остановки может прийти раньше message_stop или вместе с последним куском completion.
-          if ((ev?.delta?.stop_reason ?? ev?.stop_reason) === 'max_tokens') limited = true;
           if (ev?.type === 'message_start') stat.model = String(ev.message?.model || '').slice(0, 60);
-          else if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
-            if (typeof ev.delta.text !== 'string') throw err('api', ['ответ claude.ai повреждён', 'invalid response from claude.ai']);
-            deltas = true;
-            d = ev.delta.text;
-          } else if (typeof ev?.completion === 'string') d = ev.completion; // старая форма потока
+          else if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') d = ev.delta.text || '';
+          else if (typeof ev?.completion === 'string') d = ev.completion; // старая форма потока
+          else if (ev?.type === 'error') throw ev.error?.type === 'rate_limit_error' ? httpErr(429) : err('api', ['ошибка claude.ai', 'claude.ai error']);
           if (d) {
             if (stat.first < 0) stat.first = ms();
             out += d;
             try { onChunk?.(d, out); } catch (e) { reportError(e); }
           }
-          if (ev?.type === 'message_stop') { stop = true; stat.stop = 'message_stop'; break; }
+          if (ev?.type === 'message_stop') { stop = true; stat.stop = 'message_stop'; }
         }
       }
       if (!stop) stat.stop = 'конец потока';
+      rd.cancel().catch(() => {});
       out = out.trim();
       if (!out) throw err('empty', ['пустой ответ', 'empty answer']);
-      // У старой формы completion конец потока штатный. Дельты без message_stop — только часть ответа.
-      if (deltas && !stop) throw err('api', ['ответ claude.ai оборвался', 'claude.ai response was cut off']);
-      if (limited) stat.stop = 'max_tokens';
       return out;
     } catch (e) {
-      if (sg?.aborted || signal.aborted) throw err('cancel', ['отменено', 'cancelled']);
       if (e?.why) throw e;
+      if (sg?.aborted || signal.aborted) throw err('cancel', ['отменено', 'cancelled']);
       if (tm.signal.aborted) {
         throw err('timeout', late === 'idle' ? [`claude.ai замолчал на ${T.idle / 1e3} с`, `claude.ai went silent for ${T.idle / 1e3} s`]
           : late === 'total' ? [`claude.ai думал дольше ${Math.round(total / 1e3)} с`, `claude.ai took longer than ${Math.round(total / 1e3)} s`]
             : [`claude.ai не ответил за ${T[stage] / 1e3} с`, `claude.ai did not answer in ${T[stage] / 1e3} s`]);
       }
-      // У заранее открываемого чата владельца свой AbortSignal.timeout, не связанный с tm.
-      if (e?.name === 'TimeoutError') throw err('timeout', ['claude.ai не ответил вовремя', 'claude.ai did not respond in time']);
       throw err('net', ['нет связи с claude.ai', 'no connection to claude.ai']);
     } finally {
       clearTimeout(tTotal); clearTimeout(tStage); clearTimeout(tIdle);
-      rd?.cancel().catch(() => {});
       ph.abort();
       stat.ms = ms();
       stat.stop ||= sig.aborted ? 'оборван' : 'ошибка';
@@ -249,25 +223,6 @@
     }
   }
   const warm = (owner) => { ownerChat(owner).catch(() => {}); };
-
-  // Копия файла из чата. Срок включает чтение тела. Страница ошибки не должна стать вложением «image.png».
-  async function chatFile(url, { image = false, timeout = 30e3 } = {}) {
-    const timer = AbortSignal.timeout(timeout);
-    try {
-      const r = await fetch(url, { credentials: image ? 'same-origin' : 'include', signal: AbortSignal.any([signal, timer]) });
-      if (!r.ok) throw httpErr(r.status);
-      if (!image) return await r.text();
-      const blob = await r.blob();
-      if (!blob.size || (blob.type && !/^(image\/|application\/octet-stream\b)/i.test(blob.type))) {
-        throw err('api', ['вместо картинки пришёл другой ответ', 'expected an image']);
-      }
-      return blob;
-    } catch (e) {
-      if (signal.aborted) throw err('cancel', ['отменено', 'cancelled']);
-      if (timer.aborted) throw err('timeout', ['истекло время загрузки файла', 'file download timed out']);
-      throw e;
-    }
-  }
 
   // Момент сброса — до ближайшей минуты: API даёт «…00:59:59.646», часы писали бы 03:59.
   const minute = (x) => { const t = typeof x === 'number' ? x : Date.parse(x || ''); return Number.isFinite(t) ? Math.round(t / 60e3) * 60e3 : null; };
@@ -311,5 +266,5 @@
     } catch { return null; }
   }
 
-  D.api = { org, ask, warm, release, chatFile, httpErr, usage, session, sessionId, FAST, TIMES };
+  D.api = { org, ask, warm, release, usage, session, sessionId, FAST, TIMES };
 })();

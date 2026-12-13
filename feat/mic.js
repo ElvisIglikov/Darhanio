@@ -53,13 +53,13 @@
     /* стандарт: пункты — со значком, как в других наших меню; подсказки — 1–3 слова. */
     const { el: m } = D.menu.open({ id: 'mic', anchor: btn, head: D.t('Микрофон', 'Microphone'), cls: 'eo-mic-menu', items: [
       ['dictator', 'Dictator', D.t('Диктовка в Dictator', 'Dictate with Dictator'), [['path', { d: 'M4 9v2M7 6.5v7M10 4v12M13 6.5v7M16 9v2' }]]],
-      ['claude', D.t('Встроенная диктовка', 'Built-in dictation'), D.t('Микрофон claude.ai', 'claude.ai microphone'), [['path', { d: 'M10 2.5A2.5 2.5 0 0 1 12.5 5v4.5a2.5 2.5 0 0 1-5 0V5A2.5 2.5 0 0 1 10 2.5z M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5' }]]],
+      ['claude', D.t('Встроенная диктовка', 'Built-in dictation'), D.t('Микрофон claude.ai', 'claude.ai microphone'), [['rect', { x: 7.5, y: 2.5, width: 5, height: 9.5, rx: 2.5 }], ['path', { d: 'M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5' }]]],
     ].map(([v, label, tip, icon]) => ({ id: v, icon: micIcon(icon), label, tip, check: micMode() === v,
       ...(v === 'dictator' && !DICT_HAVE ? { disabled: true, value: D.t('не установлен', 'not installed'), tip: D.t('Нужно приложение Dictator', 'Needs Dictator app') } : {}), run: () => {
       try { localStorage.setItem(MIC_KEY, v); } catch {}
       micView();
       D.ui.toast(v === 'dictator' ? D.t('Микрофон — Dictator', 'Microphone — Dictator') : D.t('Микрофон — встроенная диктовка', 'Microphone — built-in dictation'), 1600);
-    } })).concat([{ sep: true }, { id: 'native', icon: micIcon([['path', { d: 'M7.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4' }]]),
+    } })).concat([{ sep: true }, { id: 'native', icon: micIcon([['circle', { cx: 10, cy: 10, r: 2.5 }], ['path', { d: 'M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4' }]]),
       label: D.t('Настройки микрофона…', 'Microphone settings…'), run: () => {
         // Новая разметка: язык и запись удержанием — в меню claude.ai по правой кнопке; открываем его, мимо нашего.
         const r = btn.getBoundingClientRect();

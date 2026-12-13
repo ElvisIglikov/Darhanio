@@ -105,8 +105,7 @@
     const d = new Date(at), today = new Date(now);
     if (min < 12 * 60 || d.toDateString() === today.toDateString()) return D.t(`${Math.floor(min / 60)} ч назад`, `${Math.floor(min / 60)} h ago`);
     const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-    today.setDate(today.getDate() - 1); // предыдущая местная дата, даже если в сутках 23 или 25 часов
-    if (d.toDateString() === today.toDateString()) return D.t(`вчера в ${time}`, `yesterday at ${time}`);
+    if (d.toDateString() === new Date(now - DAY).toDateString()) return D.t(`вчера в ${time}`, `yesterday at ${time}`);
     return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${D.t('в', 'at')} ${time}`;
   };
   // Цвет полосы по остатку: ≤ 10 % — красный, ≤ 20 % — жёлтый, иначе акцент темы; несвежее — серое.
@@ -201,10 +200,7 @@
     const top = `${Math.round((bar ? bar.getBoundingClientRect().bottom : r.bottom + 12) + 2)}px`;
     const w = lim.offsetWidth;
     const left = `${Math.round(Math.max(8, Math.min(sb ? r.left : (r.left + r.right) / 2 - w / 2, innerWidth - w - 8)))}px`;
-    if (lim.style.top !== top) {
-      lim.style.top = top;
-      lim.style.maxHeight = `calc(100vh - ${top} - 8px)`;
-    }
+    if (lim.style.top !== top) lim.style.top = top;
     if (lim.style.left !== left) lim.style.left = left;
   }
   function limTick() {
@@ -332,7 +328,7 @@
   document.addEventListener('pointerdown', (e) => {
     if (lim && limPinned && !lim.contains(e.target) && !limWordmark(e.target) && !(e.button === 2 && limSbBtn(e.target))) limClose();
   }, { capture: true, passive: true, signal });
-  addEventListener('keydown', (e) => { if (lim && e.key === 'Escape' && !document.querySelector(D.SEL.escMenu)) { e.preventDefault(); limClose(); } }, { capture: true, signal }); // K2: preventDefault — первый Esc закрывает только окошко (режим чтения его пропускает); всплытие не глушим
+  addEventListener('keydown', (e) => { if (lim && e.key === 'Escape') limClose(); }, { capture: true, signal }); // окно не модальное — Esc дальше не глушим
   // Ушли в другое окно — открытое наведением закрываем, закреплённое живёт; щелчок в рамку страницы — это «мимо».
   // Фокус ушёл в рамку «Разрешить» самого окошка — это не уход.
   addEventListener('blur', () => {

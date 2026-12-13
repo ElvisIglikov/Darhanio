@@ -6,13 +6,13 @@
   border-radius: 50%; background: none; cursor: pointer; display: grid; place-items: center;
 }
 .eo-health::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
-.eo-health[data-eo-kind="ready"]::before { background: var(--eo-accent); }
-.eo-health:focus-visible { outline: var(--eo-focus-ring); outline-offset: 0; }
+.eo-health[data-eo-kind="ready"]::before { background: #4d8dff; }
+.eo-health:focus-visible { outline: 2px solid #4d8dff; outline-offset: 0; }
 .eo-health-pop { left: 6px; bottom: 24px; }
 .eo-health-pop[hidden] { display: none; }
 /* мост от окошка к точке: мышь не теряет окошко по дороге */
 .eo-health-pop::after { content: ''; position: absolute; left: -6px; top: 100%; width: 28px; height: 10px; }
-.eo-health-pop ul { margin: 0; padding-left: 18px; color: var(--eo-text-muted); }
-.eo-health-pop small { color: var(--eo-text-muted); font-size: 11px; }
+.eo-health-pop ul { margin: 0; padding-left: 18px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.7)); }
+.eo-health-pop small { color: var(--cds-text-secondary, rgba(255, 255, 255, 0.7)); font-size: 11px; }
 .eo-health-pop button:disabled { opacity: 0.6 !important; cursor: default; }
 

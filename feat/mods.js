@@ -3,8 +3,8 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.signal, D.t, D.unit, feat/ext.js (D.ext.EXT_LIST, D.ext.extRu, D.ext.extFloat +2),
-//   core/store.js (D.store.fail, D.store.get), kit/toast.js (D.ui.toast, D.ui.undoToast),
-//   feat/html.js (D.hv.HV_ICONS), feat/html-win.js (D.hvw.extWins), feat/ext-api.js (D.ext.extOpen).
+//   kit/toast.js (D.ui.toast, D.ui.undoToast), feat/html.js (D.hv.HV_ICONS), core/store.js (D.store.get),
+//   feat/html-win.js (D.hvw.extWins), feat/ext-api.js (D.ext.extOpen).
 // Зовут: feat/mods-okno.js ×10, feat/mods-chat.js ×4, feat/ext-api.js ×1.
 // Отдаёт D.mods: API, parse, install, setOn, remove, setOff, load, askUs, list, off, us, perm, onChange.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -22,7 +22,7 @@
 //   - пишет список только эта часть (страница); фон его лишь читает. Другая вкладка видит правку через storage.onChanged.
 // Камни:
 //   - в мир расширения DarhanioExt v1 регистрируем заглушку модуля (open): так extLoad/extOpen (feat/ext-api.js) и
-//     все входы в расширения работают без своей ветки. Номер запуска и код модуля — в loaded этой копии скрипта:
+//     все входы в расширения работают без своей ветки. Загружен ли модуль в мир — набор loaded этой копии скрипта:
 //     после F5 и автообновления он пуст, заглушка грузит модуль заново (ext/most.js гасит прежний мост).
 //   - кнопка «⋯» окна модуля: меню приходит из мира модуля позже нажатия — extFloat не успевает связать меню с
 //     кнопкой; связываем сами (menuBtn), чтобы повторное нажатие закрывало меню, как у калькулятора.
@@ -46,8 +46,7 @@
       neu: 'Needs newer Darhanio', old: 'Module is outdated', added: 'Module installed', upd: 'Module updated', off: 'Off',
       nous: 'Turn on “Allow user scripts” for Darhanio', gone: 'Module removed', no: 'Module failed to load' });
   let list = [], off = false, us = null; // us — есть ли chrome.userScripts (ответ фона; null — ещё не спрашивали)
-  let listQ = Promise.resolve(); // следующая правка строится из подтверждённого списка, когда закончится предыдущая
-  const loaded = new Map(), subs = new Set();
+  const loaded = new Set(), subs = new Set();
   const RESTORE_MS = 350, UNDO_S = 5; // подъём после F5 — позже подъёма feat/ext-api.js (300 мс); плашка «Отменить» — 5 с
   D.KEYS.add('rasshireniya', { 'darhanio.mods': { where: 'ext' }, 'darhanio.mods.off': { where: 'ext' }, 'darhanio.mod.': { where: 'ext' } }); // список, «Без модулей», данные модулей (store)
   const notify = () => { for (const fn of subs) try { fn(); } catch (e) { console.warn('Darhanio: «Мои модули»', e); } };
@@ -65,7 +64,7 @@
     if (!m) return { error: t.head };
     let h;
     try { h = JSON.parse(m[1]); } catch { return { error: t.bad }; }
-    if (typeof h?.id !== 'string' || !ID.test(h.id)) return { error: t.id };
+    if (!ID.test(h?.id || '')) return { error: t.id };
     const s = (v) => (typeof v === 'string' ? v.trim().slice(0, 40) : '');
     const ru = s(h.ru) || s(h.en) || h.id;
     // version — по желанию: «Обновить до v1.2» в окне установки (feat/mods-chat.js); нет — пусто.
@@ -74,26 +73,11 @@
   }
   const compat = (m) => (m.api === API ? '' : m.api > API ? T().neu : `${T().old} (api ${m.api || '—'})`);
 
-  function write(change) {
-    listQ = listQ.then(async () => {
-      if (signal.aborted) return false;
-      const next = change(list);
-      if (!next) return false;
-      try { await chrome.storage.local.set({ [KEY]: next }); }
-      catch (e) { if (!signal.aborted) D.store.fail(KEY, e); return false; }
-      if (signal.aborted) return false;
-      list = next;
-      D.store.fail(KEY, null);
-      sync();
-      return true;
-    });
-    return listQ;
-  }
+  async function write(l = list) { list = l; await chrome.storage.local.set({ [KEY]: l }); sync(); }
   async function read() {
-    let v;
-    try { v = await chrome.storage.local.get([KEY, OFF]); } catch (e) { D.store.fail(KEY, e); return; }
+    const v = await chrome.storage.local.get([KEY, OFF]);
     if (signal.aborted) return;
-    list = Array.isArray(v[KEY]) ? v[KEY].filter((m) => typeof m?.id === 'string' && ID.test(m.id) && typeof m.code === 'string') : [];
+    list = Array.isArray(v[KEY]) ? v[KEY].filter((m) => ID.test(m?.id || '') && typeof m.code === 'string') : [];
     off = !!v[OFF];
     sync();
     if (first) { first = false; restore(); }
@@ -111,10 +95,7 @@
     const add = off ? [] : list.filter((m) => m.on).map((m) => ({ id: m.id, ru: m.ru, en: m.en, icon: m.icon, user: true }));
     const at = EXT_LIST.findIndex((e) => e.id === 'mods');
     EXT_LIST.splice(at < 0 ? EXT_LIST.length : at, 0, ...add);
-    for (const [id, run] of loaded) { // K2: модуль обновили (at, ver, код) или выключили — мир гасим, следующий open грузит заново
-      const current = !off && list.find((m) => m.id === id && m.on);
-      if (!current || current.at !== run.at || current.ver !== run.ver || current.code !== run.code) stop(id);
-    }
+    for (const id of [...loaded]) if (!add.some((a) => a.id === id)) stop(id);
     notify();
   }
   function stop(id) {
@@ -122,10 +103,9 @@
     if (loaded.delete(id)) send({ type: 'darhanio:mods-call', id, fn: 'stop' });
   }
   async function fail(id, err) {
-    const reason = String(err || T().no).slice(0, 300);
-    const ok = await write((l) => l.map((m) => (m.id === id ? { ...m, on: false, err: reason } : m)));
-    if (!ok) return;
-    const m = list.find((x) => x.id === id);
+    const l = list.map((m) => (m.id === id ? { ...m, on: false, err: String(err || T().no).slice(0, 300) } : m));
+    const m = l.find((x) => x.id === id);
+    await write(l);
     if (m) D.ui.toast(`«${name(m)}» — ${T().off.toLowerCase()}: ${m.err}`, 4000);
   }
   async function askUs() { const r = await send({ type: 'darhanio:mods-perm' }); us = !!r?.us; return us; }
@@ -137,16 +117,9 @@
     return running.get(id);
   }
   async function run1(id) {
-    const m = list.find((x) => x.id === id && x.on);
-    if (!m || off || signal.aborted) return false;
-    // store доступен и при загрузке модуля. Номер запуска остаётся в изолированных мирах, в DOM и на диск не попадает.
-    // Запись модуля (at, ver, код) — для сверки в sync(): обновление, пришедшее во время загрузки, её гасит (K2).
-    const nonce = crypto.randomUUID();
-    loaded.set(id, { nonce, code: m.code, at: m.at, ver: m.ver });
-    const r = await send({ type: 'darhanio:mods-run', id, ru: extRu(), nonce });
-    if (signal.aborted || loaded.get(id)?.nonce !== nonce) return false;
-    if (r?.ok) { us = true; return true; }
-    loaded.delete(id);
+    const r = await send({ type: 'darhanio:mods-run', id, ru: extRu() });
+    if (signal.aborted) return false;
+    if (r?.ok) { loaded.add(id); us = true; return true; }
     if (r?.error === 'nous') { us = false; D.ui.toast(T().nous, 4000); notify(); return false; }
     if (r?.mod) await fail(id, r.error);
     else if (r?.error !== 'off') D.ui.toast(`${T().no}: ${r?.error || '?'}`, 3500);
@@ -154,10 +127,10 @@
   }
   async function call(id, fn, arg) {
     const r = await send({ type: 'darhanio:mods-call', id, fn, arg });
-    if (!signal.aborted && loaded.has(id) && fn !== 'stop' && r?.r?.err && r.r.err !== 'stopped') await fail(id, r.r.err);
+    if (fn !== 'stop' && r?.r?.err && r.r.err !== 'stopped') await fail(id, r.r.err);
     return r?.r;
   }
-  const stub = (id) => ({ async open(opts) { if ((running.has(id) || !loaded.has(id)) && !(await run(id))) return; await call(id, 'open', { restore: !!opts?.restore }); } });
+  const stub = (id) => ({ async open(opts) { if (!loaded.has(id) && !(await run(id))) return; await call(id, 'open', { restore: !!opts?.restore }); } });
   async function load(id) {
     if (!list.some((m) => m.id === id && m.on) || off) return null;
     const p = stub(id);
@@ -165,21 +138,11 @@
     return (await run(id)) ? p : null;
   }
 
-  // Мир модуля → страница (через фон): хранилище, окно, меню, плашка.
+  // Мир модуля → страница (через фон): окно, меню, плашка.
   const menuBtn = new Map(); // id → кнопка «⋯», нажатая только что
   const num = (v, d) => (Number.isFinite(+v) ? Math.round(+v) : d);
-  const onModule = (msg, sender, reply) => {
-    if (msg?.type !== 'darhanio:mods-do' || signal.aborted || sender.id !== chrome.runtime.id || sender.tab) return;
-    if (typeof msg.nonce !== 'string' || loaded.get(msg.id)?.nonce !== msg.nonce) return;
-    if (msg.op === 'store-get' || msg.op === 'store-set') {
-      const k = msg.op === 'store-get' ? msg.arg : msg.arg?.k;
-      if (typeof k !== 'string' || !k || k.length > 64) { reply({ error: 'bad key' }); return; }
-      const key = `darhanio.mod.${msg.id}.${k}`;
-      (msg.op === 'store-get' ? chrome.storage.local.get(key).then((v) => ({ ok: true, r: v[key] ?? null }))
-        : chrome.storage.local.set({ [key]: msg.arg.v ?? null }).then(() => ({ ok: true })))
-        .then(reply, (e) => reply({ error: String(e?.message || e) }));
-      return true;
-    }
+  chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+    if (msg?.type !== 'darhanio:mods-do' || signal.aborted || !loaded.has(msg.id)) return;
     const id = msg.id, a = msg.arg || {}, w = D.hvw.extWins.get(id);
     if (msg.op === 'float') {
       const r = a.rect && { l: num(a.rect.l, 0), t: num(a.rect.t, 0), w: num(a.rect.w, 300), h: num(a.rect.h, 240) };
@@ -202,81 +165,46 @@
       if (b?.isConnected) { m.eoToggle = b; b.setAttribute('aria-expanded', 'true'); m.eoOnClose = () => b.setAttribute('aria-expanded', 'false'); }
     } else return reply({ error: 'bad op' });
     reply({ ok: true });
-  };
-  chrome.runtime.onMessage.addListener(onModule);
-  signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(onModule); });
+  });
 
   // ── Для «Мои модули» и установки ──
   async function install(code) {
     const p = parse(code);
     if (p.error) { D.ui.toast(p.error, 3500); return null; }
-    const err = compat(p.mod);
+    const err = compat(p.mod), was = list.find((m) => m.id === p.mod.id);
     const m = { ...p.mod, on: !err, err, at: Date.now() };
-    let was;
-    const ok = await write((l) => {
-      was = l.find((x) => x.id === m.id);
-      return was ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m];
-    });
-    if (!ok) return null;
     if (was) stop(was.id);
+    await write(was ? list.map((x) => (x.id === m.id ? m : x)) : [...list, m]);
     D.ui.toast(err ? `«${name(m)}» — ${err}` : `${was ? T().upd : T().added}: «${name(m)}»`, 3000);
     return m;
   }
   async function setOn(id, on) {
-    let m, err;
-    const ok = await write((l) => {
-      m = l.find((x) => x.id === id);
-      if (!m) return null;
-      err = on ? compat(m) : '';
-      return l.map((x) => (x.id === id ? { ...x, on: on && !err, err } : x));
-    });
-    if (!ok) return;
+    const m = list.find((x) => x.id === id);
+    if (!m) return;
+    const err = on ? compat(m) : '';
+    await write(list.map((x) => (x.id === id ? { ...x, on: on && !err, err: on ? err : '' } : x)));
     if (on && err) D.ui.toast(`«${name(m)}» — ${err}`, 3500);
   }
   // Удалить — с плашкой «Удалено · Отменить» (5 с, как у закладок); данные модуля (store) — когда отмена уже не придёт.
   async function remove(id) {
-    let i, m;
-    const ok = await write((l) => {
-      i = l.findIndex((x) => x.id === id);
-      m = l[i];
-      return m ? l.filter((x) => x.id !== id) : null;
-    });
-    if (!ok) return;
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const m = list[i];
+    await write(list.filter((x) => x.id !== id));
     let back = false;
-    D.ui.undoToast(`${T().gone}: «${name(m)}»`, () => {
-      back = true;
-      write((l) => {
-        if (l.some((x) => x.id === id)) return null;
-        const next = l.slice();
-        next.splice(Math.min(i, l.length), 0, m);
-        return next;
-      });
-    });
+    D.ui.undoToast(`${T().gone}: «${name(m)}»`, () => { back = true; const l = list.filter((x) => x.id !== id); l.splice(Math.min(i, l.length), 0, m); write(l); });
     setTimeout(async () => {
-      if (signal.aborted || back || list.some((x) => x.id === id)) return;
-      try {
-        const all = await chrome.storage.local.get(null);
-        // В другой вкладке уже поставили заново, а onChanged ещё не пришёл.
-        if (signal.aborted || back || list.some((x) => x.id === id) || !Array.isArray(all[KEY]) || all[KEY].some((x) => x?.id === id)) return;
-        const keys = Object.keys(all).filter((k) => k.startsWith(`darhanio.mod.${id}.`));
-        if (keys.length) await chrome.storage.local.remove(keys);
-      } catch (e) { D.store.fail(KEY, e); }
+      if (back || list.some((x) => x.id === id)) return;
+      const all = await chrome.storage.local.get(null);
+      const keys = Object.keys(all).filter((k) => k.startsWith(`darhanio.mod.${id}.`));
+      if (keys.length) chrome.storage.local.remove(keys);
     }, (UNDO_S + 1) * 1000);
   }
-  async function setOff(v) {
-    if (signal.aborted) return;
-    try { await chrome.storage.local.set({ [OFF]: !!v }); } catch (e) { D.store.fail(OFF, e); return; }
-    if (signal.aborted) return;
-    D.store.fail(OFF, null);
-    off = !!v;
-    sync();
-  }
+  async function setOff(v) { off = !!v; await chrome.storage.local.set({ [OFF]: off }); sync(); }
 
   if (chrome.storage?.local) {
-    const onList = (ch, area) => { if (area === 'local' && !signal.aborted && (KEY in ch || OFF in ch)) listQ = listQ.then(read); };
-    chrome.storage.onChanged.addListener(onList);
-    signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.storage.onChanged.removeListener(onList); });
-    listQ = read();
+    chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && !signal.aborted && (KEY in ch || OFF in ch)) read(); });
+    read();
   }
   signal.addEventListener('abort', () => { for (let i = EXT_LIST.length - 1; i >= 0; i--) if (EXT_LIST[i].user) EXT_LIST.splice(i, 1); });
 

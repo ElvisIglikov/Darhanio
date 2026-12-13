@@ -26,7 +26,7 @@
   // preventDefault — без «Uncaught» в консоли страницы: ошибку человек видит подписью в «Мои модули».
   addEventListener('error', (e) => { fail(e.error || e.message); e.preventDefault(); }, { signal: sig });
   addEventListener('unhandledrejection', (e) => { fail(e.reason); e.preventDefault(); }, { signal: sig });
-  const send = (op, arg) => chrome.runtime.sendMessage({ type: 'darhanio:mods-x', id: boot.id, nonce: boot.nonce, op, arg })
+  const send = (op, arg) => chrome.runtime.sendMessage({ type: 'darhanio:mods-x', id: boot.id, op, arg })
     .then((r) => { if (r?.error) throw new Error(r.error); return r?.r; });
   const item = (it) => {
     if (it?.sep) return { sep: true };
@@ -65,7 +65,7 @@
       if (!st.isConnected) document.documentElement.append(st);
     },
     // ── служебное: зовёт фон (bg/mods.js), модулю не нужно ──
-    __boot(b) { if (!boot.id) boot = { id: String(b?.id || ''), ru: !!b?.ru, nonce: b?.nonce }; },
+    __boot(b) { boot = { id: String(b?.id || ''), ru: !!b?.ru }; },
     __done() { return mod && !err ? { ok: true } : { ok: false, err: err || 'модуль не вызвал register' }; },
     __stop() { ac.abort(); css().forEach((x) => x.remove()); },
     async __call(fn, arg) {

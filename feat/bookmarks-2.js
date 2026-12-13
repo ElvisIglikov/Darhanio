@@ -5,10 +5,10 @@
 // Стили: css/59-bookmarks.css, css/62-bookmarks.css.
 // Опоры: D.el, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmAt +8),
 //   feat/bookmarks-3.js (D.bm.bmLayerEl, D.bm.bmAxis, D.bm.bmBusy +2),
-//   feat/uizoom.js (D.uizoom.zoomBuild, D.uizoom.stripK, D.uizoom.colsItem),
-//   feat/sync.js (D.sync.rowId, D.sync.SYNC_SCROLLER), kit/toast.js (D.ui.toast), feat/files.js (D.files.miTop),
-//   feat/nav-newtab.js (D.newtab.NEWTAB_SVG), feat/uizoom-2.js (D.uizoom.zoomMenuItems),
-//   feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
+//   feat/sync.js (D.sync.rowId, D.sync.SYNC_SCROLLER), feat/uizoom.js (D.uizoom.stripK, D.uizoom.colsItem),
+//   kit/toast.js (D.ui.toast), feat/files.js (D.files.miTop), feat/nav-newtab.js (D.newtab.NEWTAB_SVG),
+//   feat/uizoom-2.js (D.uizoom.zoomMenuItems), feat/html-tiles-view.js (D.hv.HVT_DELAY),
+//   feat/bookmarks-4.js (D.bm.bmPeek), feat/bm-manager.js (D.bmMan.bmmOpen).
 // Зовут: feat/bookmarks-3.js ×2, core/ns.js ×1, feat/viewer-2.js ×1, feat/attach-menu.js ×1, feat/feed-3.js ×1.
 // Отдаёт D.bm: bmCtxOn, bmCtxAdd, bmHoverPlace, bmMenu.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -153,8 +153,8 @@
     e.preventDefault();
     bmFeedMenu(e, c);
   }, { signal });
-  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
-  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8 M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
+  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z"/><path d="M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
+  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
   const bmCopyText = (t) => navigator.clipboard.writeText(t).then(() => D.ui.toast(D.t('Скопировано', 'Copied'), 1200), () => D.ui.toast(D.t('Не скопировать: нет доступа к буферу', 'Can’t copy: no clipboard access'), 2200));
   async function bmCopyImg(img) {
     try {
@@ -181,13 +181,8 @@
     const img = e.target.closest?.('img');
     const rest = [];
     if (sel) rest.push({ id: 'copy', icon: bmIcon(D.menu.svg(BM_COPY)), label: D.t('Копировать', 'Copy'), run: () => bmCopyText(sel) });
-    const href = a?.href;
-    if (a && /^(?:https?|mailto|tel|file|computer):$/.test(a.protocol)) rest.push({ id: 'open', icon: bmIcon(D.newtab.NEWTAB_SVG), label: D.t('Открыть ссылку в новой вкладке', 'Open link in new tab'), run: () => {
-      // r23-ssylki: фон (darhanio:open-tab) берёт только чат claude.ai — ссылка на сайт по этому пункту молча не открывалась
-      if (!/^https:\/\/claude\.ai\/code\/session_/.test(href)) return void open(href, '_blank', 'noopener');
-      try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url: href }); } catch { open(href, '_blank', 'noopener'); }
-    } },
-      { id: 'link', icon: bmIcon(D.menu.svg(BM_LINK)), label: D.t('Копировать адрес ссылки', 'Copy link address'), run: () => bmCopyText(href) });
+    if (a) rest.push({ id: 'open', icon: bmIcon(D.newtab.NEWTAB_SVG), label: D.t('Открыть ссылку в новой вкладке', 'Open link in new tab'), run: () => { try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url: a.href }); } catch { open(a.href, '_blank'); } } },
+      { id: 'link', icon: bmIcon(D.menu.svg(BM_LINK)), label: D.t('Копировать адрес ссылки', 'Copy link address'), run: () => bmCopyText(a.href) });
     if (img?.src) rest.push({ id: 'img', icon: bmIcon(D.menu.svg(BM_COPY)), label: D.t('Копировать картинку', 'Copy image'), run: () => bmCopyImg(img) });
     D.menu.open({
       id: 'bm-feed', at: { x: e.clientX, y: e.clientY },
@@ -196,7 +191,7 @@
           : { id: 'bm', icon: bmIcon(BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: () => bmAdd(id, bmName(c.el)) },
         { sep: true },
         // r20-masshtab: «Масштаб ›» — как в родном меню сообщения (feat/uizoom-2.js): масштаб и колонки
-        { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems(), build: D.uizoom.zoomBuild },
+        { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
         rest.length && { sep: true },
         ...rest,
       ],
@@ -236,9 +231,10 @@
     D.bm.bmLayerEl().append(b);
     return b;
   }
-  function bmHover(pt, s) {
-    const t = pt.target;
+  function bmHover(pt) {
+    const t = pt?.target;
     if (t?.closest?.('.eo-bmh')) return;
+    const s = pt && bmFeed(pt.clientX, pt.clientY, t);
     let row = s ? bmRowAt(s, pt.clientY, t) : null; // WF2 (Г5а): без перебора всех строк — см. bmRowAt
     if (row && !bmReal(row)) row = null;
     if (row === bmHovRow && (!row || bmHovT || bmHov && !bmHov.hidden)) return;
@@ -253,7 +249,6 @@
   }
   function bmHoverPlace() {
     const row = bmHovRow;
-    if (row && !row.isConnected) { clearTimeout(bmHovT); bmHovT = 0; bmHovRow = bmHovOk = null; }
     const s = row?.isConnected && row === bmHovOk && row.closest(D.sync.SYNC_SCROLLER);
     if (!s) { if (bmHov && !bmHov.hidden) bmHov.hidden = true; return; }
     const b = bmHoverEl();
@@ -279,13 +274,9 @@
     if (b.hidden) b.hidden = false;
   }
   signal.addEventListener('abort', () => { clearTimeout(bmHovT); bmHovT = 0; bmHov = null; bmHovRow = null; bmHovOk = null; });
-  document.addEventListener('pointerout', (e) => {
-    if (e.relatedTarget) return;
-    bmPt = null;
-    if (bmHovRow) { clearTimeout(bmHovT); bmHovT = 0; bmHovRow = null; bmHovOk = null; bmHoverPlace(); }
-  }, { signal });
+  document.addEventListener('pointerout', (e) => { if (!e.relatedTarget && bmHovRow) { clearTimeout(bmHovT); bmHovT = 0; bmHovRow = null; bmHovOk = null; bmHoverPlace(); } }, { signal });
   // Пункт в меню Chrome виден, только пока мышь над лентой: вкладка говорит фоновой части при входе и выходе.
-  let bmMenuOn = null, bmMoveRaf = null, bmPt = null;
+  let bmMenuOn = null, bmMoveRaf = 0, bmPt = null;
   const bmMenuSet = (on) => {
     if (bmMenuOn === on) return;
     bmMenuOn = on;
@@ -294,23 +285,11 @@
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     bmPt = e;
-    bmMoveRaf ??= requestAnimationFrame(() => {
-      bmMoveRaf = null;
-      const pt = bmPt;
-      bmPt = null; // событие держит target, а с ним и снятую ленту
-      if (!pt) return;
-      const s = bmFeed(pt.clientX, pt.clientY, pt.target);
-      bmMenuSet(!!s);
-      bmHover(pt, s);
-    });
+    if (!bmMoveRaf) bmMoveRaf = requestAnimationFrame(() => { bmMoveRaf = 0; if (bmPt) { bmMenuSet(!!bmFeed(bmPt.clientX, bmPt.clientY, bmPt.target)); bmHover(bmPt); } });
   }, { capture: true, passive: true, signal });
   // Правая кнопка без движения мыши (окно только что стало активным) — успеть до меню.
   addEventListener('pointerdown', (e) => { if (e.button === 2 || (e.button === 0 && e.ctrlKey)) bmMenuSet(!!bmFeed(e.clientX, e.clientY, e.target)); }, { capture: true, signal });
-  signal.addEventListener('abort', () => {
-    if (bmMoveRaf != null) cancelAnimationFrame(bmMoveRaf);
-    bmPt = null;
-    try { chrome.runtime.sendMessage({ type: 'darhanio:bm-menu', on: false }).catch(() => {}); } catch {}
-  });
+  signal.addEventListener('abort', () => { try { chrome.runtime.sendMessage({ type: 'darhanio:bm-menu', on: false }).catch(() => {}); } catch {} });
   // Правая кнопка по плитке и значку у места: «Все закладки…» и «Удалить» (как у
   // плитки картинки: внизу, за чертой, красным; «Отменить» 5 с).
   // Меню — движок D.menu (стрелки, Esc, щелчок мимо); якорь — плитка: лента сама подкручивается при ответе — меню от
@@ -318,7 +297,7 @@
   function bmMenu(anchor, only) {
     D.bm.bmPeek(null);
     const side = (left) => ({ id: left ? 'left' : 'right', label: left ? D.t('Закладки слева', 'Bookmarks on left') : D.t('Закладки справа', 'Bookmarks on right'), check: () => D.bm.bmLeft() === left, run: () => D.bm.bmSideSet(left),
-      icon: bmIcon(D.menu.svg(`<path d="M5 3.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
+      icon: bmIcon(D.menu.svg(`<rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
     const a = anchor.getBoundingClientRect();
     const { el: m } = D.menu.open({
       id: 'bm-tile', at: { x: a.left, y: a.top }, anchor,

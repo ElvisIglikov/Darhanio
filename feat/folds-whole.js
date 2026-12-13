@@ -150,8 +150,7 @@
       let h = href;
       if (n.tagName === 'A' && n.hasAttribute('href')) {
         const v = n.getAttribute('href').trim();
-        // Схему разбирает браузер: пробельные управляющие символы внутри неё он пропускает.
-        h = v && /^(?:https?|mailto|tel|file|computer):$/.test(n.protocol) ? v : null;
+        h = v && !/^javascript:/i.test(v) ? v : null;
       }
       for (const k of n.childNodes) walk(k, h);
     };

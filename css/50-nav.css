@@ -13,11 +13,11 @@
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-navx-pin:hover { background: rgba(0, 0, 0, 0.06); }
 .eo-navx-sep, [role="menu"] .eo-navx-sep[role="separator"] { height: 1px; margin: 4px 10px; background: var(--eo-sep-line); }
 /* Перетаскивание: куда бросить — подсветка «Ещё» (строка из панели) или панели (пункт из «Ещё»). */
-html.eo-navx-drag-out.eo-navx-over [data-eo-navbox] [data-nav-item="more"] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); box-shadow: var(--eo-ring-accent); }
-html.eo-navx-drag-in.eo-navx-over [data-eo-navbox] { border-radius: 10px; box-shadow: var(--eo-ring-accent); }
+html.eo-navx-drag-out.eo-navx-over [data-eo-navbox] [data-nav-item="more"] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); box-shadow: inset 0 0 0 1px var(--cds-fill-accent, #d97757); }
+html.eo-navx-drag-in.eo-navx-over [data-eo-navbox] { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--cds-fill-accent, #d97757); }
 /* перетаскивание строки панели на другую строку — тянутая бледнее, место вставки — полоска цвета акцента (content.js, navInsShow). */
 [data-eo-navbox] > [data-eo-navdrag] { opacity: 0.4; }
-.eo-nav-ins { position: fixed; z-index: 2147483000; height: 2px; border-radius: 1px; background: var(--eo-accent-fill); pointer-events: none; }
+.eo-nav-ins { position: fixed; z-index: 2147483000; height: 2px; border-radius: 1px; background: var(--cds-fill-accent, #d97757); pointer-events: none; }
 
 /* ⚠ «С ошибкой: N» у заголовка «Недавние» (родная метка claude.ai) — убрана («только раздражает»). У заголовка
    остаётся только кнопка сортировки/фильтра ([data-list-menu]); всё прочее справа от названия — прячем. */

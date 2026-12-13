@@ -2,12 +2,12 @@
 // Распил-2 r5-temy из feat/themes-svoy.js (бывш. content.js «18б. Тема «Стекло»»).
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/31-themes.css, css/61-themes.css.
+// Стили: css/31-themes.css.
 // Опоры: D.SEL, D.feedN, D.feedRows, D.feedTouched, D.html, D.signal, D.t,
 //   feat/themes.js (D.themes.themeId, D.themes.THEMES, D.themes.DEFAULT_THEME +5),
+//   feat/themes-2.js (D.themes.lookClean, D.themes.setViewerLook, D.themes.applyTheme +2),
 //   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
-//   feat/themes-2.js (D.themes.lookClean, D.themes.setViewerLook, D.themes.applyTheme +1),
-//   feat/glass.js (D.glass.REPO, D.glass.svoyText, D.glass.promptInsert +1), core/store-2.js (D.store.lookPut),
+//   feat/glass.js (D.glass.REPO, D.glass.svoyText, D.glass.promptInsert), core/store-2.js (D.store.lookPut),
 //   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast).
 // Зовут: feat/themes-menu.js ×3.
 // Отдаёт D.svoy: temaCards, temaApply, temaShare, svoyPrompt.
@@ -15,7 +15,7 @@
 // Почему так:
 //   - отдельно от меню «Оформление»: кнопка «Добавить тему» живёт в ленте и без меню (шаг цикла temaCards — по
 //     имени в core/loop.js, «svoy: 'temaCards'»); формат темы и «почему кнопка не появилась под блоком» ищут здесь.
-//     Меню (feat/themes-menu.js) берёт отсюда temaApply (нажатие на «Мои цвета»), temaShare («Поделиться»),
+//     Меню (feat/themes-menu.js) берёт отсюда temaApply (нажатие на «Мои темы»), temaShare («Поделиться»),
 //     svoyPrompt («Мой цвет», «Моя тема»).
 //   - «Свой» — последним во всех выборах цветов, вставляет в поле промт: Darhanio открытый, свою версию человек делает своим агентом.
 //   - «Создать свою тему» промтом из меню убрано: два похожих пункта рядом путают; «Вставить тему» не
@@ -36,7 +36,7 @@
      Тема — JSON с ключом "darhanio-theme": база из THEMES, тона областей из AREA_COLORS, вид просмотра (lookClean);
      поле fon (живой фон) с r6-fony 10.12 не читается — живые фоны выпилены. Только значения из этих списков: ни кода,
      ни ссылок, ни CSS — чужая тема меняет одно оформление.
-     Claude пишет такой JSON блоком кода — под блоком кнопка «Добавить тему» (temaCards); своя тема в «Мои цвета» —
+     Claude пишет такой JSON блоком кода — под блоком кнопка «Добавить тему» (temaCards); своя тема в «Мои темы» —
      «Поделиться» (JSON в буфер), «Вставить тему» — из буфера. Каталога тем на сервере пока нет. */
   const TEMA_FMT = 'darhanio-theme';
   function temaClean(o) {
@@ -58,10 +58,10 @@
     if (a < 0 || z <= a) return null;
     try { return temaClean(JSON.parse(text.slice(a, z + 1))); } catch { return null; }
   }
-  // Применить свою тему — как нажатие на неё в «Мои цвета».
+  // Применить свою тему — как нажатие на неё в «Мои темы».
   function temaApply(ct) {
     const vals = { [D.themes.CUSTOM_ACTIVE]: ct.id };
-    // WF1 09.12: «Мои цвета» с базой «Кофейная» или «Стекло» хранятся как есть — id меняем при чтении (D.themes.themeId).
+    // WF1 09.12: «Мои темы» с базой «Кофейная» или «Стекло» хранятся как есть — id меняем при чтении (D.themes.themeId).
     const base = D.themes.themeId(ct.base);
     if (D.themes.THEMES.some((t) => t.id === base)) vals[D.themes.THEME_KEY] = base;
     for (const { id } of D.themes.AREAS) {
@@ -76,10 +76,11 @@
     D.loop.schedule();
   }
   // Добавить и надеть: то же название — заменяет прежнюю (как «Сохранить тему»).
-  async function temaAdd(ct) {
-    await D.themes.saveCustomThemes(ct);
+  function temaAdd(ct) {
+    D.themes.customThemes = [...D.themes.customThemes.filter((c) => c.name !== ct.name), ct];
+    D.themes.saveCustomThemes();
     temaApply(ct);
-    D.ui.toast(D.t(`Тема «${ct.name}» добавлена — она в «Мои цвета»`, `Theme “${ct.name}” added to “My colors”`), 3200);
+    D.ui.toast(D.t(`Тема «${ct.name}» добавлена — она в «Мои темы»`, `Theme “${ct.name}” added to “My themes”`), 3200);
   }
   async function temaShare(ct) {
     try { await navigator.clipboard.writeText(temaJson(ct)); D.ui.toast(D.t(`Тема «${ct.name}» скопирована. Отправьте её другу: он вставит её в чат — под ней будет «Добавить тему»`, `Theme “${ct.name}” copied. Send it to a friend: they paste it into a chat and get “Add theme” below it`), 4200); }
@@ -147,7 +148,7 @@
       btn.type = 'button';
       btn.className = 'eo-tema-add';
       btn.textContent = D.t(`Добавить тему «${ct.name}»`, `Add theme “${ct.name}”`);
-      btn.title = D.t('Тема Darhanio: добавить в «Мои цвета» и надеть. Меняет только оформление', 'Darhanio theme: add to “My colors” and apply. Changes only the look');
+      btn.title = D.t('Тема Darhanio: добавить в «Мои темы» и надеть. Меняет только оформление', 'Darhanio theme: add to “My themes” and apply. Changes only the look');
       btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); temaAdd({ ...ct, id: `c${Date.now().toString(36)}` }); });
       for (const t of ['pointerdown', 'mousedown']) btn.addEventListener(t, (e) => e.stopPropagation());
       b.append(btn);
@@ -165,7 +166,8 @@
       document.querySelector('.epitaxy-prompt .bg-surface-popover')?.animate([{ boxShadow: S }, { boxShadow: S, offset: 0.7 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1600, easing: 'ease-out' });
       return;
     }
-    return D.glass.promptFallback(text);
+    try { await navigator.clipboard.writeText(text); D.ui.toast(D.t('Промт скопирован — вставьте в поле ввода ⌘V', 'Prompt copied — paste into the message box ⌘V'), 4000); }
+    catch { D.ui.toast(D.t('Не получилось вставить промт: поле ввода не найдено', 'Couldn’t insert prompt: message box not found'), 4000); }
   }
   // Зона D.svoy — на четыре файла (themes-svoy, themes-cveta, themes-more, themes-menu): каждый дописывает свои имена,
   // целиком её не задаёт никто (check.js, п. 1).

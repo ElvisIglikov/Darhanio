@@ -7,6 +7,6 @@
    остаётся прозрачным: у его правила вес выше (раздел 35). */
 html[data-eo-left="darkest"] aside.dframe-sidebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
 html[data-eo-left="dark"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
-html[data-eo-left="medium"] aside.dframe-sidebar { background-color: var(--eo-tone-medium) !important; background-image: none !important; }
+html[data-eo-left="medium"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
 html[data-eo-left="light"] aside.dframe-sidebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
 

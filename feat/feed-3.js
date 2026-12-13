@@ -56,7 +56,7 @@
     const bm = !!D.bm.bmAt(e.clientX, e.clientY, e.target); // то же условие, что у bmCtxOn (feat/bookmarks-2.js)
     const { el: m } = D.menu.open({ id: 'waves', at: { x: e.clientX, y: e.clientY }, head: D.t('Линия со временем', 'Time line'), checkSpace: true, items: [
       bm && { id: 'bm', icon: svgOf(D.bm.BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: D.bm.bmCtxAdd }, bm && { sep: true },
-      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14 M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
+      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14"/><path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
         label: on ? D.t('Скрыть линии', 'Hide lines') : D.t('Показать линии', 'Show lines'), run: () => {
         if (!on) { wavesBack(wv, (wv.nextElementSibling || wv.parentElement).getBoundingClientRect().top); return; }
         const at = wv?.getBoundingClientRect() || new DOMRect(e.clientX, e.clientY, 1, 1);
@@ -124,12 +124,11 @@
     const calm = anCalm.matches;
     // Перерисовка, а не дописали: React удаляет и вставляет разными записями одной пачки — смотрим всю пачку.
     // В родителе что-то удалено, узел просто переставлен или тот же текст вернулся новым узлом — не проявляем.
-    const gone = new Set(), goneIn = new Set();
-    let goneText;
+    const gone = new Set(), goneIn = new Set(), goneText = new Set();
     for (const m of list) {
       if (!m.removedNodes.length) continue;
       goneIn.add(m.target);
-      for (const n of m.removedNodes) gone.add(n);
+      for (const n of m.removedNodes) { gone.add(n); const t = n.textContent?.trim(); if (t) goneText.add(t); }
     }
     const born = new Map(); // лента → новые строки этой пачки (строка → ключ)
     for (const m of list) {
@@ -150,11 +149,7 @@
         }
         if (calm || gone.has(n) || goneIn.has(m.target) || !anLive(row) || !n.matches(AN_PART)) continue;
         const t = n.textContent?.trim();
-        // При выгрузке истории или смене чата не собираем текст тысяч снятых узлов ради анимации.
-        if (t && gone.size) {
-          goneText ||= new Set([...gone].map((el) => el.textContent?.trim()));
-          if (goneText.has(t)) continue;
-        }
+        if (t && goneText.has(t)) continue;
         n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_PART_MS, easing: 'ease-out' });
         if (n.tagName === 'IMG') anImg(n); else n.querySelectorAll('img').forEach(anImg);
       }

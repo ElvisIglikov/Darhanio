@@ -51,13 +51,7 @@
     sig?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true });
   });
   const BG_OK = /^(https:\/\/claude\.ai\/|data:|file:\/\/\/)/; // что берёт фон (background.js, DL_URL)
-  function clean(s) {
-    const name = String(s || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|\s+$/g, '');
-    if (name.length <= 180) return name;
-    // Оставляем расширение, как при нумерации ZIP. На границе не режем пару UTF-16 пополам.
-    const ext = name.match(/\.[^./]{1,8}$/)?.[0] || '';
-    return name.slice(0, 180 - ext.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + ext;
-  }
+  const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|\s+$/g, '').slice(0, 180);
   // Путь «папка/имя»: каждая часть — clean, «..» и пустые выкидываются.
   const cleanPath = (s) => String(s || '').split('/').map(clean).filter(Boolean).join('/');
   // Имя по адресу: последний кусок пути (/files/<id>/contents — без имени: пусто, решит браузер).

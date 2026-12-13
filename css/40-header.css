@@ -28,20 +28,3 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .eo-folder[data-eo-fold-row] 
 html[data-eo-title-off] .epitaxy-chat-panel .epitaxy-titlebar h2 > :not(.eo-folder) { display: none !important; }
 .eo-folder-head svg { flex: none; }
 
-/* r25-poloska: «•••» убрана — меню открывает папка. Родная «•••»
-   лежит ровно на плашке (координаты и размер ставит feat/header-2.js, folderTrig, на ней самой) и не видна: clip-path
-   прячет её и снимает с неё нажатия (прозрачность у столбика своя, CSS 57), фокус она принимает — меню claude.ai встаёт
-   под папкой. Места «•••» в строке (CSS 23) и в столбике (CSS 52) её не трогают (:not([data-eo-fold-trig])). */
-html:root .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret][data-eo-fold-trig] {
-  position: fixed; left: var(--eo-ft-x); top: var(--eo-ft-y); right: auto; bottom: auto;
-  width: var(--eo-ft-w); height: var(--eo-ft-h); min-width: 0; min-height: 0; margin: 0; padding: 0;
-  transform: none; translate: none; clip-path: inset(50%);
-}
-/* Плашка — кнопка меню: наведение и открытое меню — слой наведения соседних кнопок шапки (--cds-fill-button-ghost-hover,
-   у «Янтаря» белый 7,5 %) поверх своей подложки: было --eo-focus-fill 0,08 вместо покоя 0,07 — наведения не видно.
-   В столбике режима (CSS 52: подложки нет, cursor default) — так же, как соседи: html:root сильнее правила столбика.
-   Фокус с клавиатуры — рамка (--eo-focus-ring). */
-html:root .epitaxy-chat-panel .epitaxy-titlebar .eo-folder[data-eo-fold-trig] { cursor: pointer; }
-html:root .epitaxy-chat-panel .epitaxy-titlebar .eo-folder[data-eo-fold-trig]:is(:hover, [aria-expanded="true"]) { background-image: linear-gradient(var(--cds-fill-button-ghost-hover, var(--eo-focus-fill)) 0 0); }
-.eo-folder[data-eo-fold-trig]:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; }
-.eo-folder[data-eo-fold-trig]:focus:not(:focus-visible) { outline: none; }

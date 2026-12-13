@@ -10,8 +10,8 @@
 //     только chrome.userScripts — eval и new Function запрещены CSP. Мир у каждого модуля свой (m-<id>): модули не видят
 //     друг друга, мир расширения (D, DarhanioExt v1) и страницу claude.ai; DOM у всех общий.
 //   - мост ext/most.js кладём первым в тот же мир: он даёт модулю DarhanioExt v2. Его вызовы приходят сюда
-//     (onUserScriptMessage); все вызовы идут обратно в документ (darhanio:mods-do), где feat/mods.js сверяет
-//     номер запуска модуля до обращения к хранилищу или окну. Сон фона проверке не мешает.
+//     (onUserScriptMessage); хранилище модуля (store) отвечаем сами, окно, меню и плашку — во вкладку (darhanio:mods-do,
+//     feat/mods.js рисует тем же extFloat и extMenu, что у калькулятора).
 //   - вызов модуля со страницы (открыть, закрыли окно, пункт меню, стоп) — darhanio:mods-call: строка кода в тот же мир;
 //     аргумент — JSON (выражение JS), своих строк кода из данных не собираем.
 // Камни:
@@ -26,7 +26,7 @@
 // Проверка: сценарий стенда plans/shots/r6-moduli/zones/r6m/ (установить, открыть, меню, закрыть, выключить, удалить,
 //   «Без модулей», модуль с ошибкой); node tools/test/unit/run.js consts.
 // Образец вызова (со страницы):
-//   chrome.runtime.sendMessage({ type: 'darhanio:mods-run', id: 'u-test', ru: true, nonce: crypto.randomUUID() }, (r) => r.ok || r.error);
+//   chrome.runtime.sendMessage({ type: 'darhanio:mods-run', id: 'u-test', ru: true }, (r) => r.ok || r.error);
 
 const MODS_KEY = 'darhanio.mods';
 const MODS_ID = /^u-[a-z0-9-]{1,21}$/;
@@ -38,15 +38,13 @@ const modsUs = () => {
   try { chrome.userScripts.getScripts().catch(() => null); return true; } catch { return false; }
 };
 
-async function modsExec(sender, id, js) {
+async function modsExec(tabId, frame, id, js) {
   await chrome.userScripts.configureWorld({ worldId: modsWorld(id), messaging: true });
-  const target = { tabId: sender.tab.id, ...(sender.documentId ? { documentIds: [sender.documentId] } : { frameIds: [0] }) };
-  const r = await chrome.userScripts.execute({ target, world: 'USER_SCRIPT', worldId: modsWorld(id), js, injectImmediately: true });
+  const r = await chrome.userScripts.execute({ target: { tabId, frameIds: [frame] }, world: 'USER_SCRIPT', worldId: modsWorld(id), js, injectImmediately: true });
   return r?.[0]?.result;
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   const t = msg?.type;
   if (t !== 'darhanio:mods-run' && t !== 'darhanio:mods-call' && t !== 'darhanio:mods-perm') return;
   if (t === 'darhanio:mods-perm') { // есть ли userScripts; open — карточка Darhanio, там тумблер «Разрешить пользовательские скрипты»
@@ -56,32 +54,36 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (typeof msg.id !== 'string' || !MODS_ID.test(msg.id) || !sender.tab?.id) return;
   if (!modsUs()) { reply({ error: 'nous' }); return; }
+  const tab = sender.tab.id, frame = sender.frameId ?? 0;
   (async () => {
     if (t === 'darhanio:mods-call') {
       const code = `globalThis.DarhanioExt?.__call?.(${JSON.stringify(String(msg.fn))}, ${JSON.stringify(msg.arg ?? null)}) ?? null`;
-      return { ok: true, r: await modsExec(sender, msg.id, [{ code }]) };
+      return { ok: true, r: await modsExec(tab, frame, msg.id, [{ code }]) };
     }
-    if (typeof msg.nonce !== 'string' || !msg.nonce) return { error: 'off' };
-    const state = await chrome.storage.local.get([MODS_KEY, 'darhanio.mods.off']);
-    const all = state[MODS_KEY];
+    const all = (await chrome.storage.local.get(MODS_KEY))[MODS_KEY];
     const m = Array.isArray(all) ? all.find((x) => x?.id === msg.id) : null;
-    if (state['darhanio.mods.off'] || !m?.on || typeof m.code !== 'string') return { error: 'off' };
-    const boot = JSON.stringify({ id: m.id, ru: !!msg.ru, nonce: msg.nonce });
-    const r = await modsExec(sender, m.id, [{ file: 'ext/most.js' }, { code: `DarhanioExt.__boot(${boot})` }, { code: m.code }, { code: 'DarhanioExt.__done()' }]);
+    if (!m?.on || typeof m.code !== 'string') return { error: 'off' };
+    const boot = JSON.stringify({ id: m.id, ru: !!msg.ru });
+    const r = await modsExec(tab, frame, m.id, [{ file: 'ext/most.js' }, { code: `DarhanioExt.__boot(${boot})` }, { code: m.code }, { code: 'DarhanioExt.__done()' }]);
     return r?.ok ? { ok: true } : r ? { error: r.err || 'no register', mod: true } : { error: 'no result' }; // mod — виноват код модуля
   })().then(reply, (e) => reply({ error: String(e?.message || e) }));
   return true;
 });
 
-// Мир модуля → фон → тот же документ. Идентификатор мира может отсутствовать, одного msg.id недостаточно.
+// Мир модуля → фон: store — здесь (ключ darhanio.mod.<id>.<имя>), остальное — во вкладку, откуда пришло.
 chrome.runtime.onUserScriptMessage?.addListener((msg, sender, reply) => {
-  // У userScripts origin и frameId необязательны. Неизвестную рамку не адресуем — только верхнюю, с проверкой номера запуска.
-  if (sender.id !== chrome.runtime.id || sender.tab?.id == null || (sender.frameId ?? 0) !== 0) return;
-  if (sender.origin != null ? sender.origin !== 'https://claude.ai' : !/^https:\/\/claude\.ai\//.test(sender.url || sender.tab.url || '')) return;
-  if (msg?.type !== 'darhanio:mods-x' || typeof msg.id !== 'string' || !MODS_ID.test(msg.id) || typeof msg.nonce !== 'string' || !msg.nonce) return;
+  if (msg?.type !== 'darhanio:mods-x' || typeof msg.id !== 'string' || !MODS_ID.test(msg.id) || !sender.tab?.id) return;
   if (sender.userScriptWorldId && sender.userScriptWorldId !== modsWorld(msg.id)) return; // чужой мир — не отвечаем
-  const to = sender.documentId && sender.frameId === 0 ? { documentId: sender.documentId } : { frameId: 0 };
-  chrome.tabs.sendMessage(sender.tab.id, { type: 'darhanio:mods-do', id: msg.id, nonce: msg.nonce, op: msg.op, arg: msg.arg ?? null }, to,
+  if (msg.op === 'store-get' || msg.op === 'store-set') {
+    const k = msg.op === 'store-get' ? msg.arg : msg.arg?.k;
+    if (typeof k !== 'string' || !k || k.length > 64) { reply({ error: 'bad key' }); return; }
+    const key = `darhanio.mod.${msg.id}.${k}`;
+    (msg.op === 'store-get' ? chrome.storage.local.get(key).then((v) => ({ ok: true, r: v[key] ?? null }))
+      : chrome.storage.local.set({ [key]: msg.arg.v ?? null }).then(() => ({ ok: true })))
+      .then(reply, (e) => reply({ error: String(e?.message || e) }));
+    return true;
+  }
+  chrome.tabs.sendMessage(sender.tab.id, { type: 'darhanio:mods-do', id: msg.id, op: msg.op, arg: msg.arg ?? null }, { frameId: sender.frameId ?? 0 },
     (x) => reply(chrome.runtime.lastError ? { error: chrome.runtime.lastError.message } : x || { error: 'no answer' }));
   return true;
 });

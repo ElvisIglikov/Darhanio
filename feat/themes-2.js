@@ -6,10 +6,10 @@
 //   css/57-themes.css, css/61-themes.css.
 // Опоры: D.feedN, D.feedRows, D.feedTouched, D.html, D.onStart, D.qsAll, D.signal, D.t,
 //   feat/themes.js (D.themes.lookDrop, D.themes.VIEWER_LOOK_KEY, D.themes.CUSTOM_KEY +12),
-//   core/store-2.js (D.store.lookGet, D.store.lookSet, D.store.lookPut +1),
+//   core/store-2.js (D.store.lookGet, D.store.lookSet, D.store.lookPut),
 //   feat/viewer.js (D.viewer.VW_KEY, D.viewer.STAR_KEY), feat/viewer-5.js (D.viewer.lookFill),
-//   core/store.js (D.store.restoreCopy), core/loop.js (D.loop.schedule), feat/glass.js (D.glass.barColor).
-// Зовут: feat/themes-menu.js ×6, feat/viewer-5.js ×5, feat/themes-svoy.js ×4, feat/glass.js ×2,
+//   core/loop.js (D.loop.schedule), feat/glass.js (D.glass.barColor).
+// Зовут: feat/themes-menu.js ×6, feat/viewer-5.js ×5, feat/themes-svoy.js ×5, feat/glass.js ×2,
 //   feat/themes-cveta.js ×2, feat/themes-first.js ×2, feat/viewer.js ×1, feat/viewer-7.js ×1.
 // Отдаёт D.themes: LOOK_DEFAULT, LOOK_MAX, LOOK_PRESETS, lookClean, viewerLook, setViewerLook, hasChromeStore,
 //   customThemes, saveCustomThemes, activeCustom, resetLook, applyTheme.
@@ -28,7 +28,7 @@
   D.themes.lookDrop();
   /* Вид просмотра поля: тон, затемнение 0–100 %, размытие фона 0–24 px, тень 0–100. Нет ключа или мусор — как было: тёмный, 93, 0, 0.
      Ставит переменные на <html> (CSS 33); светлые знаки темнеют, только когда фон и правда светлый. */
-  // без ключа — «Стекло». Новому пользователю свой вид задаёт NEW_LOOK (core/store.js).
+  // — кто ещё не выбирал, видит «Стекло».
   const LOOK_DEFAULT = { tone: 'dark', dim: 35, blur: 20, shadow: 50 };
   const LOOK_MAX = { dim: 100, blur: 24, shadow: 100 };
   const LOOK_PRESETS = [
@@ -74,60 +74,36 @@
     for (const b of document.querySelectorAll('.eo-vw-set')) D.viewer.lookFill(b);
   }
   const hasChromeStore = () => { try { return !!chrome.storage?.local; } catch { return false; } };
-  const customKey = D.themes.CUSTOM_KEY;
-  // r-d-settings: битые записи (без id или имени) в список не берём
-  const themeList = (v) => Array.isArray(v) ? v.filter((c) => typeof c?.id === 'string' && c.id && typeof c.name === 'string') : [];
-  const localRaw = () => D.store.jsonGet(localStorage, customKey);
-  function localThemes() {
-    try { return themeList(localRaw()); } catch { return []; }
-  }
-  let customThemes = localThemes();
-  // Сохраняем и темы из старой копии расширения, у которой не ответил chrome.storage.
-  async function readThemes() {
-    const r = await chrome.storage.local.get(customKey);
-    const list = themeList(r?.[customKey]);
-    const ids = new Set(list.map((c) => c?.id));
-    return [...list, ...localThemes().filter((c) => c?.id && !ids.has(c.id))];
-  }
-  if (hasChromeStore()) {
-    const initial = customThemes;
-    readThemes().then((list) => { if (!signal.aborted && customThemes === initial) customThemes = list; }).catch(() => {}); // r-d-settings: не вернуть удалённое во время загрузки
-    const changed = (ch, area) => {
-      if (area !== 'local' || !ch[customKey]) return;
-      customThemes = themeList(ch[customKey].newValue);
-    };
-    const changes = chrome.storage.onChanged;
-    changes?.addListener(changed);
-    signal.addEventListener('abort', () => changes?.removeListener(changed));
-  }
-  addEventListener('storage', (e) => { // r-d-settings: соседняя вкладка — и через localStorage (копия без chrome.storage)
-    if (e.key !== customKey && e.key !== null) return;
-    const list = localRaw();
-    // При удалении последней темы пишется []. Очистка сайта оставляет копию расширения.
-    if (Array.isArray(list) || !hasChromeStore()) customThemes = themeList(list);
-  }, { signal });
-  try { // вид, раскладка и звёзды просмотра (setViewerLook, vwSave, starsSet)
-    const keys = [D.viewer.VW_KEY, D.viewer.STAR_KEY, D.themes.VIEWER_LOOK_KEY];
-    if (hasChromeStore()) chrome.storage.local.get(keys).then((r) => {
-      for (const k of keys) if (D.store.restoreCopy(k, r?.[k]) && k === D.themes.VIEWER_LOOK_KEY && !signal.aborted) applyViewerLook();
+  let customThemes = [];
+  try { customThemes = JSON.parse(localStorage.getItem(D.themes.CUSTOM_KEY) || '[]'); } catch {}
+  /* 0.6.93 («Сохранить тему» не работает): пишем в оба хранилища сразу, при загрузке — объединяем по id.
+     Раньше localStorage писался, только если chrome.storage не ответил (старая копия скрипта после автообновления),
+     и тогда при следующей загрузке список из chrome.storage, где этой темы нет, затирал её. */
+  if (!Array.isArray(customThemes)) customThemes = [];
+  try {
+    if (hasChromeStore()) chrome.storage.local.get(D.themes.CUSTOM_KEY).then((r) => {
+      const fromChrome = Array.isArray(r?.[D.themes.CUSTOM_KEY]) ? r[D.themes.CUSTOM_KEY] : [];
+      const ids = new Set(fromChrome.map((c) => c?.id));
+      customThemes = [...fromChrome, ...customThemes.filter((c) => c?.id && !ids.has(c.id))];
     }).catch(() => {});
   } catch {}
-  function saveCustomThemes(ct, removeId) {
-    const write = async () => {
-      const fresh = hasChromeStore() && await readThemes().catch(() => null);
-      const list = fresh || localThemes();
-      customThemes = ct ? [...list.filter((c) => c.id !== ct.id && c.name !== ct.name), ct] : list.filter((c) => c.id !== removeId);
-      try { localStorage.setItem(customKey, JSON.stringify(customThemes)); } catch {}
-      // Не заменяем общий список местной копией, если чтение не удалось.
-      if (fresh) {
-        try { await chrome.storage.local.set({ [customKey]: customThemes }); } catch { /* местная копия остаётся */ }
-      }
-    };
-    // Две вкладки могут нажать «Сохранить» до первого onChanged.
-    return globalThis.navigator?.locks?.request(customKey, write) ?? write();
-  }
+  try { // раскладка и звёзды просмотра — так же (vwSave, starsSet)
+    if (hasChromeStore()) chrome.storage.local.get([D.viewer.VW_KEY, D.viewer.STAR_KEY]).then((r) => {
+      for (const k of [D.viewer.VW_KEY, D.viewer.STAR_KEY]) if (typeof r?.[k] === 'string' && localStorage.getItem(k) == null) try { localStorage.setItem(k, r[k]); } catch {}
+    }).catch(() => {});
+  } catch {}
+  try {
+    if (hasChromeStore()) chrome.storage.local.get(D.themes.VIEWER_LOOK_KEY).then((r) => {
+      const x = r?.[D.themes.VIEWER_LOOK_KEY];
+      if (typeof x === 'string' && localStorage.getItem(D.themes.VIEWER_LOOK_KEY) == null) { try { localStorage.setItem(D.themes.VIEWER_LOOK_KEY, x); } catch {} applyViewerLook(); }
+    }).catch(() => {});
+  } catch {}
+  const saveCustomThemes = () => {
+    try { localStorage.setItem(D.themes.CUSTOM_KEY, JSON.stringify(customThemes)); } catch {}
+    try { if (hasChromeStore()) chrome.storage.local.set({ [D.themes.CUSTOM_KEY]: customThemes }).catch(() => {}); } catch {}
+  };
   const activeCustom = () => { const id = D.store.lookGet(D.themes.CUSTOM_ACTIVE); return customThemes.some((c) => c.id === id) ? id : ''; };
-  /* «По умолчанию» (0.6.86): всё, что меняет меню тем, — к исходному: тема по умолчанию (DEFAULT_THEME: Синяя с 0.6.92, Чёрная с r27-umolchaniya), все области
+  /* «По умолчанию» (0.6.86): всё, что меняет меню тем, — к исходному: тема по умолчанию (Синяя, DEFAULT_THEME, 0.6.92), все области
      «По умолчанию», выбранная своя тема. Свои темы остаются.
      0.6.87: область «По умолчанию» = как у claude.ai — content.css больше не красит левую и правую панели без атрибута
      (до 0.6.87 красил в цвет чата, поэтому после сброса панели оставались перекрашенными). */
@@ -191,7 +167,7 @@
     modeN = D.feedN;
     return add.length ? [...els, ...add] : els;
   };
-  // У всплывающих окон бывает свой режим. Помним его на самом узле, чтобы пережить смену копии скрипта.
+  // Какой режим был у claude.ai до светлой темы — в атрибуте <html>, чтобы его знала и следующая копия скрипта.
   function applyTheme() {
     const t = D.themes.theme();
     applyViewerLook();
@@ -212,34 +188,21 @@
        просмотра HTML (.eo-hv) свои data-mode — их перезапись ломала фильтры claude.ai и зацикливала hvLayout(). */
     const mode = t === 'claude' ? '' : t === 'light' ? 'light' : 'dark';
     if (mode) {
-      if (!html.hasAttribute('data-eo-mode-before')) {
-        html.dataset.eoModeBefore = html.getAttribute('data-mode') || '';
-        modeDirty = true;
-      }
+      if (!html.hasAttribute('data-eo-mode-before')) html.dataset.eoModeBefore = html.getAttribute('data-mode') || '';
       if (html.getAttribute('data-mode') !== mode) html.setAttribute('data-mode', mode);
-      for (const m of colorModeEls()) {
-        const v = m.getAttribute('data-mode');
-        if (v === mode || !isColorMode(v)) continue;
-        if (!m.hasAttribute('data-eo-mode-before')) m.dataset.eoModeBefore = v;
-        m.setAttribute('data-mode', mode);
-      }
+      for (const m of colorModeEls()) { const v = m.getAttribute('data-mode'); if (v !== mode && isColorMode(v)) m.setAttribute('data-mode', mode); }
     } else if (html.hasAttribute('data-eo-mode-before')) {
-      // Один поиск при возврате к «Исходной», включая случай без data-mode у корня.
-      for (const m of document.querySelectorAll('[data-eo-mode-before]')) {
-        const before = m.dataset.eoModeBefore;
-        if (m === html || isColorMode(m.getAttribute('data-mode'))) {
-          if (before) m.setAttribute('data-mode', before);
-          else m.removeAttribute('data-mode');
-        }
-        delete m.dataset.eoModeBefore;
-      }
+      const before = html.dataset.eoModeBefore;
+      if (before) { html.setAttribute('data-mode', before); for (const m of colorModeEls()) if (isColorMode(m.getAttribute('data-mode'))) m.setAttribute('data-mode', before); }
+      else html.removeAttribute('data-mode');
+      delete html.dataset.eoModeBefore;
     }
     modeMo.takeRecords(); // свои записи data-mode — не чужая смена: кадр не будим
     D.glass.barColor();
   }
   Object.defineProperties(D.themes, Object.getOwnPropertyDescriptors({
     LOOK_DEFAULT, LOOK_MAX, LOOK_PRESETS, lookClean, viewerLook, setViewerLook, hasChromeStore,
-    get customThemes() { return customThemes; }, saveCustomThemes,
+    get customThemes() { return customThemes; }, set customThemes(v$) { customThemes = v$; }, saveCustomThemes,
     activeCustom, resetLook, applyTheme,
   }));
 })();

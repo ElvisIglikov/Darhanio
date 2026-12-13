@@ -8,6 +8,3 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:is([aria-label="Пан
 /* «Оформление» видно и без поля сбоку (было: html:not(.eo-dock) .eo-theme { display: none }) — рядом с «Панелью
    активности», копия соседней кнопки: те же размер и отступы. */
 
-/* r27-tema-strelki: стрелки ‹ › (feat/theme-menu.js, headBtn) — копии соседней кнопки, значок — SVG по центру (как у
-   кружки, css/19-header.css). Кружок «назад» r24 убран. */
-:is(.eo-theme, .eo-theme-prev) [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }

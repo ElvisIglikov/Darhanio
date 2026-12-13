@@ -8,10 +8,10 @@
 [data-eo-lb-share][data-eo-done] { color: #6fd08c; }
 /* ленточка закладки на картинке (циферка — сколько картинок чата в закладках) и «Сохранить закладки». */
 [data-eo-lb-bm], [data-eo-lb-bmsave] { margin-right: 0; position: relative; }
-[data-eo-lb-bm][aria-pressed="true"] { color: var(--eo-accent); }
+[data-eo-lb-bm][aria-pressed="true"] { color: var(--eo-accent, #4c8dff); }
 .eo-lb-bm-n {
   position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
-  background: var(--eo-action-bg); color: var(--eo-action-fg); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; pointer-events: none;
+  background: var(--eo-accent, #4c8dff); color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; pointer-events: none;
 }
 .eo-lb-bm-n[hidden], [data-eo-lb-bmsave][hidden] { display: none !important; }
 [data-eo-lb-bmsave] { width: auto !important; padding: 0 12px 0 9px !important; gap: 6px; white-space: nowrap; font-size: 13px; }

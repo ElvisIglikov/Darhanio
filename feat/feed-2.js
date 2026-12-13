@@ -6,7 +6,7 @@
 //   folds.css.
 // Опоры: D.html, D.pct, D.signal, D.t, feat/feed.js (D.feed.pathCode), feat/html-menu.js (D.hv.hvNewTab),
 //   feat/html.js (D.hv.hvFileUrl).
-// Зовут: feat/feed-3.js ×12, feat/themes-more.js ×6, feat/feed-polya.js ×3, feat/glass.js ×1.
+// Зовут: feat/feed-3.js ×12, feat/themes-more.js ×6, feat/glass.js ×1.
 // Отдаёт D.feed: WAVES_OFF_KEY, wavesOn, wavesSync, setWaves, WAVES_COLOR_KEY, WAVES_ALPHA_KEY, WAVES_HUE_KEY,
 //   WAVE_COLORS, waveSliders, waveColorItem, waveAt, waveRawAt.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

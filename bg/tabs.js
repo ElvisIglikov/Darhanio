@@ -2,7 +2,7 @@
 //
 // Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
 // Зовут: никто — только сообщения chrome.runtime: darhanio:open-tab, open-file, displays, open-on-display, focus-tab,
-//   fon, ext, read-check (кто шлёт — shared/consts.js).
+//   fon, ext (кто шлёт — shared/consts.js).
 // Отдаёт: — (слушатели chrome.runtime.onMessage при загрузке).
 // Почему так:
 //   - распил-2 фона: всё, что открывает вкладки и окна Chrome или кладёт файл во вкладку, — в одном месте.
@@ -25,7 +25,6 @@
 // переключаемся на неё и на её окно; нет — новая вкладка справа от текущей. Адреса вкладок claude.ai видны
 // благодаря доступу к claude.ai (host_permissions), отдельное право «tabs» не нужно.
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-tab' || typeof msg.url !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { return; }
@@ -45,43 +44,23 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   })().catch(() => {});
 });
 
-// Номер вкладки и адрес рамки сообщает Chrome. Сама рамка передаёт только одноразовый номер, без содержимого файла.
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'darhanio:read-check' || typeof msg.nonce !== 'string' || !msg.nonce) return;
-  if (sender.id !== chrome.runtime.id || sender.tab?.id == null || !(sender.frameId > 0)) return;
-  const src = sender.url;
-  if (src !== chrome.runtime.getURL('vidfile.html') && src !== chrome.runtime.getURL('pdfthumb.html')
-      && !src?.startsWith(chrome.runtime.getURL('viewer.html?'))) return;
-  chrome.tabs.sendMessage(sender.tab.id, { type: 'darhanio:read-ok', nonce: msg.nonce, src }, { frameId: 0 })
-    .then((ok) => reply(ok === true), () => reply(false));
-  return true;
-});
-
 // «Новая вкладка» у просмотра HTML (content.js, раздел 42): файл или ссылка — вкладкой Chrome рядом.
 // Локальный файл Chrome открывает расширению только с доступом к файлам; не вышло — та же страница просмотра
 // вкладкой (она сама скажет, почему файла нет). Ответ — { ok } или { error }.
 const OPENED = 'openedTabs'; // адрес (norm) → id вкладки, открытой «Новой вкладкой» или сайтом без рамки
-let openFileQ = Promise.resolve(); // поиск → открытие → запись id: два быстрых щелчка не должны оба увидеть пусто
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-file' || typeof msg.url !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { reply({ error: 'bad' }); return; }
   if (!['file:', 'http:', 'https:'].includes(url.protocol)) { reply({ error: 'bad' }); return; }
   const from = sender.tab;
   // Копия PDF на claude.ai: файла нет на этом Маке — страница просмотра покажет её (viewer.js проверяет адрес так же).
-  const copy = typeof msg.copy === 'string' && /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/.test(msg.copy) ? msg.copy : '';
+  const copy = typeof msg.copy === 'string' && /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/.test(msg.copy) ? msg.copy : '';
   // Лист PDF (раздел 56: «Новая вкладка» из меню листа) — p, как у рамки панели; viewer.js ставит его и при переходе на файл.
   const page = Number.isInteger(msg.page) && msg.page > 0 ? msg.page : 0;
   const viewer = () => chrome.runtime.getURL(`viewer.html?u=${encodeURIComponent(url.href)}${copy ? `&c=${encodeURIComponent(copy)}` : ''}${page ? `&pg=${page}` : ''}`);
   // Файл уже открыт вкладкой — переключаемся на неё, вторую не открываем. Адреса file:// видны благодаря host_permissions.
-  const norm = (u) => {
-    // %23 и %3F — часть имени файла. У сайта параметры запроса могут выбирать разные документы.
-    const s = (u || '').split('#', 1)[0];
-    if (!s.startsWith('file:')) return s;
-    const path = s.split('?', 1)[0];
-    try { return decodeURIComponent(path); } catch { return path; }
-  };
+  const norm = (u) => { try { return decodeURIComponent(u || '').replace(/[?#].*$/, ''); } catch { return u || ''; } };
   const want = [norm(url.href)];
   const ownTab = (t) => [t.url, t.pendingUrl].some((u) => {
     if (!u) return false;
@@ -92,12 +71,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Только вкладки обычных окон Chrome: файл, открытый в окне без интерфейса Chrome (popup «Отдельным окном» 0.7.3,
   // оставшееся или восстановленное после перезапуска), не берём — иначе ↗ выводит в фокус «непонятное окно» (сн.5).
   const normalWin = (id) => chrome.windows.get(id).then((w) => w.type === 'normal', () => false);
-  openFileQ = openFileQ.then(() => chrome.tabs.query({ windowType: 'normal' })).then(async (tabs) => {
+  chrome.tabs.query({ windowType: 'normal' }).then(async (tabs) => {
     let same = tabs.find(ownTab);
     // Вкладка, которую открыли мы сами: адрес сайта без права на него (github) tabs.query не отдаёт — узнаём по id
     // (круг 3 проверки: сайт без рамки на каждый клик открывал ещё вкладку). Адрес виден и уже другой — не она.
     if (!same) {
-      const opened = (await chrome.storage.session.get(OPENED).catch(() => ({})))[OPENED] || {};
+      const opened = (await chrome.storage.session.get(OPENED))[OPENED] || {};
       const id = opened[want[0]];
       const t = id != null && tabs.find((x) => x.id === id);
       // Пустой адрес — «та же» только для сайта: адрес file: виден всегда, пуст — вкладка ушла на чужой сайт (
@@ -122,7 +101,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // выходило два исхода сразу (просмотр рядом и фокус на вкладку).
     if (msg.focusOnly) return same;
     await chrome.tabs.update(same.id, { active: true });
-    await chrome.windows.update(same.windowId, { focused: true }).catch(() => {}); // вкладка уже выбрана, дубль не нужен
+    await chrome.windows.update(same.windowId, { focused: true });
     return true;
   }).catch(() => false).then((done) => {
     if (done && msg.focusOnly) { reply({ ok: true, tabId: done.id, windowId: done.windowId }); return; }
@@ -135,18 +114,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const near = from && await normalWin(from.windowId) ? { index: from.index + 1, windowId: from.windowId, openerTabId: from.id }
         : await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).then((w) => ({ windowId: w.id }), () => ({}));
       const t = await chrome.tabs.create({ url: u, active: true, ...near });
-      await chrome.storage.session.get(OPENED).then((v) => chrome.storage.session.set({
+      chrome.storage.session.get(OPENED).then((v) => chrome.storage.session.set({
         [OPENED]: Object.fromEntries([...Object.entries(v[OPENED] || {}).filter(([k]) => k !== want[0]), [want[0], t.id]].slice(-50)),
       })).catch(() => {});
-      await chrome.windows.update(t.windowId, { focused: true }).catch(() => {}); // вкладка уже есть, не открывать вторую при отказе фокуса
+      await chrome.windows.update(t.windowId, { focused: true });
       return t;
     };
     // Локальный файл — через страницу просмотра: она проверит, что он есть на Маке, и перейдёт на него (файл облачной
     // сессии напрямую давал страницу ошибки Chrome).
-    return (msg.viewer ? tab(viewer()) : url.protocol === 'file:' ? tab(`${viewer()}&go=1`) : tab(url.href))
+    (msg.viewer ? tab(viewer()) : url.protocol === 'file:' ? tab(`${viewer()}&go=1`) : tab(url.href))
       .catch(() => tab(viewer()))
       .then(() => reply({ ok: true }), (e) => reply({ error: String(e?.message || e) }));
-  }).catch(() => {}); // вкладка отправителя могла закрыться до reply
+  });
   return true;
 });
 /* «Отобразить на мониторе» у плавающего HTML-окна. darhanio:displays —
@@ -157,7 +136,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
    perm: false }; с ask (нажатие на кнопку) — ещё окошко dispperm.html: попросить у Chrome может только страница расширения. */
 const DISP_PERM = { permissions: ['system.display'] };
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:displays') return;
   const win = sender.tab ? chrome.windows.get(sender.tab.windowId).catch(() => null) : Promise.resolve(null);
   chrome.permissions.contains(DISP_PERM).then(async (has) => {
@@ -178,7 +156,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-on-display' || typeof msg.url !== 'string' || typeof msg.display !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { reply({ error: 'bad' }); return; }
@@ -197,7 +174,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 // Фокус на вкладку уже открытого файла — по подтверждению чата (ответ open-file с focusOnly пришёл в срок).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:focus-tab' || !Number.isInteger(msg.tabId)) return;
   chrome.tabs.update(msg.tabId, { active: true })
     .then((t) => chrome.windows.update(t.windowId, { focused: true }))
@@ -209,7 +185,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // список — EXT_LIST в feat/ext.js, здесь проверяем лишь вид имени. Большое расширение — частями: files строки
 // EXT_LIST (1–8 файлов ext/<имя>.js, по порядку — одним executeScript); нет files — [ext/<id>.js]. Ответ — { ok } или { error }.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:ext' || typeof msg.id !== 'string' || !/^[a-z0-9-]{1,24}$/.test(msg.id) || !sender.tab?.id) return;
   const files = msg.files ?? [`ext/${msg.id}.js`];
   if (!Array.isArray(files) || !files.length || files.length > 8 || !files.every((f) => typeof f === 'string' && /^ext\/[a-z0-9-]{1,24}\.js$/.test(f))) return reply({ error: 'bad files' });

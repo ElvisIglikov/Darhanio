@@ -9,8 +9,7 @@
 //   feat/files.js (D.files.fileDlOfFeed, D.files.fileShared, D.files.fileCards +1),
 //   feat/attach-menu.js (D.attach.mediaAt, D.attach.mediaFile, D.attach.mediaAllIcon +1),
 //   feat/video.js (D.video.VID_NAME, D.video.vid, D.video.vidOpen), core/loop.js (D.loop.schedule),
-//   feat/html-panel.js (D.hv.hvRead), feat/pdf.js (D.pdf.pdfRowOf), kit/toast.js (D.ui.toast),
-//   kit/download.js (D.download.save).
+//   feat/pdf.js (D.pdf.pdfRowOf), kit/toast.js (D.ui.toast), kit/download.js (D.download.save).
 // Зовут: feat/files.js ×2, feat/video.js ×1.
 // Отдаёт D.vfeed: vfCardAt, vfSaveKey, vfStart, vfStop.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -110,7 +109,8 @@
   }
 
   /* ───── Рамка расширения: файл Мака → Blob (vidfile.html) ───── */
-  let vfFrame = null, vfReady = null;
+  let vfFrame = null, vfReady = null, vfAskN = 0;
+  const vfAsks = new Map(); // id → { ok, no }
   function vfFrameUp() {
     if (vfReady) return vfReady;
     let src = '';
@@ -131,16 +131,25 @@
   }
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!e.isTrusted || !vfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== vfFrame.contentWindow) return;
+    if (!vfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== vfFrame.contentWindow) return;
     if (d?.darhanio === 'vid-file-ready') vfFrame.eoReady?.();
+    else if (d?.darhanio === 'vid-file' && vfAsks.has(d.id)) {
+      const a = vfAsks.get(d.id);
+      vfAsks.delete(d.id);
+      if (d.blob instanceof Blob) a.ok(d.blob); else a.no(new Error(d.error || 'missing'));
+    }
   }, { signal });
   // Адрес blob: ролика Мака (память — VF_BLOBS последних; играющий и открытый поверх не отпускаем).
   async function vfBlobOf(x) {
     const had = vfBlob.get(x.key);
     if (had) { vfBlob.delete(x.key); vfBlob.set(x.key, had); return had; }
     await vfFrameUp();
-    const b = await D.hv.hvRead(vfFrame, chrome.runtime.getURL('vidfile.html'), { darhanio: 'vid-file', url: x.url }, VF_WAIT);
-    if (!(b instanceof Blob)) throw new Error(b?.error || 'time');
+    const id = `v${++vfAskN}`;
+    const b = await new Promise((ok, no) => {
+      vfAsks.set(id, { ok, no });
+      setTimeout(() => { if (vfAsks.delete(id)) no(new Error('time')); }, VF_WAIT);
+      vfFrame.contentWindow.postMessage({ darhanio: 'vid-file', id, url: x.url }, D.hv.hvExt);
+    });
     const u = URL.createObjectURL(b.type.startsWith('video/') ? b : new Blob([b], { type: /\.webm$/i.test(x.name) ? 'video/webm' : 'video/mp4' }));
     vfBlob.set(x.key, u);
     for (const [k, v] of vfBlob) {

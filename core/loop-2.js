@@ -9,9 +9,10 @@
 //   feat/bm-manager.js (D.bmMan.bmNextCheck, D.bmMan.navBookmarks),
 //   feat/limits.js (D.limits.ownWordmark, D.limits.weekUsage), feat/dock.js (D.dock.sideOpen, D.dock.layout),
 //   feat/tiles.js (D.tiles.attachOrder), feat/viewer-7.js (D.viewer.lightboxEnter),
-//   feat/files.js (D.files.cardMenuItem), feat/nav-own.js (D.navOrder.extRailButtons),
-//   feat/header-2.js (D.header.chevLookMenu), feat/modes.js (D.modes.bypassMenuItem),
-//   feat/limits-days.js (D.limits.weekDays), feat/fullview.js (D.fullview.toggleLayout).
+//   feat/files.js (D.files.cardMenuItem), feat/ext-api.js (D.ext.extMenuItems),
+//   feat/nav-own.js (D.navOrder.extRailButtons), feat/header-2.js (D.header.chevLookMenu),
+//   feat/modes.js (D.modes.bypassMenuItem), feat/limits-days.js (D.limits.weekDays),
+//   feat/fullview.js (D.fullview.toggleLayout).
 // Зовут: core/loop-3.js ×1.
 // Отдаёт D.loop: mo.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -34,25 +35,23 @@
      пока идёт фоновая задача, будил полный проход каждые 150 мс бесконечно (в окошке лимитов — каждый кадр), и на
      большом чате вкладка переставала отвечать на нажатия. */
   const OWN_ANIM = '.eo-cwk, .eo-clawd';
+  const ownAnim = (m) => !!(m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest(OWN_ANIM);
   // Зона — через ?. у вызова: файл не загрузился — TypeError внутри защиты, с именем вызова, а не до неё. Защита и
   // учёт ошибок — guard цикла (core/loop.js): ошибка держится у сторожа, пока тот же вызов не пройдёт чисто.
   const call = (name, fn) => D.loop.guard(`mo: ${name}`, fn);
   const mo = new MutationObserver((list) => {
-    let feedOnly = true, fieldOnly = true, fieldLines = false, flagsOk = false, changed = false;
+    if (list.every(ownAnim)) return;
+    let feedOnly = true, fieldOnly = true, fieldLines = false, flagsOk = false;
     call('флаги', () => {
       // Флаги — как раньше: по самому узлу-цели (текстовый узел их не ставит), «ход ленты» — по его родителю.
       // Зоны context и nav — через ?. (доводка Г1): файла нет — флаги не ставим, путь пачки тот же, а не полный путь и
       // ошибка на каждую мутацию ленты.
       const ctx = D.context;
       let dirty = !ctx || ctx.peeking || ctx.dirty, harvest = !ctx || ctx.harvestDirty;
-      let prev, anim, inFeed;
       for (const m of list) {
         const el = m.target.nodeType === 1 ? m.target : null;
         const t = el || m.target.parentElement;
-        // В смешанной пачке кадр Clawd тоже пропускаем, иначе он превращал набор и поток ответа в полный проход.
-        if (t !== prev) { prev = t; anim = t?.closest(OWN_ANIM); inFeed = !anim && !!t?.closest(FEED); }
-        if (anim) continue;
-        changed = true;
+        const inFeed = !!t?.closest(FEED);
         if (!inFeed) {
           feedOnly = false;
           if (fieldOnly && !t?.closest(FIELD)) fieldOnly = false;
@@ -65,11 +64,10 @@
         if (!feedOnly && !fieldOnly && dirty && harvest) break; // путь и флаги ясны — дальше не смотрим
       }
       // Цвет метки меняет класс (его наблюдатель не видит) — перепроверяем на любое изменение, но не чаще раза в 0.5 с.
-      if (changed && D.nav) D.nav.attnT ||= setTimeout(() => { D.nav.attnT = 0; call('attnIcons', D.nav.attnIcons); }, 500);
+      if (D.nav) D.nav.attnT ||= setTimeout(() => { D.nav.attnT = 0; call('attnIcons', D.nav.attnIcons); }, 500);
       flagsOk = true;
     });
     if (!flagsOk) feedOnly = fieldOnly = false; // проход сорвался — путь пачки неясен, идём полным
-    else if (!changed) return;
     // Метка слота чата — до отрисовки: слот без метки — кадр с колонкой не во всю ширину. WF2 09.12: после флагов и не
     // на пачках только из ленты — колонка чата вне ленты, от строк ответа она не появляется и не уходит (на lenta-4000
     // вызов на каждую дописку стоил 357 мс за поток). Поле — только сверка своего списка, полный путь — полный проход.
@@ -89,6 +87,7 @@
       call('cardMenuItem', D.files?.cardMenuItem); // «Скачать» в меню карточки файла — тоже до отрисовки
       call('chevMenuItems', D.newtab?.chevMenuItems);
       call('chevRareItems', D.newtab?.chevRareItems); // редкие пункты меню сессии — в подменю «Ещё ›»
+      call('extMenuItems', D.ext?.extMenuItems); // «Калькулятор» и «Моё расширение» вверху меню «…» (раздел 68)
       call('extRailButtons', D.navOrder?.extRailButtons); // расширения, закреплённые справа, — кнопками в шапке перед «Оформлением» (раздел 70)
       call('chevLookMenu', D.header?.chevLookMenu); // под меню ⌄ и «Новая вкладка» — шрифт, размер, папка, заголовок
       call('bypassMenuItem', D.modes?.bypassMenuItem); // пункт Bypass в меню режима
@@ -108,9 +107,7 @@
     } catch (err) { D.loop.stepErr('mo', err); } finally { D.loop.schedule(); }
   });
   // aria-label — чтобы «5% week» менялся вместе с подписью кольца внизу. inert — выехало «подглядывание» (peekSbFit).
-  // Панель может потерять data-perf-region="side_pane" без замены узла — разбудить сторожа.
-  D.onStart(() => { mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'aria-expanded', 'inert', 'data-perf-region'] }); });
-  signal.addEventListener('abort', () => clearTimeout(D.nav?.attnT));
+  D.onStart(() => { mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'aria-pressed', 'aria-expanded', 'inert'] }); });
   addEventListener('resize', D.loop.schedule, { signal });
 
   addEventListener('keydown', (e) => {

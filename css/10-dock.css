@@ -20,22 +20,21 @@ html:not(.eo-rail-show) [data-session-rail-flat="docked"] {
    правило, которое и без атрибута красило панель в цвет чата, — из-за него «По умолчанию» в меню не возвращало вид Claude.
    Шапка с названием чата — это .epitaxy-titlebar колонки чата: content.js ставит её position: fixed над правой панелью
    (свой фон у неё --cds-surface-1, раздел 2), поэтому красим её вместе с панелью (0.6.83: «верх с названием светлее»). */
-html[data-eo-right="darkest"] { --eo-right-bg: var(--eo-tone-darkest); }
-html[data-eo-right="dark"] { --eo-right-bg: var(--eo-tone-dark); }
-html[data-eo-right="medium"] { --eo-right-bg: var(--eo-tone-medium); }
-html[data-eo-right="light"] { --eo-right-bg: var(--eo-tone-light); }
-html.eo-dock[data-eo-right] [data-perf-region="side_pane"] { --pane-tabs-ground: var(--eo-right-bg) !important; }
-html.eo-dock[data-eo-right] [data-perf-region="side_pane"],
-html.eo-dock[data-eo-right] .epitaxy-chat-panel .epitaxy-titlebar {
-  background-color: var(--eo-right-bg) !important; background-image: none !important;
-}
+html.eo-dock[data-eo-right="darkest"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-darkest) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-darkest) !important; }
+html.eo-dock[data-eo-right="darkest"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
+html.eo-dock[data-eo-right="dark"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-dark) !important; }
+html.eo-dock[data-eo-right="dark"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
+html.eo-dock[data-eo-right="medium"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; --pane-tabs-ground: color-mix(in srgb, var(--eo-tone-dark) 95%, #fff) !important; }
+html.eo-dock[data-eo-right="medium"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
+html.eo-dock[data-eo-right="light"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-light) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-light) !important; }
+html.eo-dock[data-eo-right="light"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
 /*
    Шапка чата, верх правой панели («+» и значок панели), поле ввода и строка «Opus 5.5 · Высокий»:
-   приглушённый цвет вместо яркого белого. Сам текст в поле берёт основной цвет с корня. */
+   приглушённый цвет вместо яркого белого. Текст в поле ввода — как в левом меню: 12px, тот же серый. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar,
 html.eo-dock [data-perf-region="side_pane"],
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt {
-  --cds-text-primary: var(--eo-text-muted) !important;
+  --cds-text-primary: var(--cds-text-secondary) !important;
 }
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .text-primary:not(.epitaxy-titlebar-end *),
 html.eo-dock [data-perf-region="side_pane"] .text-primary,
@@ -44,28 +43,36 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:not(.epitaxy-titlebar-
 html.eo-dock [data-perf-region="side_pane"] button,
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button:not([data-size][data-touch-size] button),
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button.eo-tokens:not([aria-pressed="true"]) {
-  color: var(--eo-text-muted) !important;
+  color: var(--cds-text-secondary) !important;
 }
 /* кнопки справа в шапке чата («Оформление», «Ещё»…) — как вне dock: тусклые --eo-dim (css/57-themes.css),
    при наведении, фокусе, нажатой и открытой — настоящий яркий цвет (--cds-text-primary выше подменён на серый). */
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar-end button:is(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]) {
   color: var(--eo-text-default); /* без пометки важности: правило тусклости 57-themes на эти состояния не действует */
 }
-/* Модель и режим — основной цвет темы. Эфорт и счётчик — как подписи меню. */
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] { --cds-text-primary: var(--eo-text-default) !important; }
+/* Строка «Opus 5.5 · Высокий · Авто» — цвета как в обычном claude.ai:
+   «Opus 5.5» и «Авто» яркие (#efefef, снято со скриншота claude.ai), «Высокий» тусклый — у него свой класс
+   text-secondary/tertiary (на кнопке или внутри неё), его не трогаем. Число токенов — тусклое (выше). */
+html.eo-dock:not([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] { --cds-text-primary: #efefef !important; }
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button:not(.eo-tokens):not([class*="text-secondary"]):not([class*="text-tertiary"]),
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .text-primary { color: var(--eo-text-default) !important; }
+html.eo-dock:not([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .text-primary { color: #efefef !important; }
+/* Светлая тема: «Opus 5.5» и «Авто» — чёткие тёмные, как у claude.ai
+   в светлой (#000000e6 — его text-primary), «Высокий» остаётся серым (правило ниже). */
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] { --cds-text-primary: #000000e6 !important; }
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button:not(.eo-tokens):not([class*="text-secondary"]):not([class*="text-tertiary"]),
+html.eo-dock:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] .text-primary { color: #000000e6 !important; }
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button :is([class*="text-secondary"], [class*="text-tertiary"]) {
-  color: var(--eo-text-muted) !important;
+  color: var(--cds-text-secondary) !important;
 }
 /* Число токенов — серое, как «Высокий»; цветное только от 200 тыс. (раздел 16).
    Текст внутри кнопки берёт цвет кнопки, а не яркий text-primary строки. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button.eo-tokens.eo-tokens * { color: inherit !important; }
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size] button.eo-tokens.eo-tokens:not([data-eo-level]) {
-  color: var(--eo-text-muted) !important;
+  color: var(--cds-text-secondary) !important;
 }
 /* Текст в поле: 12px, цвет — обычный claude.ai.
    Ниже по дереву --cds-text-primary мы подменили на серый, поэтому настоящий берём с <html>. */
+html.eo-dock { --eo-text-default: var(--cds-text-primary); }
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .ProseMirror {
   /* --eo-pf-scale — размер текста панели, раздел 43б; не мельче 11px (при 12 вышло бы 8px — не читается) */
   font-size: calc(max(11px, 12px * var(--eo-pf-scale, 1)) * var(--eo-fs-k, 1)) !important; /* × размер шрифта поля, раздел 65 */

@@ -32,7 +32,7 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar {
   width: var(--eo-w) !important;
   margin: 0 !important;
   z-index: 50;
-  background: var(--eo-panel-bg);
+  background: var(--cds-surface-1, #191919);
 }
 
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt {

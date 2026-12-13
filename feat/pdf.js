@@ -6,7 +6,7 @@
 // Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.qsAll, D.signal, D.t,
 //   feat/html.js (D.hv.HV_COPY, D.hv.hvExt, D.hv.HV_SCOPE),
 //   feat/imgf.js (D.imgf.imgfRows, D.imgf.IMGF_NAME, D.imgf.imgfSeen), core/loop.js (D.loop.scheduleFeed),
-//   feat/html-panel.js (D.hv.hvRead), feat/sync.js (D.sync.SYNC_SCROLLER).
+//   feat/sync.js (D.sync.SYNC_SCROLLER).
 // Зовут: feat/imgf.js ×5, feat/html.js ×1, feat/video-feed.js ×1.
 // Отдаёт D.pdf: pdfQueue, pdfIdOf, pdfCardOf, pdfRowOf, pdfClose, pdfTrim, pdfSheets.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -35,7 +35,7 @@
   const pdfQueue = [];
   let pdfFrame = null;
   let pdfReady = false;
-  let pdfBusy = null; // AbortController запроса в рамке
+  let pdfBusy = null; // { id, timer } — запрос в рамке
   /* Память: готовых файлов, которых нет на странице, держим не больше PDF_KEEP — старые отпускаем
      (revokeObjectURL; вернутся в ленту — нарисуются заново). Рамка без дела PDF_IDLE — закрываем: её pdf.js с воркером
      и картинки листов живут в процессе расширения. Уход со страницы (pagehide) — кэш, рамку и таймеры убираем. */
@@ -93,11 +93,8 @@
   function pdfPump() {
     if (pdfReady && !pdfBusy && pdfQueue.length) {
       const { id, url } = pdfQueue.shift();
-      const task = pdfBusy = new AbortController();
-      D.hv.hvRead(pdfFrame, `${D.hv.hvExt}/pdfthumb.html`, { darhanio: 'pdf-thumb', id, url, w: 400 }, 20000, task.signal).then((d) => {
-        // После pagehide у того же файла уже может быть другой запрос.
-        if (pdfBusy === task) pdfDone(d?.id === id ? d : { id, error: 'post' });
-      });
+      pdfBusy = { id, timer: setTimeout(() => pdfDone({ id, error: 'timeout' }), 20000) };
+      try { pdfFrame.contentWindow.postMessage({ darhanio: 'pdf-thumb', id, url, w: 400 }, D.hv.hvExt); } catch { pdfDone({ id, error: 'post' }); }
     }
     pdfIdleArm();
   }
@@ -111,7 +108,7 @@
     clearTimeout(pdfReadyT);
     clearTimeout(pdfWakeT);
     pdfIdleT = pdfReadyT = pdfWakeT = 0;
-    pdfBusy?.abort();
+    if (pdfBusy) clearTimeout(pdfBusy.timer);
     pdfBusy = null;
     pdfFrame?.remove();
     pdfFrame = null;
@@ -144,6 +141,8 @@
     });
   }
   function pdfDone(d) {
+    if (!pdfBusy || pdfBusy.id !== d.id) return;
+    clearTimeout(pdfBusy.timer);
     pdfBusy = null;
     const pages = !d.error && Array.isArray(d.pages) ? d.pages.filter((p) => p?.blob instanceof Blob && p.w > 0 && p.h > 0) : [];
     if (pages.length) pdfReady1(d.id, { n: Math.max(Number(d.n) || 0, pages.length), pages: pages.map((p) => ({ src: URL.createObjectURL(p.blob), w: p.w, h: p.h })) });
@@ -171,8 +170,9 @@
   }
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!e.isTrusted || !pdfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== pdfFrame.contentWindow) return;
+    if (!pdfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== pdfFrame.contentWindow) return;
     if (d?.darhanio === 'pdf-thumb-ready') { pdfReady = true; pdfPump(); }
+    else if (d?.darhanio === 'pdf-thumb' && d.id) pdfDone(d);
   }, { signal });
   /* idle — файл у рамки ещё не просили (ряд не подъезжал к экрану, pdfNearOf): вид тот же, что «ждёт», но мигание на
      паузе и без aria-busy — ревью доводки Г6а, п. 2: полоски вне экрана стоят «не просили» бессрочно, и сотни бесконечных
@@ -220,7 +220,6 @@
         const m = document.createElement('span');
         m.className = 'eo-pdf-more';
         m.textContent = `+${c.n - 4}`;
-        m.style.setProperty('--eo-pdf-chars', String(m.textContent.length));
         b.append(m);
       }
       s.append(b);

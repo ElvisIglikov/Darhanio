@@ -36,7 +36,6 @@ if (qs.get('img')) {
 }
 const say = (t, err) => { st.textContent = t; st.toggleAttribute('data-err', !!err); };
 const send = (cmd) => chrome.runtime.sendMessage({ type: 'darhanio:html-monitor', cmd }).catch((e) => ({ error: String(e?.message || e) }));
-if (qs.has('theme')) send('ready').then((r) => { if (r?.close) window.close(); });
 two.hidden = screen.isExtended !== true;
 two.addEventListener('click', async () => {
   two.disabled = true;
@@ -48,10 +47,4 @@ two.addEventListener('click', async () => {
   else if (r?.one) say(ru ? 'Экран один — перенесите окно сами, место запомнится' : 'Only one display. Move the window yourself, the place is remembered', true);
   else say(ru ? 'Не вышло перенести окно' : 'Couldn’t move the window', true);
 });
-off.addEventListener('click', async () => {
-  off.disabled = true;
-  const r = await send('off');
-  if (r?.ok) return;
-  off.disabled = false;
-  say(ru ? 'Не вышло выключить второй экран' : 'Couldn’t turn off Second display', true);
-});
+off.addEventListener('click', () => { off.disabled = true; send('off'); });

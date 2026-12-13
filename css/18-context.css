@@ -15,7 +15,7 @@
 .eo-ring .eo-ring-fill { stroke: #6aabf1; stroke-linecap: round; transition: stroke-dashoffset 0.3s; }
 /* Дуга растёт от нуля при появлении кольца: 43.98 = RING_LEN = 2π·7 (content.js, раздел 2). */
 @starting-style { .eo-ring .eo-ring-fill { stroke-dashoffset: 43.98px; } }
-.eo-ring[data-eo-level="warn"] .eo-ring-fill { stroke: var(--eo-ctx-warn); }
-.eo-ring[data-eo-level="high"] .eo-ring-fill { stroke: var(--eo-ctx-high); }
-.eo-ring[data-eo-level="max"] .eo-ring-fill { stroke: var(--eo-ctx-max); }
+.eo-ring[data-eo-level="warn"] .eo-ring-fill { stroke: #e8d48b; }
+.eo-ring[data-eo-level="high"] .eo-ring-fill { stroke: #e8918b; }
+.eo-ring[data-eo-level="max"] .eo-ring-fill { stroke: #ff3b30; }
 

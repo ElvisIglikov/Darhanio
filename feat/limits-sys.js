@@ -157,8 +157,7 @@
   // Итог кнопки «Разрешить» (sysperm.js) и Esc в её рамке.
   addEventListener('message', (e) => {
     const v = e.data?.darhanioSys;
-    if (!e.isTrusted || !['granted', 'denied', 'esc'].includes(v) || !popOpen() || e.origin !== extOrigin()) return;
-    if (!e.source || ![D.limits.lim, D.context.ctxPop].some((p) => p?.querySelector('.eo-sys-btn')?.contentWindow === e.source)) return;
+    if (typeof v !== 'string' || !popOpen() || e.origin !== extOrigin()) return;
     if (v === 'esc') { D.limits.limClose(); D.context.ctxClose(); return; }
     try { if (v === 'granted') localStorage.removeItem(SYS_DENIED_KEY); else localStorage.setItem(SYS_DENIED_KEY, '1'); } catch {}
     D.limits.limSync();
@@ -185,12 +184,12 @@
   // Оперативка — десятые ГиБ через запятую (русский интерфейс): «22,1», «36».
   const sysGiB = (b, ru = D.ru()) => { const t = Math.round(b / 1073741824 * 10); return t % 10 ? `${Math.floor(t / 10)}${ru ? ',' : '.'}${t % 10}` : `${t / 10}`; }; // ru — язык варианта пары D.t (r21-hvosty3)
   // Диск — (DiskSpace.gb, 1 ГБ = 10⁹ байт): от 1000 ГБ — «1,5 ТБ», от 10 — целыми, меньше — «4,2 ГБ»; запятая — 
-  function sysDisk(b, ru = D.ru()) {
+  function sysDisk(b) {
     const v = Math.max(0, b) / 1e9;
-    const tb = Math.round(v) >= 1000;
-    if (!tb && v >= 10) return D.unit(Math.round(v), ru ? 'ГБ' : 'GB');
-    const t = Math.round(tb ? v / 100 : v * 10);
-    return D.unit(`${Math.floor(t / 10)}${ru ? ',' : '.'}${t % 10}`, tb ? (ru ? 'ТБ' : 'TB') : (ru ? 'ГБ' : 'GB'));
+    if (Math.round(v) >= 1000) { const t = Math.round(v / 100); return D.unit(`${Math.floor(t / 10)}${D.t(',', '.')}${t % 10}`, D.t('ТБ', 'TB')); }
+    if (v >= 10) return D.unit(Math.round(v), D.t('ГБ', 'GB'));
+    const t = Math.round(v * 10);
+    return D.unit(`${Math.floor(t / 10)}${D.t(',', '.')}${t % 10}`, D.t('ГБ', 'GB'));
   }
   const ktTime = (at) => (Number(at) + 978307200) * 1000; // время в файлах — секунды от 01.01.2001
   const pctHealth = (p) => (p >= 90 ? 2 : p >= 70 ? 1 : 0); // MacLoad.health
@@ -224,7 +223,7 @@
       const ml = (Array.isArray(kt.memory) ? kt.memory : []).filter((x) => x?.used > 0 && x?.total > 0);
       const mLast = ml[ml.length - 1];
       if (mLast) rows.push(sysRow(D.t('Оперативка', 'Memory'), D.t(`занято ${sysGiB(mLast.used, true)} из ${D.unit(sysGiB(mLast.total, true), 'ГБ')}`, `${sysGiB(mLast.used, false)} of ${D.unit(sysGiB(mLast.total, false), 'GB')} used`), sysSpark(ml.map((x) => [ktTime(x.at), x.used / x.total]), sysTone(mLast.level >= 4 ? 2 : mLast.level === 2 ? 1 : 0)), D.t('Оперативная память', 'Memory')));
-      if (kt.disk?.total > 0) rows.push(sysRow(D.t('Диск', 'Disk'), D.t(`свободно ${sysDisk(kt.disk.free, true)}`, `${sysDisk(kt.disk.free, false)} free`), '<span class="eo-sys-g"></span>', D.t('Свободно на диске', 'Free disk space')));
+      if (kt.disk?.total > 0) rows.push(sysRow(D.t('Диск', 'Disk'), D.t(`свободно ${sysDisk(kt.disk.free)}`, `${sysDisk(kt.disk.free)} free`), '<span class="eo-sys-g"></span>', D.t('Свободно на диске', 'Free disk space')));
       return rows.join('');
     }
     const c = sys.cpu[sys.cpu.length - 1];

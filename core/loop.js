@@ -9,12 +9,12 @@
 // Зовут: core/loop-2.js ×7, core/start.js ×4, feat/nav.js ×2, core/ns.js ×1, core/css.js ×1, feat/dock.js ×1,
 //   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1, feat/header.js ×1,
 //   feat/dock-3.js ×1, feat/improve.js ×1, feat/tiles.js ×1, feat/file-nums.js ×1, feat/viewer-3.js ×1,
-//   feat/viewer-5.js ×1, feat/theme-menu.js ×1, core/store.js ×1, core/store-2.js ×1, feat/themes-2.js ×1,
-//   feat/themes-svoy.js ×1, feat/themes-cveta.js ×1, feat/themes-more.js ×1, feat/themes-menu.js ×1,
-//   feat/themes-first.js ×1, feat/watchdog.js ×1, feat/html-panel.js ×1, feat/html-tiles.js ×1, kit/cols.js ×1,
-//   feat/header-2.js ×1, feat/fonts.js ×1, core/loop-3.js ×1, feat/uizoom-2.js ×1, feat/modes.js ×1, feat/pdf.js ×1,
-//   feat/imgf.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1, feat/dock-tablet.js ×1, feat/files.js ×1,
-//   feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-align.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1.
+//   core/store.js ×1, core/store-2.js ×1, feat/themes-2.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1,
+//   feat/themes-more.js ×1, feat/themes-menu.js ×1, feat/themes-first.js ×1, feat/watchdog.js ×1,
+//   feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/header-2.js ×1, feat/fonts.js ×1, core/loop-3.js ×1,
+//   feat/uizoom-2.js ×1, feat/modes.js ×1, feat/pdf.js ×1, feat/imgf.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1,
+//   feat/dock-tablet.js ×1, feat/files.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-align.js ×1,
+//   feat/ext-dock.js ×1, feat/ext-2.js ×1.
 // Отдаёт D.loop: schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, stats, moduli,
 //   steps.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -162,9 +162,7 @@
   let missRec = null; // эта запись: кадр с пропуском, но без ошибок, показывает её, а не старую ошибку
   function update() {
     if (signal.aborted) return;
-    // Этот кадр уже учитывает и ленту, и набор. Иначе таймер ленты будил ещё один полный проход через остаток 150 мс.
-    if (feedT) { clearTimeout(feedT); feedT = 0; }
-    if (fieldT) { clearTimeout(fieldT); fieldT = 0; }
+    clearTimeout(fieldT); fieldT = 0; // кадр после клавиши уже есть — отложенный полный кадр набора не нужен
     if (html.classList.contains('eo-new') !== (location.pathname === '/code')) html.classList.toggle('eo-new'); // CSS, раздел 37
     let missed = false, err0 = false; // missed — пропуск шага; err0 — ошибка в этом кадре
     try { chatSlotMark(); if (sideErr.size) sideErr.delete('chatSlotMark'); } catch (err) { err0 = true; wdTell('chatSlotMark', err); }
@@ -199,12 +197,11 @@
     try { D.wd.health(); } catch (err) { console.error('Darhanio: сторож', err); }
   }
 
-  let queued = null;
+  let queued = false;
   function schedule() {
-    if (queued !== null || signal.aborted) return;
-    // Полный проход включает все шаги поля. Если набор успел заказать короткий, дважды их не выполняем.
-    if (poleQueued !== null) { cancelAnimationFrame(poleQueued); poleQueued = null; }
-    queued = requestAnimationFrame(() => { queued = null; feedLast = performance.now(); update(); });
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; feedLast = performance.now(); update(); });
   }
   /*
      пока пишется ответ, лента меняется каждый кадр, и общий проход update() (60 шагов, многие обходят всю ленту:
@@ -215,11 +212,12 @@
   const FEED_GAP = 150;
   let feedLast = 0, feedT = 0;
   function scheduleFeed() {
-    if (queued !== null || feedT || signal.aborted) return;
+    if (queued || feedT) return;
     const wait = FEED_GAP - (performance.now() - feedLast);
     if (wait <= 0) { schedule(); return; }
     feedT = setTimeout(() => { feedT = 0; schedule(); }, wait);
   }
+  signal.addEventListener('abort', () => clearTimeout(feedT));
   /* WF1 09.12 (разведка H2: на 1000 ходах 14 мс скрипта на клавишу — полный проход на каждую букву). Пачка перемен
      только внутри редактора поля (наблюдатель mo, core/loop-2.js) — свой короткий проход в ближайшем кадре: только
      шаги, которые читают текст поля или меняются от набора. Полный кадр — не чаще раза в FIELD_GAP мс и обязательно
@@ -239,28 +237,23 @@
      Ловушка: в тексте polePass нет вызова общего цикла — шпион стенда (tools/test/lib/spy.js) узнаёт общий кадр по
      исходнику колбэка requestAnimationFrame и принял бы короткий проход за него. */
   const FIELD_GAP = 1000;
-  let fieldT = 0, poleQueued = null;
+  let fieldT = 0, poleQueued = false;
   function schedulePole() {
-    if (queued !== null || signal.aborted) return; // полный кадр уже в очереди — он разложит и поле
+    if (queued) return; // полный кадр уже в очереди — он разложит и поле
     const wait = FIELD_GAP - (performance.now() - feedLast);
     if (wait <= 0 && !fieldT) { schedule(); return; }
-    poleQueued ??= requestAnimationFrame(polePass);
+    if (!poleQueued) { poleQueued = true; requestAnimationFrame(polePass); }
     fieldT ||= setTimeout(() => { fieldT = 0; schedule(); }, Math.max(0, wait));
   }
   function polePass() {
-    poleQueued = null;
+    poleQueued = false;
     if (signal.aborted) return;
     for (const [name, fn] of [['queueHint', D.dock?.queueHint], ['fullView', D.fullview?.fullView], ['syncDraft', D.sync?.syncDraft]]) {
       if (typeof fn !== 'function') continue; // пропажу шага сторож узнает от полного кадра
       guard(`поле: ${name}`, fn);
     }
   }
-  signal.addEventListener('abort', () => {
-    clearTimeout(feedT);
-    clearTimeout(fieldT);
-    if (queued !== null) cancelAnimationFrame(queued);
-    if (poleQueued !== null) cancelAnimationFrame(poleQueued);
-  });
+  signal.addEventListener('abort', () => clearTimeout(fieldT));
 
   // Страница — одностраничное приложение: панель и чат появляются и пропадают без перезагрузки.
   const ro = new ResizeObserver(schedule);

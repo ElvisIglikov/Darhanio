@@ -53,14 +53,13 @@
     const primary = () => {
       const t = tk[p++];
       if (!t) fail();
-      if (t.n !== undefined) return { v: t.n };
-      if (t.ans) return { v: ans };
-      // «Прибавь 10 процентов к 200» → (200) + (10 %): у одного процента в скобках сохраняем признак pct.
-      if (t.o === '(') { const a = expr(); if (isO(')')) p += 1; return a; } // нет «)» — закрыта сама
-      if (t.o === '√') { const v = postfix().v; if (v < 0) fail(); return { v: Math.sqrt(v) }; }
+      if (t.n !== undefined) return t.n;
+      if (t.ans) return ans;
+      if (t.o === '(') { const v = expr().v; if (isO(')')) p += 1; return v; } // нет «)» — закрыта сама
+      if (t.o === '√') { const v = postfix().v; if (v < 0) fail(); return Math.sqrt(v); }
       return fail();
     };
-    const postfix = () => { const a = primary(); if (isO('%')) { p += 1; return { v: a.v / 100, pct: true, raw: a.v }; } return a; };
+    const postfix = () => { const v = primary(); if (isO('%')) { p += 1; return { v: v / 100, pct: true, raw: v }; } return { v }; };
     const power = () => { const a = postfix(); if (isO('^')) { p += 1; const e = unary().v; if (a.v === 0 && e < 0) throw new Error('zero'); return { v: a.v ** e }; } return a; };
     const unary = () => {
       if (isO('-')) { p += 1; const u = unary(); return u.pct ? { v: -u.v, pct: true, raw: -u.raw } : { v: -u.v }; } // 200 + −10% = 180
@@ -132,7 +131,7 @@
   function imperative(ws) {
     while (ws.length && W_LEAD.has(ws[0])) ws = ws.slice(1);
     const side = (l) => { const t = l.join(' '); return /[a-zа-я]/.test(t) ? words(t) : /\d/.test(t) ? t : null; };
-    if (Object.hasOwn(W_IMP, ws[0])) {
+    if (W_IMP[ws[0]]) {
       const [link, op, swap] = W_IMP[ws[0]];
       const k = ws.indexOf(ws[0] === 'отними' && !ws.includes('от') ? 'из' : link, 2); // «вычти из ста двадцать» — k=1: кому что, неясно — к модели
       if (k < 2) return null;
@@ -163,11 +162,10 @@
     // tot — тысячи и миллионы, cur — текущая сотня; после «запятая/целых» — intPart и дробь: нули — строкой frac
     // («два запятая ноль пять» = 2,05), остальное — числом cur («две целых двадцать пять» = 2,25)
     let tot = 0, cur = 0, has = false, intPart = null, frac = '';
-    const digits = () => frac + (cur ? String(cur) : '');
-    const decimal = () => intPart + Number(`0.${digits()}`);
     const flush = () => {
       if (!has) return;
-      const v = intPart === null ? tot + cur : decimal();
+      let v = tot + cur;
+      if (intPart !== null) v = intPart + Number(`0.${frac}${tot + cur ? String(tot + cur) : ''}`);
       out.push(String(+v.toPrecision(15)));
       tot = 0; cur = 0; has = false; intPart = null; frac = '';
     };
@@ -179,29 +177,19 @@
         if (has && cur) flush();
         cur += parseFloat(w.replace(',', '.')); has = true; continue;
       }
-      if (Object.hasOwn(W_NUM, w)) {
+      if (w in W_NUM) {
         const v = W_NUM[w];
         if (intPart !== null && v === 0 && !tot && !cur) { frac += '0'; continue; }
         // «двадцать пять» — складываем; «пять пять» или «сто двести» — уже два числа: такого не бывает, считаем ошибкой
         if (has && cur && !((cur % 100 === 0 && v < 100 && v >= 1) || (cur % 10 === 0 && cur % 100 >= 20 && v < 10 && v >= 1))) return null;
         cur += v; has = true; continue;
       }
-      if (Object.hasOwn(W_SCALE, w)) {
-        // «Тысяча» без числа — одна, «ноль тысяч» — ноль. В «2 запятая 05 тысячи» множим целиком 2,05.
-        const factor = intPart !== null ? decimal() : !has || Object.hasOwn(W_SCALE, ws[i - 1]) ? 1 : cur;
-        tot += factor * W_SCALE[w];
-        cur = 0; has = true; intPart = null; frac = ''; continue;
-      }
+      if (w in W_SCALE) { tot += (has ? cur || 1 : 1) * W_SCALE[w]; cur = 0; has = true; continue; }
       if (w === 'целых' || w === 'целая' || w === 'целое' || w === 'запятая' || w === 'точка') {
         if (!has || intPart !== null) return null;
         intPart = tot + cur; tot = 0; cur = 0; frac = ''; continue;
       }
-      if (Object.hasOwn(W_DEN, w)) {
-        if (!has) return null;
-        const num = intPart === null ? tot + cur : Number(digits()); // «25 сотых» цифрами и «двадцать пять сотых»
-        cur = (intPart ?? 0) + num / W_DEN[w];
-        tot = 0; intPart = null; frac = ''; continue;
-      }
+      if (w in W_DEN) { if (intPart === null && !has) return null; const base = intPart ?? 0; const v = (tot + cur) / W_DEN[w]; tot = 0; cur = base + v; intPart = null; frac = ''; has = true; continue; }
       if (w === 'в' && /^(степени|степень)$/.test(nx || '')) { flush(); out.push('^'); i += 1; continue; }
       if (w === 'в' && /^квадрат/.test(nx || '')) { flush(); out.push('^2'); i += 1; continue; }
       if (w === 'в' && /^куб/.test(nx || '')) { flush(); out.push('^3'); i += 1; continue; }
@@ -213,13 +201,13 @@
         return null;
       }
       if (/^(открыть|открой|закрыть|закрой)$/.test(w) && /^скобк/.test(nx || '')) continue; // знак поставит «скобка»
-      if (Object.hasOwn(W_OP, w)) {
+      if (w in W_OP) {
         flush();
         out.push(W_OP[w]);
         if (/^(умнож|помнож|раздел|дел|подел|делен|делён)/.test(w) && nx === 'на') i += 1;
         continue;
       }
-      if (Object.hasOwn(OPS, w)) { flush(); out.push(w); continue; }
+      if (OPS[w]) { flush(); out.push(w); continue; }
       if (W_SKIP.has(w)) continue;
       return null; // незнакомое слово — это к модели
     }

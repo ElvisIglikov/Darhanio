@@ -19,7 +19,7 @@
     D.loop.mo.disconnect();
     // .eo-lb-tools — копия панели рисования в просмотрщике чата: на ней обработчики этой (старой) копии скрипта, новая
     // поставит свою. Иначе нажатие инструмента запускало старый код, и картинка «из чата» оставалась в поле невидимой.
-    document.querySelectorAll('[data-eo-ghost], [data-eo-lb-share], [data-eo-newtab], [data-eo-chev-item], .eo-lb-tools, .eo-tokens, .eo-shape, .eo-sep, .eo-ring, .eo-days, .eo-five, .eo-lim, .eo-theme, .eo-theme-prev, .eo-cup, .eo-theme-menu').forEach((b) => b.remove());
+    document.querySelectorAll('[data-eo-ghost], [data-eo-lb-share], [data-eo-newtab], [data-eo-chev-item], .eo-lb-tools, .eo-tokens, .eo-shape, .eo-sep, .eo-ring, .eo-days, .eo-five, .eo-lim, .eo-theme, .eo-cup, .eo-theme-menu').forEach((b) => b.remove());
     document.querySelectorAll('[data-eo-ar]').forEach((t) => { delete t.dataset.eoAr; t.style.removeProperty('--eo-ar'); });
     // Надписи «Code»: подсказка прежних копий и сдвиги (с WF2 — на самой надписи, до него — на <html>) — одним поиском.
     const wms = document.querySelectorAll('[data-app-wordmark]');

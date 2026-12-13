@@ -4,14 +4,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.SEL, D.html, D.signal, D.t, feat/viewer.js (D.viewer.TILE, D.viewer.ANNOTATE, D.viewer.applyViewMode +2),
+// Опоры: D.SEL, D.html, D.onStart, D.signal, D.t,
+//   feat/viewer.js (D.viewer.TILE, D.viewer.ANNOTATE, D.viewer.applyViewMode +2),
 //   feat/watchdog.js (D.wd.wdRender, D.wd.wdRetried, D.wd.wdReady),
-//   feat/viewer-4.js (D.viewer.panStop, D.viewer.zoomStop, D.viewer.zoomReset),
 //   feat/viewer-3.js (D.viewer.markTile, D.viewer.layoutViewer, D.viewer.syncLane),
 //   feat/viewer-6.js (D.viewer.lbFlyOut, D.viewer.chatBusy), core/css.js (D.css.cssReady), kit/toast.js (D.ui.toast),
 //   feat/bookmarks-4.js (D.bm.bmCapNo), feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/select-3.js (D.select.selShare),
-//   feat/annot.js (D.annot.q), kit/overlay.js (D.overlay.closeOtherViewers), feat/dock-4.js (D.dock.SEND_BTN),
-//   feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
+//   feat/annot.js (D.annot.q), kit/overlay.js (D.overlay.closeOtherViewers), feat/viewer-4.js (D.viewer.zoomReset),
+//   feat/dock-4.js (D.dock.SEND_BTN), feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
 // Зовут: feat/viewer-3.js ×15, feat/viewer-5.js ×9, feat/viewer-6.js ×9, feat/watchdog.js ×8, feat/viewer-8.js ×5,
 //   feat/viewer-7.js ×4, feat/viewer-4.js ×2, feat/themes-menu.js ×2, feat/attach-menu.js ×2, feat/uizoom.js ×1,
 //   feat/annot.js ×1, feat/annot-panel.js ×1, feat/annot-mark.js ×1, feat/tiles.js ×1, feat/viewer.js ×1.
@@ -97,7 +97,6 @@
   // Сообщения фоновой части: ping — «эта копия жива» (иначе фоновая часть подключит новую), update-ready — Chrome
   // скачал новую версию. Вкладка, открытая позже события, спрашивает сама (update-state).
   const onBgMessage = (msg, sender, reply) => {
-    if (signal.aborted || sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg?.type === 'darhanio:ping') { reply({ ok: true }); return; }
     if (msg?.type === 'darhanio:update-ready') updateReady(msg.version);
     if (msg?.type === 'darhanio:bm-add') { D.bm.bmCapNo = false; D.bm.bmCtxAdd(); } // пункт «Добавить закладку» в меню Chrome (раздел 62): он даёт activeTab — снимок экрана можно
@@ -131,16 +130,8 @@
   }
   const toPng = (blob) => (blob.type === 'image/png' ? Promise.resolve(blob) : new Promise((ok, no) => {
     const im = new Image();
-    im.onload = () => {
-      URL.revokeObjectURL(im.src);
-      try {
-        const c = document.createElement('canvas');
-        c.width = im.naturalWidth; c.height = im.naturalHeight;
-        c.getContext('2d').drawImage(im, 0, 0);
-        c.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png');
-      } catch (err) { no(err); }
-    };
-    im.onerror = (err) => { URL.revokeObjectURL(im.src); no(err); };
+    im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); URL.revokeObjectURL(im.src); c.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'); };
+    im.onerror = no;
     im.src = URL.createObjectURL(blob);
   }));
   async function shareImage(src, btn, name) {
@@ -152,7 +143,7 @@
       // Имя — вложения, если есть (меню вложения); иначе «image» с расширением по типу.
       const ext = (type.split('/')[1] || 'png').split(/[;+]/)[0].replace('jpeg', 'jpg');
       const file = new File([blob], /\.\w{2,5}$/.test(name || '') ? name : `${name || 'image'}.${ext}`, { type });
-      await D.select.selShare([{ data: file, name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
+      await D.select.selShare([{ data: URL.createObjectURL(file), name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
     } catch (err) {
       console.warn('Darhanio: поделиться не вышло', err);
       D.ui.toast(D.t('Не вышло открыть «Поделиться…»', 'Couldn’t open “Share…”'));
@@ -289,7 +280,7 @@
   }, { capture: true, passive: false, signal });
 
   function startSession(idx) {
-    if (sess || signal.aborted) return;
+    if (sess) return;
     /* открыт родной просмотрщик картинок
        ленты «слева», поле ввода рядом видно — нажал картинку в поле: редактор вставал поверх, просмотрщик оставался под
        ним (лента «2 из 9» и «5 из 5», две панели). Один просмотр за раз: открываем поле — просмотрщик ленты и плеер
@@ -301,7 +292,7 @@
     // Переход из чата: под завесой (уже затемняет) затемнение сразу полное, а завеса становится прозрачной.
     const cv = document.querySelector('.eo-chat-veil');
     if (cv) cv.classList.add('eo-veil-clear');
-    else dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); // появление ≤ 120 мс
+    else dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     html.classList.add('eo-viewing');
     const els = tiles();
     sess = { dim, cur: idx, edIdx: idx, edTile: els[idx] || null, els, ed: null, overlay: null, imgs: [], srcs: els.map((t) => t.querySelector('img')?.src || ''), switching: false, t0: performance.now(), token: 0 };
@@ -313,40 +304,19 @@
      data-eo-vw-catch; в режиме «слева» CSS сужает их до края правой панели. Раньше CSS брал все [data-base-ui-inert],
      а Base UI ставит этот атрибут и на детей самого редактора, когда внутри открыто меню (наши «Фигуры», цвет,
      толщина) — панель рисования и «⛶ ✕» прыгали влево на ширину панели («дребезг»). */
-  const CATCHER = '[data-base-ui-inert]:not([data-eo-vw-catch])';
-  function markCatchers(els = document.querySelectorAll(CATCHER)) {
+  function markCatchers() {
     if (!sess) return;
-    for (const el of els) {
+    for (const el of document.querySelectorAll('[data-base-ui-inert]:not([data-eo-vw-catch])')) {
       if (el.classList.contains('eo-vw-dim') || el.closest('[data-image-annotator-popup], .eo-vw-dim')) continue;
       if (getComputedStyle(el).position === 'fixed') el.setAttribute('data-eo-vw-catch', '');
     }
   }
-  // Закрытие и подложки редактора видны в той же пачке. Вне просмотра поля наблюдать весь body незачем.
-  const catchMo = new MutationObserver((list) => {
-    if (sess?.ed && !sess.ed.isConnected && !sess.switching && !previewDialog()) {
-      if (!keepAfterSend()) endSession(); // до отрисовки, чтобы не мелькнуло затемнение без картинки
-      return;
-    }
-    // Весь документ смотрим только при открытии. Дальше подложка либо пришла в новом поддереве,
-    // либо получила data-base-ui-inert на месте. Сам редактор мог закрыться и от одного удаления.
-    const els = new Set();
-    for (const m of list) {
-      if (m.type === 'attributes') {
-        if (m.target.isConnected && m.target.matches(CATCHER)) els.add(m.target);
-        continue;
-      }
-      for (const n of m.addedNodes) {
-        if (n.nodeType !== 1 || !n.isConnected) continue;
-        if (n.matches(CATCHER)) els.add(n);
-        if (n.firstElementChild) for (const el of n.querySelectorAll(CATCHER)) els.add(el);
-      }
-    }
-    if (els.size) markCatchers(els);
-  });
+  const catchMo = new MutationObserver(markCatchers);
   function unmarkCatchers() {
     catchMo.disconnect();
     for (const el of document.querySelectorAll('[data-eo-vw-catch]')) el.removeAttribute('data-eo-vw-catch');
   }
+  signal.addEventListener('abort', unmarkCatchers);
   /* Закрыли (щелчок мимо, ✕, Esc): claude.ai убирает картинку сразу, а затемнение гасло ещё 140 мс отдельно — «висит»
      Теперь лента с картинкой переезжает в затемнение и гаснет вместе с ним. */
   function endSession(fade = true) {
@@ -354,15 +324,7 @@
     if (!s) return;
     sess = null;
     clearTimeout(s.timer);
-    s.chatLoad?.abort();
-    D.viewer.panStop(s);
-    D.viewer.zoomStop(s);
-    s.overlayAc?.abort();
-    if (!s.kept) unmarkCatchers();
-    // просмотр чата держал фокус (или его уже нет: слой спрятан) — назад туда, откуда открыли; до перелёта:
-    // inert-слой (lbFlyOut) фокус теряет.
-    const ae = document.activeElement;
-    if (s.opener?.isConnected && (!ae || ae === document.body || s.keep?.contains(ae))) s.opener.focus({ preventScroll: true });
+    unmarkCatchers();
     if (s.veiled) fade = false; // просмотр чата ещё не показан (lbFlyIn ждёт картинку) — гасить нечего
     const fly = fade && s.chat && D.viewer.lbFlyOut(s); // WF2 (Г4а): закрытие просмотра чата — перелёт в миниатюру
     if (s.kept && !fly) { s.keep?.remove(); if (!s.chat) { s.overlay?.remove(); s.overlay = null; } } // просмотр после отправки: гаснет с затемнением; просмотр чата — лента гаснет вместе с ним
@@ -372,17 +334,16 @@
     if (!fade) { html.classList.remove('eo-vw-left', 'eo-vw-tight'); D.viewer.vwLayoutOff(); s.overlay?.remove(); return s.dim.remove(); }
     // Картинку из чата положили в поле, а рисовать не стали — убираем её из поля (раздел 16, editFromChat).
     // 0.6.61: до закрытия её в поле не видно (data-eo-pending). С рисунком (картинка
-    // в плитке сменилась) — показываем. При нажатии «Сохранить» attachOverlay уже снял метку и очистил fromChat.
+    // в плитке сменилась после «Сохранить») — показываем; ждём до 0,8 с, пока claude.ai её подменит.
     // рисовал на картинке из
     // просмотра ленты — после «Закрыть» или «Сохранить» снова открыт просмотр ленты на той же картинке («N из M»).
-    if (s.backTo && !s.kept) setTimeout(() => {
-      if (!sess && !document.querySelector('[role="dialog"]')) s.backTo();
-    }, 160);
+    const bk = s.backTo;
+    if (bk?.isConnected && !s.kept) setTimeout(() => { if (!sess && !document.querySelector('[role="dialog"]')) (bk.closest('button, [role="button"], a') || bk).click(); }, 160);
     const fc = s.fromChat;
     if (fc?.isConnected) {
       const box = fc;
       pendingHold++; // пока решаем, показать её или убрать, — она ещё «наша» (см. orphanPending)
-      D.viewer.until(() => s.discard || !fc.isConnected || fc.querySelector('img')?.src !== s.fromChatSrc, 800).then(() => {
+      D.viewer.until(() => !fc.isConnected || fc.querySelector('img')?.src !== s.fromChatSrc, 800).then(() => {
         if (!fc.isConnected) return;
         if (fc.querySelector('img')?.src !== s.fromChatSrc) box.removeAttribute('data-eo-pending');
         else box.querySelector('button[aria-label^="Удалить"], button[aria-label^="Remove"]')?.click();
@@ -416,12 +377,9 @@
     const s = sess;
     if (!s?.overlay || s.kept || s.switching || !sentJust(s)) return false;
     s.kept = true;
-    s.edAc?.abort();
     D.viewer.zoomReset(s);
     s.ed?.removeAttribute('data-eo-away');
-    unmarkCatchers();
     s.ed = null;
-    s.edTile = null;
     s.edIdx = -1;
     s.els = [];
     D.viewer.markTile(null);
@@ -438,6 +396,12 @@
     if (e.isTrusted && e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) sentMark();
   }, { capture: true, signal });
   addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.(D.dock.SEND_BTN)) sentMark(); }, { capture: true, signal });
+  // Редактор закрыли — гасим в том же кадре, а не в следующем (иначе один кадр затемнения без картинки).
+  const closeMo = new MutationObserver(() => {
+    if (sess?.ed && !sess.ed.isConnected && !sess.switching && !previewDialog()) { if (!keepAfterSend()) endSession(); }
+  });
+  D.onStart(() => { closeMo.observe(document.body, { childList: true, subtree: true }); });
+  signal.addEventListener('abort', () => closeMo.disconnect());
 
   // Плитку нажал человек — начинаем просмотр (затемнение сразу), дальше раздел 9 сам нажмёт «Аннотировать».
   addEventListener('click', (e) => {
@@ -454,7 +418,7 @@
       if (sess.overlay && i >= 0) { D.viewer.syncLane(); D.viewer.goViewer(i); }
       return;
     }
-    if (!e.target.closest(SEL.cardLink)) return;
+    if (!e.target.closest('[data-cds="CardLink"]')) return;
     if (i >= 0) startSession(i);
   }, { capture: true, signal });
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({

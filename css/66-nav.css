@@ -3,16 +3,12 @@
    родной строки с открытым меню (data-menu-open на обёртке; нет такого класса — фон наведения). Свой порядок — блок
    flex-колонкой (data-eo-navord), место — style.order. Спрятанная наша строка — data-eo-navhid; в режиме настройки
    спрятанные видны бледными (data-eo-navdim). */
-:is([data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin]) .eo-bmnav-ic { display: inline-grid; place-items: center; flex: none !important; width: 20px; height: 20px; mask: none !important; }
+:is([data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]) .eo-bmnav-ic { display: inline-grid; place-items: center; flex: none !important; width: 20px; height: 20px; mask: none !important; }
 /* значок — span без [data-cds], а claude.ai (/new) растягивает такие дети строки: ._lvj00d > span:not([data-cds])
    { flex: var(--fit,1) }, nav > ._lvj00d > span:not([data-cds]) { mask: var(--fade) } — специфичнее наших правил. Без
    !important значок вставал в span ~106 px по центру, подпись съезжала на 86 px правее «New» и «Search». */
-[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin])[data-eo-on] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); }
+[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin])[data-eo-on] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); }
 [data-eo-navbox] > [data-eo-navhid] { display: none !important; }
-/* (снимки 1213-021000 и 021013: «скруглённость углов пропала… они всегда должны быть скруглённые»):
-   подсветка нашей строки (открыто меню или окно) — на обёртке (ul), а радиус у claude.ai — у строки внутри (li.sb-row,
-   8 px): без своего радиуса фон обёртки — с острыми углами. Радиус — как у родной строки, во всех состояниях. */
-[data-eo-navbox] > [data-eo-on] { border-radius: 8px; }
 [data-eo-navbox][data-eo-navord] { display: flex; flex-direction: column; }
 /* «Создать» и «Поиск» среди строк блока (свой порядок): обёртка над блоком и сам блок — display: contents, строки — пункты
    родителя (flex-колонка), место — style.order. Отступ h-1 обёртки гасил -mt-1 блока — без обоих его не нужно. */
@@ -23,7 +19,7 @@
    строками (у прочих узлов блока — от 1000: в новой панели в блоке и Избранное с Недавними). Справа у строки — глаз и
    ручка: длинная подпись («Запланированные задачи») под ними гаснет, не лезет под значки. */
 [data-eo-navbox][data-eo-navedit]::after { content: ''; display: block; flex: none; height: 40px; order: 999; }
-[data-eo-navbox][data-eo-navedit] > :is([data-eo-navtop], [data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin], [data-eo-navmore], [data-nav-item], :has([data-nav-item])) { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
+[data-eo-navbox][data-eo-navedit] > :is([data-eo-navtop], [data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin], [data-eo-navmore], [data-nav-item], :has([data-nav-item])) { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
 [data-eo-navflat] > [data-eo-navbox][data-eo-navedit]::after { order: -400; }
 :root { --eo-navedit-mask: linear-gradient(to left, transparent 52px, #000 64px); }
 html:has(> body > .eo-navedit) { --eo-q-navedit: 1; }
@@ -40,7 +36,7 @@ html:has(> body > .eo-navedit) { --eo-q-navedit: 1; }
   border-radius: var(--df-radius-pill, 8px); pointer-events: auto; cursor: grab; outline: none; touch-action: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
 .eo-navedit-row:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
-.eo-navedit-row:focus-visible { box-shadow: var(--eo-ring-accent), 0 0 6px 0 color-mix(in srgb, var(--eo-accent-fill) 20%, transparent); }
+.eo-navedit-row:focus-visible { box-shadow: inset 0 0 0 1px var(--cds-fill-accent, #d97757), 0 0 6px 0 color-mix(in srgb, var(--cds-fill-accent, #d97757) 20%, transparent); }
 .eo-navedit-row[data-drag] { cursor: grabbing; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: inset 0 0 0 1px var(--eo-drag-mark); }
 .eo-navedit.eo-navedit-drag, .eo-navedit.eo-navedit-drag * { cursor: grabbing !important; }
 .eo-navedit-eye { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; opacity: 0.75; }
@@ -50,12 +46,13 @@ html:has(> body > .eo-navedit) { --eo-q-navedit: 1; }
 .eo-navedit-grip { display: inline-grid; place-items: center; width: 20px; height: 24px; opacity: 0.5; }
 .eo-navedit-bar { position: fixed; display: flex; gap: 6px; pointer-events: auto; }
 .eo-navedit-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
-  background: var(--eo-pop-bg); color: var(--eo-text-default); font: 13px/1 system-ui, -apple-system, sans-serif; cursor: pointer;
+  background: var(--cds-surface-popover, #2a2a2a); color: var(--cds-text-primary, #eee); font: 13px/1 system-ui, -apple-system, sans-serif; cursor: pointer;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.25); }
-.eo-navedit-btn:hover, .eo-navedit-btn:focus-visible { background: color-mix(in srgb, var(--eo-pop-bg) 90%, var(--eo-text-solid)); outline: none; }
-.eo-navedit-done { background: var(--eo-accent-button); color: var(--eo-action-fg); }
-.eo-navedit-done:hover, .eo-navedit-done:focus-visible { background: color-mix(in srgb, var(--eo-accent-button) 90%, var(--eo-media-bg)); }
+.eo-navedit-btn:hover, .eo-navedit-btn:focus-visible { background: color-mix(in srgb, var(--cds-surface-popover, #2a2a2a) 88%, #fff); outline: none; }
+.eo-navedit-done { background: var(--cds-fill-accent, #d97757); color: #fff; }
+.eo-navedit-done:hover, .eo-navedit-done:focus-visible { background: color-mix(in srgb, var(--cds-fill-accent, #d97757) 88%, #fff); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-navedit-btn:not(.eo-navedit-done) { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.12); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-navedit-btn:not(.eo-navedit-done):hover { background: color-mix(in srgb, var(--cds-surface-popover, #fff) 92%, #000); }
 
 /* Заметки под свёрнутыми «Недавними» (feat/nav-notes.js; ~09:25 — заметки только при свёрнутой
    группе, стрелка и подпись — родные claude.ai). Панель — карточка следом за группой, высоту ставит feat/nav-notes.js.
@@ -66,12 +63,3 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-n
 [data-eo-notesmode] > :not([data-row-key="label:recents"], :has([aria-current="page"])),
 [data-eo-notesmode] > :not([data-row-key]) > :not(:has([aria-current="page"])) { display: none; }
 .eo-snotes { box-sizing: border-box; min-height: 200px; padding: 2px 0 8px; }
-/* Виджет на месте заметок: калькулятор или календарь — следом за
-   карточкой заметок, заметки на это время спрятаны; карточка — как у заметок слева (ext/notes.css, [data-side]). */
-.eo-snotes:has(+ .eo-navvid) { display: none; }
-.eo-navvid { box-sizing: border-box; min-height: 200px; padding: 2px 0 8px; }
-.eo-navvid > * { box-sizing: border-box; height: 100%; border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent); }
-.eo-navvid > .eo-cal { padding-top: 6px; overflow: auto; }
-/* Строка календаря в карточке (~270 px) с «Нед Мес Год» не влезала: месяц сжимался в букву, ✕ вылезал за край (снимок
-   r25-levaya cal-amber-1440). Вид — из «⋯» календаря и клавишами ↑↓; в окне переключатель на месте. */
-.eo-navvid .eo-cal-seg { display: none; }

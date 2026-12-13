@@ -25,8 +25,7 @@
 //     пунктов не знает и прошло бы мимо них. Enter и пробел на нашем пункте — выбор. D.early('keydown', …, 3001) — только
 //     пока такое меню открыто (полоса «открытые меню», 3000 — у kit/menu.js). Так же — меню с пунктами старых зон (MINE:
 //     «In new tab» у «⋯» строки чата, «Скачать» карточки, закладка…): ↓ с открытия пропускал наш пункт (r7-melochi2);
-//     и меню с «Ещё ›» (data-eo-rare-more, его подменю — feat/nav-newtab.js): по видимым строкам, мимо спрятанных; и родное
-//     подменю «Еще ›» с копиями редких строк (data-eo-rare-copy, feat/nav-newtab.js rareInto).
+//     и меню с «Ещё ›» (data-eo-rare-more, его подменю — feat/nav-newtab.js): по видимым строкам, мимо спрятанных.
 //   - наше меню, присоединённое к родному (.eo-ctx-joined: «Оформление чата ›» у «⌄», feat/header-2.js), — с родным один
 //     список (r7-chev): ↑↓ через стык в обе стороны, Home End — по всему, Enter — кнопка строки. Его строке с клавиатуры —
 //     метка claude.ai data-cds-list-focus="fill": синяя, как у родных.
@@ -58,9 +57,8 @@
 //   off();
 // c в match: { menu, trig, src } — меню, его кнопка, кнопка или цель правой кнопки. match → ctx | true | null (без
 //   match — ctx = c). Пункт — простой пункт D.menu: { id, icon (узел или имя из D.icon.add), label, tip, disabled, run(e, ctx) };
-//   sep, check, value, sub в родном меню не ставятся; more: true — пункт открывает своё меню сбоку, как подменю
-//   (r25-shrift; до него — на месте родного): стрелка «›» справа, наведение, щелчок, → и Enter; run(e, ctx, { anchor,
-//   kb, onClose }) → D.menu.open({ anchor, place: 'side', focus: kb, onClose, … }) («Шрифт ›», «Масштаб ›» ленты).
+//   sep, check, value, sub в родном меню не ставятся; more: true — пункт открывает своё меню (на месте родного): стрелка
+//   «›» справа, как у строк подменю, и → тоже открывает (r21-lenta-menu: «Шрифт ленты ›», «Масштаб ›»).
 // Полоса для своей вставки в родное меню (старые зоны): D.menu.inject.sep(menu) — копия видимой родной полосы или запасная.
 (() => {
   const D = globalThis.Darhanio;
@@ -71,7 +69,6 @@
     menuGroupLabel: '[data-cds-part="menu-group-label"]',
     menuGroup: '[role="group"]',
     menuIcon: 'svg, [data-cds="Icon"]',
-    menuPartId: '[id]', // id внутри образца пункта оставляем только у оригинала
     menuClosed: '[data-closed]',
     menuRow: '[role^="menuitem"], [role="separator"]', // пункт или полоса — что сверху меню
     menuChecked: '[aria-checked="true"], [data-checked]', // отмеченный радио-пункт или флажок
@@ -83,7 +80,7 @@
   // Пункты и полосы старых зон в родных меню (переходят в волне 3): образцом не берём, их блок сверху — наш над ним.
   const LEGACY = '[data-eo-newtab], [data-eo-newtab-sep], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top]';
   // Наш пункт в родном меню — свой (D.menu.inject) или старой зоны: стрелки и Enter ведём сами, родное меню о нём не знает.
-  const MINE = '[data-eo-inject], [data-eo-newtab], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top], [data-eo-bm-item], [data-eo-rare-copy]';
+  const MINE = '[data-eo-inject], [data-eo-newtab], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top], [data-eo-bm-item]';
   // Меню, где стрелки ведём мы: с нашими пунктами и с «Ещё ›» (feat/nav-newtab.js прячет редкие строки — ход claude.ai попал бы на них).
   const KEYED = `${MINE}, [data-eo-rare-more]`;
   // Строка нашего меню, присоединённого к родному (.eo-ctx-joined, feat/header-2.js: «Оформление чата ›» у «⌄»), — с родным один список.
@@ -110,10 +107,7 @@
   let want = null, guardOn = false; // { menu, next, all, until } — куда ведёт последнее нажатие стрелки с нашим пунктом
   let rc = null; // { el, t } — цель последней правой кнопки
 
-  // Наши меню тоже role="menu" — вставкой не трогаем: .eo-ctx и .eo-pf-sub (kit/menu.js), панели «Оформления» .eo-theme-menu
-  // (feat/themes-menu.js), «Ещё ›» редких строк .eo-rare-sub (feat/nav-newtab.js). r29-teni: без .eo-theme-menu правая кнопка
-  // по стрелке темы (src в колонке чата) ставила «Шрифт ›» и «Масштаб ›» во все панели «Оформления».
-  const ours = (menu) => menu.closest('.eo-ctx, .eo-pf-sub, .eo-theme-menu, .eo-rare-sub');
+  const ours = (menu) => menu.closest('.eo-ctx, .eo-pf-sub'); // наши меню тоже role="menu"
   const items = (menu) => [...menu.querySelectorAll(SEL.menuItem)].filter((x) => x.closest(SEL.nativeMenu) === menu);
   function iconOf(it, key) {
     const x = it.icon;
@@ -126,8 +120,7 @@
   function make(menu, tpl, { r, it, ctx }) {
     const item = tpl.cloneNode(true);
     item.style.removeProperty('display'); // образец мог спрятать сосед (родной «Скачать» плашки) — копия видна
-    for (const a of ['id', 'aria-label', 'aria-labelledby', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-checked', 'data-checked', 'data-unchecked', 'data-state']) item.removeAttribute(a);
-    item.querySelectorAll(SEL.menuPartId).forEach((x) => x.removeAttribute('id')); // aria-labelledby родной команды должен указывать на её подпись
+    for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-checked', 'data-checked', 'data-unchecked', 'data-state']) item.removeAttribute(a);
     item.querySelectorAll(SEL.menuCheckMark).forEach((x) => x.remove()); // индикатор ✓ радио-пункта
     item.setAttribute('role', 'menuitem');
     item.setAttribute('data-eo-mi-top', '');
@@ -149,77 +142,19 @@
       'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, D.el('path', { d: 'M9.5 5.5L16 12l-6.5 6.5' })));
     const hi = (on) => (on ? item.setAttribute('data-highlighted', '') : item.removeAttribute('data-highlighted'));
     item.addEventListener('pointerenter', () => { hi(true); item.focus({ preventScroll: true }); });
-    const open = () => sub?.item === item; // «›» с открытым подменю — подсвечен, пока подменю открыто (как у claude.ai)
-    item.addEventListener('pointerleave', () => { if (!open()) hi(false); });
+    item.addEventListener('pointerleave', () => hi(false));
     item.addEventListener('focus', () => hi(true));
-    item.addEventListener('blur', () => { if (!open()) hi(false); });
-    if (it.more) item.addEventListener('pointerenter', () => { if (!it.disabled) moreOpen(menu, item, it, ctx, false); });
+    item.addEventListener('blur', () => hi(false));
     item.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (it.disabled) return;
-      if (it.more) { moreOpen(menu, item, it, ctx, !e.detail); return; } // «›» — подменю сбоку, родное меню остаётся
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
       try { it.run?.(e, ctx); } catch (err) { reportError(err); }
     });
     // нажатие по нашему пункту — не «мимо» и не выбор родного пункта
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) item.addEventListener(t, (e) => e.stopPropagation());
     return item;
-  }
-  /* r25-shrift: пункт «›» (more) открывает своё меню сбоку от строки, вплотную к краю родного меню,
-     выезжая от него (D.menu.open place 'side', kit/menu.js) — как подменю claude.ai, наши (subRow) и «Ещё ›»
-     (feat/nav-newtab.js). Родное меню остаётся. Мышью (наведение, щелчок) фокус остаётся в родном меню (focus: false):
-     фокус из его пункта наружу закрывает его меню (замер r7-chev); нажатие в нашем подменю до claude.ai не доходит
-     (иначе «мимо» — родное закрылось бы), mousedown без фокуса. С клавиатуры (→, Enter) фокус — в подменю: родное
-     закрывается само (уход фокуса), наше остаётся на месте подменю и ведётся стрелками. Наведение на другую строку
-     родного меню закрывает подменю; родное ушло (выбор, Esc, щелчок мимо) — и подменю, если фокус не в нём; выбор в
-     подменю закрывает и родное. run(e, ctx, { anchor, kb, onClose }) возвращает { el, close } от D.menu.open. */
-  let sub = null; // { menu, item, el, close }
-  function moreClose() { const s = sub; sub = null; s?.close?.(); }
-  function moreOpen(menu, item, it, ctx, kb) {
-    if (sub?.item === item && sub.el?.isConnected) { if (kb) moreClose(); else return; } // уже открыто мышью
-    moreClose();
-    const s = { menu, item, el: null, close: null };
-    sub = s;
-    let o = null;
-    const onClose = (why) => {
-      if (sub === s) sub = null;
-      if (why === 'pick' && menu.isConnected && !menu.matches(SEL.menuClosed)) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-      // Esc в подменю, открытом с клавиатуры, — фокус назад на его строку в родном меню (стандарт: Esc закрывает уровень
-      // и возвращает фокус; было — на body, родное оставалось без фокуса и стрелок)
-      else if (item.isConnected && menu.isConnected && !menu.matches(SEL.menuClosed)
-        && (!document.activeElement || document.activeElement === document.body)) item.focus({ preventScroll: true });
-    };
-    try { o = it.run?.(null, ctx, { anchor: item, kb, onClose }); } catch (err) { reportError(err); }
-    if (sub !== s) return;
-    if (!o?.el) { sub = null; return; }
-    s.el = o.el; s.close = o.close;
-    item.setAttribute('aria-expanded', 'true');
-    const off = new AbortController(), so = { capture: true, signal: off.signal };
-    const end = () => {
-      off.abort(); item.removeAttribute('aria-expanded'); if (sub === s) sub = null;
-      if (document.activeElement !== item && !item.matches(':hover')) item.removeAttribute('data-highlighted');
-    };
-    // нажатие в подменю — не «мимо» родного меню (оно слушает документ); фокус не уходит из него
-    for (const t of ['pointerdown', 'mousedown', 'touchstart']) addEventListener(t, (e) => {
-      if (!s.el.contains(e.target)) return;
-      e.stopPropagation();
-      if (t === 'mousedown' && menu.contains(document.activeElement) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) e.preventDefault();
-    }, so);
-    // стрелкой ушли на другую строку родного меню — тоже закрыть
-    addEventListener('focusin', (e) => { const r = e.target.closest?.(SEL.menuRow); if (r && r !== item && r.closest(SEL.nativeMenu) === menu) moreClose(); }, so);
-    // наведение на другую строку родного меню — подменю закрыть (как у claude.ai)
-    addEventListener('pointerover', (e) => {
-      const r = e.target.closest?.(SEL.menuRow);
-      if (r && r !== item && !item.contains(r) && r.closest(SEL.nativeMenu) === menu) moreClose();
-    }, so);
-    const watch = () => {
-      if (off.signal.aborted) return;
-      if (!s.el.isConnected) { end(); return; }
-      if ((!menu.isConnected || menu.matches(SEL.menuClosed)) && !s.el.contains(document.activeElement)) { moreClose(); end(); return; }
-      requestAnimationFrame(watch);
-    };
-    requestAnimationFrame(watch);
   }
   function clear(menu) {
     const nodes = shown.get(menu);

@@ -2,7 +2,7 @@
 // Пила (tools/pila) из content.js: «16. Картинки поля ввода: просмотр = ред…». Часть 1 из 2: порядок действий при загрузке (п. 2.3).
 //
 // Разделы: 16. Картинки поля ввода: просмотр = редактор.
-// Стили: css/30-viewer.css, css/38-toast.css, css/44-viewer.css.
+// Стили: css/25-menu.css, css/30-viewer.css, css/38-toast.css, css/44-viewer.css.
 // Опоры: D.html, D.menu, D.sidePane, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   feat/viewer-3.js (D.viewer.relayout, D.viewer.layoutViewer), feat/context-2.js (D.context.wait),
 //   feat/dock.js (D.dock.paneBox), feat/viewer-2.js (D.viewer.sess), feat/themes-2.js (D.themes.hasChromeStore),
@@ -22,7 +22,7 @@
 //   - раскладка панелей — правой кнопкой (места 1–4), по умолчанию справа: там поле ввода. Копия в chrome.storage
 //     (как вид просмотра) вернёт раскладку и звёзды, если claude.ai почистит своё хранилище.
 // Камни:
-//   - картинки вложений — TILE (ряд или полка вложений поля): сменит claude.ai
+//   - картинки вложений — TILE (`.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"]`): сменит claude.ai
 //     разметку — наш просмотр по ним не откроется.
 //   - без eo-dock (панель внизу) узлов правой панели может не быть: раньше падало на getBoundingClientRect, и
 //     просмотрщик не достраивался.
@@ -32,27 +32,27 @@
   const { html, sidePane, signal } = D;
 
   /* ───────────── 16. Картинки поля ввода: просмотр = редактор ─────────────
-     Нажал плитку в поле ввода — сразу родной редактор claude.ai, поверх него наша лента:
+     Нажал плитку в поле ввода — сразу родной редактор claude.ai (панель инструментов сверху), поверх него наша лента:
      внизу ‹ «1 из 3» ›, видна только текущая картинка на чёрном (соседние — за краем, въезжают при листании); листают
      ← →, ‹ ›, жест по тачпаду влево-вправо; жест вниз — закрыть (0.6.64; ↓ убрана в 0.6.77).
      По центру — настоящая картинка редактора (на ней сразу рисуешь) или наша копия, если перелистнул:
      тогда первое нажатие на инструмент незаметно переоткрывает редактор с этой картинкой (сверху копии ленты и панели)
      и нажимает тот же инструмент. Затемнение — один наш слой под окнами на всё время просмотра (CSS 33), у окон claude.ai
-     своего нет, поэтому при смене окон ничего не мигает. Перед листанием сохраняем рисунок. */
-  const TILE = ':is(.epitaxy-attachment-row, .epitaxy-prompt [data-cds-composer-attachments-row]) [data-cds="MessageAttachmentsImage"]';
+     своего нет, поэтому при смене окон ничего не мигает. Нарисовал (активна «Сохранить») — не листаем: рисунок пропадёт. */
+  const TILE = '.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"]';
   const ANNOTATE = ['Аннотировать изображение', 'Annotate image'];
   const until = async (ok, ms = 1500) => { for (let t = 0; t < ms && !ok(); t += 25) await D.context.wait(25); return ok(); };
   const CHEVRON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>';
   const CROSS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>';
-  const DISK = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h8.6L16 6.4V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z M7 4v3.5h5.5V4M6.5 16v-4.5h7V16"/></svg>';
+  const DISK = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h8.6L16 6.4V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M7 4v3.5h5.5V4M6.5 16v-4.5h7V16"/></svg>';
   const SHARE = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M6.5 6.5 10 3l3.5 3.5M6 9H5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1"/></svg>';
-  const SLIDERS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7 M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0z M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0z"/></svg>';
+  const SLIDERS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>';
   const SLIDE_MS = 240;
   /* Режим «слева»: просмотр занимает всё левее
      правой панели, а правая панель с полем ввода не затемнена и работает (claude.ai пускает в поле при открытом
      редакторе, проверено). Кнопка рядом с ✕, режим запоминаем. Правая панель закрыта — как обычно, на весь экран. */
   const MODE_KEY = 'darhanio.viewMode';
-  const ICON_LEFT = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M12.5 4v12"/></svg>';
+  const ICON_LEFT = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>';
   const ICON_FULL = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>';
   const wantLeft = () => D.store.lookGet(MODE_KEY) !== 'full';
   // Ширина правой панели от её левой линии до края окна; 0 — панели нет (тогда только «на весь экран»).
@@ -120,7 +120,7 @@
     D.viewer.zoomReset(s);
     if (s.ed) D.viewer.relayout(); else { applyViewMode(); if (s.kept) D.viewer.layoutViewer(false); }
   }
-  addEventListener('storage', (e) => { if (e.key === VW_KEY || e.key === null) vwRelayout(); }, { signal }); // выбор в другой вкладке
+  addEventListener('storage', (e) => { if (e.key === VW_KEY) vwRelayout(); }, { signal }); // выбор в другой вкладке
   function vwLayoutOff() {
     html.classList.remove('eo-vw-cmp'); // сравнение (галерея превью ниже)
     for (const k in VW_DEF) html.removeAttribute(`data-eo-vw-${k}`);
@@ -128,8 +128,7 @@
     for (const v of ['--eo-vw-bz', '--eo-vw-tz', '--eo-vw-bx']) html.style.removeProperty(v); // мельче и сдвиг панели (layoutViewer)
   }
   /* Поля картинки {t, r, b, l}: 16 у края и столько же от панели — сверху и снизу отступ одинаковый: панель рисования
-     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — 16 у края, её ширина и 16 до картинки (было 12 — у панели справа картинка
-     стояла к ней ближе, чем к левому краю); ‹ N из M › по центру
+     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — её ширина и 28; ‹ N из M › по центру
      сверху или снизу — 12 + 40 + 16. Те же числа — padding окна редактора (CSS 33, --eo-vw-p*). */
   function vwInsets(tight, bar) {
     const d = html.getAttribute('data-eo-vw-draw') || 'top', nav = html.getAttribute('data-eo-vw-nav');
@@ -137,7 +136,7 @@
     const row = bar?.width ? (tight ? 56 : 12) + Math.round(Math.min(bar.width, bar.height) || 36) + 16 : 0;
     if (!bar?.width) { /* после отправки редактора нет — и полосы панели нет */ } else if (d === 'top') p.t = row;
     else if (d === 'bottom') p.b = row;
-    else p[d[0]] = Math.round(bar.width + 32);
+    else p[d[0]] = Math.round(bar.width + 28);
     if (nav === 'top') p.t = Math.max(p.t, 68);
     if (nav === 'bottom') p.b = Math.max(p.b, 68);
     return p;
@@ -176,27 +175,17 @@
   const galHash = new Map(); // адрес картинки → Promise ключа звезды
   let starRun = 0;
   const starWait = [];
-  signal.addEventListener('abort', () => {
-    galHash.clear();
-    for (const go of starWait.splice(0)) go(); // завершить ожидающие без fetch
-  });
   function starKey(src) {
-    if (!src || signal.aborted) return Promise.resolve(null);
+    if (!src) return Promise.resolve(null);
     let p = galHash.get(src);
-    if (p) { galHash.delete(src); galHash.set(src, p); return p; } // повторно открытые — в конец, для starMove
+    if (p) return p;
     p = new Promise((res) => {
       const go = () => {
-        if (signal.aborted) { res(null); return; }
         starRun++;
-        fetch(src, { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        fetch(src).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
           .then((buf) => crypto.subtle.digest('SHA-256', buf))
           .then((h) => res(`h:${[...new Uint8Array(h).subarray(0, 12)].map((x) => x.toString(16).padStart(2, '0')).join('')}`), () => res(src))
-          .finally(() => {
-            starRun--;
-            starWait.shift()?.();
-            // Пока идёт пачка, повторное открытие берёт те же Promise. После неё — последние STAR_MAX адресов.
-            if (!starRun) while (galHash.size > STAR_MAX) galHash.delete(galHash.keys().next().value);
-          });
+          .finally(() => { starRun--; starWait.shift()?.(); });
       };
       if (starRun < 3) go(); else starWait.push(go);
     });
@@ -221,7 +210,6 @@
     const p = galHash.get(from);
     if (!p || !to) return;
     Promise.all([p, starKey(to)]).then(([a, b]) => {
-      if (signal.aborted) return;
       const v = starsGet();
       if (!a || !b || a === b || !v.includes(a) || v.includes(b)) return;
       v.push(b);
@@ -288,15 +276,14 @@
       lab.textContent = n || String(i + 1);
       const st = btn('eo-vw-star', '', D.t('Звёздочка', 'Star'));
       t.append(p, lab, st);
-      // В чате без звёзд нечего искать. В поле ключ ещё нужен для переноса звезды после правки (starMove).
-      if (stars.size || !s.chat) starKey(s.srcs[i]).then((k) => { if (k && stars.has(k) && t.isConnected) { t.setAttribute('data-star', ''); if (s.gal.only) galGrid(s); } });
+      starKey(s.srcs[i]).then((k) => { if (k && stars.has(k) && t.isConnected) { t.setAttribute('data-star', ''); if (s.gal.only) galGrid(s); } });
       grid.append(t);
     });
     grid.addEventListener('click', (e) => {
       const t = e.target.closest('.eo-vw-thumb');
       if (!t || D.viewer.sess !== s) return;
       const i = +t.dataset.i;
-      if (e.target.closest('.eo-vw-star')) { starKey(s.srcs[i]).then((k) => { if (k && !signal.aborted) { t.toggleAttribute('data-star', starToggle(k)); galGrid(s); } }); return; }
+      if (e.target.closest('.eo-vw-star')) { starKey(s.srcs[i]).then((k) => { if (k) { t.toggleAttribute('data-star', starToggle(k)); galGrid(s); } }); return; }
       if (e.metaKey || e.shiftKey || e.ctrlKey) {
         const sel = s.gal.sel.filter((x) => x !== i);
         if (sel.length === s.gal.sel.length) sel.push(i);
@@ -385,7 +372,7 @@
     s.galMax = max;
     const top = Math.max(pad.t, 64), bottom = Math.max(pad.b, 64);
     Object.assign(g.style, { right: `${r0}px`, width: `${w}px`, top: `${top}px`, bottom: `${bottom}px` });
-    galGrid(s);
+    galGrid(s, w, H - top - bottom);
     const R = edge - w - GAP + over; // правее картинке нельзя
     if (R >= right - 0.5) return;
     const c = Math.min((pad.l + edge) / 2, R - fit(R - pad.l) / 2);
@@ -394,14 +381,14 @@
   }
   /* Превью «заполняют как галерея»: ячейки по пропорции картинок (средняя из всех) и самые крупные, при которых
      все видимые влезают без прокрутки; не влезают и крупнее 104 px — сетка с прокруткой. */
-  function galGrid(s) {
+  function galGrid(s, w, h) {
     const g = s?.overlay?.querySelector(':scope > .eo-vw-gal'), grid = g?.querySelector('.eo-vw-gal-grid');
     if (!grid) return;
+    if (w == null) { w = parseFloat(g.style.width) || g.offsetWidth; h = g.offsetHeight; }
     const rs = s.imgs.map((im) => (im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0)).filter(Boolean).sort((a, b) => a - b);
     const ar = Math.max(0.45, Math.min(2.2, rs[rs.length >> 1] || 4 / 3));
     const n = Math.max(1, grid.querySelectorAll(g.hasAttribute('data-only') ? '.eo-vw-thumb[data-star]' : '.eo-vw-thumb').length);
-    // Сетка уже без рамки галереи, шапки и мест под прокрутку. Даже 1 лишний px давал полосу.
-    const iw = grid.clientWidth, ih = grid.clientHeight, GAP = 8;
+    const iw = w - 16, ih = h - 16 - (g.querySelector('.eo-vw-gal-head')?.offsetHeight || 26) - 6, GAP = 8;
     let best = 0, cols = 1;
     for (let c = 1; c <= n; c++) {
       const rows = Math.ceil(n / c), cw = Math.min((iw - GAP * (c - 1)) / c, ((ih - GAP * (rows - 1)) / rows) * ar);

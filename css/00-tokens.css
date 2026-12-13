@@ -1,10 +1,7 @@
 /* Токены цвета: литералы цвета живут здесь (храповик check.js п. 9 считает их вне этого файла).
-   Однотонные и градиентные темы используют общую палитру --eo-g-… (подстановка в --cds-… в css/31-themes.css).
-   --eo-tun-… задают свечение, --eo-sw-<id> — образцы в меню и при первом запуске (D.themes.themeSwatch). */
+   градиентные темы-туннели — свои цвета (--eo-g-… для --cds-… claude.ai, правило в css/31-themes.css;
+   --eo-tun-… — картина туннеля, раздел «туннель» там же) и кружки меню «Цвета» (--eo-sw-<id>, D.themes.themeSwatch). */
 :root {
-  --eo-sw-default: #888;
-  --eo-sw-claude: #4a4a4a; --eo-sw-black: #1c1f24; --eo-sw-graphite: #58524b; --eo-sw-green: #2e6b50; --eo-sw-blue: #2c4c96;
-  --eo-sw-violet: #4e3597; --eo-sw-purple: #6f3582; --eo-sw-berry: #7b3265; --eo-sw-red: #822b45; --eo-sw-light: #ffffff;
   --eo-sw-t-ocean: radial-gradient(circle at 50% 12%, #99f6e4, #0aa5c2 42%, #092733 92%);
   --eo-sw-t-midnight: radial-gradient(circle at 50% 12%, #9db1ff, #3d5ce0 42%, #121b33 92%);
   --eo-sw-t-graphite: radial-gradient(circle at 50% 12%, #ffffff, #aec3de 42%, #282a2e 92%);
@@ -19,26 +16,9 @@
   --eo-sw-t-neon: radial-gradient(circle at 50% 12%, #5eead4, #d946ef 42%, #120b24 92%);
   --eo-sw-t-copper: radial-gradient(circle at 50% 12%, #ffd5b5, #c8743c 42%, #152225 92%);
 }
-html[data-eo-theme="green"] { --eo-g-s0: #102019; --eo-g-s1: #172d23; --eo-g-s2: #1c3228; --eo-g-pop: #293c33; --eo-g-acc: #9dc3ad; }
-html[data-eo-theme="blue"] { --eo-g-s0: #0f1a31; --eo-g-s1: #162444; --eo-g-s2: #1b2948; --eo-g-pop: #28344f; --eo-g-acc: #a1b0d3; }
-html[data-eo-theme="violet"] { --eo-g-s0: #170f2c; --eo-g-s1: #20163e; --eo-g-s2: #251b43; --eo-g-pop: #30284a; --eo-g-acc: #b0a3d2; }
-html[data-eo-theme="red"] { --eo-g-s0: #1f0c12; --eo-g-s1: #2a1219; --eo-g-s2: #2f181e; --eo-g-pop: #39242a; --eo-g-acc: #c79ea8; }
-html[data-eo-theme="black"] { --eo-g-s0: #0e1013; --eo-g-s1: #131518; --eo-g-s2: #191b1d; --eo-g-pop: #25272a; --eo-g-acc: #91969f; }
-html[data-eo-theme="purple"] { --eo-g-s0: #1e0e23; --eo-g-s1: #2b1633; --eo-g-s2: #311b39; --eo-g-pop: #3c2843; --eo-g-acc: #bfa0ca; }
-html[data-eo-theme="berry"] { --eo-g-s0: #230f1d; --eo-g-s1: #32162a; --eo-g-s2: #381c2f; --eo-g-pop: #42293b; --eo-g-acc: #c9a1bd; }
-html[data-eo-theme="graphite"] { --eo-g-s0: #1b1917; --eo-g-s1: #272421; --eo-g-s2: #2d2a27; --eo-g-pop: #383633; --eo-g-acc: #b9b5b1; }
 html[data-eo-theme="t-midnight"] { --eo-g-s0: #05070d; --eo-g-s1: #132149; --eo-g-s2: #19264e; --eo-g-pop: #2e3b61; --eo-g-acc: #d97757; }
 html[data-eo-theme="t-graphite"] { --eo-g-s0: #0c0d0f; --eo-g-s1: #1d1f23; --eo-g-s2: #222428; --eo-g-pop: #37393e; --eo-g-acc: #aec3de; }
 html[data-eo-theme="t-ocean"] { --eo-g-s0: #030f17; --eo-g-s1: #04394b; --eo-g-s2: #0a3e50; --eo-g-pop: #205263; --eo-g-acc: #5eead4; }
-html[data-eo-theme="t-midnight"] { --eo-tun-c1: #1b2648; --eo-tun-c2: #121b33; --eo-tun-core: #9db1ff; --eo-tun-glow: #3d5ce0; --eo-tun-text: #eaeef8;
-  --eo-tun-g1: .15; --eo-tun-g2: .30; --eo-tun-g3: .09; --eo-tun-sp: .11; --eo-tun-lamp: .46; --eo-tun-dim: .32; }
-html[data-eo-theme="t-ocean"] { --eo-tun-c1: #0d3241; --eo-tun-c2: #092733; --eo-tun-core: #99f6e4; --eo-tun-glow: #0aa5c2; --eo-tun-text: #e7f7f8;
-  --eo-tun-g1: .13; --eo-tun-g2: .22; --eo-tun-g3: .08; --eo-tun-sp: .09; --eo-tun-lamp: .34; --eo-tun-dim: .32; }
-html[data-eo-theme="t-graphite"] { --eo-tun-c1: #2d3034; --eo-tun-c2: #282a2e; --eo-tun-core: #ffffff; --eo-tun-glow: #aec3de; --eo-tun-text: #eaedf2;
-  --eo-tun-g1: 0; --eo-tun-g2: .09; --eo-tun-g3: 0; --eo-tun-sp: 0; --eo-tun-lamp: 0; --eo-tun-dim: 0;
-  /* temy-1 .feed: линия сверху — акцент 60 % при opacity .75, во всю ширину, без белого; кромки — inset ±1px белые .055. */
-  --eo-tun-line: linear-gradient(90deg, transparent 4%, rgb(from var(--cds-text-accent) r g b / .45) 50%, transparent 96%); --eo-tun-lw: 1; --eo-tun-lx: 0;
-  --eo-tun-rim0: rgb(255 255 255 / .055); --eo-tun-rim1: rgb(255 255 255 / .055); --eo-tun-rim2: rgb(255 255 255 / .055); }
 html[data-eo-theme="t-sunset"] { /* Закат */ --eo-g-s0: #0f0709; --eo-g-s1: #3b1a30; --eo-g-s2: #421f36; --eo-g-pop: #583549; --eo-g-acc: #ffb48a;
   --eo-tun-c1: #3a1b31; --eo-tun-c2: #271223; --eo-tun-core: #ffd3a8; --eo-tun-glow: #ee7a45; --eo-tun-text: #fbeee8;
   --eo-tun-g1: .14; --eo-tun-g2: .26; --eo-tun-g3: .10; --eo-tun-sp: .10; --eo-tun-lamp: .40; --eo-tun-dim: .32; }
@@ -73,48 +53,17 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
    ничего не сдвигает. Что каким токеном задавать и сколько литералов он заменит — docs/TOKENS.md. Литералы на токены
    меняют владельцы зон в волне 3, в своих файлах (храповик check.js п. 9 считает цвет, z-index и время вне этого файла). */
 :root {
-  /* Значения с корня. В боковых панелях claude.ai переопределяет цвета текста, у порталов бывает своя палитра.
-     Явный канал alpha защищает сплошные поверхности от полупрозрачных переменных страницы. */
-  --eo-panel-bg: rgb(from var(--cds-surface-1, #191919) r g b / 1);
-  --eo-panel-head: rgb(from var(--cds-surface-2, var(--eo-panel-bg)) r g b / 1);
-  --eo-pop-bg: rgb(from var(--cds-surface-popover, #303030) r g b / 1);
-  --eo-tone-darkest: rgb(from var(--cds-surface-0, #141414) r g b / 1);
-  --eo-tone-dark: var(--eo-panel-bg);
-  --eo-tone-light: var(--eo-pop-bg);
-  --eo-tone-veil: var(--cds-bg-user-message, rgba(255, 255, 255, 0.05));
-  /* Тон сообщения поверх фона, в том числе когда у сайта плёнка цветная. Для фона B и плёнки V с альфой a
-     первая смесь даёт (B + aV)/(1 + a) и альфу (1 + a)/2. С весами 1 − a² и a² получаем (1 − a)B + aV.
-     Результат сплошной, поэтому подходит и для --ground, и для --pane-tabs-ground. */
-  --eo-tone-medium: rgb(from color-mix(in srgb,
-    rgb(from color-mix(in srgb, var(--eo-tone-veil), var(--eo-tone-dark)) r g b / calc(1 - (2 * alpha - 1) * (2 * alpha - 1))),
-    rgb(from var(--eo-tone-veil) r g b / calc(alpha * alpha))) r g b / 1);
-  --eo-text-default: var(--cds-text-primary, #ececea);
-  --eo-text-solid: rgb(from var(--eo-text-default) r g b / 1);
-  /* Подписи мелкие, их нельзя гасить вместе с фоном через opacity. --eo-dim оставляем тихим значкам. */
-  --eo-text-muted: rgb(from var(--eo-text-default) r g b / .84);
-  --eo-dim: rgb(from var(--eo-text-default) r g b / var(--eo-dim-alpha, .55));
-  --eo-danger: #ffd2cb;
-  /* Маркер, заливка под белой надписью и наведение требуют разного контраста. */
-  --eo-accent: #4c8dff;
-  --eo-accent-text: #bfdcff;
-  --eo-action-bg: #2f66c7; --eo-action-hover: #2556ae; --eo-action-fg: #fff;
-  --eo-drag-mark: var(--eo-accent);
-  /* Элементы поверх изображений и короткие уведомления остаются тёмными при любой теме страницы. */
-  --eo-dark-bg: #1c1c1e; --eo-dark-fg: #ececee; --eo-dark-hover: #46464a;
-  --eo-dark-muted: #9b9ba1; --eo-dark-line: #3a3a3d;
-  /* Виджет контекста всегда тёмный. В поле те же уровни подбираем к выбранному тону. */
-  --eo-dark-warn: #e8d48b; --eo-dark-high: #e8918b; --eo-dark-max: #ff7569;
-  --eo-ctx-warn: var(--eo-dark-warn); --eo-ctx-high: var(--eo-dark-high); --eo-ctx-max: var(--eo-dark-max);
-  --eo-tooltip-bg: rgb(from var(--cds-tooltip-bg, var(--eo-dark-bg)) r g b / 1);
-  --eo-tooltip-fg: var(--cds-tooltip-fg, var(--eo-dark-fg));
+  /* Второстепенное — один приглушённый цвет: доля основного цвета текста, так в любой теме. То же значение
+     сейчас и в css/57-themes.css — тот, что ниже по каскаду, перекрывает этот без разницы; копию там убирает зона temy. */
+  --eo-dim: color-mix(in srgb, var(--cds-text-primary, #ececea) 55%, transparent);
+  /* Линия места при перетаскивании (kit/drag.js, тянущаяся строка «Настроить панель»): синяя, как у закладок (решение 10.12). */
+  --eo-drag-mark: #4c8dff;
   /* Файл изменился после просмотра (колонка файлов чата, css/39-html.css): оранжевая галочка и точка. */
   --eo-changed: #f59e0b;
   /* Плашка поверх картинки (число в пачке картинок слева, css/39-html.css): тёмная подложка, белый текст. */
   --eo-badge-bg: rgba(0, 0, 0, 0.62); --eo-badge-fg: #fff;
   /* Светлый ободок кружка-значка на номере (css/39-html.css): тёмный кружок виден и на тёмной теме (r19-znachki2). */
   --eo-badge-ring: rgba(255, 255, 255, 0.5);
-  /* Подложка значка сайта в карточке ссылки (css/70-feed.css): светлая в любой теме — тёмные значки видны. */
-  --eo-favicon-bg: #fff;
   /* Полоса в родном меню claude.ai (запасная .eo-mi-sep, kit/menu-inject.js; .eo-navx-sep в «Ещё»): цвет линии claude.ai, как у
      родных полос, без прозрачности сверху (r6-razdel). */
   --eo-sep-line: var(--cds-border-line, color-mix(in srgb, currentColor 12%, transparent));
@@ -132,26 +81,13 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
      --eo-win-scale за --eo-win-dur; перелёт окна в док и обратно — --eo-fly-dur. «Уменьшить движение» — правило ниже. */
   --eo-pop-dur: 0.12s; --eo-pop-ease: ease-out; --eo-pop-scale: 0.97; --eo-pop-dx: 6px;
   --eo-win-dur: 0.14s; --eo-win-scale: 0.98; --eo-fly-dur: 0.22s;
-  /* Фокус с клавиатуры (r17-revizor2) — два вида на всё расширение: пункт меню или списка — заливка, как у
-     меню движка (kit/menu.js, css/25-menu.css; светлая тема — правило ниже); кнопка, поле, строка панели — рамка
-     --eo-focus-ring: цвет фокуса claude.ai (--cds-fill-accent), одна толщина. Отступ рамки (outline-offset) — у правила. */
-  --eo-focus-fill: rgba(255, 255, 255, 0.08);
-  --eo-focus-c: var(--cds-fill-accent, #257de0); --eo-focus-w: 2px;
-  --eo-focus-ring: var(--eo-focus-w) solid var(--eo-focus-c);
   --eo-ready-wait: 1.5s; /* страховка: собранное скрытым (панель рисования) показать, даже если «готово» не пришло;
      обычно готово за 0,8–0,9 с (замер r15-plavno) — страховка позже, иначе панель видна недособранной */
-  /* Тени:
-     одна сила на всё плавающее — правится только здесь. --eo-shadow-pop — меню, подменю, окна, панели и всплывающие
-     превью; --eo-shadow-s — малая плашка: тост, подсказка, полоса выбора. Плотная тень у края (видна и на тёмном фоне)
-     плюс широкая снизу. Своё у элемента — только кант 0 0 0 1px перед токеном. Светлая тема — правило ниже. */
-  --eo-shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.5), 0 10px 20px -4px rgba(0, 0, 0, 0.55), 0 28px 56px -12px rgba(0, 0, 0, 0.65);
-  --eo-shadow-s: 0 2px 4px rgba(0, 0, 0, 0.45), 0 8px 18px -4px rgba(0, 0, 0, 0.5);
-  --eo-ring-accent: inset 0 0 0 1px var(--eo-accent-fill);
-  --eo-accent-fill: var(--cds-fill-accent, #d97757); /* выбор темы, выделение */
-  /* Сохраняем оттенок claude.ai, но у светлого акцента ограничиваем светлоту и насыщенность под белый текст. */
-  --eo-accent-button: oklch(from var(--eo-accent-fill) min(l, .53) min(c, .15) h / 1);
-  --eo-ann-ink: rgb(217 119 87); /* Clay — цвет чернил нового человека у claude.ai: кружок «Цвет» панели рисования
-     по умолчанию (feat/annot.js, barDefault) */
+  /* Тени: всплывающее (меню, окна), малая плашка, кольцо выделения цветом акцента. */
+  --eo-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  --eo-shadow-s: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --eo-ring-accent: inset 0 0 0 1px var(--cds-fill-accent, #d97757);
+  --eo-accent-fill: var(--cds-fill-accent, #d97757); /* заливка главной кнопки (окно «Установить модуль») */
   /* Медиа (кадр и плеер ролика в ленте, r6-video): подложка кадра, знаки и полупрозрачная плашка поверх кадра (▶,
      длительность, кнопки плеера) — в любой теме одинаковые, кадр тёмный. */
   --eo-media-bg: #000; --eo-media-ink: #fff; --eo-media-veil: rgba(0, 0, 0, 0.55); --eo-media-veil-hi: rgba(0, 0, 0, 0.8);
@@ -159,7 +95,7 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
      просмотра, плавающие окна и полосы выбора, просмотр картинок, поверх всего (оверлеи на весь экран), линия места
      при перетаскивании (kit/drag.js) — над оверлеями. */
   --eo-z-raise: 2; --eo-z-panel: 30; --eo-z-bar: 50; --eo-z-float: 60; --eo-z-viewer: 140; --eo-z-top: 2147483000;
-  --eo-z-menu: 2147483100; --eo-z-drag: 2147483600;
+  --eo-z-drag: 2147483600;
 }
 /* Появление всплывающего: меню и подсказка — eo-pop-in, подменю и боковые панели меню — eo-pop-sub (сдвиг к
    родителю; --eo-pop-dir: -1 — подменю справа). Меню и окна из JS (kit/menu.js, kit/win.js) — тем же видом, D.popIn
@@ -167,38 +103,6 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
    время 0 Chrome держит первый кадр 1–2 кадра страницы — прозрачной; пустые кадры этого не дают). */
 @keyframes eo-pop-in { from { opacity: 0; scale: var(--eo-pop-scale); } }
 @keyframes eo-pop-sub { from { opacity: 0; translate: calc(var(--eo-pop-dir, 1) * var(--eo-pop-dx)) 0; } }
-html:is([data-eo-input="dark"], [data-eo-input="medium"], [data-eo-input="light"]) {
-  --eo-ctx-high: #ffcfbe; --eo-ctx-max: #ffb1ab;
-}
-/* В светлом режиме исходная лестница claude.ai обратная. В меню областей у неё те же тона, что у Светлой. */
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) {
-  --eo-tone-darkest: #e6e6e3; --eo-tone-dark: #f1f1ef; --eo-tone-veil: rgba(255, 255, 255, 0.55);
-  --eo-pop-bg: #fff;
-  --eo-panel-bg: rgb(from var(--cds-surface-1, var(--eo-tone-dark)) r g b / 1);
-  --eo-text-default: var(--cds-text-primary, #1f1e1d);
-  --eo-text-muted: rgb(from var(--eo-text-default) r g b / .7);
-  --eo-dim-alpha: .68;
-  --eo-danger: #a53027;
-  --eo-accent-text: #17438a;
-  --eo-ctx-warn: #805800; --eo-ctx-high: #a53225; --eo-ctx-max: #c11c12;
-  --eo-focus-fill: rgba(0, 0, 0, 0.06);
-  --eo-shadow-pop: 0 2px 4px rgba(0, 0, 0, 0.2), 0 10px 20px -4px rgba(0, 0, 0, 0.24), 0 28px 56px -12px rgba(0, 0, 0, 0.34);
-  --eo-shadow-s: 0 2px 4px rgba(0, 0, 0, 0.18), 0 8px 18px -4px rgba(0, 0, 0, 0.22);
-}
-/* Только отдельные окна расширения. Их короткие имена переменных не попадают в документ чата. */
-html.eo-aux {
-  color-scheme: dark;
-  --bg: #1d1d1f; --fg: var(--eo-dark-fg); --mut: rgb(from var(--fg) r g b / .7);
-  --card: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.12); --acc: var(--eo-accent); --err: #e07a70;
-}
-html.eo-aux[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f6f6f7; --fg: #1d1d1f; --card: rgba(0, 0, 0, 0.05); --line: rgba(0, 0, 0, 0.12); --err: #a53027;
-}
-/* У самой светлой ступени тёмных тем фон совпадает с меню. */
-html:is([data-eo-left="dark"], [data-eo-left="medium"], [data-eo-left="light"]) aside.dframe-sidebar {
-  --eo-dim: var(--eo-text-muted);
-}
 @media (prefers-reduced-motion: reduce) {
   :root { --eo-pop-dur: 0s; --eo-win-dur: 0s; --eo-fly-dur: 0s; }
   @keyframes eo-pop-in { from { } }

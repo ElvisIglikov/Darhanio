@@ -1,17 +1,16 @@
-// feat/themes-more.js — меню «Оформление»: «Дополнительно ›» (шрифты, поля ленты, разбор сообщений, стоп двойным Esc, линия со временем, проявление кнопок, карточка «Продолжить», значок расширения) и «Лаборатория ›» (два окна, имя по дате).
+// feat/themes-more.js — меню «Оформление»: «Дополнительно ›» (шрифты, поля ленты, разбор сообщений, стоп двойным Esc, линия со временем, карточка «Продолжить», значок расширения) и «Лаборатория ›» (два окна, имя по дате).
 // Распил-2 r5-temy из feat/themes-svoy.js (бывш. content.js «18б. Тема «Стекло»»).
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/31-themes.css, css/41-themes.css, css/61-themes.css.
-// Опоры: D.on, D.onStart, D.pct, D.relabel, D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
+// Опоры: D.on, D.onStart, D.pct, D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.setWaves, D.feed.WAVE_COLORS +3),
 //   feat/improve.js (D.improve.improveOn, D.improve.setImproveOn, D.improve.IMPROVE_MINS +2),
 //   feat/chatday.js (D.chatday.dayName, D.chatday.chatDayOn, D.chatday.CHATDAY_KEY +2),
-//   feat/file-nums.js (D.cn.FEED_IMG, D.cn.feedImg), feat/feed-align.js (D.align.justifyOn, D.align.setJustify),
+//   feat/feed-align.js (D.align.justifyOn, D.align.setJustify),
 //   feat/fullview.js (D.fullview.escGuardOn, D.fullview.setEscGuard), feat/sync.js (D.sync.syncOn, D.sync.setSync),
 //   feat/ext-2.js (D.ext.labOn, D.ext.labSet), core/store-2.js (D.store.lookGet, D.store.lookPut),
-//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.weekUsage), feat/viewer-8.js (D.viewer.numSet),
-//   feat/uizoom.js (D.uizoom.nearR), core/loop.js (D.loop.schedule).
+//   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.weekUsage), core/loop.js (D.loop.schedule).
 // Зовут: feat/themes-menu.js ×1.
 // Отдаёт D.svoy: moreRows.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -70,38 +69,6 @@
       document.body.append(fly);
       layout('');
     };
-    /* «Размер шрифта»: под областями — ползунок у каждой, 70…150 %, шаг 5 (D.fonts.sizeOf / setSize).
-       Вид — как ползунки «Линии со временем»; двойной щелчок — по умолчанию. Ниже — «Отступ» и «Яркость» ленты и поля
-       ввода (r20-pole, D.fonts.lookOf / lookSet): те же ползунки, у обеих областей одна раскладка. */
-    // r24-ugol: из «Шрифтов» выше — ими же «Проявление кнопок ›»; fly — панель подменю, черта — только под строками.
-    const sliders = (fly, head, areas, sc, get, set, fmt) => {
-      const box = document.createElement('div'); box.className = 'eo-fs-sl'; // не eo-wave-sl: feat/feed-2.js перезаписывает его ползунки
-      const hn = flyHead(head);
-      for (const a of areas) {
-        const s = sc(a.id);
-        const l = document.createElement('label'); l.className = 'eo-wave-sl-row';
-        const nm = document.createElement('span'); nm.textContent = a.name;
-        if (s.hint) l.title = s.hint;
-        const out = document.createElement('output');
-        const inp = document.createElement('input');
-        inp.type = 'range'; inp.min = String(s.min); inp.max = String(s.max); inp.step = String(s.step);
-        inp.dataset.eoFs = a.id;
-        const aria = () => inp.setAttribute('aria-label', `${hn.textContent}: ${a.name}`); // заголовок — с узла: relabel его уже перевёл
-        aria();
-        const tip = () => { inp.title = t(`Двойной щелчок — ${fmt(a.id, s.def)}`, `Double-click: ${fmt(a.id, s.def)}`); };
-        tip();
-        const sync = () => { const n = get(a.id); if (document.activeElement !== inp) inp.value = String(n); out.textContent = fmt(a.id, n); };
-        l.eoLang = () => { tip(); sync(); aria(); }; // «100 %», «0 пкс», «Отступ: Поле ввода» собраны — по смене языка заново (r21-yazyk4, r21-yazyk5)
-        inp.addEventListener('input', () => { set(a.id, +inp.value); sync(); });
-        inp.addEventListener('dblclick', (e) => { e.preventDefault(); set(a.id, s.def); inp.value = String(s.def); sync(); });
-        for (const ty of ['click', 'pointerdown']) inp.addEventListener(ty, (e) => e.stopPropagation());
-        l.append(nm, out, inp);
-        box.append(l);
-        sync();
-      }
-      box.addEventListener('keydown', (e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
-      fly.append(...(fly.childElementCount ? [hrEl()] : []), hn, box);
-    };
     const fontRow = subRow(t('Шрифты', 'Fonts'), (row) => {
       D.fonts.panelFontLoad(); // «Source Serif 4» в списке — самим шрифтом
       const fly = newFly(1, row); // уровень = уровню строки «Шрифты ›» (1): по нему hoverLevel панели — иначе наведение на область закрывало саму панель (r17-temy-menu)
@@ -114,13 +81,44 @@
         r.eoVal();
         fly.append(r);
       }
+      /* «Размер шрифта»: под областями — ползунок у каждой, 70…150 %, шаг 5 (D.fonts.sizeOf / setSize).
+         Вид — как ползунки «Линии со временем»; двойной щелчок — по умолчанию. Ниже — «Отступ» и «Яркость» ленты и поля
+         ввода (r20-pole, D.fonts.lookOf / lookSet): те же ползунки, у обеих областей одна раскладка. */
+      const sliders = (head, areas, sc, get, set, fmt) => {
+        const box = document.createElement('div'); box.className = 'eo-fs-sl'; // не eo-wave-sl: feat/feed-2.js перезаписывает его ползунки
+        const hn = flyHead(head);
+        for (const a of areas) {
+          const s = sc(a.id);
+          const l = document.createElement('label'); l.className = 'eo-wave-sl-row';
+          const nm = document.createElement('span'); nm.textContent = a.name;
+          if (s.hint) l.title = s.hint;
+          const out = document.createElement('output');
+          const inp = document.createElement('input');
+          inp.type = 'range'; inp.min = String(s.min); inp.max = String(s.max); inp.step = String(s.step);
+          inp.dataset.eoFs = a.id;
+          const aria = () => inp.setAttribute('aria-label', `${hn.textContent}: ${a.name}`); // заголовок — с узла: relabel его уже перевёл
+          aria();
+          const tip = () => { inp.title = t(`Двойной щелчок — ${fmt(a.id, s.def)}`, `Double-click: ${fmt(a.id, s.def)}`); };
+          tip();
+          const sync = () => { const n = get(a.id); if (document.activeElement !== inp) inp.value = String(n); out.textContent = fmt(a.id, n); };
+          l.eoLang = () => { tip(); sync(); aria(); }; // «100 %», «0 пкс», «Отступ: Поле ввода» собраны — по смене языка заново (r21-yazyk4, r21-yazyk5)
+          inp.addEventListener('input', () => { set(a.id, +inp.value); sync(); });
+          inp.addEventListener('dblclick', (e) => { e.preventDefault(); set(a.id, s.def); inp.value = String(s.def); sync(); });
+          for (const ty of ['click', 'pointerdown']) inp.addEventListener(ty, (e) => e.stopPropagation());
+          l.append(nm, out, inp);
+          box.append(l);
+          sync();
+        }
+        box.addEventListener('keydown', (e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
+        fly.append(hrEl(), hn, box);
+      };
       const F = D.fonts;
-      sliders(fly, t('Размер шрифта', 'Font size'), F.FONT_AREAS, () => ({ min: F.FS_MIN, max: F.FS_MAX, step: F.FS_STEP, def: F.FS_DEFAULT }),
+      sliders(t('Размер шрифта', 'Font size'), F.FONT_AREAS, () => ({ min: F.FS_MIN, max: F.FS_MAX, step: F.FS_STEP, def: F.FS_DEFAULT }),
         F.sizeOf, F.setSize, (id, n) => D.pct(n));
       const look = F.FONT_AREAS.filter((a) => F.LOOK_AREAS.includes(a.id));
-      // r21-lenta-menu: «Отступ» ленты — её поля («Оформление → Отступы», меню «Шрифт ленты»); межстрочный ленты — своим заголовком
+      // r21-lenta-menu: «Отступ» ленты — её поля («Оформление → Панели → Отступы», меню «Шрифт ленты»); межстрочный ленты — своим заголовком
       for (const [kind, head, ids] of [['pad', t('Отступ', 'Padding'), ['input']], ['pad', t('Межстрочный', 'Line spacing'), ['chat']], ['bright', t('Яркость', 'Brightness')]]) {
-        sliders(fly, head, ids ? look.filter((a) => ids.includes(a.id)) : look, (id) => F.LOOK[kind][id], (id) => F.lookOf(kind, id), (id, n) => F.lookSet(kind, id, n), (id, n) => F.lookText(kind, id, n));
+        sliders(head, ids ? look.filter((a) => ids.includes(a.id)) : look, (id) => F.LOOK[kind][id], (id) => F.lookOf(kind, id), (id, n) => F.lookSet(kind, id, n), (id, n) => F.lookText(kind, id, n));
       }
       document.body.append(fly);
       layout('');
@@ -167,22 +165,22 @@
     const hrEl = () => { const d = document.createElement('div'); d.className = 'eo-theme-sep'; return d; };
     // «Разбирать мои сообщения ›» (бывш. «Разбор по пунктам», «Улучшение текста»): переключатель и порог длины
     // человеческими словами (число знаков — серой строкой). Имя и подписи без «не»; по умолчанию вкл (feat/improve.js).
+    const IMPROVE_WORDS = {
+      200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
+      800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
+    };
     withSub(fontRow, t('Шрифт и размер по областям', 'Font and size per area'));
     const improveRow = withVal(withSub(subRow(t('Разбирать мои сообщения', 'Organize my messages'), (row) => {
       const fly = newFly(1, row);
       fly.dataset.eoImprove = '1';
-      const sw = switchRow('eo-improve-sw', 'improve', t('Разбирать мои сообщения', 'Organize my messages'), t('Отдельный запрос к Claude расходует лимит подписки', 'A separate Claude request counts toward your plan limit'),
+      const sw = switchRow('eo-improve-sw', 'improve', t('Разбирать мои сообщения', 'Organize my messages'), t('Суть с первого взгляда', 'The gist at a glance'),
         D.improve.improveOn, (b) => {
           D.improve.setImproveOn(!D.improve.improveOn());
           b.setAttribute('aria-checked', String(D.improve.improveOn()));
           improveRow.eoVal();
         });
       sw.title = t('Claude получает ваш текст целиком', 'Claude gets your full text');
-      fly.append(sw, hrEl(), flyHead(t('Минимальная длина сообщения', 'Minimum message length')));
-      const IMPROVE_WORDS = {
-        200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
-        800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
-      };
+      fly.append(sw, hrEl(), flyHead(t('Разбирать сообщения длиннее', 'Organize messages longer than')));
       for (const n of D.improve.IMPROVE_MINS) {
         const it = document.createElement('button');
         it.type = 'button';
@@ -204,39 +202,6 @@
       document.body.append(fly);
       layout('');
     }, 1, 'improve'), t('Длинные раскладывать по пунктам', 'Long ones become a short list')), () => onOff(D.improve.improveOn()));
-    /* «Размер скриншотов ›» (r25-skriny): ползунок картинок и роликов в сообщениях ленты, 50…200 %, шаг 10, двойной щелчок —
-       100 % (D.cn.numCfg.feed, feat/file-nums.js); то же — правой кнопкой по скрину ленты (feat/attach-menu.js). Вид —
-       как ползунки «Шрифты → Размер шрифта», значение справа у строки — как у «Выравнивание». */
-    const shotsRow = withVal(withSub(subRow(t('Размер скриншотов', 'Screenshot size'), (row) => {
-      const fly = newFly(1, row);
-      fly.dataset.eoShots = '1';
-      const F = D.cn.FEED_IMG;
-      const box = document.createElement('div'); box.className = 'eo-fs-sl';
-      const l = document.createElement('label'); l.className = 'eo-wave-sl-row';
-      const nm = document.createElement('span'); nm.textContent = t('В ленте', 'In the feed');
-      const out = document.createElement('output');
-      const inp = document.createElement('input');
-      inp.type = 'range'; inp.min = String(F.min); inp.max = String(F.max); inp.step = String(F.step);
-      inp.dataset.eoShots = '1';
-      const set = (n) => { D.viewer.numSet({ feed: n }); shotsRow.eoVal(); };
-      const sync = () => { const n = D.cn.feedImg(); if (document.activeElement !== inp) inp.value = String(n); out.textContent = D.pct(n); };
-      // число с единицей и «Двойной щелчок — 100 %» собраны — по смене языка заново (l.eoLang, как у ползунков «Шрифты»)
-      l.eoLang = () => {
-        inp.setAttribute('aria-label', t('Размер скриншотов в ленте', 'Screenshot size in the feed'));
-        inp.title = t(`Двойной щелчок — ${D.pct(F.def)}`, `Double-click: ${D.pct(F.def)}`);
-        sync();
-      };
-      inp.addEventListener('input', () => { set(+inp.value); sync(); });
-      inp.addEventListener('dblclick', (e) => { e.preventDefault(); set(F.def); inp.value = String(F.def); sync(); });
-      for (const ty of ['click', 'pointerdown']) inp.addEventListener(ty, (e) => e.stopPropagation());
-      l.append(nm, out, inp);
-      box.append(l);
-      box.addEventListener('keydown', (e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
-      l.eoLang();
-      fly.append(box);
-      document.body.append(fly);
-      layout('');
-    }, 1, 'image'), t('Картинки в ленте чата', 'Images in the chat feed')), () => D.pct(D.cn.feedImg()));
     // «Выравнивание ›» — текст ответов по ширине (по умолчанию) или слева (feat/feed-align.js): подменю с галочкой,
     // как порог у «Разбирать мои сообщения», значение справа — выбранное.
     const alignName = (on) => (on ? t('По ширине', 'Justify') : t('Слева', 'Left'));
@@ -269,7 +234,7 @@
     const escRow = switchRow('eo-escguard-sw', 'input', t('Стоп двойным Esc', 'Double Esc to stop'), t('Ответ не оборвётся случайно', 'No accidental reply stop'),
       D.fullview.escGuardOn, (b) => { D.fullview.setEscGuard(!D.fullview.escGuardOn()); b.setAttribute('aria-checked', String(D.fullview.escGuardOn())); });
     // «Один чат в двух окнах» (бывш. «Чат на двух экранах», «Связать окна чата», раздел 57) — в «Лаборатории»: на все
-    // окна, у новых вкл (NEW_LOOK в core/store.js)..
+    // окна, по умолчанию выкл (feat/sync.js)..
     const syncRow = switchRow('eo-sync', 'windows', t('Один чат в двух окнах', 'One chat in two windows'), t('Прокрутка и текст общие', 'Shared scroll and draft'),
       D.sync.syncOn, () => D.sync.setSync(!D.sync.syncOn()));
     // «Линия со временем ›» (бывш. «Разделители»): показ, цвета, прозрачность и оттенок — в одном подменю (раздел 59).
@@ -287,19 +252,6 @@
       D.feed.wavesSync();
       layout('');
     }, 1, 'wave'), t('Время над ответами', 'Time above replies')), () => onOff(D.feed.wavesOn()));
-    /* r24-ugol: «Проявление кнопок ›» — с какого
-       расстояния мыши проявляются кнопки у ленты (лупы, «Файлы чата»; feat/uizoom.js nearR): ползунок, как
-       у «Шрифтов», 40…400 px, двойной щелчок — 120. Справа у строки — расстояние. */
-    const pxText = (n) => `${n}${t(' пкс', ' px')}`;
-    const nearRow = withVal(withSub(subRow(t('Проявление кнопок', 'Button reveal'), (row) => {
-      const fly = newFly(1, row);
-      fly.dataset.eoNear = '1';
-      const U = D.uizoom;
-      sliders(fly, t('Проявление кнопок', 'Button reveal'), [{ id: 'near', name: t('Расстояние', 'Distance') }],
-        () => ({ min: U.NEAR_MIN, max: U.NEAR_MAX, step: U.NEAR_STEP, def: U.NEAR_DEF }), () => U.nearR(), (id, n) => { U.setNearR(n); nearRow.eoVal(); }, (id, n) => pxText(n));
-      document.body.append(fly);
-      layout('');
-    }, 1, 'eye'), t('Не отвлекают, пока мышь далеко', 'Out of the way until you’re near')), () => pxText(D.uizoom.nearR()));
     /* «Значок расширения ›»: вариант «D» в панели Chrome (bg/icon.js) — тот же выбор, что правой кнопкой по значку →
        «Значок ›». Список с миниатюрами даёт фон; выбор сразу виден в панели, меню не закрывается. */
     let iconName = null; // [ru, en] — пара: значение строки по смене языка переводит relabel (r21-yazyk5)
@@ -343,7 +295,7 @@
         try { if (D.chatday.chatDayOn()) localStorage.removeItem(D.chatday.CHATDAY_KEY); else localStorage.setItem(D.chatday.CHATDAY_KEY, '1'); } catch {}
         b.setAttribute('aria-checked', String(D.chatday.chatDayOn()));
       });
-    // «Калькулятор», «Календарь» — в «Лаборатории», у новых вкл (NEW_LOOK в core/store.js).
+    // «Калькулятор», «Календарь» (r7-magazin2, решение 5): далеки от claude.ai — здесь, у новых выкл (feat/ext-2.js).
     const labExtRow = (id, name, sub) => switchRow(`eo-lab-${id}`, id, name, sub, () => D.ext.labOn(id), (b) => {
       D.ext.labSet(id, !D.ext.labOn(id));
       b.setAttribute('aria-checked', String(D.ext.labOn(id)));
@@ -356,7 +308,7 @@
         b.setAttribute('aria-checked', String(D.chatday.contOn()));
       });
     /* «Лаборатория ›» (r7-laba: «чат на двух экранах… слишком специфическая штука… Можно
-       сделать лабораторию… туда скидывать… фишки, которые… тестовые мои»): пробные функции; строка —
+       сделать лабораторию… туда скидывать… фишки, которые… тестовые мои»): пробные функции, по умолчанию выкл; строка —
        под «Дополнительно», над служебными «Обновление» и «Бесплатный софт»; панель — как у «Дополнительно». */
     const labRow = subRow(t('Лаборатория', 'Labs'), (row) => {
       const fly = newFly(0, row);
@@ -366,7 +318,6 @@
       calcRow.setAttribute('aria-checked', String(D.ext.labOn('calc')));
       calRow.setAttribute('aria-checked', String(D.ext.labOn('calendar')));
       fly.append(flyHead(t('Пробные функции', 'Experimental features')), syncRow, dayRow, calcRow, calRow);
-      D.relabel([fly]);
       document.body.append(fly);
       layout('');
     }, 0, 'lab');
@@ -376,14 +327,11 @@
       fly.dataset.eoMore = '1';
       improveRow.eoVal();
       wavesRow.eoVal();
-      nearRow.eoVal();
       contRow.setAttribute('aria-checked', String(D.chatday.contOn()));
       alignRow.eoVal();
-      shotsRow.eoVal();
       iconRow.eoVal(); // значение — заново при открытии: строку D.t, поставленную вне документа, смена языка не переведёт (r21-yazyk5)
       escRow.setAttribute('aria-checked', String(D.fullview.escGuardOn()));
-      fly.append(fontRow, alignRow, shotsRow, improveRow, escRow, wavesRow, nearRow, contRow, iconRow);
-      D.relabel([fly]);
+      fly.append(fontRow, alignRow, improveRow, escRow, wavesRow, contRow, iconRow);
       // Линии скрыты —
       // первой строкой «Показать линии», одним нажатием (подменю «Линия со временем» — то же, но глубже).
       if (!D.feed.wavesOn()) {

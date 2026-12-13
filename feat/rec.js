@@ -104,7 +104,7 @@
     if (b?.width) {
       n.style.left = `${Math.max(8, Math.min(b.left - 16, innerWidth - r.width - 8))}px`;
       n.style.top = `${b.bottom + 8}px`;
-    } else n.style.translate = '-50% 0'; // кнопка скрыта — центр плашки на середине окна
+    }
     n.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
     if (ms) setTimeout(() => n.remove(), ms);
     return n;

@@ -139,11 +139,8 @@
   D.early('paste', (e) => D.ovf?.ovfTake(e, 'paste'), 1003);
   D.early('drop', (e) => D.ovf?.ovfTake(e, 'drop'), 1003);
   D.early('change', (e) => D.ovf?.ovfTake(e, 'change'), 1003);
-  D.early('keydown', (e) => { if (e.key === 'Enter' && e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.isComposing && e.target.closest?.(SEL.promptEd)) D.ovf?.ovfSent(e); }, 1004);
-  D.early('click', (e) => {
-    const btn = D.dock?.SEND_BTN && e.target.closest?.(D.dock.SEND_BTN);
-    if (btn) D.ovf?.ovfSent(e, btn);
-  }, 1005);
+  D.early('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) D.ovf?.ovfSent(); }, 1004);
+  D.early('click', (e) => { if (D.dock?.SEND_BTN && e.target.closest?.(D.dock.SEND_BTN)) D.ovf?.ovfSent(); }, 1005);
   const html = document.documentElement;
   // (раздел 63): выделение файлов перехватывает нажатия раньше всех (просмотр раздела 42, a[download], лайтбокс).
   D.early('pointerdown', (e) => D.select?.selDown(e), 1006);
@@ -163,8 +160,6 @@
     // Левый край поля (pminView): рисунок значка «+», редактор, полка вложений и плитка на ней.
     svgShape: 'path, line, rect, circle, polyline, polygon', pm: '.ProseMirror', shelf: '.epitaxy-attachment-shelf', attach: '[data-cds-attachment]',
     chinTrail: '[data-cds-part="chin-trailing"]', // правая группа ряда «+» (модель, кольцо) — не цепочка «⌄» (pminView, r7-glaza-b)
-    chinInk: '[data-cds-part="chin-trailing"] svg', // значки этой группы: правый край поля в «строке» — по кольцу (promptAlign, r24-pole-kraya)
-    chin: '[data-cds="ChatComposerChin"]', modelRow: '[data-size][data-touch-size]', // ряд под полем и строка модели в нём (pminView, r24-svertka)
     headMore: '.epitaxy-chat-panel .epitaxy-titlebar :is([data-title-caret], .eo-folder)', // «•••» названия и папка — под столбиком шапки (bmHeadMore)
     scroller: '[data-epitaxy-behind-title-bar="scroller"]', // лента (поле под закладки справа — в ней, bmPadSet)
     promptCol: '[data-epitaxy-chat-column]:has(.epitaxy-prompt)', // колонка поля ввода (то же поле)
@@ -224,35 +219,21 @@
   const qsAll = (s) => { let l = qsMemo.get(s); if (!l) qsMemo.set(s, (l = [...document.querySelectorAll(s)])); return l; };
   const QS_ATTR = new Set(['data-perf-region', 'data-testid', 'data-nav-item', 'role']); // от них зависят списки
   const feedMo = new MutationObserver((list) => {
-    let prev, row, removed = false;
     for (const m of list) {
       const attr = m.type === 'attributes' ? m.attributeName : '';
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      // Несколько записей style, class, data-* одного узла подряд — один подъём до строки в этой пачке.
-      if (t !== prev) { prev = t; row = t?.closest(SEL.feedRow); }
-      if (attr.startsWith('data-eo')) { if (row) feedEo.set(row, ++feedN); continue; }
+      if (attr.startsWith('data-eo')) { const r = t?.closest(SEL.feedRow); if (r) feedEo.set(r, ++feedN); continue; }
+      const row = t?.closest(SEL.feedRow);
       if (row) feedTouched.set(row, ++feedN);
-      // rowId внешней строки может брать первый ключ из вложенной строки.
-      if (row && (m.type === 'childList' || attr === 'data-item-key' || attr === 'data-turn-key')) {
-        for (let up = row.parentElement?.closest(SEL.feedRow); up; up = up.parentElement?.closest(SEL.feedRow)) feedTouched.set(up, feedN);
-      }
-      if (QS_ATTR.has(attr)) {
-        if (attr === 'data-perf-region' || attr === 'data-testid') feedRowList = null;
-        qsMemo.clear();
-      }
+      if (QS_ATTR.has(attr)) { feedRowList = null; qsMemo.clear(); }
       if (m.type !== 'childList' || row || !t) continue;
-      if (t.localName === 'g' && t.parentElement?.classList.contains('eo-clawd')) continue; // меняются только пути кадра SVG
       if (feedRowList && t.closest(SEL.feed)) feedRowList = null;
       for (const nodes of [m.addedNodes, m.removedNodes]) for (const n of nodes) {
         if (n.nodeType !== 1) continue;
-        if (feedRowList && (n.matches(SEL.feedRow) || n.matches(SEL.feed) || (n.firstElementChild && n.querySelector(SEL.feed)))) feedRowList = null;
-        if (!n.isConnected) { removed = true; continue; }
-        for (const s of qsMemo.keys()) if (n.matches(s) || (n.firstElementChild && n.querySelector(s))) qsMemo.delete(s);
+        if (feedRowList && (n.matches(SEL.feedRow) || n.matches(SEL.feed) || n.querySelector(SEL.feed))) feedRowList = null;
+        for (const s of qsMemo.keys()) if (n.matches(s) || n.querySelector(s)) qsMemo.delete(s);
       }
     }
-    // У снятого поля уже нет предка .epitaxy-chat-panel, поэтому matches(SEL.prompt) его не найдёт.
-    // Сверяем сами списки один раз за пачку, без обхода каждого снятого поддерева.
-    if (removed) for (const [s, els] of qsMemo) if (els.some((el) => !el.isConnected)) qsMemo.delete(s);
   });
   D.onStart(() => { feedMo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true }); });
   // Картинка или ролик в строке догрузились — размеры в ней другие (поле пары ↓, мелкая карточка) без перемены узлов.
@@ -268,7 +249,7 @@
       if (r) { feedTouched.set(r, ++feedN); D.loop?.scheduleFeed(); }
     }, { capture: true, signal });
   }
-  signal.addEventListener('abort', () => { feedMo.disconnect(); feedRowList = null; qsMemo.clear(); });
+  signal.addEventListener('abort', () => feedMo.disconnect());
   Object.defineProperties(D, Object.getOwnPropertyDescriptors({
     ac, signal, html, SEL, shown, sidePane, get feedN() { return feedN; }, feedTouched, feedEo, feedFresh, feedRows,
     qsAll,

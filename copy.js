@@ -3,17 +3,15 @@
 // (правила магазина: удалённого кода нет). Начало — пустое (opaque): к claude.ai и расширению
 // доступа нет. Текст присылает viewer.js сообщением { darhanio: 'hv-copy', text, z }; масштаб, печать — так же.
 (() => {
-  // Открывает только viewer.html из пакета. У самой песочницы origin — null.
-  const ext = `chrome-extension://${location.host}`;
   const zoom = (z) => { document.documentElement.style.zoom = z && z !== 1 ? String(z) : ''; };
   const cmd = (e) => {
-    if (e.source !== parent || e.origin !== ext) return;
+    if (e.source !== parent) return;
     const d = e.data || {};
     if (d.darhanio === 'hv-zoom') zoom(Number(d.z) || 1);
     else if (d.darhanio === 'hv-print') print();
   };
   addEventListener('message', function first(e) {
-    if (e.source !== parent || e.origin !== ext || e.data?.darhanio !== 'hv-copy') return;
+    if (e.source !== parent || e.data?.darhanio !== 'hv-copy') return;
     /* простой текст (?t=1: .txt, .log, .csv, .json) — как есть, строками: разметкой HTML он слипался в абзац,
        а «<…» пропадали тегами (и скрипты из текста шли бы). */
     const plain = new URLSearchParams(location.search).get('t') === '1';
@@ -29,15 +27,8 @@
     }
     zoom(Number(e.data.z) || 1);
     addEventListener('message', cmd);
-    addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, ext); });
-    // Shift+↓ — ленту чата на дно, как в hvframe.js: полям копии клавиша не доходит.
-    addEventListener('keydown', (k) => {
-      if (k.key !== 'ArrowDown' || !k.shiftKey || k.metaKey || k.ctrlKey || k.altKey || k.isComposing || !k.isTrusted) return;
-      k.preventDefault();
-      k.stopPropagation();
-      if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, ext);
-    }, true);
-    parent.postMessage({ darhanio: 'hv-copy-ok' }, ext);
+    addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, '*'); });
+    parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
   });
-  parent.postMessage({ darhanio: 'hv-copy-ready' }, ext);
+  parent.postMessage({ darhanio: 'hv-copy-ready' }, '*');
 })();

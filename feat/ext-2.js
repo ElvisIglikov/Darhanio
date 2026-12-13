@@ -11,8 +11,11 @@
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 (() => {
   const D = globalThis.Darhanio;
-  // Заметки теперь только слева (feat/nav-notes.js), без второго пункта в меню расширений и скрепок.
-  D.ext.EXT_LIST.push({ id: 'calendar', ru: 'Календарь', en: 'Calendar', icon: 'calendar' });
+  // Расширения «Календарь» и «Заметки» — в общий реестр раздела 68 (файлы ext/calendar.js, ext/notes.js).
+  D.ext.EXT_LIST.push(
+    { id: 'calendar', ru: 'Календарь', en: 'Calendar', icon: 'calendar' },
+    { id: 'notes', ru: 'Заметки', en: 'Notes', icon: 'note' },
+  );
   // Копия заметок в localStorage claude.ai — ключ на заметку (ext/notes.js): переживает удаление расширения.
   D.KEYS.add('rasshireniya', { 'darhanio.note.': { where: 'local' } });
   /* «Лаборатория» (r7-magazin2, решение 5, 11.12): «Калькулятор» и «Календарь» далеки от claude.ai — выключатели в меню

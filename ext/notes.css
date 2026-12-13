@@ -1,140 +1,116 @@
-/* Заметки под «Недавними». В шапке одно место для имени и его правки.
-   До значков по краям 10 px (6 + 4 внутри кнопки), столько же до текста и строк списка. */
-.eo-notes {
-  --notes-acc: var(--eo-accent);
-  --notes-fs: var(--df-row-font, 12px);
-  --notes-text: var(--eo-dim);
-  --notes-muted: var(--eo-text-muted);
-  display: flex; flex-direction: column; min-width: 0; height: 100%; box-sizing: border-box; container-type: inline-size;
-  overflow: hidden; border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent);
-  color: var(--eo-text-default); font: 400 12px/1.5 var(--cds-font-sans, system-ui, sans-serif);
+/* Darhanio — «Заметки» (ext/notes.js). Слева — поиск и список (имя — заголовок, нет его — первая строка; ниже — когда), справа —
+   текст во всю высоту. Узкое окно (330 px и уже) или «Список слева» выключен в меню — только текст. Цвета — как у
+   калькулятора (ext/calc.css): прозрачные слои поверх фона окна, светлая тема — внизу. */
+.eo-notes { --notes-acc: var(--eo-accent, #5b93ff); display: flex; flex-direction: column; height: 100%; box-sizing: border-box; container-type: inline-size;
+  color: var(--cds-text-primary, #eee); font-family: var(--cds-font-sans, system-ui, sans-serif); }
+.eo-notes-side { flex: 0 0 36%; max-width: 190px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 6px 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.07); box-sizing: border-box; }
+.eo-notes[data-nolist] .eo-notes-side { display: none; }
+/* Узко (330 px и уже; порог — NARROW в ext/notes.js): в окне список прячется всегда. В панели над полем (data-dock) явный
+   выбор сильнее узости (WF1 09.12, п. 5.1): список включён — он вместо текста во всю ширину, отступы слева и справа
+   равные; выбрали заметку — ext/notes.js выключает список, на месте текст. Раньше узость прятала список и в панели —
+   бургер переключал data-nolist, а на экране ничего не менялось. */
+@container (max-width: 330px) {
+  .eo-notes:not([data-dock]) .eo-notes-side { display: none; }
+  .eo-notes[data-dock]:not([data-nolist]) :is(.eo-notes-col, .eo-notes-main) { display: none; }
+  .eo-notes[data-dock]:not([data-nolist]) .eo-notes-side { flex: 1 1 auto; max-width: none; padding-right: 8px; border-right: 0; }
 }
-.eo-notes[data-fs="s"] { --notes-fs: calc(var(--df-row-font, 12px) - 1px); }
-.eo-notes[data-fs="l"] { --notes-fs: calc(var(--df-row-font, 12px) + 2px); }
-.eo-notes[data-dim="70"] { --notes-text: color-mix(in srgb, var(--eo-dim) 70%, transparent); }
-.eo-notes[data-dim="40"] { --notes-text: color-mix(in srgb, var(--eo-dim) 40%, transparent); }
-.eo-notes-bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 6px 2px; }
-.eo-notes-ib, .eo-notes-it, .eo-notes-link, .eo-notes-alert-open, .eo-notes-save {
-  all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px;
-  transition: color var(--eo-dur-hover), background-color var(--eo-dur-hover);
-}
-.eo-notes-ib { display: grid; flex: none; width: 24px; height: 24px; place-items: center; color: var(--notes-muted); }
-.eo-notes :is(.eo-notes-ib, .eo-notes-it, .eo-notes-link, .eo-notes-alert-open):hover { color: inherit; background: var(--eo-focus-fill); }
-.eo-notes :is(button, input, select):focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
-.eo-notes-ib:is([data-active], [data-due]), .eo-notes-it[data-due] .eo-notes-linked { color: var(--notes-acc); }
-.eo-notes-caption, .eo-notes-tt, .eo-notes-ih, .eo-notes-iw {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
-}
-.eo-notes-tt { all: unset; box-sizing: border-box; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; caret-color: var(--notes-acc); cursor: text; }
-.eo-notes-tt, .eo-notes-caption { flex: 1; padding: 1px 2px; color: var(--notes-muted); font-variant-numeric: tabular-nums; }
-.eo-notes:not([data-screen="editor"]) .eo-notes-back { order: -1; }
-.eo-notes[data-screen="editor"] :is(.eo-notes-caption, .eo-notes-tt) { font-size: var(--notes-fs); font-family: var(--notes-font, inherit); color: var(--notes-text); }
-.eo-notes[data-screen="editor"] .eo-notes-caption, .eo-notes-tt::placeholder { opacity: 0.5; }
-.eo-notes-tt:focus { color: inherit; border-radius: 4px; text-overflow: clip; }
-.eo-notes-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; color: var(--notes-text); }
-.eo-notes-ta {
-  all: unset; box-sizing: border-box; min-width: 0; flex: 1; padding: 2px 10px 10px;
-  white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; scrollbar-width: thin;
-  font-family: var(--notes-font, inherit); font-size: var(--notes-fs); line-height: 1.5; caret-color: var(--notes-acc); cursor: text;
-}
-.eo-notes-ta::placeholder { color: var(--eo-text-muted); opacity: 1; }
+.eo-notes-q { flex: none; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); }
+.eo-notes-q > svg { flex: none; opacity: 0.5; }
+.eo-notes-qi { all: unset; flex: 1; min-width: 0; font-size: 12.5px; color: inherit; }
+.eo-notes-qi::placeholder { color: inherit; opacity: 0.4; }
+.eo-notes-qi::-webkit-search-cancel-button { display: none; }
+.eo-notes-q:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--notes-acc) 70%, transparent); }
+.eo-notes-list { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+.eo-notes-it { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 7px; cursor: pointer; }
+.eo-notes-it:hover { background: rgba(255, 255, 255, 0.06); }
+.eo-notes-it[aria-selected="true"] { background: color-mix(in srgb, var(--notes-acc) 18%, transparent); }
+.eo-notes-ih { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-notes-ih[data-empty] { opacity: 0.45; font-style: italic; }
+.eo-notes-iw { font-size: 10.5px; opacity: 0.45; min-height: 12px; }
+.eo-notes-none { padding: 10px 7px; font-size: 12px; opacity: 0.45; }
+.eo-notes-main { position: relative; flex: 1; min-width: 0; display: flex; }
+/* Заголовок: своё поле над текстом, серое, длинный — «…» в одну строку. Пустой — в покое не
+   виден ничем; при наведении на заметку и в фокусе — серая подсказка «Заголовок». Место под него есть всегда: текст не
+   прыгает, когда появляется подсказка или первая буква. */
+.eo-notes-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.eo-notes-col > .eo-notes-main { min-height: 0; }
+.eo-notes-tt { all: unset; flex: none; min-width: 0; box-sizing: border-box; padding: 8px 12px 0; font-family: var(--notes-font, inherit); font-size: 12px;
+  line-height: 18px; color: inherit; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; caret-color: var(--notes-acc); cursor: text; }
+.eo-notes-tt::placeholder { color: inherit; opacity: 0; }
+.eo-notes:hover .eo-notes-tt::placeholder, .eo-notes-tt:focus::placeholder { opacity: 0.5; }
+.eo-notes-ta { all: unset; flex: 1; box-sizing: border-box; padding: 8px 12px 10px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto;
+  font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; color: inherit; caret-color: var(--notes-acc); scrollbar-width: thin; }
+.eo-notes-ta::placeholder { color: inherit; opacity: 0.35; }
 .eo-notes-ta::selection { background: color-mix(in srgb, var(--notes-acc) 40%, transparent); }
-
-/* Список и поиск */
-.eo-notes-q { flex: 1; min-width: 0; height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 5px; border-radius: 6px; background: var(--eo-focus-fill); }
-.eo-notes-q > svg { flex: none; color: var(--notes-muted); }
-.eo-notes-qi { all: unset; min-width: 0; flex: 1; cursor: text; }
-.eo-notes-q:focus-within { box-shadow: inset 0 0 0 1px var(--eo-focus-c); }
-.eo-notes .eo-notes-qi:focus-visible { outline: none; }
-.eo-notes-list, .eo-notes-agenda, .eo-notes-form {
-  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 3px 4px 6px;
-}
-.eo-notes-it { position: relative; display: flex; flex-direction: column; width: 100%; padding: 5px 6px; color: inherit; line-height: 18px; }
-.eo-notes-it[aria-selected="true"] { background: color-mix(in srgb, var(--notes-acc) 17%, transparent); }
-.eo-notes-iw, .eo-notes-none, .eo-notes-group { color: var(--notes-muted); }
-.eo-notes-iw { font-size: 11.5px; line-height: 16px; font-variant-numeric: tabular-nums; }
-.eo-notes-group, .eo-notes-none, .eo-notes-link { display: block; padding: 4px 6px; }
-.eo-notes-it:has(.eo-notes-linked) { padding-right: 26px; }
-.eo-notes-linked { position: absolute; top: 7px; right: 6px; color: var(--notes-muted); }
-.eo-notes-link { color: var(--notes-acc); }
-.eo-notes-entry, .eo-notes-alert, .eo-notes-alert-open, .eo-notes-actions { display: flex; align-items: center; gap: 4px; }
-.eo-notes-entry { padding-right: 2px; }
-.eo-notes-entry > .eo-notes-it, .eo-notes-alert-open { min-width: 0; flex: 1; }
-.eo-notes-alert { background: color-mix(in srgb, var(--notes-acc) 15%, transparent); padding: 2px 6px; margin-bottom: 4px; }
-.eo-notes-alert-open { height: 24px; padding: 0 4px; }
-.eo-notes-alert-open > svg { flex: none; color: var(--notes-acc); }
-
-/* Напоминание сменяет текст внутри той же карточки. На малой высоте прокручивается сама форма. */
-.eo-notes-form { display: flex; flex-direction: column; gap: 7px; padding: 4px 10px 10px; }
-.eo-notes-form > * { flex: none; }
-.eo-notes-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px; }
-.eo-notes-form :is(input, select) {
-  box-sizing: border-box; width: 100%; min-width: 0; height: 28px; border-radius: 6px; padding: 0 5px;
-  border: 1px solid color-mix(in srgb, currentColor 15%, transparent); background: var(--eo-focus-fill); color: inherit; font: inherit;
-}
-.eo-notes-repeat option { background: var(--cds-surface-popover); color: var(--cds-text-primary); }
-@container (max-width: 245px) { .eo-notes-fields { grid-template-columns: minmax(0, 1fr); } }
-.eo-notes-actions { justify-content: space-between; }
-.eo-notes-save { margin-left: auto; padding: 4px 12px; color: var(--eo-media-ink); background: var(--eo-accent-fill); font-weight: 500; }
-.eo-notes-save:hover { filter: brightness(0.94); }
-.eo-notes-actions button:disabled { opacity: 0.45; cursor: default; }
-.eo-notes-warning, .eo-notes-message { color: var(--notes-muted); line-height: 1.4; }
-.eo-notes-agenda .eo-notes-warning { margin: 5px 6px; }
-.eo-notes-message:empty, .eo-notes-warning:empty { display: none; }
-
+/* Яркость текста в окне и панели над полем (меню заметок «Яркость»; ext/notes.js look): заголовок и текст — от
+   своего цвета, как карточка слева от --eo-dim (ниже); список, поиск и кнопки — как были. */
+.eo-notes:not([data-side])[data-dim="70"] :is(.eo-notes-tt, .eo-notes-main) { color: color-mix(in srgb, currentColor 70%, transparent); }
+.eo-notes:not([data-side])[data-dim="40"] :is(.eo-notes-tt, .eo-notes-main) { color: color-mix(in srgb, currentColor 40%, transparent); }
+.eo-notes-del { all: unset; position: absolute; right: 8px; bottom: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px;
+  cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.eo-notes-main:hover .eo-notes-del, .eo-notes-del:focus-visible { opacity: 0.55; }
+.eo-notes-del:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.08); }
+.eo-notes-del:focus-visible { outline: 2px solid var(--notes-acc); outline-offset: -2px; }
+@media (hover: none) { .eo-notes-del { opacity: 0.55; } }
+/* Светлая тема */
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes-side { border-right-color: rgba(0, 0, 0, 0.08); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes :is(.eo-notes-q) { background: rgba(0, 0, 0, 0.05); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes :is(.eo-notes-it:hover, .eo-notes-del:hover) { background: rgba(0, 0, 0, 0.06); }
+/* Строки: список и текст; в панели над полем ввода сверху — строка ☰ · заголовок · + · … · ×. */
+.eo-notes-row { flex: 1; min-height: 0; display: flex; }
+.eo-notes-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 6px; }
+.eo-notes-ib { all: unset; flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; opacity: 0.6; }
+.eo-notes-ib:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.eo-notes-ib:focus-visible { opacity: 1; outline: 2px solid var(--notes-acc); outline-offset: -2px; }
+.eo-notes-ib[aria-pressed="true"] { opacity: 1; color: var(--notes-acc); background: color-mix(in srgb, var(--notes-acc) 16%, transparent); }
+.eo-notes[data-dock] .eo-notes-tt { flex: 1; align-self: stretch; padding: 0 6px; }
+.eo-notes[data-dock] .eo-notes-side { flex-basis: 160px; max-width: 34%; padding-top: 0; }
+.eo-notes[data-dock] .eo-notes-ta { padding-top: 2px; }
 /* Счёт в строках: справа в строке «= 8» (как в Numi), текст не заходит под ответы. Зеркало — для переносов. */
 .eo-notes[data-res] .eo-notes-ta { padding-right: clamp(84px, 26%, 150px); }
 .eo-notes-mir { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; }
 .eo-notes-res { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .eo-notes-resin { position: absolute; inset: 0; }
-.eo-notes-rv { all: unset; position: absolute; right: 10px; max-width: clamp(72px, 24%, 140px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--eo-accent-text);
-  cursor: copy; pointer-events: auto; border-radius: 4px; }
-.eo-notes-rv:hover { background: color-mix(in srgb, var(--notes-acc) 14%, transparent); }
+.eo-notes-rv { all: unset; position: absolute; right: 12px; max-width: clamp(72px, 24%, 140px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--notes-acc);
+  opacity: 0.85; cursor: copy; pointer-events: auto; border-radius: 4px; }
+.eo-notes-rv:hover { opacity: 1; background: color-mix(in srgb, var(--notes-acc) 14%, transparent); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes-ib:hover { background: rgba(0, 0, 0, 0.06); }
 /* Чек-лист: заметка из пунктов «- [ ] …» — квадратик и текст; отмеченный — зачёркнут и бледный. Поле текста под
    ним спрятано (оно хранит текст вида). Отступы — как у текста. */
 .eo-notes-ck { display: none; }
 .eo-notes-main[data-list] > :is(.eo-notes-ta, .eo-notes-res, .eo-notes-mir) { display: none; }
-.eo-notes-main[data-list] > .eo-notes-ck { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 2px 10px 10px;
+.eo-notes-main[data-list] > .eo-notes-ck { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; padding: 8px 12px 10px;
   overflow: auto; cursor: text; scrollbar-width: thin; font-family: var(--notes-font, inherit); font-size: var(--notes-fs, 14px); line-height: 1.5; }
-.eo-notes-ci { flex: none; display: flex; align-items: flex-start; gap: 6px; }
-.eo-notes-done {
-  all: unset; order: 1; flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 0;
-  color: var(--notes-muted); cursor: pointer; border-radius: 6px; font-size: var(--notes-fs);
-}
-.eo-notes-done:hover { background: var(--eo-focus-fill); color: inherit; }
-.eo-notes-done svg { width: 15px; rotate: 180deg; }
-.eo-notes-done[aria-expanded="true"] svg { rotate: -90deg; }
-.eo-notes-ci[data-done] { order: 2; }
+.eo-notes-ci { display: flex; align-items: flex-start; gap: 8px; }
 .eo-notes-cb { all: unset; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin-top: calc((1.5em - 15px) / 2); display: grid; place-items: center;
   border: 1.5px solid currentColor; border-radius: 4px; opacity: 0.5; cursor: pointer; }
 .eo-notes-cb > svg { opacity: 0; }
 .eo-notes-cb:hover { opacity: 0.9; }
-.eo-notes-ci[data-done] .eo-notes-cb { opacity: 1; color: var(--eo-action-fg); background: var(--eo-action-bg); border-color: var(--eo-action-bg); }
+.eo-notes-ci[data-done] .eo-notes-cb { opacity: 1; color: white; background: var(--notes-acc); border-color: var(--notes-acc); }
 .eo-notes-ci[data-done] .eo-notes-cb > svg { opacity: 1; }
 .eo-notes-ct { flex: 1; min-width: 0; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--notes-acc); cursor: text; }
 .eo-notes-ci[data-done] .eo-notes-ct { text-decoration: line-through; opacity: 0.5; }
-.eo-notes-ci:only-of-type .eo-notes-ct:empty::before { content: attr(aria-label); color: var(--eo-text-muted); pointer-events: none; }
-.eo-notes-item-bell { order: 1; margin: calc((1.5em - 24px) / 2) -4px 0 0; color: var(--notes-acc); }
-.eo-notes[hidden], .eo-notes [hidden] { display: none; }
-
-/* Вложение использует плитку поля ввода (.eo-ovf-tile), общие --eo-tile-h, --eo-tile-r и меню att-tile.
-   Ширина ограничена пунктом, пропорции сохраняются и при уменьшении ширины панели. */
-.eo-notes-ci:has(.eo-notes-strip):not([hidden]) {
-  display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; row-gap: 0; align-items: start;
-}
-.eo-notes-ci:has(.eo-notes-strip) > .eo-notes-ct { grid-area: 1 / 2; }
-.eo-notes-ci:has(.eo-notes-strip) > .eo-notes-item-bell { grid-area: 1 / 3; }
-.eo-notes-strip, .eo-notes-deck {
-  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 9px; min-width: 0; padding: 8px 0;
-}
-.eo-notes-strip { grid-area: 2 / 1 / auto / -1; }
-.eo-notes-deck { flex: none; max-height: 45%; overflow: auto; padding: 9px 10px; scrollbar-width: thin; }
-.eo-notes:not([data-screen="editor"]) > .eo-notes-deck { display: none; }
-.eo-notes .eo-ovf-tile { max-width: 100%; min-width: 16px; cursor: grab; color: var(--cds-text-primary, inherit); }
-.eo-notes .eo-ovf-tile[data-cds-attachment] { height: auto; aspect-ratio: var(--eo-ar, 1); }
-.eo-notes .eo-ovf-tile > img { display: block; height: auto; object-fit: contain; pointer-events: none; }
-.eo-notes-file-link { all: unset; position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: inherit; }
-.eo-notes .eo-ovf-name { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 6px; }
-.eo-notes .eo-ovf-name span { max-width: 100%; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.eo-notes [data-notes-drop] { border-radius: 6px; background: color-mix(in srgb, var(--notes-acc) 16%, transparent); outline: 1px solid var(--notes-acc); }
+.eo-notes-ci:only-child .eo-notes-ct:empty::before { content: attr(aria-label); opacity: 0.35; pointer-events: none; }
+/* Панель слева (ext/notes.js §7): карточка под «Недавние». Сверху — серый заголовок (имя заметки) и «…» (видна при
+   наведении на карточку, фокусе и открытом меню); отступ заголовка слева — как у текста (10 px), точки «…» справа — тоже
+   ~10 px (кнопка 24 px, значок 15 px). Шрифт — как у строк «Создать», «Поиск»: семейство и толщина —
+   от левой панели (--notes-font не ставим), размер — --df-row-font (claude.ai, × размер шрифта области; css/05-nav.css),
+   строка 1.5 — те же 18 px, цвет — их --eo-dim (css/57-themes.css; было --cds-text-secondary — в светлой заметно темнее
+   строк). Размер и яркость — своё меню панели (data-fs, data-dim). */
+.eo-notes[data-side] { --notes-fs: var(--df-row-font, 12px); border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent); padding-top: 4px; }
+.eo-notes[data-side][data-fs="s"] { --notes-fs: calc(var(--df-row-font, 12px) - 1px); }
+.eo-notes[data-side][data-fs="l"] { --notes-fs: calc(var(--df-row-font, 12px) + 2px); }
+/* Цвет и яркость — у детей карточки (у самой карточки фон считается от её цвета — он не меняется). */
+.eo-notes[data-side] > * { color: var(--eo-dim); }
+.eo-notes[data-side][data-dim="70"] > * { color: color-mix(in srgb, var(--eo-dim) 70%, transparent); }
+.eo-notes[data-side][data-dim="40"] > * { color: color-mix(in srgb, var(--eo-dim) 40%, transparent); }
+.eo-notes[data-side] .eo-notes-bar { padding: 0 6px 0 10px; }
+.eo-notes[data-side] .eo-notes-tt { flex: 1; align-self: stretch; padding: 0; font-size: var(--notes-fs); line-height: normal; }
+.eo-notes[data-side] .eo-notes-ib { opacity: 0; }
+.eo-notes[data-side]:is(:hover, :focus-within) .eo-notes-ib, .eo-notes[data-side] .eo-notes-ib[aria-expanded="true"] { opacity: 0.6; }
+.eo-notes[data-side] .eo-notes-ib:is(:hover, :focus-visible) { opacity: 1; }
+.eo-notes[data-side] .eo-notes-main { min-height: 0; }
+.eo-notes[data-side] :is(.eo-notes-ta, .eo-notes-main[data-list] > .eo-notes-ck) { padding: 6px 10px 10px; }
+.eo-notes-it:focus-visible { outline: 2px solid var(--notes-acc); outline-offset: -2px; }

@@ -36,14 +36,13 @@
 //   el.textContent = D.unit(16, D.t('ГБ', 'GB'));   // «16 ГБ» / «16 GB», пробел неразрывный
 (() => {
   const D = globalThis.Darhanio;
-  const ru = () => /^ru(?:[-_]|$)/i.test(document.documentElement.lang || navigator.language);
+  const ru = () => /^ru/.test(document.documentElement.lang || navigator.language);
   // Пары строк для перевода уже стоящих подписей: TO.ru — английская → русская, TO.en — русская → английская.
   // AMB — строки с несколькими парами («Свернуть»: Minimize и Collapse): узлу без своей пары их не переводим.
   const TO = { ru: new Map(), en: new Map() };
   const AMB = { ru: new Set(), en: new Set() };
   const pair = (r, en) => {
-    if (typeof r !== 'string' || typeof en !== 'string' || r === en) return false;
-    if (r.length > 300 || en.length > 300) return true; // длинная плашка с именем файла — только у узла (KEY), без записи в TO
+    if (typeof r !== 'string' || typeof en !== 'string' || r === en || r.length > 300 || en.length > 300) return false;
     if (TO.en.size > 4000) { TO.en.clear(); TO.ru.clear(); AMB.en.clear(); AMB.ru.clear(); } // строки с числами копятся — память не растёт
     if (TO.en.has(r) && TO.en.get(r) !== en) AMB.en.add(r);
     if (TO.ru.has(en) && TO.ru.get(en) !== r) AMB.ru.add(en);
@@ -148,11 +147,11 @@
       }
     }
   }
-  // D.relabel([панель]) — для своих строк, которые ждали открытия вне документа и пропустили смену языка.
-  function relabel(roots, now = ru()) {
+  function relabel(now) {
     const map = now ? TO.ru : TO.en, amb = now ? AMB.ru : AMB.en;
     // Слово на новом языке: по паре узла, если строка — её слово прежнего языка; иначе по строке, если пара одна.
     const to = (k, v) => (k && k[+now] === v ? k[+!now] : amb.has(v) ? undefined : map.get(v));
+    const roots = [...document.body?.querySelectorAll('*') || []].filter(own);
     for (const root of roots) {
       for (const el of [root, ...root.querySelectorAll('*')]) {
         if (el.closest(DATA)) continue;
@@ -162,28 +161,26 @@
         for (const n of el.childNodes) {
           if (n.nodeType !== 3) continue;
           const v = n.nodeValue.trim(), x = v && to(KEY.get(n), v);
-          if (x) n.nodeValue = n.nodeValue.replace(v, () => x); // $& и $$ в имени файла — буквально
+          if (x) n.nodeValue = n.nodeValue.replace(v, x);
         }
       }
     }
   }
   const langSave = () => {
-    if (D.store) Promise.resolve(D.store.get('darhanio.lang')).then((old) => {
-      const v = ru() ? 'ru' : 'en'; // за время чтения claude.ai мог сменить язык
-      if (old !== v && !D.signal.aborted) D.store.set('darhanio.lang', v);
-    }, () => {});
+    const v = ru() ? 'ru' : 'en';
+    if (D.store) Promise.resolve(D.store.get('darhanio.lang')).then((old) => { if (old !== v && !D.signal.aborted) D.store.set('darhanio.lang', v); }, () => {});
   };
   let was = ru();
   const mo = new MutationObserver(() => {
     const now = ru();
     if (now === was) return;
     was = now;
-    try { relabel([...document.body?.querySelectorAll('*') || []].filter(own), now); } catch (e) { console.error('Darhanio: перевод подписей', e); }
+    try { relabel(now); } catch (e) { console.error('Darhanio: перевод подписей', e); }
     langSave();
     D.emit?.('lang', now);
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   D.signal.addEventListener('abort', () => { mo.disconnect(); cap.disconnect(); fresh = null; });
   D.onStart(langSave);
-  Object.assign(D, { ru, t, T, pct, unit, relabel });
+  Object.assign(D, { ru, t, T, pct, unit });
 })();

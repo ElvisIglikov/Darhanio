@@ -1,12 +1,12 @@
-// feat/ext-wbar.js — расширения: кнопки виджетов в шапке (.eo-wbar) и скрепка «Показывать в шапке» (пункт меню строки слева).
+// feat/ext-wbar.js — расширения: кнопки виджетов в шапке (.eo-wbar) и скрепка «Показывать в шапке» в пунктах меню «…».
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/67-ext.css.
 // Опоры: D.SEL, D.html, D.sidePane, D.signal, D.t, feat/ext-dock.js (D.ext.WBAR, D.ext.wdockState, D.ext.wbarClick),
 //   feat/ext.js (D.ext.EXT_LIST, D.ext.extRu), feat/ext-api.js (D.ext.extMoreBtn), feat/html.js (D.hv.hvIcon),
 //   feat/nav-own.js (D.navOrder.extPinMenu), feat/html-win.js (D.hvw.extWins).
-// Зовут: feat/nav-own.js ×2, feat/ext-dock.js ×1, feat/ext-2.js ×1.
-// Отдаёт D.ext: wbarPinItem, wbarPlace.
+// Зовут: feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1, feat/nav-own.js ×1.
+// Отдаёт D.ext: wbarPinBtn, wbarPlace.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - в шапке справа — только закреплённые скрепкой расширения, по умолчанию ни одного: незакреплённые кнопки — шум. Скрепка, список закреплённых и место кнопок в
@@ -21,7 +21,7 @@
 //   точка «свёрнуто»); подробно — docs/resheniya/rasshireniya.md.
 // Образец вызова:
 //   D.ext.wbarPlace();                         // шаг цикла и смена окон: место, видимость, нажатость кнопок
-//   D.ext.wbarPinItem('calc');                 // пункт «Показывать в шапке» для меню строки ({ label, icon, checked, fn })
+//   item.append(D.ext.wbarPinBtn('calc'));     // скрепка справа в пункте меню
 (() => {
   const D = globalThis.Darhanio;
   const { html, sidePane, signal } = D;
@@ -38,8 +38,6 @@
   /* в шапке —
      только закреплённые кнопки виджетов; скрепка — справа в пунктах «Калькулятор», «Календарь», «Заметки» меню «⋯»
      (extMenuItems), открепить — там же или правой кнопкой по кнопке в шапке. По умолчанию не закреплено ничего.
-     13.12 пункты из «⋯» ушли в левую панель — скрепка теперь пунктом «Показывать в шапке» в
-     меню правой кнопки строк «Калькулятор», «Календарь», «Заметки» (wbarPinItem).
      localStorage darhanio.wbar.pins — список id; вкладки синхронизирует storage. */
   const WBAR_PINS = 'darhanio.wbar.pins';
   let wbarPinsC = null;
@@ -56,13 +54,24 @@
     wbarPlace();
   }
   addEventListener('storage', (e) => { if (e.key === WBAR_PINS || e.key === null) { wbarPinsC = null; wbarPlace(); } }, { signal });
-  // Скрепка — пункт меню правой кнопки по строке «Калькулятор», «Календарь», «Заметки» в левой панели (feat/nav-own.js,
-  // navRowItems): галочка — кнопка в шапке есть; выбор — закрепить или открепить. Вид пункта — как «Закрепить в панели
-  // слева» (значок, подпись, галочка).
-  function wbarPinItem(id) {
-    if (!WBAR.some((x) => x.id === id)) return null;
-    const on = wbarPins().includes(id);
-    return { label: extRu() ? 'Показывать в шапке' : 'Show in title bar', icon: 'pin', checked: on, fn: () => wbarPinSet(id, !on) };
+  // Скрепка в пункте меню «⋯»: нажатие — закрепить или открепить, меню не закрывается.
+  function wbarPinBtn(id) {
+    const ru = extRu();
+    const pin = document.createElement('span');
+    pin.className = 'eo-extpin-btn';
+    pin.setAttribute('role', 'button');
+    pin.setAttribute('data-eo-wbpin', id);
+    pin.append(D.hv.hvIcon('pin', 15));
+    const look = () => {
+      const on = wbarPins().includes(id);
+      pin.setAttribute('aria-pressed', String(on));
+      pin.dataset.eoTip = on ? (ru ? 'Убрать из шапки' : 'Remove from title bar') : (ru ? 'Показывать в шапке' : 'Show in title bar');
+      pin.setAttribute('aria-label', pin.title);
+    };
+    look();
+    for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) pin.addEventListener(t, (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    pin.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); wbarPinSet(id, !wbarPins().includes(id)); look(); });
+    return pin;
   }
 
   let wbar = null;
@@ -181,6 +190,6 @@
   signal.addEventListener('abort', () => { wbar?.remove(); wbar = null; wbarBtns.clear(); html.style.removeProperty('--eo-wb-n'); });
 
   Object.defineProperties(D.ext, Object.getOwnPropertyDescriptors({
-    wbarPinItem, wbarPlace,
+    wbarPinBtn, wbarPlace,
   }));
 })();

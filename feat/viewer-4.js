@@ -6,10 +6,10 @@
 // Опоры: D.html, D.pct, D.signal, D.t, feat/viewer-2.js (D.viewer.sess, D.viewer.realImg),
 //   feat/viewer-7.js (D.viewer.lbz, D.viewer.lbCur), feat/annot.js (D.annot.stroking),
 //   feat/viewer-3.js (D.viewer.layoutViewer), feat/viewer-8.js (D.viewer.numVw), feat/viewer.js (D.viewer.vwPad).
-// Зовут: feat/viewer-3.js ×13, feat/viewer-7.js ×10, feat/viewer-5.js ×5, feat/viewer-2.js ×3, feat/viewer.js ×1,
+// Зовут: feat/viewer-3.js ×13, feat/viewer-7.js ×10, feat/viewer-5.js ×5, feat/viewer.js ×1, feat/viewer-2.js ×1,
 //   feat/viewer-6.js ×1.
-// Отдаёт D.viewer: zoomReset, Z_MIN, zMaxOf, zMinOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween,
-//   zoomStop, zoomToneSoon, zoomBox, zoomUnbox, zoomApply, vwMax, vwMin, zoomUiVw, zoomLim, clampPan, zoomTo, zoomBy,
+// Отдаёт D.viewer: zoomReset, Z_MIN, zMaxOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween,
+//   zoomStop, zoomToneSoon, zoomBox, zoomUnbox, zoomApply, vwMax, zoomUiVw, zoomLim, clampPan, zoomTo, zoomBy,
 //   zoomPan.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -36,23 +36,18 @@
      Перелистнул, переоткрыл или закрыл — снова 100 %. */
   /* z — множитель к «вписать целиком» (z = 1, так и было), а подпись между
      «−» и «+» — настоящий масштаб картинки к её натуральному размеру (CSS-пиксели): вписанный большой скриншот — «43%»,
-     приблизил — «54%», «100%» — пиксель в пиксель. Отдаляем ниже «целиком» (r24-masshtab, ниже); приближаем
+     приблизил — «54%», «100%» — пиксель в пиксель. Меньше «вписать целиком» не отдаляем («−» тогда тусклый); приближаем
      до 6× от «целиком», а большую картинку, вписанную мелко, — до 400 % натурального (но не дальше 12× от «целиком»).
      Предел никогда не меньше «по ширине» и 100 % — с запасом в два шага за большим из них (ревью: длинный
-     скриншот 1170×12000 упирался в 12× раньше «по ширине», «+» сразу тускнел); всё это ещё ×3 (Z_UP, r24-masshtab).
-     areaW — ширина области для «по ширине». */
-  /* r24-masshtab: Z_MIN — по-прежнему «вписать целиком» (z = 1: подпись «вписано», стрелки двигают только
-     приближенную), но отдалять можно ниже — до трети «целиком», не мельче 5 % натурального (zMinOf); меньше окна
-     картинка стоит по середине (предел сдвига 0). Верхний предел — втрое выше прежнего (Z_UP). */
-  const Z_MIN = 1, Z_MAX = 6, Z_REAL_MAX = 4, Z_HARD = 12, Z_UP = 3, Z_LOW = 1 / 3, Z_REAL_LOW = 0.05;
+     скриншот 1170×12000 упирался в 12× раньше «по ширине», «+» сразу тускнел). areaW — ширина области для «по ширине». */
+  const Z_MIN = 1, Z_MAX = 6, Z_REAL_MAX = 4, Z_HARD = 12;
   const zMaxOf = (fitW, nat, areaW) => {
-    if (!(fitW > 0 && nat > 0)) return Z_MAX * Z_UP;
+    if (!(fitW > 0 && nat > 0)) return Z_MAX;
     const fill = areaW > 0 ? areaW / fitW : 0, one = nat / fitW;
-    return Z_UP * Math.max(Math.min(Z_HARD, Math.max(Z_MAX, Z_REAL_MAX * one)), Math.max(fill, one) * 1.25 ** 2);
+    return Math.max(Math.min(Z_HARD, Math.max(Z_MAX, Z_REAL_MAX * one)), Math.max(fill, one) * 1.25 ** 2);
   };
-  const zMinOf = (fitW, nat) => Math.min(Z_MIN, Math.max(Z_LOW, fitW > 0 && nat > 0 ? (Z_REAL_LOW * nat) / fitW : 0));
   // Подпись и состояния «− 100% +» (общие у просмотра поля и просмотрщика чата): fitW — ширина при «вписать целиком»,
-  // nat — натуральная ширина; не знаем (картинка грузится) — «…». «−» тусклый на нижнем пределе (zMinOf), «+» — на верхнем.
+  // nat — натуральная ширина; не знаем (картинка грузится) — «…». «−» тусклый на «целиком», «+» — на пределе.
   // Атрибуты — только при перемене: главный MutationObserver слушает aria-label, и запись того же значения крутила
   // update() каждый кадр, пока открыт просмотрщик чата (ревью).
   const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
@@ -60,11 +55,11 @@
   function zoomUi(bar, z, fitW, nat, areaW) {
     const real = fitW > 0 && nat > 0 ? Math.round((fitW * z * 100) / nat) : 0;
     const txt = real ? D.pct(real) : '…';
-    const fit = Math.abs(z - Z_MIN) < 1e-3;
+    const fit = z <= Z_MIN + 1e-3;
     if (bar.label.textContent !== txt) bar.label.textContent = txt;
     setAttr(bar.label, 'aria-label', fit ? D.t(`Масштаб ${real || '…'}\u00a0% — вписано целиком`, `Zoom ${real || '…'}% — fit to screen`) : D.t(`Масштаб ${real || '…'}\u00a0% — вписать целиком`, `Zoom ${real || '…'}% — click to fit`));
     setAttr(bar.label, 'title', fit ? D.t('Вписано целиком', 'Fit to screen') : D.t('Вписать целиком (0)', 'Fit to screen (0)'));
-    setDis(bar.out, z <= zMinOf(fitW, nat) + 1e-3);
+    setDis(bar.out, fit);
     setDis(bar.inn, z >= zMaxOf(fitW, nat, areaW) - 1e-3);
   }
   /* шаг «+» /
@@ -73,26 +68,22 @@
      пиксель в пиксель); «−» зеркально: шагами до fill, из fill — сразу «целиком». Картинка и так во всю ширину
      (fill < 1,05) — обычный шаг ×1,25 от «целиком». */
   const Z_STEP = 1.25;
-  // Ниже «целиком» (r24-masshtab) — те же шаги ×1,25 до zmin; по пути через «целиком» шаг встаёт ровно на него.
-  function zoomStep(z, dir, fill, one, zmax, zmin = Z_MIN) {
+  function zoomStep(z, dir, fill, one, zmax) {
     const e = 0.01;
     fill = Math.min(fill || 0, zmax); // zMaxOf и так не меньше fill — страховка
     const wide = fill >= 1.05;
     let to;
     if (dir > 0) {
-      if (wide && z > Z_MIN - e && z < fill - e) return fill;
+      if (wide && z < fill - e) return fill;
       to = z * Z_STEP;
       if (one > z + e && one < to * 1.12) to = one; // по пути (или чуть дальше шага) — ровно 100 %
-      if (z < Z_MIN - e && (to > Z_MIN || (to !== one && to * 1.12 > Z_MIN))) to = Z_MIN;
       return Math.min(to, zmax);
     }
-    if (z <= zmin + e) return zmin;
-    if (wide && z > Z_MIN + e && z <= fill + e) return Z_MIN;
+    if (z <= Z_MIN + e || (wide && z <= fill + e)) return Z_MIN;
     to = z / Z_STEP;
     if (one < z - e && one > to / 1.12) to = one;
-    if (z > Z_MIN + e && (to < Z_MIN || (to !== one && to < Z_MIN * 1.12))) to = Z_MIN;
-    if (wide && z > fill + e && to < fill) to = fill;
-    return Math.max(to, zmin);
+    if (wide && to < fill) to = fill;
+    return Math.max(to, Z_MIN);
   }
   /* ⌥ / ⌘ + колесо: во сколько раз изменить масштаб за одно событие колеса. Щелчок колеса мыши
      (~100 px) — ×1,22, тачпад — мелкими долями; строки и страницы — в пиксели. */
@@ -297,7 +288,6 @@
   // Ширина для «вписать по ширине» — как maxW в layoutViewer (поля раскладки vwInsets).
   const vwFillW = (s) => { const p = D.viewer.vwPad(); return Math.max(200, vwAreaW(s) - p.l - p.r); };
   const vwMax = (s) => zMaxOf(s.base?.w || 0, vwNat(s), vwFillW(s));
-  const vwMin = (s) => zMinOf(s.base?.w || 0, vwNat(s));
   function zoomUiVw(s) {
     if (!s?.zoomLabel) return;
     zoomUi({ label: s.zoomLabel, out: s.zoomOut, inn: s.zoomIn }, s.z, s.base?.w || 0, vwNat(s), vwFillW(s));
@@ -317,10 +307,10 @@
   // Точка экрана (ax, ay) остаётся под пальцами/курсором; без точки — середина видимой картинки.
   function zoomTo(z, ax, ay, anim, tween) {
     const s = D.viewer.sess;
-    if (!s?.overlay || !s.base || s.switching || D.annot.stroking) return false;
+    if (!s?.overlay || !s.base || s.switching) return false;
     if (!tween) zoomStop(s);
-    z = Math.max(vwMin(s), Math.min(vwMax(s), z));
-    // Шаг колеса или щипка бывает меньше 2 %. Округление каждого события до 1 не давало выйти из «целиком».
+    z = Math.max(Z_MIN, Math.min(vwMax(s), z));
+    if (Math.abs(z - 1) < 0.02) z = 1;
     const b = s.base, k = z / s.z;
     if (ax == null) { ax = b.cx + s.px; ay = b.cy + s.py; }
     s.px = ax - b.cx - (ax - b.cx - s.px) * k;
@@ -336,8 +326,7 @@
     if (!s?.overlay || !s.base || s.switching) return;
     const aw = vwFillW(s);
     const nat = vwNat(s), zmax = vwMax(s);
-    const zmin = vwMin(s);
-    const to = Math.max(zmin, Math.min(zmax, zoomStep(s.tw ? s.tw.to : s.z, dir, aw / s.base.w, nat ? nat / s.base.w : 0, zmax, zmin)));
+    const to = Math.max(Z_MIN, Math.min(zmax, zoomStep(s.tw ? s.tw.to : s.z, dir, aw / s.base.w, nat ? nat / s.base.w : 0, zmax)));
     zoomTween(s, to, (z) => D.viewer.sess === s && s.overlay?.isConnected && zoomTo(z, null, null, false, true) !== false);
   }
   function zoomPan(dx, dy) {
@@ -358,7 +347,7 @@
   }
   addEventListener('keydown', (e) => {
     const s = D.viewer.sess;
-    if (!s?.overlay || !e.isTrusted || e.altKey || e.isComposing || e.defaultPrevented) return;
+    if (!s?.overlay || !e.isTrusted || e.altKey) return;
     const t = e.target;
     const typing = t?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]');
     const mod = e.metaKey || e.ctrlKey;
@@ -371,10 +360,10 @@
     if (!act) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!D.annot.stroking) act();
+    act();
   }, { capture: true, signal });
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({
-    zoomReset, Z_MIN, zMaxOf, zMinOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween, zoomStop, zoomToneSoon,
-    zoomBox, zoomUnbox, zoomApply, vwMax, vwMin, zoomUiVw, zoomLim, clampPan, zoomTo, zoomBy, zoomPan,
+    zoomReset, Z_MIN, zMaxOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween, zoomStop, zoomToneSoon,
+    zoomBox, zoomUnbox, zoomApply, vwMax, zoomUiVw, zoomLim, clampPan, zoomTo, zoomBy, zoomPan,
   }));
 })();

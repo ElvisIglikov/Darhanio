@@ -1,23 +1,23 @@
 // feat/nav-notes.js — левая панель: заметки под свёрнутыми «Недавними».
-//   Когда видны заметки, место панели, высота, кнопка «Заметки» и флаг «Показывать автоматически».
+//   Когда видны заметки, место панели, высота, кнопка «Заметки», флаг «Показывать автоматически», «В левую панель» из окна заметок.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/66-nav.css.
-// Опоры: D.KEYS, D.SEL, D.early, D.signal, D.t, core/store.js (D.store.get, D.store.set),
+// Опоры: D.KEYS, D.SEL, D.signal, D.t, core/store.js (D.store.get, D.store.set),
 //   feat/bm-manager.js (D.bmMan.navBookmarks), feat/ext-api.js (D.ext.extLoad).
-// Зовут: feat/nav-own.js ×2, feat/nav-vidzhet.js ×2.
+// Зовут: feat/nav-own.js ×3.
 // Отдаёт D.navNotes: on, toggle, apply.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - ~. Состояния: (а) «Недавние» раскрыты — все
 //     чаты; (б) свёрнуты — строка открытого чата (её claude.ai оставляет сам) и заметки; (в) свёрнуты без заметок.
-//     Свёртка родная (claude.ai помнит её сам); свернули любым путём — (б) лишь при флаге AUTO (с 13.12 снят), иначе (в):
-//     ловим смену aria-expanded подписи в apply. Флаг — в меню панели (ext/notes.js context, opts.items); снятие не
+//     Свёртка родная (claude.ai помнит её сам); свернули любым путём — (б) при флаге AUTO (по умолчанию), иначе (в):
+//     ловим смену aria-expanded подписи в apply. Флаг — в меню панели (ext/notes.js sideMenu, opts.items); снятие не
 //     прячет открытые сейчас заметки — только следующие свёртки.
 //   - кнопка «Заметки» (feat/nav-own.js): заметки не видны — (б) (раскрытые «Недавние» сворачиваем сами), фокус в
-//     заметку; видны — прячет: открыла их эта же кнопка из (а) — назад в (а), иначе (в). Видны — строка подсвечена (13.12 02:10).
+//     заметку; видны — прячет: открыла их эта же кнопка из (а) — назад в (а), иначе (в). Подсветки нет (08:50).
 //     KEY — в localStorage claude.ai: один во всех чатах и вкладках (событие storage).
-//   - содержимое панели — модуль заметок (ext/notes.js, side), в том числе список и напоминания.
+//   - содержимое панели — модуль заметок (ext/notes.js, side): тот же склад, что окно «Заметки», правка видна в обоих.
 //     Здесь только место: панель следом за группой «Недавние» ([data-eo-notesmode], CSS 66).
 //   - высота — до низа прокрутки левой панели (не меньше 200 px): длинная заметка прокручивается внутри панели.
 // Камни:
@@ -33,23 +33,10 @@
   const D = globalThis.Darhanio;
   const { signal } = D;
   const KEY = 'darhanio.nav.notes'; // '1' — под свёрнутыми «Недавними» заметки; '0' — без них; нет — по флагу AUTO
-  const AUTO = 'darhanio.nav.notesauto'; // '1' — «Показывать автоматически» включён; нет (или прежний '0') — снят
-  // — свёртка «Недавних» сама заметки не показывает (флаг по умолчанию снят): заметки — кнопкой «Заметки».
+  const AUTO = 'darhanio.nav.notesauto'; // '0' — «Показывать автоматически» снят; нет — включён
   D.KEYS.add('levaya', { [KEY]: { where: 'local' }, [AUTO]: { where: 'local' } });
   // Опоры claude.ai: подпись группы «Недавние», её кнопка-свёртка, прокрутка левой панели.
   D.SEL.add('levaya', { recentsLabel: '[data-row-key="label:recents"]', groupToggle: '[data-group-toggle]', navScroll: '.dframe-nav-scroll' });
-  // Опоры редактора снимка в заметке. Редактор открывается на пустой прозрачной подложке.
-  D.SEL.add('levaya', {
-    noteFileTile: '[data-note-file]', noteSheetImage: 'img',
-    noteSheets: '.epitaxy-prompt [data-cds-composer-attachments-row] [data-cds-attachment]',
-    noteOpenSheet: '[data-cds="CardLink"]', noteRemoveSheet: '[data-cds-attachment-remove]',
-    noteClose: 'button[aria-label="Закрыть"], button[aria-label="Close"]',
-    noteClear: 'button[aria-label="Очистить всё"], button[aria-label="Clear all"]',
-    noteImageBox: '[data-image-annotator-popup] > *', noteTool: 'button',
-    noteOtherLayer: '.eo-viewer, button, [role="toolbar"]',
-    noteEditText: 'input, textarea, [contenteditable="true"]',
-    noteMenuOpen: '[role="menu"][data-open], .eo-ctx, .eo-vw-set[data-open]',
-  });
   let host = null, hostAc = null, view = null, want = null; // want — { id, focus }: что сделать, когда панель встанет
   let ro = null, roSec = null; // высота панели: прокрутка левой панели и группа «Недавние» (её высота — со строкой чата)
   let lastLab = null, lastOpen = null; // видимая подпись «Недавние» и была ли группа раскрыта при прошлом apply
@@ -58,7 +45,7 @@
   const recents = () => [...document.querySelectorAll(D.SEL.recentsLabel)].find((x) => x.getClientRects().length) || null;
   const caret = (lab) => lab?.querySelector(D.SEL.groupToggle) || null;
   const opened = (lab) => caret(lab)?.getAttribute('aria-expanded') !== 'false';
-  const auto = () => D.store.get(AUTO) === '1';
+  const auto = () => D.store.get(AUTO) !== '0';
   const want1 = () => { const v = D.store.get(KEY); return v === '1' || (v == null && auto()); };
   const on = () => { const lab = recents(); return !!lab && !opened(lab) && want1(); }; // заметки видны: (б)
 
@@ -115,9 +102,8 @@
     want = null;
     D.ext.extLoad('notes').then((m) => {
       if (sig.aborted || !m?.side) return;
-      const editor = { sel: D.SEL, annot: D.annot, sync: D.sync };
-      view = m.side(h, sig, { id: w0?.id, focus: !!w0?.focus, viewer: D.viewer, early: D.early, editor, items: () => [
-        { label: D.t('Показывать автоматически', 'Show automatically'), icon: 'side', checked: auto(), fn: () => D.store.set(AUTO, auto() ? null : '1') },
+      view = m.side(h, sig, { id: w0?.id, focus: !!w0?.focus, items: () => [
+        { label: D.t('Показывать автоматически', 'Show automatically'), icon: 'side', checked: auto(), fn: () => D.store.set(AUTO, auto() ? '0' : null) },
       ] });
       if (want) apply();
     });
@@ -134,7 +120,7 @@
     if (host.style.height !== h) host.style.height = h;
   }
 
-  // Прежний программный вход extOpen('notes') ведёт в тот же виджет.
+  // «В левую панель» в шапке окна заметок (ext/notes.js, toSide): эту заметку — сюда.
   document.addEventListener('darhanio:notes-side', (e) => {
     const id = e.detail?.id || '';
     if (on()) { want = { id, focus: true }; apply(); } else toggle(true, { id });

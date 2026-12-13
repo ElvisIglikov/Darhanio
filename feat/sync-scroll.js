@@ -3,8 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.signal,
-//   feat/sync.js (D.sync.SYNC_ROW, D.sync.rowIdx, D.sync.rowId +10), feat/bookmarks.js (D.bm.bmRowAt).
+// Опоры: D.SEL, D.signal, feat/sync.js (D.sync.SYNC_ROW, D.sync.rowIdx, D.sync.rowId +10).
 // Зовут: feat/sync.js ×2.
 // Отдаёт D.syncScroll: anchorGet, scrollRecv.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -23,7 +22,8 @@
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, signal } = D;
-  // Строка ленты и её ключ — общие с закладками.
+  // Строка ленты — из ядра одной строкой: в anchorGet своё D (от линии чтения до низа, readBox) затеняет пространство
+  // имён, и D.sync.* там упало бы «Cannot access 'D' before initialization» (стенд, okna/vmeste, 10.12).
   const SYNC_ROW = D.sync.SYNC_ROW, rowIdx = D.sync.rowIdx, rowId = D.sync.rowId;
   // .epitaxy-codeblock — блок кода claude.ai (с 12.2026 рисуется diffs-container в тени, без <pre>): иначе якорь внутри кода
   // вставал на верх следующего абзаца.
@@ -90,27 +90,16 @@
     P.push(Math.max(P[P.length - 1], rb.bottom));
     return { P, bl };
   }
-  // Оба окна считают якорь каждый кадр. Догрузка меняет массив D.feedRows, движение ленты — нет.
-  const scrollLists = new WeakMap();
-  function scrollRows(s) {
-    const all = D.feedRows(), mem = scrollLists.get(all);
-    if (mem?.s === s) return mem.rows;
-    const rows = all.filter((r) => s.contains(r));
-    if (!rows.length) return [...s.querySelectorAll(SYNC_ROW)];
-    scrollLists.set(all, { s, rows });
-    return rows;
-  }
   function anchorGet(s) {
-    const rows = scrollRows(s);
+    const rows = [...s.querySelectorAll(SYNC_ROW)];
     if (!rows.length) return null;
-    const { sr, tau, D: height } = readBox(s);
+    const { sr, tau, D } = readBox(s);
     const max = Math.max(0, s.scrollHeight - s.clientHeight);
     const d = max - s.scrollTop;
     const y = sr.top + tau;
-    const hit = D.bm?.bmRowAt?.(s, y, null, true);
-    const i = hit ? rows.indexOf(hit) : rows.findIndex((r) => r.getBoundingClientRect().bottom > y);
+    let i = rows.findIndex((r) => r.getBoundingClientRect().bottom > y);
     const a = {
-      lam: max <= 0 ? 1 : +clamp01(1 - d / height).toFixed(4),
+      lam: max <= 0 ? 1 : +clamp01(1 - d / D).toFixed(4),
       mu: +clamp01(s.scrollTop / tau).toFixed(4),
       bot: d <= 1 ? 1 : 0,
       fe: Math.round(s.scrollHeight - s.scrollTop - tau), // от точки до конца ленты, px
@@ -138,47 +127,27 @@
       rt: +clamp01((y - P[0]) / Math.max(1, P[P.length - 1] - P[0])).toFixed(5),
     });
   }
-  // Повторный кадр ведомого меряет живые координаты. Если ответ дописывают, сверяем
-  // ключ и номер только у тронутых строк. Новая пачка строк или сессия (свой seen) — новый индекс.
-  const scrollIndex = new WeakMap();
-  function rowIndex(rows, seen) {
-    const mem = scrollIndex.get(rows);
-    if (mem?.seen === seen) {
-      if (mem.n === D.feedN) return mem;
-      const same = rows.every((r, i) => D.feedFresh(r, mem) || (mem.ids[i] === rowId(r) && mem.byIdx.get(rowIdx(r)) === r));
-      if (same) { mem.n = D.feedN; return mem; }
-    }
-    const here = new Map(), byIdx = new Map(), byId = new Map(), ids = [];
-    for (const r of rows) {
-      const id = rowId(r), i = rowIdx(r);
-      ids.push(id);
-      here.set(id, here.has(id) ? -1 : i);
-      if (!byIdx.has(i)) byIdx.set(i, r);
-      if (!byId.has(id)) byId.set(id, []);
-      byId.get(id).push(r);
-    }
+  // Строка ведущего здесь — по сдвигу индексов (у окон разная догруженная история сверху).
+  function rowFind(rows, a) {
+    const st = D.sync.syncSt;
+    const seen = st.ids;
+    const here = new Map();
+    for (const r of rows) { const id = rowId(r); here.set(id, here.has(id) ? -1 : rowIdx(r)); }
     for (const [id, i] of here) {
       if (id.startsWith('t:') || i < 0) continue;
       const o = seen.get(id);
       if (o !== undefined && o !== i) { seen.clear(); break; } // история подгрузилась — индексы сдвинулись
     }
     for (const [id, i] of here) if (!id.startsWith('t:') && i >= 0) seen.set(id, i);
-    const index = { seen, n: D.feedN, byIdx, byId, ids };
-    scrollIndex.set(rows, index);
-    return index;
-  }
-  // Строка ведущего здесь — по сдвигу индексов (у окон разная догруженная история сверху).
-  function rowFind(rows, a) {
-    const st = D.sync.syncSt;
-    const seen = st.ids;
-    const { byIdx, byId } = rowIndex(rows, seen);
     const votes = new Map();
     const vote = (d) => votes.set(d, (votes.get(d) || 0) + 1);
     for (const [id, i] of a.ids || []) if (!id.startsWith('t:') && seen.has(id)) vote(seen.get(id) - i);
     if (!votes.size) {
       // data-item-key нет — t:+data-turn-key, он один у всех строк хода: голосуют все пары строк с одним id — верный
       // сдвиг набирает больше всех (по числу строк хода), ложные расходятся
-      for (const [id, i] of a.ids || []) if (id !== 't:') for (const r of byId.get(id) || []) vote(rowIdx(r) - i);
+      const at = new Map();
+      for (const r of rows) { const id = rowId(r); if (id !== 't:') { if (!at.has(id)) at.set(id, []); at.get(id).push(rowIdx(r)); } }
+      for (const [id, i] of a.ids || []) for (const j of at.get(id) || []) vote(j - i);
     }
     let shift = null;
     let best = 0;
@@ -186,11 +155,11 @@
     if (shift === null) shift = st.shift;
     else st.shift = shift;
     if (shift !== null) {
-      const row = byIdx.get(a.ri + shift);
+      const row = rows.find((r) => rowIdx(r) === a.ri + shift);
       if (row && rowId(row) === a.id) return row;
     }
     if (a.id?.startsWith('t:')) return null;
-    return byId.get(a.id)?.[0] || null;
+    return rows.find((r) => rowId(r) === a.id) || null;
   }
   // Точка якоря в строке (y в окне): промежуток k и доля t; число блоков другое — концы по подписи; нет — доля строки.
   function rowPoint(row, rb, a) {
@@ -214,7 +183,7 @@
     const max = Math.max(0, s.scrollHeight - s.clientHeight);
     if (a.bot) return max;
     const { sr, tau } = readBox(s);
-    const rows = scrollRows(s);
+    const rows = [...s.querySelectorAll(SYNC_ROW)];
     const row = rows.length ? rowFind(rows, a) : null;
     let T0;
     if (!row) { T0 = s.scrollHeight - (a.fe || 0) * st.rho - tau; D.sync.syncDbg('fe'); } // строки нет в DOM — по расстоянию до конца ленты
@@ -335,7 +304,7 @@
       syncSet(s, anchorTarget(s, a));
       if (++k < at.length) { setTimeout(go, at[k] - at[k - 1]); return; }
       if (D.sync.lastHuman > t0) return; // держим до первого жеста (Esc, набор, отправка — claude.ai сам уводит вниз)
-      const rows = scrollRows(s);
+      const rows = s.querySelectorAll(SYNC_ROW);
       const sg = `${s.scrollHeight}|${rows.length}|${rows[0]?.getAttribute('data-index')}|${rows[rows.length - 1]?.getAttribute('data-index')}`;
       if (sg !== sig || Math.abs(s.scrollTop - top) >= 1) { sig = sg; calmAt = now; }
       if (now - rowsAt < 120000 && (now - rowsAt < 8000 || now - calmAt < 4000)) setTimeout(go, 200);

@@ -7,7 +7,7 @@
 //   css/68-dock.css.
 // Опоры: D.SEL, D.html, D.on, D.onStart, D.qsAll, D.shown, D.sidePane, D.signal, D.t,
 //   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/fullview.js (D.fullview.pmin, D.fullview.setPmin),
-//   core/loop.js (D.loop.schedule), kit/cols.js (D.cols.padFit), feat/ext-dock.js (D.ext.wdockRoom).
+//   core/loop.js (D.loop.schedule), feat/ext-dock.js (D.ext.wdockRoom).
 // Зовут: feat/fullview.js ×8, feat/dock-6.js ×7, feat/themes.js ×5, feat/watchdog.js ×5, feat/header.js ×4,
 //   core/store.js ×4, feat/html-panel.js ×4, feat/dock-2.js ×3, feat/dock-4.js ×3, core/loop-2.js ×2,
 //   feat/html-2.js ×2, feat/ext-dock.js ×2, feat/limits-days.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1,
@@ -347,9 +347,7 @@
   function layout(pass = 0) {
     // Полный просмотр (раздел 53) спрятал правую панель — поле и шапка в колонке чата (поле видно, в фокусе, Dictator
     // вставит); она возвращается — раскладку не трогаем: шапка и поле ждут на местах.
-    // r29-ves-ekran: заготовку панели (predock) в режиме снимаем сразу — раскладки нет, снять её больше некому:
-    // ⌥⇧E в режиме (keepSideOpen → predock) оставлял eo-predock — колонка чата уже на --eo-pre-gap, ручки «Свернуть» нет.
-    if (html.classList.contains('eo-full')) { endPredock(); return off(); }
+    if (html.classList.contains('eo-full')) return off();
     if (html.classList.contains('eo-dock') && html.classList.contains('eo-full-back')) return phKeep();
     const panel = sidePane();
     const title = document.querySelector(SEL.title);
@@ -378,9 +376,7 @@
     p.width = p.right - p.left;
 
     setVar('--eo-w', p.width);
-    // r28-pole-otstupy: «Отступы ›» поля (kit/cols.js padFit) — от краёв колонки панели внутрь.
-    const [pml, pmr] = D.cols.padFit(p.width - GAP * 2);
-    setVar('--eo-pw', p.width - GAP * 2 - pml - pmr);
+    setVar('--eo-pw', p.width - GAP * 2);
     if (!html.classList.contains('eo-dock')) { apply(); html.classList.add('eo-dock'); }
 
     const t = title.getBoundingClientRect();
@@ -461,7 +457,7 @@
       // а на отступ G двигаем только текст названия.
       ty: p.top - t.top,
       tty: titleInk ? p.top + G - titleInk.top : 0,
-      px: p.left + GAP + pml - r.left,
+      px: p.left + GAP - r.left,
       // В «предварительной» панели строка «Opus 5.5» на «Новой сессии» лежит не в поле — низ поля по прошлой раскладке.
       pb: virtual?.fbBot != null && fb ? fb.bottom - (p.bottom - virtual.fbBot) : rowInk && G !== null ? rowInk.bottom - (p.bottom - G) : r.bottom - (p.bottom - GAP),
       py: tallTop === null ? 0 : plus?.height && fb ? top0 + dropNow - fb.top : virtual && fb ? tallTop - fb.top : top0 + dropNow - r.top,

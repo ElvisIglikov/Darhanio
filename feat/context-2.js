@@ -3,8 +3,7 @@
 //
 // Разделы: 7. Число токенов обновляем незаметно.
 // Стили: css/06-context.css, css/13-context.css, css/18-context.css, css/35-context.css, css/58-context.css.
-// Опоры: D.SEL, D.html, D.signal, D.unit,
-//   feat/context.js (D.context.ctxPop, D.context.CTX_HIT, D.context.ctxClose +4),
+// Опоры: D.html, D.signal, D.unit, feat/context.js (D.context.ctxPop, D.context.CTX_HIT, D.context.ctxClose +4),
 //   feat/dock-2.js (D.dock.railOpen, D.dock.railShown), feat/nav.js (D.nav.toggleRail),
 //   core/loop.js (D.loop.schedule), feat/dock.js (D.dock.sideOpen).
 // Зовут: feat/context.js ×2, feat/annot.js ×1, feat/viewer.js ×1, feat/viewer-6.js ×1, feat/watchdog.js ×1,
@@ -30,7 +29,7 @@
   }, { capture: true, signal });
   // Esc закрывает окошко и дальше не идёт: в поле ввода Esc у claude.ai мог бы остановить ответ.
   addEventListener('keydown', (e) => {
-    if (!D.context.ctxPop || e.key !== 'Escape' || document.querySelector(D.SEL.escMenu)) return;
+    if (!D.context.ctxPop || e.key !== 'Escape') return;
     e.preventDefault();
     e.stopImmediatePropagation();
     D.context.ctxClose();
@@ -76,40 +75,36 @@
   function ctxNum(n, ru) {
     if (n < 1000) return String(Math.round(n));
     const big = n >= 999950; // 999 960 — уже «1M», не «1000K»
-    let v = String(Math.round(n / (big ? 1e5 : 100)) / 10); // 1150 → 1,2 тыс., без округления двоичного 1,15 вниз
+    let v = (n / (big ? 1e6 : 1e3)).toFixed(1).replace(/\.0$/, '');
     if (ru) v = v.replace('.', ',');
     return D.unit(v, big ? (ru ? 'млн' : 'M') : (ru ? 'тыс.' : 'K'));
   }
   let ctxApi = { id: null, at: 0, ok: false };
   async function ctxFetch() {
     const id = D.context.sessionId();
-    if (signal.aborted || !id || document.visibilityState !== 'visible') return;
+    if (!id || document.visibilityState !== 'visible') return;
     const now = Date.now();
     if (ctxApi.id === id && !((dirty || !ctxApi.ok) && now - ctxApi.at >= 15000)) return;
     ctxApi = { id, at: now, ok: ctxApi.id === id && ctxApi.ok }; // пока ждём ответа — прошлый успех в силе, панель не трогаем
-    const request = ctxApi; // за время ответа могли снова открыть тот же чат или повторить запрос
     dirty = false; // перемены в ленте за время запроса снова поднимут флаг — через 15 с спросим ещё
     try {
-      const r = await fetch('/v1/code/sessions/' + encodeURIComponent(id), { credentials: 'include', signal,
+      const r = await fetch('/v1/code/sessions/' + encodeURIComponent(id), { credentials: 'include',
         headers: { accept: 'application/json', 'anthropic-version': '2023-06-01' } });
       if (!r.ok || signal.aborted) throw 0;
       const body = await r.json();
-      if (signal.aborted || ctxApi !== request) return;
       const cu = (body?.response_shape ?? body)?.external_metadata?.context_usage;
-      if (cu?.used_tokens == null || cu.used_tokens === '') throw 0; // нет числа — не затираем прежнее нулём
-      const used = Number(cu.used_tokens), max = Number(cu.max_tokens);
+      const used = Number(cu?.used_tokens), max = Number(cu?.max_tokens);
       if (!Number.isFinite(used) || used < 0 || !Number.isFinite(max) || max <= 0) throw 0;
       const ru = D.context.numRu(); // язык claude.ai в этот миг; показ переводит единицы заново (context.js unitsRu)
       const text = `${ctxNum(used, ru)} / ${ctxNum(max, ru)}`;
       const key = `darhanio.ctx.${id}`;
       try {
         const old = JSON.parse(localStorage.getItem(key) || 'null');
-        const k = Math.floor(used / 1000), pct = String(Math.round(used / max * 100));
-        if (!old || old.text !== text || old.k !== k || old.pct !== pct) {
-          localStorage.setItem(key, JSON.stringify({ k, text, pct, at: Date.now() }));
+        if (!old || old.text !== text) {
+          localStorage.setItem(key, JSON.stringify({ k: Math.floor(used / 1000), text, pct: String(Math.round(used / max * 100)), at: Date.now() }));
         }
       } catch {}
-      ctxApi.ok = true;
+      if (ctxApi.id === id) ctxApi.ok = true;
       /* Ловушка (WF1 09.12, Г2 2.4): этот кадр не только показывает свежее число — он же страховка для перемен, которых
          наблюдатели не видят (class и data-mode на <html>, медиазапросы, шрифты, тень — опись 2.0 в
          plans/wf1-1209/gruppa-wf1-fichi.md). Убирать — только по той описи. Но он не регулярный: запрос идёт лишь
@@ -117,7 +112,7 @@
          в покое без перемен в чате этого кадра нет. */
       D.loop.schedule();
     } catch {
-      if (!signal.aborted && ctxApi === request) { ctxApi.ok = false; dirty = true; }
+      if (ctxApi.id === id) { ctxApi.ok = false; dirty = true; }
     }
   }
 

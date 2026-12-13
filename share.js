@@ -6,7 +6,7 @@ const qs = new URLSearchParams(location.search);
 const tab = Number(qs.get('tab'));
 const snapId = qs.get('snap') || '';
 // Язык — как у вкладки claude.ai (?lang= от feat/select-3.js), нет его — язык браузера; русская вёрстка share.html — замена ниже.
-const ru = /^ru(?:[-_]|$)/i.test(qs.get('lang') || navigator.language);
+const ru = /^ru/.test(qs.get('lang') || navigator.language);
 const t = (r, en) => (ru ? r : en);
 if (!ru) {
   document.documentElement.lang = 'en';
@@ -24,7 +24,7 @@ let folder = 'Darhanio';
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4' };
 const typeOf = (name, t) => (t && t !== 'application/octet-stream' ? t : ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf', mp4: 'video/mp4', txt: 'text/plain', html: 'text/html' })[(name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase()] || 'application/octet-stream');
 const ask = (m) => chrome.tabs.sendMessage(tab, { ...m, snap: snapId }, { frameId: 0 });
-const logged = (how, ids, indices) => ask({ type: 'darhanio:sel-logged', how, ids: ids || null, indices }).catch(() => {}); // журнал скачанного во вкладке
+const logged = (how, ids) => ask({ type: 'darhanio:sel-logged', how, ids: ids || null }).catch(() => {}); // журнал скачанного во вкладке
 // «01-имя» по порядку (как «По одной» в чате); имя уже с номером — как есть.
 const num = (i, name) => (/^\d{1,3}[-_. ]/.test(name) ? name : `${String(i + 1).padStart(2, '0')}-${name}`);
 const files_ = (n) => { const a = n % 100, b = n % 10; return ru ? `${n} ${a > 10 && a < 20 ? 'файлов' : b === 1 ? 'файл' : b > 1 && b < 5 ? 'файла' : 'файлов'}` : `${n} ${n === 1 ? 'file' : 'files'}`; };
@@ -52,16 +52,9 @@ async function load() {
     try {
       let blob;
       if (it.href) {
-        const copy = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/(?:contents|preview|thumbnail)(?:[?#]|$)/.test(it.href);
-        const u = new URL(it.href);
-        if (!copy && !/^data:image\//i.test(it.href) && !(u.protocol === 'https:' && u.origin !== 'https://claude.ai' && !u.username && !u.password)) {
-          throw new Error(t('Не понимаю адрес файла', 'Invalid file URL'));
-        }
-        // У сторонней картинки нет прав копии из чата. Проверяем и тип полученного файла.
-        const r = await fetch(it.href, copy ? { credentials: 'include' } : { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
+        const r = await fetch(it.href, { credentials: 'include' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         blob = await r.blob();
-        if (!copy && !/^image\//i.test(blob.type)) throw new Error(t('Не понимаю адрес файла', 'Invalid file URL'));
       } else {
         const d = await ask({ type: 'darhanio:sel-data', i: it.i });
         if (!d) throw new Error(t('вкладка не отдала файл', 'the tab didn’t provide the file'));
@@ -69,7 +62,7 @@ async function load() {
       }
       const file = new File([blob], it.name, { type: typeOf(it.name, blob.type) });
       const url = URL.createObjectURL(file);
-      files[i] = { i, file, url, name: it.name, gname: it.gname || '', group: it.group };
+      files[i] = { file, url, name: it.name, gname: it.gname || '', group: it.group };
       if (/^image\//.test(file.type)) { const im = document.createElement('img'); im.src = url; im.alt = ''; tiles[i].prepend(im); }
       else { const x = document.createElement('div'); x.className = 'ext'; x.textContent = (it.name.match(/\.([a-z0-9]+)$/i)?.[1] || t('файл', 'file')).toUpperCase(); tiles[i].prepend(x); }
     } catch (err) {
@@ -113,7 +106,7 @@ async function share(p, b) {
   if (!navigator.share || !navigator.canShare?.(data)) { st.textContent = t('Chrome здесь не даёт меню «Поделиться» для этих файлов — сохраните ZIP или в папку.', 'Chrome can’t share these files here — save a ZIP or to a folder.'); return; }
   try {
     await navigator.share(data);
-    logged('share', null, p.map((f) => f.i));
+    logged('share');
     b.textContent = `✓ ${b.textContent.replace(/^✓ /, '')}`;
   } catch (err) {
     if (err?.name !== 'AbortError') st.textContent = t(`Не вышло поделиться: ${err?.message || err}`, `Couldn’t share: ${err?.message || err}`);

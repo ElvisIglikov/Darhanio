@@ -24,16 +24,12 @@ const HMON_KEY = 'darhanio-hmon'; // { win, tab, chat, prev, chatSet, set, half 
 const HMON_PLACE = 'darhanio-hmon-place'; // { left, top, width, height, state, half } — где окно было в прошлый раз
 const HMON_MENU = 'darhanio-hmon';
 const HMON_IMG = 'darhanio-hmon-img'; // картинка из чата (data:) для monitor.html?img — storage.session, до 10 МБ
-const hmonGet = () => chrome.storage.local.get(HMON_KEY).then((r) => r[HMON_KEY] || null);
+const hmonGet = () => chrome.storage.local.get(HMON_KEY).then((r) => r[HMON_KEY] || null, () => null);
 const hmonWin = (id) => (id == null ? Promise.resolve(null) : chrome.windows.get(id).catch(() => null));
 const hmonBox = (w) => ({ left: w.left, top: w.top, width: w.width, height: w.height });
 const hmonNear = (a, b) => !!(a && b) && ['left', 'top', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 24);
 const hmonRu = () => bgRu(); // язык claude.ai (bg/icon.js)
 const hmonTitle = () => (hmonRu() ? 'Второй экран' : 'Second display');
-// Запросы из разных вкладок и меню значка идут по очереди: второй «вкл» должен увидеть запись первого.
-let hmonQ = Promise.resolve();
-const hmonDo = (run) => { const p = hmonQ.then(run); hmonQ = p.catch(() => {}); return p; };
-const hmonFailed = new Map(); // окно → адрес монитора, если вкладку не удалось определить при откате
 // Сменился язык claude.ai (darhanio.lang, bg/icon.js) — пункт меню значка на новом языке.
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch['darhanio.lang']) chrome.contextMenus.update(HMON_MENU, { title: hmonTitle() }, () => void chrome.runtime.lastError); });
 
@@ -46,20 +42,14 @@ function hmonMenuSet(on) {
 }
 
 async function hmonDrop(st, close) {
-  // В окно могли добавить другие вкладки или утащить монитор в окно чата. Закрываем только свою вкладку.
-  if (close && st.tab != null) {
-    try { await chrome.tabs.remove(st.tab); } catch (e) {
-      // Человек мог уже закрыть вкладку сам. Если она жива, оставляем привязку для повторного выключения.
-      if (await chrome.tabs.get(st.tab).catch(() => null)) { hmonMenuSet(true); throw e; }
-    }
-  }
+  await chrome.storage.local.remove(HMON_KEY).catch(() => {});
+  hmonMenuSet(false);
+  if (close) await chrome.windows.remove(st.win).catch(() => {});
   // Чат делили пополам — вернуть ему прежнее место, если его с тех пор не двигали.
   const c = st.prev && await hmonWin(st.chat);
   if (c && hmonNear(c, st.chatSet)) {
     await chrome.windows.update(c.id, st.prev.state === 'normal' ? hmonBox(st.prev) : { state: st.prev.state }).catch(() => {});
   }
-  await chrome.storage.local.remove(HMON_KEY);
-  hmonMenuSet(false);
 }
 
 async function hmonAlive() {
@@ -104,37 +94,11 @@ async function hmonOpen(msg, chatId) {
     await chrome.windows.update(chat.id, chatSet).catch(() => {});
   }
   // Место известно — окно не забирает фокус у чата; нет — в фокусе, чтобы его заметили и перенесли.
-  const st = { win: null, tab: null, chat: chat?.id ?? null, prev, chatSet, set: b, half };
-  try {
-    const w = await chrome.windows.create({ url, type: 'normal', focused: !b, ...(b || { width: 1100, height: 800 }) });
-    st.win = w.id;
-    st.tab = w.tabs?.[0]?.id ?? null;
-    if (st.tab == null) {
-      const tabs = await chrome.tabs.query({ windowId: w.id });
-      st.tab = tabs.find((t) => t.url === url || t.pendingUrl === url)?.id ?? null;
-      // Без права tabs Chrome может скрыть даже адрес monitor.html. Не угадывать по порядку вкладок.
-      if (st.tab == null && chrome.runtime.getContexts) {
-        const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'], windowIds: [w.id] });
-        const own = contexts.filter((x) => x.windowId === w.id && x.frameId === 0 && x.tabId >= 0 && x.documentUrl === url);
-        if (own.length === 1) st.tab = own[0].tabId;
-      }
-      if (st.tab == null) throw new Error('monitor-tab');
-    }
-    if (b) await chrome.windows.update(w.id, b).catch(() => {}); // create границы иногда не берёт (другой экран, headless)
-    if (state !== 'normal') await chrome.windows.update(w.id, { state }).catch(() => {});
-    await chrome.storage.local.set({ [HMON_KEY]: st, [HMON_PLACE]: { ...(b || hmonBox(w)), state, half } });
-  } catch (e) {
-    // create вернул окно без ID вкладки. Перед откатом ещё раз проверяем, не добавили ли туда чужую.
-    if (st.tab == null && st.win != null && st.win !== chatId) {
-      const tabs = await chrome.tabs.query({ windowId: st.win }).catch(() => null);
-      const own = tabs?.find((t) => (t.pendingUrl || t.url) === url);
-      if (own?.id != null) st.tab = own.id;
-      else if (tabs?.length === 0 || (tabs?.length === 1 && own)) await chrome.windows.remove(st.win).catch(() => hmonFailed.set(st.win, url));
-      else hmonFailed.set(st.win, url);
-    }
-    await hmonDrop(st, true); // окно не открылось или запись не прошла — вернуть чат на место
-    throw e;
-  }
+  const w = await chrome.windows.create({ url, type: 'normal', focused: !b, ...(b || { width: 1100, height: 800 }) });
+  if (b) await chrome.windows.update(w.id, b).catch(() => {}); // create границы иногда не берёт (другой экран, headless)
+  if (state !== 'normal') await chrome.windows.update(w.id, { state }).catch(() => {});
+  const st = { win: w.id, tab: w.tabs?.[0]?.id ?? null, chat: chat?.id ?? null, prev, chatSet, set: b, half };
+  await chrome.storage.local.set({ [HMON_KEY]: st, [HMON_PLACE]: { ...(b || hmonBox(w)), state, half } });
   hmonMenuSet(true);
   return st;
 }
@@ -144,7 +108,7 @@ async function hmonOpen(msg, chatId) {
 function hmonPage(msg) {
   const v = (q) => chrome.runtime.getURL(`viewer.html?${q}`);
   const lang = `lang=${msg.lang === 'en' ? 'en' : 'ru'}`;
-  const COPY = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/;
+  const COPY = /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/;
   const copy = typeof msg.copy === 'string' && COPY.test(msg.copy) ? msg.copy : '';
   const name = `n=${encodeURIComponent(typeof msg.name === 'string' ? msg.name.slice(0, 300) : '')}`;
   if (typeof msg.url === 'string' && msg.url) {
@@ -163,7 +127,6 @@ function hmonPage(msg) {
 async function hmonShow(msg) {
   const st = await hmonAlive();
   if (!st) return { ok: false, off: true };
-  if (st.tab == null) return { error: 'monitor-tab' };
   let page = hmonPage(msg);
   // Картинка из чата (data:image, feat/html-monitor.js showImg): адрес вкладке не дать — несём через storage.session.
   if (!page && typeof msg.img === 'string' && /^data:image\//i.test(msg.img)) {
@@ -200,27 +163,15 @@ async function hmonPlace() {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (!fromChat(sender) && !(sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL('monitor.html?'))
-      && ['off', 'place', 'ready'].includes(msg?.cmd))) return;
   if (msg?.type !== 'darhanio:html-monitor') return;
   const run = {
-    // ready идёт в той же очереди, после завершения on. Закрыться может только сама страница этого запуска.
-    ready: () => {
-      const win = sender.tab?.windowId;
-      return { close: sender.frameId === 0 && !!sender.url && hmonFailed.get(win) === sender.url && hmonFailed.delete(win) };
-    },
     on: () => hmonOpen(msg, sender.tab?.windowId).then(() => ({ ok: true })),
-    off: async () => {
-      const st = await hmonGet();
-      if (st && st.tab == null) return { error: 'monitor-tab' };
-      if (st) await hmonDrop(st, true);
-      return { ok: true };
-    },
+    off: () => hmonGet().then((st) => (st ? hmonDrop(st, true) : null)).then(() => ({ ok: true })),
     show: () => hmonShow(msg),
     place: () => hmonPlace(),
   }[msg.cmd];
   if (!run) return;
-  hmonDo(run).then(reply, (e) => reply({ error: String(e?.message || e) }));
+  run().then(reply, (e) => reply({ error: String(e?.message || e) }));
   return true;
 });
 
@@ -230,40 +181,25 @@ chrome.windows.onBoundsChanged.addListener((w) => {
     if (!st || w.id !== st.win) return;
     const half = st.half && hmonNear(w, st.set) ? st.half : null;
     chrome.storage.local.set({ [HMON_PLACE]: { ...hmonBox(w), state: w.state || 'normal', half } }).catch(() => {});
-  }, (e) => console.debug('Darhanio: не прочитано окно монитора', e));
-});
-chrome.windows.onRemoved.addListener((id) => {
-  hmonFailed.delete(id);
-  hmonDo(async () => {
-    const st = await hmonGet();
-    if (st && st.win === id) await hmonDrop(st, false);
   });
 });
+chrome.windows.onRemoved.addListener((id) => { hmonGet().then((st) => { if (st && st.win === id) hmonDrop(st, false); }); });
 chrome.tabs.onRemoved.addListener((id, info) => {
-  if (!info.isWindowClosing) hmonDo(async () => {
-    const st = await hmonGet();
-    if (st && st.tab === id) await hmonDrop(st, false);
-  });
+  hmonGet().then((st) => { if (st && st.tab === id && !info.isWindowClosing) hmonDrop(st, false); });
 });
 // Вкладку монитора утащили в другое окно — монитор теперь там.
 chrome.tabs.onAttached.addListener((id, info) => {
-  hmonDo(async () => {
-    const st = await hmonGet();
-    if (st && st.tab === id) await chrome.storage.local.set({ [HMON_KEY]: { ...st, win: info.newWindowId } });
-  });
+  hmonGet().then((st) => { if (st && st.tab === id) chrome.storage.local.set({ [HMON_KEY]: { ...st, win: info.newWindowId } }).catch(() => {}); });
 });
 chrome.runtime.onStartup.addListener(() => { chrome.storage.local.remove(HMON_KEY).catch(() => {}); });
 
 // Меню значка «D»: «Второй экран» с галочкой (меню Chrome подписи под пунктом не даёт — пояснение и схема в окне
 // монитора, monitor.html). Включение отсюда — без деления экрана: места чата фон не знает.
 // Пункт создаётся после removeAll из bg/sys.js (вызовы contextMenus идут по порядку) — первым в меню значка.
-chrome.runtime.onInstalled.addListener(() => { hmonMenuSet(false); hmonDo(hmonAlive).then((st) => hmonMenuSet(!!st), (e) => console.debug('Darhanio: не проверено окно монитора', e)); });
+chrome.runtime.onInstalled.addListener(() => { hmonMenuSet(false); hmonAlive().then((st) => hmonMenuSet(!!st)); });
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== HMON_MENU) return;
-  hmonDo(async () => {
-    const st = await hmonAlive();
-    if (st) return hmonDrop(st, true);
-    const w = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
-    return hmonOpen({ ext: true, lang: hmonRu() ? 'ru' : 'en' }, w?.id);
-  }).catch(() => hmonMenuSet(!!info.wasChecked));
+  hmonAlive().then((st) => (st ? hmonDrop(st, true)
+    : chrome.windows.getLastFocused({ windowTypes: ['normal'] }).then((w) => hmonOpen({ ext: true, lang: hmonRu() ? 'ru' : 'en' }, w?.id), () => hmonOpen({ ext: true }, null))))
+    .catch(() => {});
 });

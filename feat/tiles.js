@@ -4,11 +4,9 @@
 // Разделы: 15. Плитки картинок в поле ввода — по форме картинки.
 // Стили: css/07-tiles.css, css/24-tiles.css.
 // Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.signal, D.t, feat/sync.js (D.sync.syncName, D.sync.syncWantN),
-//   core/loop.js (D.loop.schedule), kit/api.js (D.api.chatFile), feat/ovf.js (D.ovf.ovfRemove),
-//   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.attachFile),
+//   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.attachFile),
 //   feat/viewer-2.js (D.viewer.sess), feat/file-nums.js (D.cn.scrollRowEnd).
-// Зовут: feat/file-nums.js ×2, feat/viewer-6.js ×1, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1,
-//   feat/sync.js ×1, feat/sync-prompt.js ×1, feat/pole-menu.js ×1.
+// Зовут: feat/file-nums.js ×2, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1, feat/sync-prompt.js ×1.
 // Отдаёт D.tiles: tileShapes, shotStore, domSid, shotUndoArm, attachOrder, shotNum.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -112,51 +110,36 @@
      картинку забираем себе в память страницы (до 10 последних, 10 мин), ⌘Z возвращает последнюю в поле родным полем
      выбора файла (attachFile) с прежним номером — значит, и на прежнее место (порядок в ряду — по номеру). После
      удаления печатали в поле — ⌘Z тексту, как обычно. Видео не возвращаем. */
-  const shotUndo = [];  // { sid, n, file: Promise<File|null>, at }
-  const shotRedo = [];  // { n, name, at } — между двумя ⌘Z плитки могут ещё не появиться
+  const shotUndo = [];  // { n, file: Promise<File|null>, at }
+  let shotRedo = null;  // { n, at } — номер для плитки, которую вернул ⌘Z
+  let shotEditAt = 0;
   function shotUndoArm(tile) {
     if (!tile?.matches?.(SHOT_TILE)) return;
     const img = tile.querySelector('img');
     if (!img?.src || shotType(tile) !== 'I') return;
     const name = (tile.querySelector('[data-cds-attachment-remove]')?.getAttribute('aria-label') || '').replace(/^\S+\s+/, '').trim();
-    const file = D.api.chatFile(img.currentSrc || img.src, { image: true })
-      .then((b) => new File([b], /\.\w{2,5}$/.test(name) ? name : 'image.png', { type: b.type || 'image/png' })).catch(() => null);
-    shotUndo.push({ sid: domSid(), n: +tile.dataset.eoN || 0, file, at: Date.now() });
+    const file = fetch(img.currentSrc || img.src).then((r) => r.blob()).then((b) => new File([b], /\.\w{2,5}$/.test(name) ? name : 'image.png', { type: b.type || 'image/png' })).catch(() => null);
+    shotUndo.push({ n: +tile.dataset.eoN || 0, file, at: Date.now() });
     if (shotUndo.length > 10) shotUndo.shift();
   }
   addEventListener('click', (e) => {
-    const tile = e.target.closest?.('[data-cds-attachment-remove]')?.closest(SHOT_TILE);
-    if (!tile) return;
-    D.ovf?.ovfRemove(); // и крестик из меню плитки, пока ряд ещё на месте
-    if (e.isTrusted) shotUndoArm(tile);
+    const b = e.isTrusted && e.target.closest?.('[data-cds-attachment-remove]');
+    if (b) shotUndoArm(b.closest('[data-cds-attachment]'));
   }, { capture: true, signal });
-  addEventListener('input', (e) => {
-    if (!shotUndo.length || !e.target.isContentEditable || !e.target.closest?.(SEL.promptEdAny)) return;
-    const sid = domSid(); // после набора текста в этом чате ⌘Z принадлежит редактору
-    for (let i = shotUndo.length - 1; i >= 0; i--) if (shotUndo[i].sid === sid) shotUndo.splice(i, 1);
-  }, { capture: true, signal });
+  addEventListener('input', (e) => { if (e.target.closest?.('.epitaxy-prompt')) shotEditAt = Date.now(); }, { capture: true, signal });
   addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.code !== 'KeyZ' || e.isComposing || e.defaultPrevented) return;
-    const sid = domSid();
-    if (!sid || sid !== (D.context.sessionId() || 'new')) return;
-    const i = shotUndo.findLastIndex((x) => x.sid === sid);
-    const u = shotUndo[i];
-    if (!u || Date.now() - u.at > 10 * 60e3) return;
+    const u = shotUndo[shotUndo.length - 1];
+    if (!u || Date.now() - u.at > 10 * 60e3 || u.at < shotEditAt) return;
     const a = document.activeElement;
     if (a?.matches?.('input, textarea, [contenteditable]:not([contenteditable="false"])') && !a.closest('.epitaxy-prompt')) return; // чужое поле — его ⌘Z
     e.preventDefault();
     e.stopImmediatePropagation();
-    shotUndo.splice(i, 1);
+    shotUndo.pop();
     u.file.then((f) => {
-      if (signal.aborted) return;
-      if (u.sid !== domSid() || u.sid !== (D.context.sessionId() || 'new')) return;
-      if (!f) return D.ui.toast(D.t('Не удалось вернуть скрин. Прикрепите его заново', 'Couldn’t restore the screenshot. Attach it again'), 3500);
-      shotRedo.push({ n: u.n, name: f.name, at: Date.now() });
-      if (!D.viewer.attachFile(f)) {
-        shotRedo.pop();
-        shotUndo.push(u);
-        D.ui.toast(D.t('Скрин не вставился. Повторите отмену в поле ввода', 'Couldn’t attach the screenshot. Try undo in the message box again'), 3500);
-      }
+      if (!f) { D.ui.toast(D.t('Скрин не вернуть: картинки уже нет', 'Can’t restore: image is gone'), 2500); return; }
+      shotRedo = u.n ? { n: u.n, at: Date.now() } : null;
+      if (!D.viewer.attachFile(f)) { shotRedo = null; D.ui.toast(D.t('Скрин не вернуть: нет поля ввода', 'Can’t restore: no input field'), 2500); }
     });
   }, { capture: true, signal });
   const shotRowMemo = new WeakMap(); // строка ленты → { n, top: её наибольший номер записи, ums: [{ idx, items, key }] }
@@ -164,7 +147,6 @@
     const sid = domSid();
     if (!sid) return;
     if (sid !== shot.sid) {
-      shotRedo.length = 0;
       // Ушли с /code отправкой: номера плиток поля (или только что ушедших) — к первому сообщению новой сессии.
       const was = shot.sid === 'new' ? shot.rec : null;
       const g = was && shot.gone && Date.now() - shot.gone.at < 60000 ? shot.gone.nums : null;
@@ -199,15 +181,9 @@
       else n = D.sync.syncWantN(t);
       // Вернули ⌘Z — прежний номер, если в поле его нет (в used он есть: удалённая плитка осталась в черновике
       // или prev записи — с used скрин вставал последним с новым номером).
-      if (n === undefined && shotRedo.length && !restored && shotType(t) === 'I') {
-        while (shotRedo.length && Date.now() - shotRedo[0].at >= 15000) shotRedo.shift();
-        const name = D.sync.syncName(t);
-        const i = /\.\w{2,5}$/.test(name) ? shotRedo.findIndex((x) => x.name === name) : 0;
-        const redo = i >= 0 && shotRedo.splice(i, 1)[0];
-        if (redo?.n && !onField.has(redo.n)) { n = redo.n; dirty = true; }
-      }
+      if (n === undefined && shotRedo && Date.now() - shotRedo.at < 15000 && !onField.has(shotRedo.n)) { n = shotRedo.n; onField.add(n); dirty = true; }
+      shotRedo = null;
       if (n === undefined) { n = rec.next++; dirty = true; }
-      onField.add(n);
       if (!restored && rec.prev) delete rec.prev;
       rec.next = Math.max(rec.next, n + 1);
       t.setAttribute('data-eo-n', String(n));

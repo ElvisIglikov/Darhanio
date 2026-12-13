@@ -3,14 +3,12 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.SEL, D.html, D.qsAll, D.signal, D.staticFragment, D.t,
-//   feat/viewer-2.js (D.viewer.swiper, D.viewer.downSwiper, D.viewer.sess +6),
-//   feat/viewer-7.js (D.viewer.lbz, D.viewer.lbzTo, D.viewer.lbzPan +6),
-//   feat/annot.js (D.annot.q, D.annot.outer, D.annot.barDefault +2),
+// Опоры: D.html, D.qsAll, D.signal, D.t, feat/viewer-2.js (D.viewer.swiper, D.viewer.downSwiper, D.viewer.sess +6),
+//   feat/viewer-7.js (D.viewer.lbz, D.viewer.lbzTo, D.viewer.lbzPan +5),
 //   feat/viewer.js (D.viewer.ANNOTATE, D.viewer.wantLeft, D.viewer.rightPanelWidth +2),
+//   feat/annot.js (D.annot.q, D.annot.outer, D.annot.HISTORY +1),
 //   feat/viewer-3.js (D.viewer.buildOverlay, D.viewer.layoutViewer), feat/viewer-4.js (D.viewer.wheelK),
-//   kit/prompt.js (D.prompt.attach), feat/tiles.js (D.tiles.domSid), kit/toast.js (D.ui.toast),
-//   feat/context-2.js (D.context.wait), kit/api.js (D.api.chatFile), feat/sync.js (D.sync.SYNC_SCROLLER),
+//   feat/context-2.js (D.context.wait), kit/toast.js (D.ui.toast), feat/sync.js (D.sync.SYNC_SCROLLER),
 //   feat/html-monitor.js (D.hvMon.showImg), kit/overlay.js (D.overlay.closeOtherViewers).
 // Зовут: feat/viewer-7.js ×10, feat/attach-menu.js ×3, feat/viewer-2.js ×2, feat/watchdog.js ×2,
 //   feat/sync-prompt.js ×2, feat/annot-panel.js ×1, kit/overlay.js ×1, feat/tiles.js ×1, feat/viewer-8.js ×1,
@@ -37,7 +35,7 @@
 // Проверка: tools/test/zones/prosmotr/, lenta/; подробно — docs/resheniya/prosmotr.md.
 (() => {
   const D = globalThis.Darhanio;
-  const { SEL, html, signal } = D;
+  const { html, signal } = D;
   /* Жест двумя пальцами влево-вправо листает и родной просмотрщик картинок в ленте («2 из 4») — нажимаем его же
      кнопки «следующая / предыдущая». */
   // Подписи стрелок: «Предыдущее / Следующее изображение», «Previous / Next image» — с начала подписи (раньше искали
@@ -76,11 +74,11 @@
     if (!e.isTrusted || D.viewer.sess) return; // !isTrusted — дубль колеса от claude.ai
     const dlg = e.target.closest?.('[role="dialog"]');
     if (!isLightbox(dlg) || lbZoomed(dlg)) return;
-    if (e.target.closest?.('.eo-vw-set')) return; // прокрутка настроек — не жест по картинке
     // щипок (wheel с ctrlKey) — масштаб картинки вокруг пальцев; приближено — жест двигает её, а не листает.
     if (e.ctrlKey) { e.preventDefault(); if (D.viewer.lbz?.dlg === dlg) D.viewer.lbzTo(D.viewer.lbz.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY); return; }
-    // ⌥ / ⌘ + колесо — масштаб в точке курсора (wheelK).
+    // ⌥ / ⌘ + колесо — масштаб в точке курсора (wheelK); над панелью вида — её прокрутка.
     if (e.altKey || e.metaKey) {
+      if (e.target.closest?.('.eo-vw-set')) return;
       e.preventDefault();
       if (D.viewer.lbz?.dlg === dlg) D.viewer.lbzTo(D.viewer.lbz.z * D.viewer.wheelK(e), e.clientX, e.clientY);
       return;
@@ -171,8 +169,7 @@
      Сверху родного просмотрщика — копия панели рисования (снята с редактора поля ввода, localStorage). Нажал инструмент —
      картинка копируется в конец поля ввода (как если бы её вставили), просмотрщик закрывается, открывается наш просмотр
      поля с редактором и сразу нужным инструментом. Закрыл с рисунком — картинка с правками остаётся в поле; без
-     рисунка — убираем её из поля (раздел выше, endSession). Ничего не отправляем: отправляет человек.
-     снимка ещё нет (редактор поля не открывали — новый человек) — панель по умолчанию (D.annot.barDefault). */
+     рисунка — убираем её из поля (раздел выше, endSession). Ничего не отправляем: отправляет человек. */
   const BAR_KEY = 'darhanio.annBar';
   let lastBarHtml = localStorage.getItem(BAR_KEY) || ''; // читаем один раз, а не в каждом кадре (строка в несколько КБ)
   function cacheToolbar(editor) {
@@ -184,13 +181,12 @@
     try { localStorage.setItem(BAR_KEY, h); } catch {}
   }
   let chatBusy = false;
-  const fileInput = () => document.querySelector('.epitaxy-prompt input[type="file"]');
-  // Копия панели рисования (из кэша; нет его — панель по умолчанию); нажатый инструмент — onTool(подпись).
-  // Нет поля для файла — править из чата некуда: панели нет (null).
+  // Копия панели рисования (из кэша); нажатый инструмент — onTool(подпись). Нет кэша (редактор ещё не открывали) — null.
   function barClone(onTool) {
-    if (!fileInput()) return null;
+    const cached = lastBarHtml;
+    if (!cached) return null;
     const box = document.createElement('div');
-    box.append(D.staticFragment(lastBarHtml || D.annot.barDefault())); // кэш — строка из localStorage: без скриптов и обработчиков (P-bez)
+    box.innerHTML = cached;
     for (const g of box.querySelectorAll('[data-eo-gone]')) g.remove();
     for (const b of box.querySelectorAll('button')) {
       b.setAttribute('aria-pressed', 'false');
@@ -214,7 +210,7 @@
     for (const dlg of lbDialogs()) {
       if (!isLightbox(dlg) || dlg.querySelector('.eo-lb-tools')) continue;
       const box = barClone((label) => editFromChat(lbSource(dlg), label));
-      if (!box) continue;
+      if (!box) return;
       box.className = 'eo-lb-tools';
       dlg.append(box);
     }
@@ -227,31 +223,22 @@
     restore: () => { if (dlg.isConnected) dlg.style.visibility = ''; }, // не закрылся (сбой до «Закрыть») — показать обратно
   });
   // Файл — в поле ввода, как выбранный человеком (родное поле выбора файла). Здесь и в «Окнах вместе» (раздел 57).
-  const attachFile = (file) => D.prompt.attach(file);
+  function attachFile(file) {
+    const input = document.querySelector('.epitaxy-prompt input[type="file"]');
+    if (!input) return false;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
   async function editFromChat(from, label) {
-    if (signal.aborted || chatBusy) return;
     const src = from.src;
-    const sid = D.tiles.domSid();
-    if (!src || !from.img || !sid) return D.ui.toast(D.t('Откройте картинку заново в чате', 'Reopen the image in the chat'));
-    if (!fileInput()) return D.ui.toast(D.t('Не удалось прикрепить картинку. Проверьте поле ввода', 'Couldn’t attach the image. Check the message box'), 3500); // поля для файла нет — не качаем зря
+    const input = document.querySelector('.epitaxy-prompt input[type="file"]');
+    if (chatBusy || !src || !input) return;
     chatBusy = true;
-    const source = D.viewer.sess;
-    const stillOpen = () => !signal.aborted && from.img?.isConnected && D.viewer.sess === source;
-    // «Закрыть» редактора может пересобрать миниатюру. Для своего просмотра достаточно
-    // данных ленты, не надо повторно открывать родное окно щелчком по старому узлу.
-    const chat = source?.chat && { srcs: source.srcs, feeds: source.feeds, nums: source.nums, idx: source.cur };
-    const back = () => {
-      if (signal.aborted || D.tiles.domSid() !== sid) return;
-      if (chat) {
-        if (!chat.feeds[chat.idx]?.isConnected) chat.feeds = lbFeeds(chat.srcs);
-        return startChatSession(chat);
-      }
-      // Запасной родной просмотр запоминает фокус до открытия.
-      if (!from.back?.isConnected) return;
-      const b = from.back.closest('button, [role="button"], a') || from.back;
-      b.focus({ preventScroll: true });
-      b.click();
-    };
+    const back = from.back; // закрыли или сохранили рисунок — назад в просмотр ленты на эту картинку
     // Пока родной просмотрщик закрывается, а наш открывается, — сверху чёрная завеса с той же картинкой и панелью на
     // их местах; когда редактор готов, они переезжают на новые места и завеса гаснет.
     const veil = document.createElement('div');
@@ -261,7 +248,6 @@
     vimg.src = src;
     // без готовой картинки первые кадры завеса пустая и тёмная — сперва декодируем (из кэша — миллисекунды).
     await Promise.race([vimg.decode().catch(() => {}), D.context.wait(250)]);
-    if (!stillOpen()) { chatBusy = false; return; }
     const r0 = cimg.getBoundingClientRect();
     Object.assign(vimg.style, { left: `${r0.left}px`, top: `${r0.top}px`, width: `${r0.width}px`, height: `${r0.height}px` });
     veil.append(vimg);
@@ -285,7 +271,6 @@
       if (unveiled) return;
       unveiled = true;
       clearTimeout(veilGuard);
-      if (signal.aborted) { veil.remove(); return; }
       const ed = D.viewer.sess?.ed;
       const im = ed?.querySelector('img:not(.eo-viewer img)');
       // редактор ещё раскрывается — ждём, пока картинка встанет (иначе перелёт в недоросшее место, потом прыжок).
@@ -314,25 +299,18 @@
     };
     // Завеса — затемнение на всё окно (слева от панели). Если картинка долго качается или что-то зависло, не держим человека перед
     // чёрным экраном: через 12 с завесу снимаем в любом случае.
-    const wait = 12000;
-    const veilGuard = setTimeout(unveil, wait);
+    const veilGuard = setTimeout(unveil, 12000);
     let hideNew = null;
-    // Esc во время загрузки закрывает просмотр. Его снимок уже не нужно прикладывать к сообщению.
-    const load = new AbortController();
-    if (source) source.chatLoad = load;
     try {
-      const blob = await D.api.chatFile(src, { image: true, timeout: wait });
-      if (!stillOpen() || load.signal.aborted) return; // Esc во время загрузки — снимок не нужен
-      if (source) source.chatLoad = null;
-      if (D.tiles.domSid() !== sid) return D.ui.toast(D.t('Чат сменился. Откройте картинку заново', 'Chat changed. Reopen the image'));
+      const blob = await fetch(src).then((r) => r.blob());
       const type = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/png';
       const file = new File([blob], D.t(`из чата.${(type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, `from chat.${(type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`), { type });
       const before = new Set(D.viewer.tiles());
       // новую плитку прячем до первой отрисовки — наблюдатель срабатывает раньше кадра (опрос until раз в 25 мс
       // успевал показать её справа ~0,1 с).
-      hideNew = new MutationObserver(() => { if (!signal.aborted) D.viewer.tiles().forEach((t) => before.has(t) || t.hasAttribute('data-eo-pending') || t.setAttribute('data-eo-pending', '')); });
+      hideNew = new MutationObserver(() => D.viewer.tiles().forEach((t) => before.has(t) || t.hasAttribute('data-eo-pending') || t.setAttribute('data-eo-pending', '')));
       hideNew.observe(document.body, { childList: true, subtree: true });
-      if (!attachFile(file)) return D.ui.toast(D.t('Не удалось прикрепить картинку. Проверьте поле ввода', 'Couldn’t attach the image. Check the message box'), 3500);
+      attachFile(file);
       // родное закрытие claude.ai — перелёт картинки назад к миниатюре отдельным слоем в body (z-index как у завесы,
       // но позже в DOM — рисуется поверх): картинка двоится и съезжает. На время перехода слой прячем (CSS eo-lb-closing).
       html.classList.add('eo-lb-closing');
@@ -341,26 +319,22 @@
       // Плитка появляется раньше, чем её можно открыть (идёт загрузка, ссылки ещё нет) — ждём ссылку (0.6.62).
       // Новую плитку сразу прячем (data-eo-pending): в поле её не видно, пока не закрыли редактор с рисунком.
       await D.viewer.until(() => {
-        if (signal.aborted) return true;
         const t = D.viewer.tiles().find((x) => !before.has(x));
         if (t && !t.hasAttribute('data-eo-pending')) t.setAttribute('data-eo-pending', '');
-        return (tile = t && t.querySelector('img')?.complete && t.querySelector(SEL.cardLink) ? t : null);
+        return (tile = t && t.querySelector('img')?.complete && t.querySelector('[data-cds="CardLink"]') ? t : null);
       }, 8000);
-      if (signal.aborted) return;
-      const link = tile?.querySelector(SEL.cardLink);
+      const link = tile?.querySelector('[data-cds="CardLink"]');
       if (!link) {
         D.viewer.tiles().filter((t) => !before.has(t)).forEach((t) => t.removeAttribute('data-eo-pending')); // пусть будет видна
         return D.ui.toast(D.t('Не вышло открыть картинку для рисования', 'Couldn’t open image for drawing'));
       }
-      await D.viewer.until(() => signal.aborted || !document.querySelector('[role="dialog"]:not([data-image-annotator-popup])'), 800);
-      if (signal.aborted || D.viewer.sess || !link.isConnected) return;
+      await D.viewer.until(() => !document.querySelector('[role="dialog"]:not([data-image-annotator-popup])'), 800);
       D.viewer.startSession(D.viewer.tiles().indexOf(tile));
-      const s = D.viewer.sess;
-      if (!s) return;
-      Object.assign(s, { fromChat: tile, fromChatSrc: tile.querySelector('img')?.src, backTo: back });
+      Object.assign(D.viewer.sess, { fromChat: tile, fromChatSrc: tile.querySelector('img')?.src, backTo: back });
       link.click();
-      await D.viewer.until(() => signal.aborted || (D.viewer.sess === s && s.ed?.isConnected && s.overlay && s.ed.querySelector('.eo-shape') && !s.switching), 4000);
-      if (signal.aborted || D.viewer.sess !== s || !s.ed) return;
+      const s = D.viewer.sess;
+      await D.viewer.until(() => D.viewer.sess === s && s.ed?.isConnected && s.overlay && s.ed.querySelector('.eo-shape') && !s.switching, 4000);
+      if (D.viewer.sess !== s || !s.ed) return;
       const ed = s.ed;
       const btn = ed.querySelector(`button[aria-label="${CSS.escape(label)}"]`) || [...ed.querySelectorAll('button')].find((x) => x.textContent.trim() === label);
       if (btn && btn.getAttribute('aria-pressed') !== 'true') (btn.getAttribute('aria-haspopup') ? D.annot.press(btn) : btn.click());
@@ -368,11 +342,9 @@
       await D.context.wait(60);
       unveil();
     } catch (err) {
-      if (load.signal.aborted || signal.aborted) return;
-      const msg = D.t('Не вышло открыть картинку для рисования', 'Couldn’t open image for drawing');
-      D.ui.toast(err?.why ? `${msg} — ${err.why}` : msg, 4000);
+      console.warn('Darhanio: рисовать на картинке из чата не вышло', err);
+      D.ui.toast(D.t('Не вышло открыть картинку для рисования', 'Couldn’t open image for drawing'));
     } finally {
-      if (source) source.chatLoad = null;
       chatBusy = false;
       hideNew?.disconnect();
       html.classList.remove('eo-lb-closing');
@@ -390,10 +362,6 @@
      инструмент — картинка уходит в поле и открывается редактор (editFromChat). Своё у чата — закладка на картинку
      Картинки не набрались — остаётся родной просмотрщик со своими кнопками (запасной путь). ── */
   // Картинки родного окна по порядку, их миниатюры в ленте и номера (data-eo-n скринов, «К3» картинок Claude).
-  function lbFeeds(srcs) {
-    const all = [...document.querySelectorAll(`${D.sync.SYNC_SCROLLER} img`)];
-    return srcs.map((src) => all.find((im) => D.viewer.lbSrc(im.currentSrc || im.src) === D.viewer.lbSrc(src)) || null);
-  }
   function lbItems(dlg) {
     const m = (() => { const w = document.createTreeWalker(dlg, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const x = n.textContent.trim().match(/^(\d+)\s*(?:из|of)\s*(\d+)$/); if (x) return [+x[1] - 1, +x[2]]; } return null; })();
     const total = m ? m[1] : 1;
@@ -403,7 +371,10 @@
     let feeds = msg ? [...msg.querySelectorAll(':scope > [data-cds="MessageAttachmentsImage"] img')] : [];
     let srcs = own.length === total ? own : feeds.length === total ? feeds.map((f) => f.currentSrc || f.src) : null;
     if (!srcs?.length) return null;
-    if (feeds.length !== srcs.length) feeds = lbFeeds(srcs);
+    if (feeds.length !== srcs.length) {
+      const all = [...document.querySelectorAll(`${D.sync.SYNC_SCROLLER} img`)];
+      feeds = srcs.map((src) => all.find((im) => D.viewer.lbSrc(im.currentSrc || im.src) === D.viewer.lbSrc(src)) || null);
+    }
     const nums = feeds.map((f) => f?.closest('[data-cds="MessageAttachmentsImage"]')?.getAttribute('data-eo-n') || f?.closest('[data-eo-cn]')?.getAttribute('data-eo-cn') || '');
     const idx = m ? Math.max(0, Math.min(srcs.length - 1, m[0])) : Math.max(0, feeds.indexOf(t));
     return { srcs, feeds, nums, idx };
@@ -419,8 +390,6 @@
     dlg.style.visibility = 'hidden';
     startChatSession(it);
     D.annot.q(dlg, ['Закрыть', 'Close'])?.click();
-    const s = D.viewer.sess;
-    D.viewer.until(() => !dlg.isConnected, 1500).then(() => setTimeout(() => s?.grab?.(), 0)); // после родного возврата фокуса
     setTimeout(() => html.classList.remove('eo-lb-hand', 'eo-lb-closing', 'eo-lb-novt'), 700);
     return true;
   }
@@ -438,23 +407,12 @@
     const s = D.viewer.sess = { chat: true, kept: true, dim, cur: idx, edIdx: -1, edTile: null, els: [], ed: null, overlay: null, imgs: [], srcs, feeds, nums, switching: false, t0: performance.now(), token: 0 };
     D.viewer.buildOverlay(s);
     s.bar = barClone((label) => editFromChat(D.viewer.vwChatSource(s), label));
-    if (s.bar) {
-      s.bar.className = 'eo-vw-bar';
-      s.overlay.append(s.bar);
-    }
+    if (s.bar) { s.bar.className = 'eo-vw-bar'; s.overlay.append(s.bar); }
     D.viewer.vwBmButtons(s);
     s.keep = document.createElement('div');
     s.keep.className = 'eo-vw-keep eo-vw-chat';
     s.keep.append(s.overlay);
     document.body.append(s.keep);
-    // фокус — в просмотре, как у окна: Esc и стрелки — наши, а не поля claude.ai (Esc в поле — «остановить
-    // ответ»). Закрыли — фокус назад на миниатюру, с которой открыли (endSession). Родное окно, закрываясь, само
-    // возвращает фокус туда, где он был до него (после редактора это поле), — берём фокус после этого (lbHandoff).
-    s.opener = null; // ближайший предок, который берёт фокус (кнопка миниатюры)
-    for (let e = fromEl?.isConnected ? fromEl : feeds[idx]; e && !s.opener; e = e.parentElement) if (e.tabIndex >= 0) s.opener = e;
-    s.keep.tabIndex = -1;
-    s.grab = () => { if (D.viewer.sess === s && s.keep.isConnected && !s.keep.contains(document.activeElement)) s.keep.focus({ preventScroll: true }); };
-    setTimeout(s.grab, 0);
     // Щелчок мимо картинки и кнопок — закрыть, как у родного просмотрщика и у просмотра поля.
     s.keep.addEventListener('click', (e) => {
       if (D.viewer.sess !== s || (e.target !== s.keep && e.target !== s.overlay)) return;
@@ -466,18 +424,6 @@
     D.viewer.layoutViewer(false);
     lbFlyIn(s, from);
   }
-  /* пока открыт просмотр чата, фокус, который поставили без человека, возвращаем в просмотр. После «Шага» и
-     редактора claude.ai ставит фокус в поле, когда убирает плитку картинки (endSession, через 0,1–0,8 с после возврата
-     в ленту), а родное окно возвращает его на миниатюру — Esc уходил бы полю («остановить ответ»). Поле: только без
-     щелчка или клавиши человека за последние 0,5 с (в режиме «слева» человек сам переходит в поле печатать);
-     миниатюра под слоем — всегда (щёлкнуть её нельзя, слой сверху). */
-  let userAt = -1e9;
-  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, (e) => { if (e.isTrusted && e.key !== 'Escape') userAt = performance.now(); }, { capture: true, signal });
-  addEventListener('focusin', (e) => {
-    const s = D.viewer.sess, t = e.target;
-    if (!s?.grab || s.keep.inert || s.keep.style.visibility === 'hidden') return;
-    if (t === s.opener || (t.closest?.(D.SEL.prompt) && performance.now() - userAt > 500)) s.grab();
-  }, { capture: true, signal });
   /* WF2 09.12 (Г4а, п. 1; человек: картинка открывается рывком, одним кадром — нужно плавное расширение на экран;
      первый пункт). Было: перелёт width/height (раскладка в главном потоке на каждом кадре) стартовал в той же
      задаче, что сборка окна, и до декодирования картинки — первые кадры перелёта уходили на сборку, раскладку и
@@ -529,20 +475,19 @@
       if (D.viewer.sess !== s) return;
       s.veiled = false;
       s.keep.inert = false;
-      s.grab(); // таймер старта мог сработать до decode, пока слой ещё не принимал фокус
       // картинку сменили стрелкой, пока окно ждало, — летит не та: проявление
       const im = s.imgs[s.cur];
       if (im !== im0) from = null;
       for (const el of veil) el.style.opacity = '';
-      s.dim.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_IN);
-      for (const c of s.overlay.children) if (!c.classList.contains('eo-vw-img')) c.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_IN);
+      s.dim.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_OPEN);
+      for (const c of s.overlay.children) if (!c.classList.contains('eo-vw-img')) c.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_OPEN);
       const w = parseFloat(im?.style.width), h = parseFloat(im?.style.height);
       if (from && im.complete && im.naturalWidth && w > 0 && h > 0) {
         s.flying = true;
-        const a = im.animate([{ transform: flyTo(from, w, h) }, { transform: `${im.style.transform} scale(1)` }], D.viewer.LB_IN);
+        const a = im.animate([{ transform: flyTo(from, w, h) }, { transform: `${im.style.transform} scale(1)` }], D.viewer.LB_OPEN);
         const end = () => { s.flying = false; if (D.viewer.sess === s && s.relayout) { s.relayout = false; D.viewer.layoutViewer(false); } };
         a.finished.then(end, end);
-      } else im?.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_IN);
+      } else im?.animate([{ opacity: 0 }, { opacity: 1 }], D.viewer.LB_OPEN);
     };
     const ready = im0 ? Promise.race([im0.decode().catch(() => {}), D.context.wait(LB_WAIT)]) : Promise.resolve();
     // Первый rAF — кадр, в котором отрисуется готовая (невидимая) раскладка; второй — старт перелёта в следующем кадре.

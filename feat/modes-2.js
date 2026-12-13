@@ -18,12 +18,8 @@
 (() => {
   const D = globalThis.Darhanio;
   const { signal } = D;
-  const onBg = (m, sender) => {
-    if (signal.aborted || sender.id !== chrome.runtime.id || sender.tab) return;
-    if (m?.type === 'darhanio:awake-state') D.modes.awakeSync(!!m.on);
-  };
-  chrome.runtime.onMessage.addListener(onBg);
-  signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(onBg); });
+  const onBg = (m) => { if (m?.type === 'darhanio:awake-state' && !signal.aborted) D.modes.awakeSync(!!m.on); };
+  chrome.runtime.onMessage.addListener(onBg); // остановленная копия (signal.aborted) молчит сама — снимать не нужно
   const old = D.store.get(D.modes.AWAKE_KEY);
   D.modes.awakeSend(old === '1' ? { old: true } : {}).then((r) => {
     if (!r || signal.aborted) return;

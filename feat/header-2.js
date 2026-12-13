@@ -4,11 +4,10 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/11-header.css, css/15-header.css, css/19-header.css, css/28-header.css, css/40-header.css,
 //   css/60-header.css.
-// Опоры: D.SEL, D.html, D.menu, D.onStart, D.popIn, D.sidePane, D.signal, D.step, D.t,
+// Опоры: D.SEL, D.html, D.menu, D.popIn, D.sidePane, D.signal, D.t,
 //   feat/header.js (D.header.titleOff, D.header.folderNow, D.header.folderName +9),
 //   core/store-2.js (D.store.LOOK_SHARED, D.store.lookSet), core/loop.js (D.loop.schedule),
-//   feat/html.js (D.hv.hvIcon), feat/fonts.js (D.fonts.panelLookItems), feat/context.js (D.context.sessionId),
-//   feat/annot.js (D.annot.press).
+//   feat/html.js (D.hv.hvIcon), feat/fonts.js (D.fonts.panelLookItems), feat/context.js (D.context.sessionId).
 // Зовут: feat/header-3.js ×2, feat/header.js ×1, core/loop-2.js ×1.
 // Отдаёт D.header: folderChip, folderMenu, chevLookMenu, dockBarHit.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -78,7 +77,6 @@
     D.menu.shut();
     const m = document.createElement('div');
     m.className = 'eo-ctx eo-folder-ctx';
-    m.eoPrev = document.activeElement;
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', D.t('Шапка чата', 'Chat header'));
     const cur = D.header.folderPos();
@@ -121,7 +119,7 @@
       native.setAttribute('data-eo-joined', top ? 'top' : '');
     }
     document.body.append(m);
-    const r = native ? m.getBoundingClientRect() : D.menu.rect(m);
+    const r = m.getBoundingClientRect();
     m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
     // в правой панели меню встаёт под шапкой — название и папка на виду, видно, что меняется (shrifty-3).
     // После смены шрифта или размера шапка меняет высоту — меню переставляет m.eoReseat.
@@ -137,7 +135,7 @@
     if (!m.eoReseat()) m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
     D.popIn(m);
     // Под меню claude.ai фокус остаётся у него (его стрелки и Esc); наш блок — мышью или Tab.
-    if (!native) D.menu.focusOpen(m, m.querySelector(':scope > [aria-checked="true"]') || m.querySelector(':scope > .eo-ctx-item')); // как у движка: мышью — само меню, с клавиатуры — выбранный, иначе первый
+    if (!native) (m.querySelector(':scope > [aria-checked="true"]') || m.querySelector(':scope > .eo-ctx-item'))?.focus({ preventScroll: true }); // как у движка: выбранный, иначе первый
     else { let n = 0; const follow = () => { if (m.isConnected && D.menu.join(m) && ++n < 20) requestAnimationFrame(follow); }; requestAnimationFrame(follow); }
   }
   /* открылось меню claude.ai — ⌄ у названия чата (меню сессии, data-eo-tb-chev) или «Новая вкладка»
@@ -188,86 +186,6 @@
     const p = plus.getBoundingClientRect(), r = pane.getBoundingClientRect();
     return p.height > 0 && e.clientY >= p.top - 4 && e.clientY <= p.bottom + 4 && e.clientX >= r.left && e.clientX <= r.right;
   }
-  /* r25-poloska: «•••» в полоске убрать — «пусть при нажатии на
-     папку проект… будет открываться это подменю». Папка видна — родная «•••» ([data-title-caret]) прозрачная, без нажатий
-     и без Tab лежит ровно на плашке папки (метка data-eo-fold-trig, CSS 40): меню claude.ai открывается от неё и встаёт
-     под папкой, наши пункты в нём («Оформление чата ›», kit/menu-inject.js) — как были. Плашка — кнопка: щелчок, Enter
-     и Space жмут «•••» (D.annot.press — нажатие целиком), щелчок по открытому — закрыть; Esc закрывает меню claude.ai,
-     фокус он отдаёт «•••» — переводим на плашку. Папки нет (не узнали, «Скрыто») — «•••» на своём месте. Место «•••»
-     в строке кнопок (поле сбоку) отдаётся папке (feat/header.js, раздел 11), в столбике режима — она на месте папки.
-     position: fixed у шапки считается не от окна (contain: strict у предка) — ставим, меряем, поправляем. */
-  D.SEL.add('shapka', { titleMore: '[data-title-caret]' }); // «•••» у названия чата
-  const FT_VARS = ['--eo-ft-x', '--eo-ft-y', '--eo-ft-w', '--eo-ft-h'];
-  let ftCaret = null, ftChip = null, ftOpen = false;
-  function trigOff() {
-    if (ftCaret) {
-      ftCaret.removeAttribute('data-eo-fold-trig');
-      for (const v of FT_VARS) ftCaret.style.removeProperty(v);
-      if (ftCaret.dataset.eoFtTab != null) {
-        if (ftCaret.dataset.eoFtTab) ftCaret.setAttribute('tabindex', ftCaret.dataset.eoFtTab); else ftCaret.removeAttribute('tabindex');
-        delete ftCaret.dataset.eoFtTab;
-      }
-    }
-    if (ftChip) for (const a of ['data-eo-fold-trig', 'tabindex', 'role', 'aria-haspopup', 'aria-expanded', 'aria-label']) ftChip.removeAttribute(a);
-    ftCaret = ftChip = null;
-  }
-  signal.addEventListener('abort', trigOff);
-  function folderTrig() {
-    const bar = document.querySelector(SEL.title);
-    const caret = bar?.querySelector(SEL.titleMore) || null;
-    const chip = bar?.querySelector('.eo-folder') || null; // одна на странице, в названии чата (folderChip)
-    const on = !!(caret && chip?.getClientRects().length);
-    if (!on || caret !== ftCaret || chip !== ftChip) trigOff();
-    if (!on) return;
-    if (!ftCaret) {
-      ftCaret = caret; ftChip = chip;
-      caret.dataset.eoFtTab = caret.getAttribute('tabindex') ?? '';
-      caret.setAttribute('tabindex', '-1');
-      caret.setAttribute('data-eo-fold-trig', '');
-      chip.setAttribute('data-eo-fold-trig', '');
-      chip.setAttribute('tabindex', '0');
-      chip.setAttribute('role', 'button');
-      chip.setAttribute('aria-haspopup', 'menu');
-    }
-    const name = chip.querySelector('.eo-folder-name')?.textContent || '';
-    if (chip.getAttribute('aria-label') !== name) chip.setAttribute('aria-label', name); // в столбике имя скрыто
-    const ex = caret.getAttribute('aria-expanded') === 'true' ? 'true' : 'false';
-    if (chip.getAttribute('aria-expanded') !== ex) chip.setAttribute('aria-expanded', ex);
-    const st = caret.style, kr = chip.getBoundingClientRect();
-    let x0 = parseFloat(st.getPropertyValue('--eo-ft-x')), y0 = parseFloat(st.getPropertyValue('--eo-ft-y'));
-    if (Number.isNaN(x0) || Number.isNaN(y0)) { x0 = y0 = 0; st.setProperty('--eo-ft-x', '0px'); st.setProperty('--eo-ft-y', '0px'); }
-    if (parseFloat(st.getPropertyValue('--eo-ft-w')) !== kr.width) st.setProperty('--eo-ft-w', kr.width + 'px');
-    if (parseFloat(st.getPropertyValue('--eo-ft-h')) !== kr.height) st.setProperty('--eo-ft-h', kr.height + 'px');
-    const cr = caret.getBoundingClientRect();
-    if (Math.abs(kr.left - cr.left) > 0.5 || Math.abs(kr.top - cr.top) > 0.5) {
-      st.setProperty('--eo-ft-x', (x0 + kr.left - cr.left) + 'px');
-      st.setProperty('--eo-ft-y', (y0 + kr.top - cr.top) + 'px');
-    }
-  }
-  const ftHit = (e) => (ftChip && e.target.closest?.('.eo-folder[data-eo-fold-trig]') === ftChip ? ftChip : null);
-  // Нажатие «мимо» закрывает меню claude.ai раньше щелчка — открыто ли оно было, помним с нажатия.
-  addEventListener('pointerdown', (e) => { if (ftHit(e)) ftOpen = ftCaret?.getAttribute('aria-expanded') === 'true'; }, { capture: true, signal });
-  addEventListener('click', (e) => {
-    if (e.button !== 0 || !ftHit(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const was = ftOpen;
-    ftOpen = false;
-    // было закрыто — открыть; было открыто и нажатие «мимо» его не закрыло — закрыть тем же нажатием «•••»
-    if (ftCaret?.isConnected && (!was || ftCaret.getAttribute('aria-expanded') === 'true')) D.annot.press(ftCaret);
-  }, { capture: true, signal });
-  addEventListener('keydown', (e) => {
-    if ((e.key !== 'Enter' && e.key !== ' ') || e.metaKey || e.ctrlKey || e.altKey || !ftHit(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!e.repeat && ftCaret?.isConnected && ftCaret.getAttribute('aria-expanded') !== 'true') D.annot.press(ftCaret);
-  }, { capture: true, signal });
-  // Меню закрылось (Esc, выбор пункта) — claude.ai отдаёт фокус «•••»: она прозрачная, фокус — плашке.
-  addEventListener('focusin', (e) => {
-    if (!ftCaret || e.target !== ftCaret) return;
-    setTimeout(() => { if (document.activeElement === ftCaret && ftCaret.getAttribute('aria-expanded') !== 'true') ftChip?.focus({ preventScroll: true }); }, 0);
-  }, { capture: true, signal });
-  D.onStart(() => D.step('folderTrig', folderTrig, { after: 'fullView' }));
   Object.defineProperties(D.header, Object.getOwnPropertyDescriptors({
     folderChip, folderMenu, chevLookMenu, dockBarHit,
   }));

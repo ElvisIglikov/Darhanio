@@ -116,7 +116,7 @@
   }
   addEventListener('dragstart', (e) => {
     // наши строки («Закладки», «Оформление», «Расширения») тоже уносятся на «Ещё» — как родные.
-    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav])');
+    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav])');
     if (own) { navDragStart(e, D.navOrder.navKeyOf(own), true); return; }
     const el = e.target.closest?.('[data-eo-navbox] [data-nav-item]');
     const row = el && D.nav.navRows().find((r) => r.el === el);

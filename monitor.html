@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="ru" class="eo-aux">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark light">
 <title>Второй экран — Darhanio</title>
-<link rel="stylesheet" href="css/00-tokens.css">
 <style>
+  :root { --bg: #1d1d1f; --fg: #ececee; --mut: rgba(236, 236, 238, 0.6); --card: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.12); --acc: #4c8dff; --err: #e07a70; }
+  :root[data-theme="light"] { --bg: #f6f6f7; --fg: #1d1d1f; --mut: rgba(29, 29, 31, 0.6); --card: rgba(0, 0, 0, 0.05); --line: rgba(0, 0, 0, 0.12); --err: #c0392b; }
   html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
   html, body { height: 100%; }
   body { display: grid; place-items: center; }
@@ -20,7 +21,7 @@
   button { height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: 500 13px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--acc); }
   button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-  button.main { background: var(--eo-action-bg); border-color: var(--eo-action-bg); color: var(--eo-action-fg); }
+  button.main { background: var(--acc); border-color: var(--acc); color: #fff; }
   button:disabled { opacity: 0.45; cursor: default; }
   /* Картинка из чата (?img): во всё окно, без полей, по центру. */
   body.pic-on { background: #111; }
