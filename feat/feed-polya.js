@@ -57,13 +57,15 @@
     { id: 'double', ru: 'Двойной шеврон', en: 'Double chevron', step: 64, period: 1.33333, wait: 0.2, lit: 0.34, top: 0, bottom: 0, sw: 1.65, d: 'M-9 -8 0 -1 9 -8M-9 1 0 8 9 1' },
     { id: 'dots', ru: 'Из точек', en: 'Dots', step: 40, period: 2.5, wait: 0.65, lit: 0.46, top: 28, bottom: 0, sw: 3.1, d: 'M-12 -5h0M-8 -2h0M-4 1h0M0 4h0M4 1h0M8 -2h0M12 -5h0' },
   ];
-  const konv = () => KONV.find((k) => k.id === D.store.get(KONV_KEY)) || KONV[0];
+  // ключ — одно чтение (ревью Astra: find читал localStorage на каждый вариант); в наведении вид берём раз при входе (kv)
+  const konv = () => { const v = D.store.get(KONV_KEY); return KONV.find((k) => k.id === v) || KONV[0]; };
+  let kv = KONV[0];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'); // «уменьшить движение»: стрелки стоят, яркость не ходит за мышью
   const konvPath = (k, w = 1) => D.el('path', { d: k.d, fill: 'none', stroke: 'currentColor', 'stroke-width': k.sw * w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
   // значок пункта меню — та же фигура, толщина ×1.3 — как у соседних значков (1.8 на 24)
   const konvIcon = (k) => D.el('svg', { viewBox: '-13 -13 26 26', width: 16, height: 16, 'aria-hidden': 'true' }, konvPath(k, 1.3));
   // Окно (маска затухания) и полоса с узором выше поля на 3 шага: за период — ровно шаг вниз (лист: .window, .belt).
-  function konvPut(el, side) {
-    const k = konv();
+  function konvPut(el, side, k) {
     if (el.dataset.eoKonv === k.id) return;
     el.dataset.eoKonv = k.id;
     if (k.id === 'none') { el.replaceChildren(); return; }
@@ -80,14 +82,13 @@
   }
   const beltY = (b) => { const cs = getComputedStyle(b); return (new DOMMatrixReadOnly(cs.transform).m42 + (parseFloat(cs.translate.split(' ')[1]) || 0)) % +b.dataset.step; };
   /* Наши колонки в поле (ревью Astra и Claude к: стрелки шли сквозь лупы и «Копировать» слева — у колонки прозрачный
-     фон): окно стрелок начинается под колонкой — слева лупы .eo-uz (feat/uizoom.js), справа плитки закладок .eo-bmc; замер раз
-     при входе, подложка и щелчок — по-прежнему всё поле. */
-  function konvSkip(el, f) {
+     фон): окно стрелок начинается под колонкой. Рамки — лупы .eo-uz (feat/uizoom.js) и занятое закладками D.bm.bmBusy()
+     (плитки с любой стороны, столбик кнопок полного просмотра; feat/bookmarks-3.js) — замер раз при входе на оба поля
+     (ревью Astra v2: «Закладки слева» и кнопки справа), отступ стороны — по пересекающим её рамкам; подложка и щелчок — всё поле. */
+  const busyRects = () => [...[...document.querySelectorAll('.eo-uz')].map((c) => c.getBoundingClientRect()), ...(D.bm.bmBusy?.() || [])];
+  function konvSkip(el, f, rs) {
     let skip = 0;
-    for (const c of document.querySelectorAll(f.side === 'left' ? '.eo-uz' : '.eo-bmc')) {
-      const r = c.getBoundingClientRect();
-      if (r.width && r.height && r.left < f.r && r.right > f.l && r.top < f.b) skip = Math.max(skip, Math.min(f.b, r.bottom) - f.t);
-    }
+    for (const r of rs) if (r.width && r.height && r.left < f.r && r.right > f.l && r.top < f.b) skip = Math.max(skip, Math.min(f.b, r.bottom) - f.t);
     const v = `${Math.max(0, Math.round(skip))}px`;
     if (el.style.getPropertyValue('--eo-konv-skip') !== v) el.style.setProperty('--eo-konv-skip', v);
   }
@@ -107,8 +108,11 @@
     b.style.setProperty('--eo-konv-o', `${o}px`);
     b.classList.remove('eo-run');
     if (!p) return; // ещё не поехали или «уменьшить движение» (анимации нет)
-    const to = o + (p * p * b.dataset.step) / 8;
-    const a = b.animate([{ transform: 'none' }, { transform: `translateY(${to - o}px)` }], { duration: p * T, easing: 'cubic-bezier(.33333, .66667, .66667, 1)', fill: 'forwards' });
+    // Торможение не короче угасания (ревью Claude к v2: стрелки стояли видимыми): длительность ≥ --eo-dur-konv-out, путь — p × скорость × длительность / 2
+    // (та же начальная скорость; при длительности p × T это p² × шаг/8).
+    const dur = Math.max(p * T, parseFloat(getComputedStyle(el).getPropertyValue('--eo-dur-konv-out')) * 1000 || 0);
+    const to = o + (p * b.dataset.step * dur) / (8 * T);
+    const a = b.animate([{ transform: 'none' }, { transform: `translateY(${to - o}px)` }], { duration: dur, easing: 'cubic-bezier(.33333, .66667, .66667, 1)', fill: 'forwards' });
     a.finished.then(() => { b.style.setProperty('--eo-konv-o', `${to % b.dataset.step}px`); a.cancel(); }, () => {});
   }
 
@@ -127,7 +131,9 @@
     const box = D.bm.bmBox(s);
     /* правая подложка — до края ленты, поверх дорожки прокрутки (была на 8 px короче — щель до правой панели,
        41 px против 48 слева). Попадание мыши — по-прежнему до дорожки (inR выше). */
-    return side === 'left' ? { s, side, l: sr.left, r: L - GAP, t: box.t, b: box.b } : { s, side, l: R + GAP, r: sr.right, t: box.t, b: box.b };
+    // o — рамка второго поля: стрелки идут на обоих
+    const lf = { l: sr.left, r: L - GAP }, rt = { l: R + GAP, r: sr.right };
+    return side === 'left' ? { s, side, ...lf, t: box.t, b: box.b, o: rt } : { s, side, ...rt, t: box.t, b: box.b, o: lf };
   }
 
   // Наведение: указатель — классом на <html> (css/70-feed.css), подложка поля — своим слоем на сторону.
@@ -150,17 +156,26 @@
     const u = document.elementsFromPoint(x, y).find((el) => !el.closest(BM_COL));
     return !!u && !!fieldAt(x, y, u);
   }
-  function hovSet(f, col = false) {
+  /* Слой поля: eo-on — стрелки (при включённом виде — на обоих полях), eo-bg — подложка (только поле под мышью). Вид — раз при
+     входе в поля (kv). Высота мыши — --eo-konv-y на .eo-konv от верха слоя шагом 8 px, одна на оба поля (кадр look, без
+     раскладки): маска ярче у неё (css/70-feed.css); «Без стрелок» — только подложка, «уменьшить движение» — высоты нет. */
+  function hovSet(f, col = false, y = 0) {
     if (html.classList.contains('eo-polya-col') !== col) html.classList.toggle('eo-polya-col', col);
     if (!f && !hov) return;
     if (!!f !== !!hov) html.classList.toggle('eo-polya-tap', !!f);
+    if (f && !hov) kv = konv();
+    const both = !!f && kv.id !== 'none', ky = both && !calm.matches ? `${Math.round((y - f.t) / 8) * 8}px` : '';
+    let rs = null;
     for (const side of ['left', 'right']) {
-      const el = hl[side];
-      if (f?.side !== side) { if (el?.classList.contains('eo-on')) konvStop(el); el?.classList.remove('eo-on'); continue; }
-      const st = { left: `${Math.round(f.l)}px`, top: `${Math.round(f.t)}px`, width: `${Math.max(0, Math.round(f.r - f.l))}px`, height: `${Math.max(0, Math.round(f.b - f.t))}px` };
+      const el = hl[side], g = f?.side === side ? f : both ? { side, ...f.o, t: f.t, b: f.b } : null;
+      if (!g) { if (el?.classList.contains('eo-on')) konvStop(el); el?.classList.remove('eo-on', 'eo-bg'); continue; }
+      const st = { left: `${Math.round(g.l)}px`, top: `${Math.round(g.t)}px`, width: `${Math.max(0, Math.round(g.r - g.l))}px`, height: `${Math.max(0, Math.round(g.b - g.t))}px` };
       const e2 = layer(side);
       for (const [k, v] of Object.entries(st)) if (e2.style[k] !== v) e2.style[k] = v;
-      if (!e2.classList.contains('eo-on')) { konvPut(e2, side); konvSkip(e2, f); e2.classList.add('eo-on'); }
+      if (!e2.classList.contains('eo-on')) { konvPut(e2, side, kv); if (both) konvSkip(e2, g, rs ||= busyRects()); e2.classList.add('eo-on'); }
+      if (e2.classList.contains('eo-bg') !== (g === f)) e2.classList.toggle('eo-bg', g === f);
+      const k = both && e2.firstChild;
+      if (k && k.style.getPropertyValue('--eo-konv-y') !== ky) k.style.setProperty('--eo-konv-y', ky);
     }
     hov = f;
   }
@@ -172,7 +187,7 @@
     // Тянут (выделение, плитку), касание, выключено — подложки нет.
     const ok = e && e.pointerType !== 'touch' && !e.buttons && tapOn();
     const f = ok ? fieldAt(e.clientX, e.clientY, e.target) : null;
-    hovSet(f, !!ok && !f && overBmCol(e.clientX, e.clientY, e.target));
+    hovSet(f, !!ok && !f && overBmCol(e.clientX, e.clientY, e.target), e?.clientY);
   }
   const plan = (e) => { mv = e; raf ||= requestAnimationFrame(look); };
   addEventListener('pointermove', plan, { capture: true, passive: true, signal });

@@ -50,19 +50,32 @@ html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-messa
    после задержки наведения и плавно, заливкой наведения наших пунктов (--eo-focus-fill); мышь не ловит. */
 html.eo-polya-tap [data-epitaxy-behind-title-bar="scroller"] { cursor: pointer; }
 /* углы острые. */
-.eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 0; background: var(--eo-focus-fill);
-  opacity: 0; transition: opacity var(--eo-dur-fade) ease; }
-.eo-polya.eo-on { opacity: 1; transition: opacity var(--eo-dur-fade) ease var(--eo-hover-delay); }
+/* подложка (eo-bg — поле под мышью) — заливкой, проявляется
+   после задержки наведения мягкой кривой втрое дольше прежнего (0.7 с), гаснет за 0.5 с (css/00-tokens.css); стрелки (.eo-konv) — своей прозрачностью. */
+.eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 0; background-color: transparent;
+  transition: background-color var(--eo-dur-polya-out) ease-in-out; }
+.eo-polya.eo-bg { background-color: var(--eo-focus-fill); transition: background-color var(--eo-dur-polya-in) ease-in-out var(--eo-hover-delay); }
+/* Ревью Astra (блокер): новый слой получает eo-bg до первого расчёта стиля — без начала перехода фон вспыхивал сразу. */
+@starting-style { .eo-polya.eo-bg { background-color: transparent; } }
 /* колонка закладок — внутри правого поля;
    поле под мышью горит или мышь над плиткой/значком колонки в поле (feat/feed-polya.js) — своя подложка колонки прозрачна
    (приглашения и значки остаются): одна подсветка на зону. */
 html:is(.eo-polya-tap, .eo-polya-col) .eo-bmz { opacity: 0; }
 /* конвейер: стрелки — в подложке поля, в покое
    невидимы вместе с ней. Ход — с листа docs/konveyer: пауза после появления, разгон за четверть периода (скорость от нуля до
-   рабочей), дальше шаг за период; уход — торможение тем же временем (WAAPI в konvStop), подложка гаснет столько же. */
-.eo-konv { position: absolute; inset: var(--eo-konv-skip, 0px) 0 0; overflow: hidden; opacity: var(--eo-konv-lit);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent); }
+   рабочей), дальше шаг за период; уход — торможение тем же временем (WAAPI в konvStop).
+   Вторая версия: стрелки на обоих полях; вдали — 0.4 яркости вида (как бледные верхние на его снимке 280),
+   у высоты мыши (--eo-konv-y, feat/feed-polya.js hovSet) — полная, спад колоколом ±240 px (вторая маска, пересечение с
+   затуханием вида). Проявляются после задержки наведения за 1.2 с, гаснут за 0.7 с. */
+.eo-konv { --eo-konv-ky: calc(var(--eo-konv-y, -999px) - var(--eo-konv-skip, 0px));
+  position: absolute; inset: var(--eo-konv-skip, 0px) 0 0; overflow: hidden; opacity: 0; transition: opacity var(--eo-dur-konv-out) ease-in-out;
+  mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent),
+    linear-gradient(to bottom, var(--eo-konv-far) calc(var(--eo-konv-ky) - 240px), var(--eo-konv-mid) calc(var(--eo-konv-ky) - 160px),
+      var(--eo-konv-near) calc(var(--eo-konv-ky) - 80px), black var(--eo-konv-ky), var(--eo-konv-near) calc(var(--eo-konv-ky) + 80px),
+      var(--eo-konv-mid) calc(var(--eo-konv-ky) + 160px), var(--eo-konv-far) calc(var(--eo-konv-ky) + 240px));
+  mask-composite: intersect; }
+.eo-polya.eo-on .eo-konv { opacity: var(--eo-konv-lit); transition: opacity var(--eo-dur-konv-in) ease-in-out var(--eo-hover-delay); }
+@starting-style { .eo-polya.eo-on .eo-konv { opacity: 0; } }
 /* Полоса — высотой в шаг (проценты хода — от шага, без var() в кадрах), узор над ней — на экран и
    три шага вверх; место остановки — translate (--eo-konv-o, feat/feed-polya.js konvStop). Бесконечный ход —
    отдельным правилом без задержки (класс eo-run по концу разгона): с задержкой или рядом с разгоном Chrome гнал его на главном
@@ -73,7 +86,6 @@ html:is(.eo-polya-tap, .eo-polya-col) .eo-bmz { opacity: 0; }
 .eo-polya.eo-on .eo-konv-belt {
   animation: eo-konv-start calc(var(--eo-konv-period) / 4) cubic-bezier(.33333, 0, .66667, .33333) calc(var(--eo-hover-delay) + var(--eo-konv-wait)) forwards; }
 .eo-polya.eo-on .eo-konv-belt.eo-run { animation: eo-konv-down var(--eo-konv-period) linear infinite; }
-.eo-polya[data-eo-konv]:not(.eo-on) { transition-duration: calc(var(--eo-konv-period) / 4); }
 @keyframes eo-konv-start {
   from { transform: none; }
   to { transform: translateY(12.5%); } }
