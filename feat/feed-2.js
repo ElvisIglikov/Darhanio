@@ -83,13 +83,16 @@
   /* без ключа линия серо-голубая (была золотая — слишком яркая). Выбор руками пишем всегда, и золотой тоже:
      раньше золотой стирал ключ, и выбранный руками золотой не отличить от «не выбирал» — у таких линия стала
      серо-голубой. Золотой — основной стиль folds.css без метки, остальные — по метке html[data-eo-waves-color]. */
-  const WAVE_DEF = 'blue';
+  /* без ключа — белая
+     линия, прозрачность 70 %. */
+  const WAVE_DEF = 'white';
+  const WAVE_ALPHA_DEF = 70;
   function wavesColor() {
     let c = null;
     try { c = localStorage.getItem(WAVES_COLOR_KEY); } catch {}
     return WAVE_COLORS.some(([id]) => id === c) ? c : WAVE_DEF;
   }
-  function wavesAlpha() { let n = NaN; try { n = parseInt(localStorage.getItem(WAVES_ALPHA_KEY), 10); } catch {} return n >= 10 && n <= 100 ? n : 100; }
+  function wavesAlpha() { let n = NaN; try { n = parseInt(localStorage.getItem(WAVES_ALPHA_KEY), 10); } catch {} return n >= 10 && n <= 100 ? n : WAVE_ALPHA_DEF; }
   function wavesHue() { let n = NaN; try { n = parseInt(localStorage.getItem(WAVES_HUE_KEY), 10); } catch {} return n >= 0 && n <= 360 ? n : null; }
   function setWavesColor(id) {
     try {
@@ -122,7 +125,7 @@
     };
     const hue = row(D.t('Оттенок', 'Hue'), 0, 360, (n) => setWavesNum(WAVES_HUE_KEY, n, null), () => setWavesNum(WAVES_HUE_KEY, null, null));
     hue.querySelector('input').classList.add('eo-wave-hue');
-    box.append(row(D.t('Прозрачность', 'Opacity'), 10, 100, (n) => setWavesNum(WAVES_ALPHA_KEY, n, 100), () => setWavesNum(WAVES_ALPHA_KEY, 100, 100)), hue);
+    box.append(row(D.t('Прозрачность', 'Opacity'), 10, 100, (n) => setWavesNum(WAVES_ALPHA_KEY, n, WAVE_ALPHA_DEF), () => setWavesNum(WAVES_ALPHA_KEY, WAVE_ALPHA_DEF, WAVE_ALPHA_DEF)), hue);
     box.addEventListener('keydown', (e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); });
     return box;
   }

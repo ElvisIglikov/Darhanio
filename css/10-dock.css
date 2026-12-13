@@ -147,3 +147,22 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder] { v
    пункты, с переносами по lang обёртки поля; код — как был. */
 html.eo-pole-justify .epitaxy-prompt [contenteditable="true"] :is(p, li) { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 html.eo-pole-justify .epitaxy-prompt [contenteditable="true"] pre :is(p, li) { text-align: start; hyphens: manual; -webkit-hyphens: manual; }
+/*
+   кнопка отправки — без оранжевой заливки claude.ai, как выбранная «</>» в шапке левой панели: заливка 2,5 %, тонкая
+   рамка 20 %, серый значок. Наведение — ярче, нажатие — заливка гуще, пустое поле (кнопка выключена) — бледнее. */
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds] { color: color-mix(in srgb, var(--cds-text-primary, #efefef) 57%, transparent); }
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds] [data-cds-part="paint"] {
+  background: color-mix(in srgb, var(--cds-text-primary, #efefef) 2.5%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #efefef) 20%, transparent);
+  border-radius: 7px; transition: background-color var(--eo-dur-hover), box-shadow var(--eo-dur-hover);
+}
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:hover:not(:disabled) { color: color-mix(in srgb, var(--cds-text-primary, #efefef) 90%, transparent); }
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:hover:not(:disabled) [data-cds-part="paint"] {
+  background: color-mix(in srgb, var(--cds-text-primary, #efefef) 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #efefef) 30%, transparent);
+}
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:active:not(:disabled) [data-cds-part="paint"] { background: color-mix(in srgb, var(--cds-text-primary, #efefef) 14%, transparent); }
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:disabled { color: color-mix(in srgb, var(--cds-text-primary, #efefef) 30%, transparent); }
+.epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:disabled [data-cds-part="paint"] {
+  background: transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #efefef) 10%, transparent);
+}

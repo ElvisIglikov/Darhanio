@@ -10,3 +10,8 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-prompt [data-size][data-touch-size]:ha
   margin-inline-start: 0 !important;
 }
 
+/* claude.ai стал писать в строке под полем
+   чата Remote Control папку, «Remote Control» и ветку — строка как в 1.0.1: «Облако · модель · тыс.», у Remote Control —
+   «модель · тыс.» (папка и так видна плашкой сверху). Слева в строке (composer-row-facts) оставляем только «Облако». */
+.epitaxy-prompt [data-testid="composer-row-facts"] > :not([data-testid="composer-row-environment"]),
+.epitaxy-prompt [data-testid="composer-row-environment"]:not(:is([aria-label$=" Облако"], [aria-label$=" Cloud"])) { display: none; }
