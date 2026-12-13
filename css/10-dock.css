@@ -154,7 +154,7 @@ html.eo-pole-justify .epitaxy-prompt [contenteditable="true"] pre :is(p, li) { t
 .epitaxy-prompt button[data-testid="code-prompt-send"][data-cds] [data-cds-part="paint"] {
   background: color-mix(in srgb, var(--cds-text-primary, #efefef) 2.5%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #efefef) 20%, transparent);
-  border-radius: 7px; transition: background-color var(--eo-dur-hover), box-shadow var(--eo-dur-hover);
+  border-radius: 6px; /* концентрично углу поля — 14 px поля минус 8 px от кнопки до края */ transition: background-color var(--eo-dur-hover), box-shadow var(--eo-dur-hover);
 }
 .epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:hover:not(:disabled) { color: color-mix(in srgb, var(--cds-text-primary, #efefef) 90%, transparent); }
 .epitaxy-prompt button[data-testid="code-prompt-send"][data-cds]:hover:not(:disabled) [data-cds-part="paint"] {
