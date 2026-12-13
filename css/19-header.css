@@ -24,7 +24,7 @@ html.eo-dock .epitaxy-titlebar [data-eo-tb-end] :is([aria-label^="Share"], [aria
 /* палитра «Оформления» — всегда; «Не засыпать» — своя кружка рядом (feat/theme-menu.js, themeCup). */
 .eo-cup [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }
 /* Галочка ⌄ у названия — тоже во второй строке, левее остальных кнопок (координаты ставит content.js). */
-html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev] {
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev]:not([data-eo-fold-trig]) { /* r25-poloska: под папкой — CSS 40 */
   position: fixed !important;
   left: var(--eo-chev-x) !important;
   top: var(--eo-chev-y) !important;

@@ -161,6 +161,7 @@
      html-panel.js hvSbFold). Режим — свой у вкладки (sessionStorage) и переживает перезагрузку; левую панель
      claude.ai помнит сам, метку «свернули мы» держим рядом. */
   D.SEL.add('pole', {
+    paneActs: '[data-pane-actions]', // кнопки шапки правой панели (r25-poloska: «Весь экран» — за её кнопкой)
     sbHide: 'button:is([aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"])',
     sbShow: 'button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"])',
   });
@@ -227,7 +228,15 @@
   let fsBtn = null;
   // Кнопка — копия «Оформления» (вид родных кнопок шапки), сразу за «Панелью активности», к которой привязано и оно:
   // при «Не засыпать» кружка встаёт между ними, кнопка не сдвигается; в режиме — в столбике шапки справа сверху.
-  function fsView(page) {
+  // r25-poloska: кнопка —
+  // сразу за кнопкой правой панели: в шапке чата, в шапке панели (поле сбоку — она там) или за её копией в столбике
+  // режима (.eo-fv-side); кнопки панели нет — за «Панелью активности», как было.
+  function fsAnchor(act, end, full) {
+    if (full) return end?.querySelector(`${SIDE_SEL}, .eo-fv-side`) || act;
+    const sb = D.dock.sideButton();
+    return sb && (end?.contains(sb) || sb.closest(SEL.paneActs)) ? sb : act;
+  }
+  function fsView(page, end, full) {
     const act = page ? D.context.activityButton() : null;
     const src = act?.closest(SEL.title) ? act.parentElement?.querySelector(':scope > .eo-theme') : null;
     if (!src) { if (fsBtn?.isConnected) fsBtn.remove(); return; }
@@ -239,7 +248,8 @@
       fsBtn.classList.replace('eo-theme', 'eo-fs');
       fsBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setRead(!readOn()); });
     }
-    if (fsBtn.previousElementSibling !== act) act.after(fsBtn);
+    const at = fsAnchor(act, end, full);
+    if (fsBtn.previousElementSibling !== at) at.after(fsBtn);
     const on = readOn();
     const st = `${on}${D.t('', 'e')}`; // язык сменили без перезагрузки — подписи тоже
     if (fsBtn.dataset.on === st) return;
@@ -380,7 +390,7 @@
         place(lay, Math.round(x), Math.round(head ? s.top : s.bottom + 6), toSide ? D.t('Поле — вправо (⌥⇧E)', 'Message box right (⌥⇧E)') : D.t('Поле — вниз (⌥⇧E)', 'Message box below (⌥⇧E)'));
       }
     } else if (lay && !lay.hidden) lay.hidden = true;
-    fsView(page);
+    fsView(page, end, full);
     pminView(c);
     fullTips();
   }

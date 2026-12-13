@@ -7,7 +7,8 @@
 // Опоры: D.html, D.qsAll, D.signal, D.t, feat/context-2.js (D.context.wait), feat/viewer-2.js (D.viewer.sess),
 //   feat/annot-panel.js (D.annotPanel.toolbarSeps).
 // Зовут: feat/viewer-6.js ×4, feat/annot-panel.js ×3, feat/viewer-7.js ×2, feat/context.js ×1, kit/overlay.js ×1,
-//   feat/header.js ×1, feat/viewer-2.js ×1, feat/viewer-3.js ×1, feat/viewer-4.js ×1, feat/viewer-5.js ×1.
+//   feat/header.js ×1, feat/viewer-2.js ×1, feat/viewer-3.js ×1, feat/viewer-4.js ×1, feat/viewer-5.js ×1,
+//   feat/header-2.js ×1.
 // Отдаёт D.annot: q, press, outer, HISTORY, stroking, annotator.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

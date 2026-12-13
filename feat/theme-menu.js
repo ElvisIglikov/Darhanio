@@ -113,9 +113,12 @@
     if (x.dataset.eoTip !== tip) { x.dataset.eoTip = tip; x.setAttribute('aria-label', tip); }
   }
   /* →. Палитра — всегда; включено «Не засыпать» (раздел 48) — сразу за ней своя
-     кнопка-кружка (вид — копия палитры, значок мельче); нажатие — выключить, на плашке «Отменить». */
+     кнопка-кружка (вид — копия палитры, значок мельче); нажатие — выключить, на плашке «Отменить».
+     r25-poloska: кружку в шапке пока не
+     показываем; «Не засыпать» работает, переключатель — в меню «Оформления». Вернуть — SHOW_CUP = true. */
+  const SHOW_CUP = false;
   function themeCup(b) {
-    const on = D.modes.awakeOn();
+    const on = SHOW_CUP && D.modes.awakeOn();
     let cup = b.nextElementSibling?.classList.contains('eo-cup') ? b.nextElementSibling : null;
     for (const x of document.querySelectorAll('.eo-cup')) if (x !== cup) x.remove();
     if (!on) { cup?.remove(); return; }

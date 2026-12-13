@@ -123,7 +123,7 @@ html.eo-full.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .epitaxy-titlebar-end
 }
 /* Папка, под ней ⌄ (у claude.ai теперь «•••»; порядок — r23-bystro, feat/fullview.js) — на оси столбика (--eo-ax-r, как группа выше), не у края окна: «•••» стояло
    правее столбика и наезжало на первую закладку. */
-html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] {
+html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret]:not([data-eo-fold-trig]) { /* r25-poloska: под папкой — CSS 40 */
   position: fixed !important; top: calc(8px + var(--eo-fv-c, 4) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
   transform: none !important; margin: 0 !important; z-index: 52;
 }

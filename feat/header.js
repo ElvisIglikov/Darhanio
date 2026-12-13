@@ -127,7 +127,10 @@
        «…» только когда правда не влезает (было: не шире 220 px и 64 px пустыми до кнопок за «⌄» — в узкой панели имя
        ужималось до «Pi…»). Вкладки панели в строке есть — плашка за ними и берёт не больше половины строки. */
     const gl = Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
-    const chevL = (Number.isFinite(gl) ? gl : ar.left) - TB_GAP - cr.width;
+    // r25-poloska: «•••» лежит под папкой (метка data-eo-fold-trig, feat/header-2.js folderTrig) — в строке ей места нет:
+    // chevL — край группы, папке достаётся и место «•••»; саму «•••» не двигаем (её место ставит folderTrig).
+    const trig = chev.hasAttribute('data-eo-fold-trig');
+    const chevL = (Number.isFinite(gl) ? gl : ar.left) - (trig ? 0 : TB_GAP + cr.width);
     let fc = bar.querySelector('.eo-folder');
     if (fc?.parentElement.dataset.eoFolder !== 'top') fc = null;
     if (foldRow && foldRow !== fc) foldOff();
@@ -137,7 +140,11 @@
     const tabs = !!(fc && plus) && D.dock.stripHasTab(sidePane());
     const pr = fc && plus && s && !tabs ? sidePane()?.getBoundingClientRect() : null;
     const plus0 = plus ? ar.left - (plus.hasAttribute('data-eo-tb-plus') ? parseFloat(html.style.getPropertyValue('--eo-plus-dx')) || 0 : 0) : 0;
-    const kd = pr ? Math.max(0, Math.round(pr.left + pr.right - s.right - plus0)) : 0;
+    // r25-poloska: правее «Боковой панели» в шапке панели теперь «Весь экран» (feat/fullview.js fsAnchor) — отступ справа
+    // считаем от последней кнопки за ней (было: от «Боковой панели» — слева 48 px против 16 справа при 1440 и 900).
+    let sR = s?.right || 0;
+    if (pr) for (let x = side.nextElementSibling; x; x = x.nextElementSibling) { const q = x.getBoundingClientRect(); if (q.width) sR = Math.max(sR, q.right); }
+    const kd = pr ? Math.max(0, Math.round(pr.left + pr.right - sR - plus0)) : 0;
     const kw = kr?.width ? Math.round(kr.width) + 6 + kd : 0;
     // 0.6.81: строка вкладок панели (вкладка файла «… / CLAUDE.md», «+») кончается левее «⌄»-сдвига и наших кнопок —
     // не ложится под них. Сжимаем её отступом справа (CSS 23), вкладка сама сокращает подпись.
@@ -169,7 +176,7 @@
       }
       const dx = chevL - cr.left;
       const dy = ar.top + ar.height / 2 - (cr.top + cr.height / 2);
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      if (!trig && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) {
         const x0 = parseFloat(html.style.getPropertyValue('--eo-chev-x'));
         const y0 = parseFloat(html.style.getPropertyValue('--eo-chev-y'));
         D.dock.setVar('--eo-chev-x', (Number.isNaN(x0) ? cr.left : x0) + dx);
