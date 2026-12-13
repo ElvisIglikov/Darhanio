@@ -220,6 +220,20 @@
      ленту стенд не видит (Д3), поэтому заготовка решается только по абзацу: не в реплике человека и не в поле ввода — линия,
      какого бы рода ни была строка; и вне строки ленты (ход, который claude.ai ещё не сложил в transcript-row) — waveStray. */
   const waveRawOk = (p) => p.closest(CLAUDE_MSG) || !p.closest(USER_TURN);
+  /* заготовка первой строкой абзаца, ниже через <br> — «❓ Ждёт
+     тебя — 0», «💬 Отвечаю — N»: абзац целиком не заготовка, и волна оставалась сырой строкой уже колонки. Линия — перед
+     абзацем, как у целой заготовки; спрятана только первая строка (folds.css, WAVE_RAW="line") — текст абзаца не трогаем. */
+  const waveHit = (p) => {
+    const hit = WAVE_RE.exec(norm(textOf(p)));
+    if (hit) return { hit, line: false };
+    let s = '';
+    for (const n of p.childNodes) {
+      if (n.nodeName === 'BR') { const h = WAVE_RE.exec(norm(s)); return h ? { hit: h, line: true } : null; }
+      if (n.nodeType !== 3) return null;
+      s += n.nodeValue;
+    }
+    return null;
+  };
   const WAVE_AREA = '[data-epitaxy-behind-title-bar="scroller"],[data-perf-region="transcript"]';
   const waveStray = () => {
     const out = [];
@@ -230,8 +244,8 @@
       for (let i = 0; i < it.snapshotLength; i++) {
         const p = it.snapshotItem(i);
         if (p.closest(ROW) || p.closest(USER_TURN) || !p.parentElement || out.some((w) => w.raw === p)) continue;
-        const hit = WAVE_RE.exec(norm(textOf(p)));
-        if (hit) out.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
+        const { hit, line } = waveHit(p) ?? {};
+        if (hit) out.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p, line });
       }
     }
     return out;
@@ -244,8 +258,8 @@
       const hits = [];
       for (const p of row.querySelectorAll('p')) {
         if (p.closest('code,pre') || p.querySelector('code') || !waveRawOk(p) || !p.parentElement) continue;
-        const hit = WAVE_RE.exec(norm(textOf(p)));
-        if (hit) hits.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
+        const { hit, line } = waveHit(p) ?? {};
+        if (hit) hits.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p, line });
       }
       if (hits.length) return hits.length > 1 ? { ...hits[0], more: hits.slice(1) } : hits[0];
     }
@@ -328,6 +342,7 @@
     // лента снимает при прокрутке, и линия B у хвоста того же хода иначе появлялась и пропадала.
     for (const [row, w] of want) if (w.rule === 'B' && turns.has(turnOf(row))) want.delete(row);
     const raws = new Set([...want.values()].map((w) => w.raw).filter(Boolean));
+    const lines = new Set([...want.values()].filter((w) => w.line).map((w) => w.raw)); // спрятана только первая строка
     let changed = want.size !== st.waves.size || raws.size !== st.waveRaw.size;
     if (!changed) {
       for (const [row, w] of want) {
@@ -335,7 +350,7 @@
         if (!n || !n.isConnected || n.parentNode !== w.parent || n.nextElementSibling !== w.before || n.getAttribute('aria-label') !== w.label) { changed = true; break; }
       }
     }
-    if (!changed) for (const n of raws) if (!st.waveRaw.has(n) || !n.hasAttribute(WAVE_RAW)) { changed = true; break; }
+    if (!changed) for (const n of raws) if (!st.waveRaw.has(n) || n.getAttribute(WAVE_RAW) !== (lines.has(n) ? 'line' : '')) { changed = true; break; }
     if (!changed) return;
     // Лента стояла у низа — у низа и остаётся.
     const feed = scrollerOf(rows[rows.length - 1]);
@@ -355,7 +370,7 @@
       if (place(n, w.parent, w.before)) nodes.set(row, n); else n.remove();
     }
     for (const n of st.waveRaw) if (!raws.has(n)) set(n, WAVE_RAW, null);
-    for (const n of raws) set(n, WAVE_RAW, '');
+    for (const n of raws) set(n, WAVE_RAW, lines.has(n) ? 'line' : '');
     st.waves = nodes;
     st.waveRaw = raws;
     if (pinned) feed.scrollTop = feed.scrollHeight;

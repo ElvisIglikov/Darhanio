@@ -198,7 +198,10 @@ blockquote[data-eo-fold-body="open"], blockquote[data-eo-fold-body="open"] *,
   pointer-events: none !important;
 }
 /* Волнистая линия с временем между ответами (folds.js). */
-[data-eo-wave-raw] { display: none !important; }
+[data-eo-wave-raw=""] { display: none !important; }
+/* заготовка первой строкой абзаца (ниже через <br> — «❓ Ждёт тебя — 0»…) — прячем только эту строку. */
+[data-eo-wave-raw="line"]::first-line { font-size: 0 !important; line-height: 0 !important; }
+[data-eo-wave-raw="line"] { margin-top: -1lh !important; } /* высоту строки ::first-line не снимает — абзац выше на строку */
 [data-eo-wave] {
   --eo-wave-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' viewBox='0 0 12 6'%3E%3Cpath d='M0 3 Q3 0.4 6 3 T12 3' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'/%3E%3C/svg%3E");
   display: flex; align-items: center; gap: 10px;
