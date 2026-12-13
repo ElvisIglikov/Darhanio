@@ -43,11 +43,12 @@ html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[dat
 .eo-hvt:not(:hover, :has(:focus-visible)) > * { opacity: 0.25; }
 .eo-hvt:not(:hover, :has(:focus-visible)) > :is([aria-pressed="true"], [data-win]) { opacity: 0.5; }
 /* номера HTML — подменю третьей кнопки колонки луп (content.js hvtDd). Закрыто — невидимо и мимо мыши;
-   открыто — плавно выезжает вниз (прозрачность и сдвиг 6 px за 0,16 с), номера ярче покоя колонки; кнопка открытого
-   подменю — с подложкой, как при наведении. */
+   открыто — номера ярче покоя колонки, кнопка подменю с подложкой, как при наведении.
+   при открытии номера сразу на месте под мышью,
+   плавно сдвигаем и прячем список только при закрытии. */
 html .eo-hvt { transition: top 0.15s ease, opacity 0.16s ease, translate 0.16s ease, visibility 0s linear 0.16s; }
 html .eo-hvt:not(.eo-open) { opacity: 0; translate: 0 -6px; visibility: hidden; pointer-events: none; }
-html .eo-hvt.eo-open { opacity: 1; translate: 0 0; visibility: visible; transition: top 0.15s ease, opacity 0.16s ease, translate 0.16s ease, visibility 0s; }
+html .eo-hvt.eo-open { opacity: 1; translate: 0 0; visibility: visible; transition: top var(--eo-dur-hover) ease; }
 .eo-hvt.eo-open:not(:hover, :has(:focus-visible)) > * { opacity: 0.7; }
 .eo-hvt.eo-open:not(:hover, :has(:focus-visible)) > :is([aria-pressed="true"], [data-win]) { opacity: 1; }
 .eo-uz > .eo-uz-btn[hidden] { display: none !important; }

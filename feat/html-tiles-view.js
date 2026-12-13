@@ -107,6 +107,8 @@
       hvt.setAttribute('aria-label', D.t('Файлы чата', 'Chat files'));
       hvt.setAttribute('aria-orientation', 'vertical');
       hvt.addEventListener('keydown', hvtDdKey);
+      hvt.addEventListener('pointerenter', hvtDdWaitVersions);
+      hvt.addEventListener('pointerleave', hvtDdLeave);
       // правая кнопка по панели (мимо номера — у номера своё меню файла) — меню «Закрепить» / «Сворачивать».
       hvt.addEventListener('contextmenu', (e) => {
         if (e.shiftKey || e.altKey || e.target.closest?.('.eo-hvt-tile')) return;
@@ -286,7 +288,7 @@
     m.style.top = `${Math.round(Math.max(8, e.clientY + r.height > innerHeight - 8 ? e.clientY - r.height : e.clientY))}px`;
   }
   /* номера HTML — подменю
-     третьей кнопки колонки луп (под «−», того же вида). Навёл — через 150 мс список номеров плавно выезжает вниз; ушёл с
+     третьей кнопки колонки луп (под «−», того же вида). Навёл — список номеров открывается сразу; ушёл с
      кнопки, списка, превью и меню номера — через 300 мс прячется. Щелчок по кнопке — список держится до щелчка мимо,
      повторного щелчка или Esc. С клавиатуры: Enter, пробел или ↓ на кнопке — список и фокус на номере открытого файла
      (нет — на первом); ↑/↓, Home/End — по номерам с превью, Enter — открыть, Esc — закрыть, фокус обратно на кнопку. */
@@ -303,11 +305,30 @@
     get seen() { return D.t('Открыт', 'Opened'); },
     get changed() { return D.t('Изменён после просмотра', 'Changed since viewed'); },
   };
-  const HVT_DD_OPEN = 150;
+  const HVT_DD_VERSIONS = 150;
   const HVT_DD_SHUT = 300;
   const HVT_DD_ZONE = '.eo-hvt, .eo-hvt-dd, .eo-hvt-tip, .eo-hvp-pop, .eo-ctx';
-  let hvtDdOpenT = 0, hvtDdShutT = 0, hvtDdPin = false;
+  let hvtDdShutT = 0, hvtDdPin = false;
   const hvtDdIsOpen = () => !!hvt?.classList.contains('eo-open');
+  // прежние 150 мс — только для проверки версий. Пролёт мимо «Файлов чата» не должен
+  // расходовать минутный лимит hvTileCheckAll. При переходе с кнопки на список отсчёт продолжается.
+  let hvtDdVersionsT = 0;
+  function hvtDdWaitVersions() {
+    if (!hvtDdIsOpen() || hvtDdPin) return;
+    hvtDdVersionsT ||= setTimeout(() => {
+      hvtDdVersionsT = 0;
+      D.hv.hvTileCheckAll();
+    }, HVT_DD_VERSIONS);
+  }
+  function hvtDdCancelVersions() {
+    clearTimeout(hvtDdVersionsT);
+    hvtDdVersionsT = 0;
+  }
+  function hvtDdLeave(e) {
+    if (!e.relatedTarget?.closest?.('.eo-hvt-dd, .eo-hvt')) hvtDdCancelVersions();
+    hvtDdCheck();
+  }
+  signal.addEventListener('abort', hvtDdCancelVersions);
   function hvtDdMake() {
     const b = document.createElement('button');
     b.type = 'button';
@@ -318,11 +339,10 @@
     b.setAttribute('aria-expanded', 'false');
     b.setAttribute('aria-controls', 'eo-hvt');
     b.innerHTML = HVT_DD_ICON;
-    b.addEventListener('pointerenter', () => {
-      clearTimeout(hvtDdShutT); hvtDdShutT = 0;
-      if (!hvtDdIsOpen()) { clearTimeout(hvtDdOpenT); hvtDdOpenT = setTimeout(() => hvtDd(true), HVT_DD_OPEN); }
-    });
-    b.addEventListener('pointerleave', () => { clearTimeout(hvtDdOpenT); hvtDdCheck(); });
+    // список открываем сразу,
+    // чтобы можно было нажать номер. Задержка остаётся у превью и плашки (hvTileTip).
+    b.addEventListener('pointerenter', () => { hvtDd(true); hvtDdWaitVersions(); });
+    b.addEventListener('pointerleave', hvtDdLeave);
     b.addEventListener('contextmenu', (e) => { // то же меню, что у самой панели
       if (e.shiftKey || e.altKey) return;
       e.preventDefault();
@@ -351,19 +371,21 @@
     if (!on && !hvtPinOn) hvtDd(false); // закреплённая остаётся открытой — колонку без якоря прячет hidden в hvTiles
   }
   function hvtDd(on, pin) {
-    clearTimeout(hvtDdOpenT);
     clearTimeout(hvtDdShutT); hvtDdShutT = 0;
     if (on && (!hvt || hvt.hidden || !hvt.querySelector('.eo-hvt-tile'))) on = false;
+    if (!on || pin) hvtDdCancelVersions();
     hvtDdPin = on && (!!pin || hvtDdPin);
-    if (hvtDdIsOpen() === on) return;
-    if (on) D.hv.hvTileCheckAll(); // открыли список — не вышли ли новые версии файлов (не чаще раза в минуту)
-    hvt?.classList.toggle('eo-open', on);
-    D.uizoom.uz?.dd.setAttribute('aria-expanded', String(on));
-    D.uizoom.uz?.dd.classList.toggle('eo-on', on);
-    if (!on) {
-      if (hvt?.contains(document.activeElement)) D.uizoom.uz?.dd.focus({ preventScroll: true });
-      hvTileTip(null);
+    if (hvtDdIsOpen() !== on) {
+      hvt?.classList.toggle('eo-open', on);
+      D.uizoom.uz?.dd.setAttribute('aria-expanded', String(on));
+      D.uizoom.uz?.dd.classList.toggle('eo-on', on);
+      if (!on) {
+        if (hvt?.contains(document.activeElement)) D.uizoom.uz?.dd.focus({ preventScroll: true });
+        hvTileTip(null);
+      }
     }
+    // Щелчок, клавиатура или закрепление — сразу, даже если список уже показан наведением.
+    if (on && pin) D.hv.hvTileCheckAll();
   }
   // Мышь ушла из подменю (кнопка, список, плашка или превью номера, его меню) — через HVT_DD_SHUT прячем; вернулась — нет.
   function hvtDdCheck(e) {
@@ -375,7 +397,7 @@
   }
   addEventListener('pointermove', (e) => { if (hvtDdIsOpen()) hvtDdCheck(e); }, { capture: true, passive: true, signal });
   addEventListener('pointerdown', (e) => { if (hvtDdIsOpen() && !hvtPinOn && !e.target?.closest?.(HVT_DD_ZONE)) hvtDd(false); }, { capture: true, passive: true, signal });
-  document.addEventListener('mouseleave', () => hvtDdCheck(), { signal });
+  document.addEventListener('mouseleave', hvtDdLeave, { signal });
   // Esc — раньше просмотра HTML и окон (их Esc ниже по файлу): сперва закрыть подменю. Закреплённое Esc не
   // прячет: фокус на номере — обратно на кнопку, иначе Esc идёт дальше (просмотр, окна), закреплённая его не забирает.
   addEventListener('keydown', (e) => {
