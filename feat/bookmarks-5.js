@@ -14,7 +14,7 @@
 // Отдаёт D.bm: bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, bmZr, bmZon.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
-//   - всё, что крутит ленту, — одним файлом: переход (bmGo), «вниз» по нажатию в полосу и Shift+↓ (bmBottom), колесо над
+//   - всё, что крутит ленту, — одним файлом: переход (bmGo), «вниз» по нажатию в полосу, Shift+↓ и двойная «/» (bmBottom), колесо над
 //     значками (bmWheelFwd). Ищешь «переход дёргается», «закладка не найдена», «полоса горит под окном заметок» — здесь.
 //   - переход к закладке мгновенный: плавная прокрутка в
 //     длинном чате тормозит — отвергнута.
@@ -366,6 +366,78 @@
     e.preventDefault();
     e.stopPropagation();
     if (!e.repeat) bmBottom();
+  }, { capture: true, signal });
+  /* Двойная «/» — на дно, как Shift+↓: клавиша у правого Shift (e.code Slash — «/» в английской, «.» в русской)
+     дважды за 300 мс, без модификаторов и автоповтора. Набор «//», «..», «https://», «код // комментарий» не ломаем: в поле
+     claude.ai — только если до первого нажатия оно пустое (или одни пробелы); поле с текстом, наши и чужие поля — ничего.
+     Вне полей — всегда. Камень: claude.ai по первому знаку вне поля сам ставит фокус в поле и вписывает знак — второе
+     нажатие приходит уже в поле. Узнаём точно (ревью Astra): курсор стоит сразу за знаком первого нажатия, и без этого
+     знака текст поля ровно прежний (у пустого поля — прежний без выделенного, его знак заменил). Тогда выделяем ровно этот
+     знак и убираем штатно (execCommand 'delete' — ProseMirror видит правку, меню «/» гаснет само), второй не пускаем;
+     черновик не трогаем. Нажатие мыши между нажатиями — пару сбрасывает. Рамки HTML-окон — сами, 'hv-down' (hvframe.js,
+     copy.js, viewer.js). */
+  const SLASH2_MS = 300;
+  // Шаг правила (юнит slash-dvazhdy). k — нажатие { code, key, shift, meta, ctrl, alt, repeat, composing, t, ctx, txt, sel }:
+  // ctx — 'page' (не поле), 'prompt' (поле claude.ai), 'field' (другое поле); txt — текст поля claude.ai сейчас ('' — нет
+  // поля); sel — выделение в нём [начало, конец] (смещения в txt) или null. prev — взведённое первое нажатие { t, ctx, key,
+  // base } (base — каким текст поля должен стать, если убрать знак) или null. Отдаёт { fire, undo, arm }: fire — на дно;
+  // undo — смещение знака первого нажатия в поле (убрать) или -1; arm — новое взведённое (или null).
+  function slash2Step(prev, k) {
+    const no = { fire: false, undo: -1, arm: null };
+    if (k.code !== 'Slash' || k.key?.length !== 1 || k.shift || k.meta || k.ctrl || k.alt || k.composing || k.repeat) return no;
+    const dt = prev ? k.t - prev.t : -1;
+    if (dt >= 0 && dt <= SLASH2_MS) {
+      if (prev.ctx === 'page' && k.ctx === 'page' && k.txt === prev.base) return { fire: true, undo: -1, arm: null }; // поле изменилось — пары нет
+      const c = k.sel && k.sel[0] === k.sel[1] ? k.sel[0] : -1;
+      if (k.ctx === 'prompt' && c > 0 && k.txt[c - 1] === prev.key && k.txt.slice(0, c - 1) + k.txt.slice(c) === prev.base) return { fire: true, undo: c - 1, arm: null };
+    }
+    if (k.ctx === 'page') return { ...no, arm: { t: k.t, ctx: 'page', key: k.key, base: k.txt } };
+    if (k.ctx === 'prompt' && k.sel && !k.txt.trim()) return { ...no, arm: { t: k.t, ctx: 'prompt', key: k.key, base: k.txt.slice(0, k.sel[0]) + k.txt.slice(k.sel[1]) } };
+    return no;
+  }
+  // Смещение места (узел, смещение) в тексте поля — как в textContent; и обратно: узел текста и смещение в нём.
+  const slash2Off = (ed, node, off) => { const r = document.createRange(); r.setStart(ed, 0); r.setEnd(node, off); return r.toString().length; };
+  const slash2At = (ed, i, end) => {
+    const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (end ? i <= n.length : i < n.length) return [n, i]; i -= n.length; }
+    return null;
+  };
+  // Выделить ровно знак первого нажатия (смещение at) и удалить; true — поле стало прежним (prev.base).
+  function slash2Undo(ed, at, prev) {
+    const a = slash2At(ed, at, false), b = a && slash2At(ed, at + 1, true);
+    if (!b) return false;
+    const rg = document.createRange();
+    rg.setStart(...a); rg.setEnd(...b);
+    if (rg.toString() !== prev.key) return false;
+    const s = getSelection();
+    s.removeAllRanges(); s.addRange(rg);
+    return document.execCommand('delete') && ed.textContent === prev.base;
+  }
+  let slash2 = null;
+  addEventListener('pointerdown', () => { slash2 = null; }, { capture: true, passive: true, signal });
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return;
+    const k = { code: e.code, key: e.key, shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, repeat: e.repeat, composing: e.isComposing, t: e.timeStamp, sel: null };
+    const ed = k.code === 'Slash' ? D.prompt?.field() : null;
+    if (k.code === 'Slash') {
+      const t = e.composedPath()[0]; // поле в Shadow DOM — сам узел, а не его хозяин
+      k.ctx = ed && t instanceof Node && ed.contains(t) ? 'prompt' : t?.closest?.(D.SEL.field) ? 'field' : 'page';
+      k.txt = ed?.textContent || '';
+      const s = getSelection();
+      if (ed && s.rangeCount && ed.contains(s.anchorNode) && ed.contains(s.focusNode)) {
+        const r = s.getRangeAt(0);
+        k.sel = [slash2Off(ed, r.startContainer, r.startOffset), slash2Off(ed, r.endContainer, r.endOffset)];
+      }
+    }
+    const prev = slash2;
+    const r = slash2Step(prev, k);
+    slash2 = r.arm;
+    if (!r.fire || e.defaultPrevented || !bmFeed()) return;
+    // Знак первого нажатия не убрался (delete не вышел, поле стало не прежним) — второе не глушим: ляжет как обычно.
+    if (r.undo >= 0 && !slash2Undo(ed, r.undo, prev)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    bmBottom();
   }, { capture: true, signal });
   Object.defineProperties(D.bm, Object.getOwnPropertyDescriptors({
     bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, get bmZr() { return bmZr; }, set bmZr(v$) { bmZr = v$; },

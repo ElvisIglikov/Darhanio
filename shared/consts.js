@@ -99,7 +99,7 @@
     'hv-copy': msg('post', ['viewer.js'], ['copy.js'], 'текст для копии: { text, z }'),
     'hv-copy-ok': msg('post', ['copy.js'], ['viewer.js'], 'копия показана'),
     'hv-copy-ready': msg('post', ['copy.js'], ['viewer.js'], 'рамка копии готова'),
-    'hv-down': msg('post', ['hvframe.js', 'copy.js'], ['viewer.js'], 'Shift+↓ в рамке — лента на дно'),
+    'hv-down': msg('post', ['hvframe.js', 'copy.js'], ['viewer.js'], 'Shift+↓ или двойная «/» в рамке — лента на дно'),
     'hv-esc': msg('post', ['hvframe.js', 'copy.js'], ['viewer.js'], 'Esc в рамке'),
     'hv-fit': msg('post', ['hvframe.js'], ['viewer.js'], 'вписать: { fit, cols }'),
     'hv-hi': msg('post', ['hvframe.js'], ['viewer.js'], 'рамка загрузилась'),

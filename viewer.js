@@ -67,7 +67,22 @@
     if (!e.repeat) tell('down');
     return true;
   };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') tell('esc'); else if (!downKey(e)) zoomKey(e); });
+  // Двойная «/» («.» в русской) за 300 мс вне полей — тоже 'down' (как hvframe.js). Любая другая клавиша, Esc и
+  // Shift+↓ тоже, пару сбрасывает. В правке клавиши идут в документ рамки (editKeys, designMode) — там двойной «/» нет.
+  let slashT = -1;
+  const SLASH_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'; // поля, где печатают (как D.SEL.field)
+  const slashKey = (e) => {
+    // Мёртвая клавиша и набор IME (key 'Dead', 'Process') — не знак, пару сбрасывают; поле в Shadow DOM — по composedPath.
+    const ok = e.code === 'Slash' && e.key.length === 1 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && !e.repeat && e.isTrusted
+      && document.designMode !== 'on' && !e.composedPath()[0]?.closest?.(SLASH_FIELD);
+    const t = slashT;
+    slashT = ok && (t < 0 || e.timeStamp - t > 300) ? e.timeStamp : -1;
+    if (!ok || t < 0 || e.timeStamp - t > 300) return false;
+    e.preventDefault();
+    tell('down');
+    return true;
+  };
+  addEventListener('keydown', (e) => { const two = slashKey(e); if (e.key === 'Escape') tell('esc'); else if (!two && !downKey(e)) zoomKey(e); });
   /* Сайт в рамке: hvframe.js в нём шлёт 'hv-hi' на document_start — по нему и 'ok' (до привета панель держит
      «Загрузка» поверх рамки). Загрузилась без привета — Chrome показал свою серую страницу «отказано в подключении»
      (X-Frame-Options, CSP): говорим панели 'blocked', она откроет вкладкой. Файл и .md — 'ok' по load, как было. */

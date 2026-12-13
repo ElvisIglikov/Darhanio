@@ -50,6 +50,20 @@
       k.stopPropagation();
       if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, '*');
     }, true);
+    // Двойная «/» («.» в русской) за 300 мс вне полей копии — то же 'hv-down' (как hvframe.js).
+    let slashT = -1;
+    const SLASH_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'; // поля, где печатают (как D.SEL.field)
+    addEventListener('keydown', (k) => {
+      // Мёртвая клавиша и набор IME (key 'Dead', 'Process') — не знак, пару сбрасывают; поле в Shadow DOM — по composedPath.
+      const ok = k.code === 'Slash' && k.key.length === 1 && !k.shiftKey && !k.metaKey && !k.ctrlKey && !k.altKey && !k.isComposing && !k.repeat && k.isTrusted
+        && document.designMode !== 'on' && !k.composedPath()[0]?.closest?.(SLASH_FIELD);
+      const t = slashT;
+      slashT = ok && (t < 0 || k.timeStamp - t > 300) ? k.timeStamp : -1;
+      if (!ok || t < 0 || k.timeStamp - t > 300) return;
+      k.preventDefault();
+      k.stopPropagation();
+      parent.postMessage({ darhanio: 'hv-down' }, '*');
+    }, true);
     vidTap();
     parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
   });

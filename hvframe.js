@@ -168,6 +168,20 @@
     e.stopPropagation();
     if (!e.repeat) parent.postMessage({ darhanio: 'hv-down' }, ext);
   }, true);
+  // Двойная «/» (e.code Slash, «.» в русской) за 300 мс вне полей файла — то же 'hv-down' (правило — feat/bookmarks-5.js).
+  let slashT = -1;
+  const SLASH_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'; // поля, где печатают (как D.SEL.field)
+  addEventListener('keydown', (e) => {
+    // Мёртвая клавиша и набор IME (key 'Dead', 'Process') — не знак, пару сбрасывают; поле в Shadow DOM — по composedPath.
+    const ok = e.code === 'Slash' && e.key.length === 1 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && !e.repeat && e.isTrusted
+      && document.designMode !== 'on' && !e.composedPath()[0]?.closest?.(SLASH_FIELD);
+    const t = slashT;
+    slashT = ok && (t < 0 || e.timeStamp - t > 300) ? e.timeStamp : -1;
+    if (!ok || t < 0 || e.timeStamp - t > 300) return;
+    e.preventDefault();
+    e.stopPropagation();
+    parent.postMessage({ darhanio: 'hv-down' }, ext);
+  }, true);
   // Узел, который крутится под точкой (x, y) по оси ('y' | 'x') и ему есть куда в сторону d; нет — null.
   const scroller = (x, y, axis, d) => {
     for (let n = document.elementFromPoint(x, y); n && n !== document.documentElement && n !== document.body; n = n.parentElement) {
