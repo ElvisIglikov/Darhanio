@@ -7,7 +7,8 @@
 //   feat/viewer-7.js (D.viewer.lbz, D.viewer.lbzTo, D.viewer.lbzPan +5),
 //   feat/viewer.js (D.viewer.ANNOTATE, D.viewer.wantLeft, D.viewer.rightPanelWidth +2),
 //   feat/annot.js (D.annot.q, D.annot.outer, D.annot.HISTORY +1),
-//   feat/viewer-3.js (D.viewer.buildOverlay, D.viewer.layoutViewer), feat/viewer-4.js (D.viewer.wheelK),
+//   feat/viewer-3.js (D.viewer.vwBarCopy, D.viewer.vwBarRestore, D.viewer.buildOverlay +1),
+//   feat/viewer-4.js (D.viewer.wheelK),
 //   feat/context-2.js (D.context.wait), kit/toast.js (D.ui.toast), feat/sync.js (D.sync.SYNC_SCROLLER),
 //   feat/html-monitor.js (D.hvMon.showImg), kit/overlay.js (D.overlay.closeOtherViewers).
 // Зовут: feat/viewer-7.js ×10, feat/attach-menu.js ×3, feat/viewer-2.js ×2, feat/watchdog.js ×2,
@@ -251,21 +252,16 @@
     const r0 = cimg.getBoundingClientRect();
     Object.assign(vimg.style, { left: `${r0.left}px`, top: `${r0.top}px`, width: `${r0.width}px`, height: `${r0.height}px` });
     veil.append(vimg);
-    const tb0 = from.bar;
-    let vbar = null;
-    if (tb0) {
-      const t0 = tb0.getBoundingClientRect();
-      vbar = tb0.cloneNode(true);
-      vbar.className = 'eo-chat-veil-bar';
-      Object.assign(vbar.style, { left: `${t0.left}px`, top: `${t0.top}px`, width: `${t0.width}px` });
-      veil.append(vbar);
-    }
     // В режиме «слева» завеса тоже только левее правой панели — панель с полем не темнеет на время перехода.
     const vr = D.viewer.wantLeft() ? D.viewer.rightPanelWidth() : 0;
     if (vr) veil.style.right = `${vr}px`;
     // Родной фон просмотрщика (0,8) гаснет под завесой не сразу — прячем окно, чтобы не было двойного затемнения.
     from.hide();
     document.body.append(veil);
+    // После from.close() у html уже нет стороны.
+    const tb0 = from.bar?.firstElementChild;
+    const barTop = tb0?.scrollTop;
+    const vbar = tb0 && D.viewer.vwBarCopy(veil, tb0);
     let unveiled = false;
     const unveil = () => {
       if (unveiled) return;
@@ -340,6 +336,7 @@
       if (btn && btn.getAttribute('aria-pressed') !== 'true') (btn.getAttribute('aria-haspopup') ? D.annot.press(btn) : btn.click());
       html.classList.remove('eo-ann-fresh');
       await D.context.wait(60);
+      D.viewer.vwBarRestore(ed, barTop);
       unveil();
     } catch (err) {
       console.warn('Darhanio: рисовать на картинке из чата не вышло', err);

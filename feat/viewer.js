@@ -7,7 +7,7 @@
 //   feat/viewer-3.js (D.viewer.relayout, D.viewer.layoutViewer), feat/context-2.js (D.context.wait),
 //   feat/dock.js (D.dock.paneBox), feat/viewer-2.js (D.viewer.sess), feat/themes-2.js (D.themes.hasChromeStore),
 //   feat/viewer-4.js (D.viewer.zoomReset), feat/viewer-8.js (D.viewer.numMenu, D.viewer.numVw), feat/viewer-5.js (D.viewer.goViewer).
-// Зовут: feat/viewer-3.js ×17, feat/viewer-5.js ×6, feat/viewer-7.js ×6, feat/video.js ×6, feat/viewer-2.js ×5,
+// Зовут: feat/viewer-3.js ×16, feat/viewer-5.js ×6, feat/viewer-7.js ×6, feat/video.js ×6, feat/viewer-2.js ×5,
 //   feat/viewer-6.js ×5, feat/viewer-8.js ×4, feat/themes-2.js ×2, feat/viewer-4.js ×1, core/store.js ×1,
 //   feat/watchdog.js ×1, feat/html-2.js ×1.
 // Отдаёт D.viewer: TILE, ANNOTATE, until, CHEVRON, CROSS, DISK, SHARE, SLIDERS, SLIDE_MS, MODE_KEY, ICON_LEFT,
@@ -32,7 +32,7 @@
   const { html, sidePane, signal } = D;
 
   /* ───────────── 16. Картинки поля ввода: просмотр = редактор ─────────────
-     Нажал плитку в поле ввода — сразу родной редактор claude.ai (панель инструментов сверху), поверх него наша лента:
+     Нажал плитку в поле ввода — сразу родной редактор claude.ai, поверх него наша лента:
      внизу ‹ «1 из 3» ›, видна только текущая картинка на чёрном (соседние — за краем, въезжают при листании); листают
      ← →, ‹ ›, жест по тачпаду влево-вправо; жест вниз — закрыть (0.6.64; ↓ убрана в 0.6.77).
      По центру — настоящая картинка редактора (на ней сразу рисуешь) или наша копия, если перелистнул:
@@ -105,18 +105,16 @@
     D.store.lookSet(VW_KEY, x);
     try { if (D.themes.hasChromeStore()) (x ? chrome.storage.local.set({ [VW_KEY]: x }) : chrome.storage.local.remove(VW_KEY)).catch(() => {}); } catch {}
   }
-  // Боковая панель рисования не влезает по высоте даже мельче (s.vwTop, layoutViewer) — пока сверху.
+  // Выбранная сторона и галочка в меню должны совпадать при любой высоте.
   function applyVwLayout() {
     if (!D.viewer.sess) return;
     const L = vwLayout();
-    if (D.viewer.sess.vwTop && (L.draw === 'left' || L.draw === 'right')) { L.draw = 'top'; if (L.nav === 'top') L.nav = 'bottom'; } // «N из M» сверху — не в одну точку с панелью
     for (const k in L) if (html.getAttribute(`data-eo-vw-${k}`) !== L[k]) html.setAttribute(`data-eo-vw-${k}`, L[k]);
   }
   // Раскладку сменили (меню, другая вкладка): с редактором — relayout, после отправки (редактора нет) — сразу.
   function vwRelayout() {
     const s = D.viewer.sess;
     if (!s?.overlay) return;
-    s.vwTop = false;
     D.viewer.zoomReset(s);
     if (s.ed) D.viewer.relayout(); else { applyViewMode(); if (s.kept) D.viewer.layoutViewer(false); }
   }

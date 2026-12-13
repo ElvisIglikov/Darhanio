@@ -8,7 +8,7 @@
 //   feat/viewer.js (D.viewer.SLIDERS, D.viewer.SLIDE_MS, D.viewer.applyViewMode +3),
 //   feat/themes-2.js (D.themes.setViewerLook, D.themes.LOOK_PRESETS, D.themes.LOOK_MAX +2),
 //   feat/viewer-4.js (D.viewer.zoomReset, D.viewer.PAN_KEY, D.viewer.arrowPan +2),
-//   feat/viewer-3.js (D.viewer.layoutViewer, D.viewer.relayout, D.viewer.attachOverlay),
+//   feat/viewer-3.js (D.viewer.layoutViewer, D.viewer.relayout, D.viewer.vwBarEl +3),
 //   feat/themes.js (D.themes.CUSTOM_ACTIVE), feat/annot.js (D.annot.q), feat/fullview.js (D.fullview.turnBusy),
 //   feat/viewer-7.js (D.viewer.lbz), feat/video.js (D.video.vid).
 // Зовут: feat/viewer-3.js ×6, feat/viewer-7.js ×2, kit/overlay.js ×1, feat/viewer.js ×1, feat/viewer-2.js ×1,
@@ -206,6 +206,9 @@
     await p;
     if (D.viewer.sess === s) goViewer(Math.min(i, s.imgs.length - 1));
   }
+  // После прокрутки часть ряда скрыта за краем панели.
+  // Для обоих щелчков мимо берём видимые границы, иначе скрытые инструменты перекрывают фон.
+  const hitBar = (s) => D.viewer.vwBarEl(s) || D.viewer.toolbarRow(s.ed);
   // Щелчок мимо картинки и панели при несохранённом рисунке = сохранить и закрыть.
   let outsideHit = false;
   function isOutside(e) {
@@ -216,7 +219,7 @@
     if (html.classList.contains('eo-vw-left') && t.closest(SEL.panel)) return false;
     if (!(t === s.ed || s.ed.contains(t) || t.closest('[data-base-ui-inert]'))) return false;
     const inRect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; };
-    return !inRect(D.viewer.realImg(s.ed)) && !inRect(D.viewer.toolbarRow(s.ed)) && ![...s.ed.querySelectorAll('canvas')].some(inRect);
+    return !inRect(D.viewer.realImg(s.ed)) && !inRect(hitBar(s)) && ![...s.ed.querySelectorAll('canvas')].some(inRect);
   }
   /* Открыта панель вида: щелчок мимо неё её закрывает. По пустому месту — только её (просмотр остаётся, цепочку
      нажатия гасим); по кнопке, инструменту, картинке — нажатие проходит дальше. */
@@ -235,7 +238,7 @@
     if (html.classList.contains('eo-vw-left') && t.closest(SEL.panel)) return false;
     if (!D.viewer.sess) return !t.closest('img, .eo-lb-tools') && !(html.classList.contains('eo-lb-left') && t.closest(SEL.panel)); // чат: мимо — только панель; картинку claude.ai приближает сама
     const inRect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-    return !(s.ed && (inRect(D.viewer.realImg(s.ed)) || inRect(D.viewer.toolbarRow(s.ed))));
+    return !(s.ed && (inRect(D.viewer.realImg(s.ed)) || inRect(hitBar(s))));
   }
   for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
     addEventListener(ev, (e) => {
@@ -288,12 +291,8 @@
     /* копия — вся панель (подложка EditorToolbar) в обёртке .eo-chat-veil-bar, как у завесы из чата: на ней те же
        правила, что у редактора (разделители, нажатая, скрытые «Сохранить» и ✕). Копия одной строки была без подложки и
        разделителей, с «Сохранить ✕» — на время листания панель менялась и вставала со сдвигом на 4–8 px. */
-    const tbEl = bar.parentElement?.getAttribute('data-cds') === 'EditorToolbar' ? bar.parentElement : bar; // строка — прямой ребёнок панели
-    const barCopy = document.createElement('div');
-    barCopy.className = 'eo-chat-veil-bar';
-    barCopy.append(tbEl.cloneNode(true));
-    D.viewer.fixedAt(barCopy, D.viewer.rectOf(tbEl));
-    root.append(barCopy);
+    const tbEl = D.viewer.vwBarEl(s) || bar;
+    const barTop = tbEl.scrollTop;
     veil.append(root);
     // После «Сохранить» у копии ленты картинка ещё без рисунка — кладём поверх снимок холстов редактора.
     if (saving) {
@@ -308,6 +307,10 @@
       }
     }
     document.body.append(veil);
+    // Положение и прокрутку переносим в уже подключённую копию.
+    D.viewer.vwBarCopy(root, tbEl);
+    s.barObserver?.disconnect();
+    s.watchedBar = null;
     html.classList.add('eo-switching');
     try {
       if (!saving) close.click();
@@ -345,6 +348,7 @@
       const btn = !label ? null : ed.querySelector(`button[aria-label="${CSS.escape(label)}"]`) || [...ed.querySelectorAll('button')].find((x) => x.textContent.trim() === label);
       // Инструменты переключаются: редактор помнит последний выбранный, и если он тот же — второе нажатие его бы сняло.
       if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+      D.viewer.vwBarRestore(ed, barTop);
       html.classList.remove('eo-ann-fresh'); // переоткрыт в той же сессии — не «свежий»: выбранный инструмент виден сразу (раздел 9)
     } finally {
       veil.remove();

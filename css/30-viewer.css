@@ -5,7 +5,7 @@
 .eo-vw-dim * { pointer-events: none !important; } /* лента гаснет вместе с затемнением — уже не нажимается */
 /* сила и тон затемнения, размытие фона и тень под картинкой — блок настроек слева внизу (content.js, viewerLook). */
 html[data-eo-vw-blur] .eo-vw-dim { backdrop-filter: blur(var(--eo-vw-blur)); }
-/* Панель рисования — сверху по центру, на одной линии с ✕; внизу ‹ «1 из 3» ›. Картинка
+/* В раскладке «Сверху» панель рисования по центру, на одной линии с ✕; внизу ‹ «1 из 3» ›. Картинка
    между ними и не заходит ни под то, ни под другое.
    Поля — content.js (раздел 16, vwInsets → --eo-vw-pt/pr/pb/pl; без них — прежние 54 / 16 / 56). */
 [data-image-annotator-popup] { padding: var(--eo-vw-pt, 54px) var(--eo-vw-pr, 16px) var(--eo-vw-pb, 56px) var(--eo-vw-pl, 16px) !important; } /* 0.6.61: ближе к панели и к «1 из N» */
@@ -21,13 +21,22 @@ html[data-eo-vw-draw="top"] [data-image-annotator-popup] > div:has(> [data-cds="
 html[data-eo-vw-draw="bottom"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { top: auto !important; bottom: var(--eo-vw-tb, 12px) !important; }
 html.eo-vw-tight { --eo-vw-tb: 56px; } /* узко — снизу во втором ряду, выше масштаба и «N из M» */
 html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) {
-  top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; translate: none !important;
+  /* Как в чате, центрируем до scale, иначе низ панели уезжает за край. */
+  top: 50% !important; bottom: auto !important; transform: none !important; translate: 0 -50% !important;
 }
 html[data-eo-vw-draw="right"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { left: auto !important; right: 16px !important; }
 html[data-eo-vw-draw="left"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { left: 16px !important; right: auto !important; }
-html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar, .eo-chat-veil-bar) [data-cds="EditorToolbar"] :is(div, [role="toolbar"], [role="group"]) { flex-direction: column !important; }
-html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar, .eo-chat-veil-bar) .eo-sep { width: 20px; height: 1px; margin: 6px 0; }
-/* Сбоку не влезает по высоте между углами — мельче, но сбоку (--eo-vw-bz ставит layoutViewer, 0.6–1). Масштаб — scale,
+/* У копии на время перехода своя сторона, даже когда просмотр уже закрыт.
+   При scale 0.5 высота до масштабирования — удвоенный просвет между углами. Дальше прокручивается сама панель. */
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar) [data-cds="EditorToolbar"],
+.eo-chat-veil-bar:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) [data-cds="EditorToolbar"] {
+  box-sizing: border-box; max-height: calc(2 * (100vh - 120px)); overflow-y: auto; overscroll-behavior: contain; align-items: safe center;
+}
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar) [data-cds="EditorToolbar"] :is(div, [role="toolbar"], [role="group"]),
+.eo-chat-veil-bar:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) [data-cds="EditorToolbar"] :is(div, [role="toolbar"], [role="group"]) { flex-direction: column !important; }
+html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup], div.eo-viewer > .eo-vw-bar) .eo-sep,
+.eo-chat-veil-bar:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) .eo-sep { width: 20px; height: 1px; margin: 6px 0; }
+/* Сбоку не влезает по высоте между углами — мельче, но сбоку (--eo-vw-bz ставит layoutViewer). Масштаб — scale,
    не zoom: от zoom панель claude.ai сама сворачивается до одной кнопки. */
 html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) :is([data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]), div.eo-viewer > .eo-vw-bar) { scale: var(--eo-vw-bz, 1); }
 html[data-eo-vw-draw="right"] :is([data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]), div.eo-viewer > .eo-vw-bar) { transform-origin: right center; }
@@ -286,7 +295,7 @@ html[data-eo-vw-blur] .eo-chat-veil:not(.eo-veil-clear) { backdrop-filter: blur(
 /* Затемнение просмотра уже есть — завеса прозрачная (иначе два слоя дали бы почти чёрный). */
 .eo-chat-veil.eo-veil-clear { background: transparent; }
 .eo-chat-veil > img { position: fixed; object-fit: contain; border-radius: var(--eo-tile-r); }
-.eo-chat-veil-bar { position: fixed; }
+.eo-chat-veil-bar { position: fixed; transform-origin: 0 0; }
 .eo-chat-veil-bar > * { position: static !important; }
 /* Картинка из чата в поле не видна, пока не закрыли редактор с рисунком (без рисунка её убираем). */
 /* Не display: none — тогда превью не грузится (ленивая загрузка) и плитку нельзя открыть: прозрачная и вне потока. */

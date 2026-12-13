@@ -3,15 +3,16 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.html, D.signal, D.t, feat/viewer.js (D.viewer.starMove, D.viewer.cmpOff, D.viewer.cmpImg +15),
-//   feat/viewer-2.js (D.viewer.editorEl, D.viewer.sess, D.viewer.tileSrcs +12),
+// Опоры: D.html, D.signal, D.t, feat/viewer-2.js (D.viewer.editorEl, D.viewer.sess, D.viewer.tileSrcs +13),
+//   feat/viewer.js (D.viewer.starMove, D.viewer.cmpOff, D.viewer.cmpImg +13),
 //   feat/viewer-4.js (D.viewer.zoomBy, D.viewer.zoomTo, D.viewer.wheelK +10),
 //   feat/viewer-5.js (D.viewer.switchTo, D.viewer.goViewer, D.viewer.closeViewer +3),
 //   feat/viewer-8.js (D.viewer.numBadge, D.viewer.numVw), core/loop.js (D.loop.schedule),
 //   core/store-2.js (D.store.lookSet), feat/annot.js (D.annot.stroking), feat/viewer-7.js (D.viewer.vwBm).
-// Зовут: feat/viewer-2.js ×3, feat/viewer-5.js ×3, feat/viewer.js ×2, feat/viewer-6.js ×2, feat/viewer-4.js ×1,
+// Зовут: feat/viewer-5.js ×6, feat/viewer-6.js ×4, feat/viewer-2.js ×3, feat/viewer.js ×2, feat/viewer-4.js ×1,
 //   feat/viewer-8.js ×1.
-// Отдаёт D.viewer: viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl.
+// Отдаёт D.viewer: viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl, vwBarCopy,
+//   vwBarRestore.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от сессии (viewer-2): здесь только что и где нарисовано — частая правка вида. «Кнопка уехала, картинка
@@ -58,7 +59,10 @@
     const s = D.viewer.sess;
     if (!s?.overlay || s.switching || s.kept) return;
     const els = D.viewer.tiles();
-    if (els.length === s.els.length && els.every((t, k) => t === s.els[k])) return;
+    if (els.length === s.els.length && els.every((t, k) => t === s.els[k])) {
+      if (s.watchedBar !== vwBarEl(s)) layoutViewer(false); // редактор заменил панель, плитки те же
+      return;
+    }
     if (D.viewer.sentJust(s) && D.viewer.keepAfterSend()) return; // отправили — поле опустело, лента остаётся какой была
     const curTile = s.els[s.cur], old = s.els, oldSrcs = s.srcs;
     s.els = els;
@@ -157,7 +161,7 @@
     const el = document.createElement('div');
     el.className = 'eo-viewer';
     /* Внизу ‹ «1 из 3» › — как у родного просмотрщика картинок в чате: крайняя стрелка
-       тусклая. Панель рисования — сверху по центру (CSS 33). */
+       тусклая. Панель рисования по умолчанию справа (CSS 33). */
     const nav = document.createElement('div');
     nav.className = 'eo-vw-nav';
     const count = document.createElement('span');
@@ -240,6 +244,8 @@
       // второй палец на тачпаде или хвост инерции перелистывали просмотр посреди штриха. Только по e.buttons нельзя —
       // у колеса бывает buttons=0 и при зажатой кнопке.
       if (D.annot.stroking || (e.buttons & 1)) return e.preventDefault();
+      const tools = s.ed ? s.watchedBar : s.bar?.firstElementChild; // в низком окне колесо прокручивает инструменты
+      if (tools?.contains(e.target) && tools.scrollHeight > tools.clientHeight) { if (e.ctrlKey) e.preventDefault(); return; }
       if (e.target.closest?.('.eo-vw-set')) return; // над панелью вида жест не листает и не закрывает просмотр
       if (e.target.closest?.('.eo-vw-gal')) { if (e.ctrlKey) e.preventDefault(); return; } // над галереей — её прокрутка
       const overPanel = html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0);
@@ -282,12 +288,50 @@
     for (const ms of [60, 200, 400]) setTimeout(() => D.viewer.sess === s && s.ed?.isConnected && layoutViewer(false), ms);
   }
 
+  // Панель рисования просмотра: редактора поля — его; у просмотра чата — её копия (s.bar, startChatSession).
+  const vwBarEl = (s) => (s?.ed ? s.ed.querySelector('[data-cds="EditorToolbar"]') : s?.bar?.isConnected ? s.bar : null);
+  // Фигуры и «Отменить» появляются и после последнего таймера relayout.
+  // Наблюдаем размер без преобразований: изменение scale само не вызывает ResizeObserver.
+  function watchBar(s, bar) {
+    if (s.watchedBar === bar) return;
+    s.barObserver?.disconnect();
+    s.watchedBar = bar;
+    if (!bar) return;
+    s.barObserver ??= new ResizeObserver(([{ target }]) => {
+      if (D.viewer.sess !== s || target !== s.watchedBar || !target.isConnected || s.switching) return;
+      if (s.flying) s.relayout = true; else layoutViewer(false);
+    });
+    s.barObserver.observe(bar, { box: 'border-box' });
+  }
+  // завеса живёт дольше исходного просмотра. Запоминаем сторону и размер до scale, привязываем к видимому углу.
+  function vwBarCopy(host, tb) {
+    const box = document.createElement('div');
+    box.className = 'eo-chat-veil-bar';
+    box.dataset.eoVwDraw = html.getAttribute('data-eo-vw-draw') || 'top';
+    const k = parseFloat(getComputedStyle(tb.parentElement).scale) || 1;
+    const r = tb.getBoundingClientRect();
+    D.viewer.fixedAt(box, { left: r.left, top: r.top, width: r.width / k, height: r.height / k });
+    box.style.scale = String(k);
+    const copy = tb.cloneNode(true);
+    copy.style.maxHeight = '100%'; // высота зафиксирована на обёртке, даже если во время перехода изменится окно
+    box.append(copy);
+    host.append(box);
+    copy.scrollTop = tb.scrollTop;
+    return box;
+  }
+  // До снятия завесы возвращаем прокрутку уже собранной боковой
+  // панели. За время перехода могли измениться высота окна и набор инструментов.
+  function vwBarRestore(ed, top) {
+    const s = D.viewer.sess;
+    if (!top || s?.ed !== ed || !ed.isConnected || !/^(left|right)$/.test(html.dataset.eoVwDraw)) return;
+    const bar = vwBarEl(s);
+    if (bar) bar.scrollTop = Math.max(0, Math.min(top, bar.scrollHeight - bar.clientHeight));
+  }
+
   // Картинка — во всю доступную область: от края до края с полями 16 px, между
   // «1 из 3» и панелью инструментов; у картинки редактора — её настоящее место (CSS 33 растягивает и её). Соседние
   // целиком за краем области просмотра, на OUT дальше него: видна только текущая, а при листании соседняя въезжает из-за края (считаем от настоящих
   // краёв области, а не от середины окна: картинка бывает не по центру).
-  // Панель рисования просмотра: редактора поля — его; у просмотра чата — её копия (s.bar, startChatSession).
-  const vwBarEl = (s) => (s?.ed ? s.ed.querySelector('[data-cds="EditorToolbar"]') : s?.bar?.isConnected ? s.bar : null);
   function layoutViewer(animate) {
     const s = D.viewer.sess;
     if (!s?.overlay) return;
@@ -301,24 +345,21 @@
     // узко («Поделиться / ⛶ / ✕» справа ушли бы под панель рисования по центру) — панель во втором ряду
     // (CSS 33, html.eo-vw-tight). Ширина панели — худшая (439 — с «отменить/вернуть»), чтобы ряд не прыгал после
     // первого штриха. Масштаб с 0.8.79 внизу — сверху места занимает только ряд кнопок справа.
-    // Раскладка: панель рисования сбоку — вертикальная; не влезает по высоте между углами (окно ниже её + 120) — сбоку
-    // же, но мельче (--eo-vw-bz, CSS 30-viewer), до 0.6; ниже — пока сверху. Раньше сразу уходила наверх: выбрано
-    // «Справа», а в невысоком окне панель с «отменить/вернуть» стояла сверху.
+    // При масштабе меньше 0.6 панель
+    // возвращалась наверх. Оставляем по 60 px углам, при половинном размере кнопок дальше прокручиваем (CSS 33).
     const H = innerHeight;
     const tbEl = vwBarEl(s);
+    watchBar(s, tbEl);
     let bar = tbEl?.getBoundingClientRect();
-    const side = /^(left|right)$/.test(D.viewer.vwLayout().draw);
-    const bz0 = html.style.getPropertyValue('--eo-vw-bz');
-    if (bar?.height && /^(left|right)$/.test(html.getAttribute('data-eo-vw-draw'))) s.vwH = bar.height / (parseFloat(bz0) || 1);
-    const need = s.vwH || bar?.width || 0;
-    const k = side && need ? Math.min(1, (H - 120) / need) : 1;
-    const fall = side && k < 0.6;
-    const bz = fall || k >= 1 ? '' : k.toFixed(3);
-    if (bz !== bz0) { if (bz) html.style.setProperty('--eo-vw-bz', bz); else html.style.removeProperty('--eo-vw-bz'); }
-    const moved = !!s.vwTop !== fall;
-    if (moved) { s.vwTop = fall; D.viewer.applyVwLayout(); }
-    if (moved || bz !== bz0) bar = tbEl?.getBoundingClientRect();
     const dr = html.getAttribute('data-eo-vw-draw') || 'top', row = dr === 'top' || dr === 'bottom';
+    const bz0 = html.style.getPropertyValue('--eo-vw-bz');
+    const need = !row && bar?.height ? bar.height / (parseFloat(bz0) || 1) : 0;
+    const room = H - 120;
+    const bz = need && need > room ? Math.max(0.5, room / need).toFixed(3) : '';
+    if (bz !== bz0) {
+      if (bz) html.style.setProperty('--eo-vw-bz', bz); else html.style.removeProperty('--eo-vw-bz');
+      bar = tbEl?.getBoundingClientRect();
+    }
     const tbw = Math.max(439, (row && bar?.width) || 0);
     // Узко — у панели сверху и снизу: в углах её ряда кнопки (✕ справа сверху, масштаб и «N из M» снизу),
     // панель уходит во второй ряд (сверху — ниже ✕, снизу — выше масштаба).
@@ -403,6 +444,6 @@
     D.viewer.zoomToneSoon();
   }
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({
-    viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl,
+    viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl, vwBarCopy, vwBarRestore,
   }));
 })();

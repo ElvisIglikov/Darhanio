@@ -176,13 +176,14 @@
   D.KEYS.add('temy', { 'darhanio.temy.first': { where: 'local' } }); // feat/themes-first.js: 'ask' — предложить тему, 'done' — показали
   D.KEYS.add('rasshireniya', { 'darhanio.lab.calc': { where: 'local' }, 'darhanio.lab.calendar': { where: 'local' } }); // feat/ext-2.js
   /* r12: новый человек получает вид автора — тема по умолчанию «Синяя» (feat/themes.js), папка проекта сверху, название
-     чата скрыто, вид просмотрщика и места его кнопок, две колонки плиток HTML, «Лаборатория»: калькулятор, календарь,
+     чата скрыто, вид просмотрщика, две колонки плиток HTML, «Лаборатория»: калькулятор, календарь,
      окна вместе. Только ключи, где вид автора не совпадает с умолчанием кода; размеры окон и панелей — свои у каждого
-     экрана, их нет. Ключи вида (папка, название, просмотрщик) — общий слой: localStorage как есть (core/store-2.js). */
+     экрана, их нет. Ключи вида (папка, название, просмотрщик) — общий слой: localStorage как есть (core/store-2.js).
+     Не записываем «Сверху» за человека:
+     без выбора расположение панели рисования задаёт VW_DEF (feat/viewer.js). */
   const NEW_LOOK = {
     'darhanio.folder.pos': 'top', 'darhanio.title.off': '1', 'darhanio.hv.cols': '2',
     'darhanio.viewer-look': '{"tone":"dark","dim":59,"blur":24,"shadow":100}',
-    'darhanio.vwLayout': '{"draw":"top","ctrl":"tr","zoom":"bl","nav":"br"}',
     'darhanio.lab.calc': '1', 'darhanio.lab.calendar': '1', 'darhanio.lab.sync': '1',
   };
   const raw = (k) => read(localStorage, k, (x) => x); // get() при загрузке нельзя: его ветка вида — core/store-2.js

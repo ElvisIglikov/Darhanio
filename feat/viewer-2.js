@@ -12,7 +12,7 @@
 //   feat/bookmarks-4.js (D.bm.bmCapNo), feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/select-3.js (D.select.selShare),
 //   feat/annot.js (D.annot.q), kit/overlay.js (D.overlay.closeOtherViewers), feat/viewer-4.js (D.viewer.zoomReset),
 //   feat/dock-4.js (D.dock.SEND_BTN), feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
-// Зовут: feat/viewer-3.js ×15, feat/viewer-5.js ×9, feat/viewer-6.js ×9, feat/watchdog.js ×8, feat/viewer-8.js ×5,
+// Зовут: feat/viewer-3.js ×16, feat/viewer-5.js ×9, feat/viewer-6.js ×9, feat/watchdog.js ×8, feat/viewer-8.js ×5,
 //   feat/viewer-7.js ×4, feat/viewer-4.js ×2, feat/themes-menu.js ×2, feat/attach-menu.js ×2, feat/uizoom.js ×1,
 //   feat/annot.js ×1, feat/annot-panel.js ×1, feat/annot-mark.js ×1, feat/tiles.js ×1, feat/viewer.js ×1.
 // Отдаёт D.viewer: STORE, VERSION, updPending, updOrphan, markReload, checkUpdate, sess, editorEl, showPending,
@@ -323,6 +323,7 @@
     const s = sess;
     if (!s) return;
     sess = null;
+    s.barObserver?.disconnect(); // «Кому не нравится — переставят.» Закрыли просмотр — панель больше не измеряем.
     clearTimeout(s.timer);
     unmarkCatchers();
     if (s.veiled) fade = false; // просмотр чата ещё не показан (lbFlyIn ждёт картинку) — гасить нечего
