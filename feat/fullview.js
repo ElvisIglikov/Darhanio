@@ -820,7 +820,6 @@
   D.SEL.add('pole', {
     promptBusy: ':is([data-busy="true"], [data-testid="code-prompt-stop"], [data-testid="chat-input-stop"])',
     chatWorking: '.epitaxy-chat-panel [data-turn-working="true"]',
-    composerCard: '[data-cds-part="composer-card"]',
     promptTrail: '[data-testid="code-prompt-trailing-controls"]', // правые кнопки строки под текстом (запись, отправка)
   });
   const turnBusy = (prompt = document.querySelector(SEL.prompt)) => !!(prompt?.querySelector(SEL.promptBusy) || document.querySelector(SEL.chatWorking));
