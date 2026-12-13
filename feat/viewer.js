@@ -6,7 +6,7 @@
 // Опоры: D.html, D.menu, D.sidePane, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   feat/viewer-3.js (D.viewer.relayout, D.viewer.layoutViewer), feat/context-2.js (D.context.wait),
 //   feat/dock.js (D.dock.paneBox), feat/viewer-2.js (D.viewer.sess), feat/themes-2.js (D.themes.hasChromeStore),
-//   feat/viewer-4.js (D.viewer.zoomReset), feat/viewer-8.js (D.viewer.numMenu), feat/viewer-5.js (D.viewer.goViewer).
+//   feat/viewer-4.js (D.viewer.zoomReset), feat/viewer-8.js (D.viewer.numMenu, D.viewer.numVw), feat/viewer-5.js (D.viewer.goViewer).
 // Зовут: feat/viewer-3.js ×17, feat/viewer-5.js ×6, feat/viewer-7.js ×6, feat/video.js ×6, feat/viewer-2.js ×5,
 //   feat/viewer-6.js ×5, feat/viewer-8.js ×4, feat/themes-2.js ×2, feat/viewer-4.js ×1, core/store.js ×1,
 //   feat/watchdog.js ×1, feat/html-2.js ×1.
@@ -79,7 +79,7 @@
   signal.addEventListener('abort', () => { html.classList.remove('eo-vw-left', 'eo-vw-tight'); html.style.removeProperty('--eo-vw-right'); vwLayoutOff(); });
   /* Раскладка просмотра. Правая кнопка по панели рисования, ✕-кнопкам, масштабу или ‹ N из M › — меню мест
      (vwMenu); занятое место — обмен. Хранится одна на все чаты (LOOK_SHARED). На html — data-eo-vw-* (CSS 33); сбоку
-     панель вертикальная. Углы картинку не теснят: она заходит под них, место отнимают только полосы (vwInsets). */
+     панель вертикальная. Углы картинку теснят по высоте: она не заходит под них (vwInsets). */
   const VW_KEY = 'darhanio.vwLayout';
   const VW_DEF = { draw: 'right', ctrl: 'tr', zoom: 'bl', nav: 'br' };
   const VW_CORN = ['tl', 'tr', 'bl', 'br'];
@@ -128,18 +128,44 @@
     for (const v of ['--eo-vw-bz', '--eo-vw-tz', '--eo-vw-bx']) html.style.removeProperty(v); // мельче и сдвиг панели (layoutViewer)
   }
   /* Поля картинки {t, r, b, l}: 16 у края и столько же от панели — сверху и снизу отступ одинаковый: панель рисования
-     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — её ширина и 28; ‹ N из M › по центру
-     сверху или снизу — 12 + 40 + 16. Те же числа — padding окна редактора (CSS 33, --eo-vw-p*). */
-  function vwInsets(tight, bar) {
-    const d = html.getAttribute('data-eo-vw-draw') || 'top', nav = html.getAttribute('data-eo-vw-nav');
+     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — её ширина и 28; углы и ‹ N из M ›
+     по центру (номер, ✕-кнопки, масштаб, счётчик — по видимому прямоугольнику) — их ряд и 16.
+     Те же числа — padding окна редактора (CSS 33, --eo-vw-p*) и предел сдвига (zoomLim). W × H — область просмотра. */
+  const VW_FREE = 24; // px: свободная зона не меньше — иначе поля ужимаются (окно ниже ~200 px), CSS и сдвиг не в минус
+  function vwInsets(tight, bar, W, H) {
+    const d = html.getAttribute('data-eo-vw-draw') || 'top';
     const p = { t: 16, r: 16, b: 16, l: 16 };
     const row = bar?.width ? (tight ? 56 : 12) + Math.round(Math.min(bar.width, bar.height) || 36) + 16 : 0;
     if (!bar?.width) { /* после отправки редактора нет — и полосы панели нет */ } else if (d === 'top') p.t = row;
     else if (d === 'bottom') p.b = row;
     else p[d[0]] = Math.round(bar.width + 28);
-    if (nav === 'top') p.t = Math.max(p.t, 68);
-    if (nav === 'bottom') p.b = Math.max(p.b, 68);
+    // (снимки 256 → 258): крупно, но целиком в свободной зоне — не под кнопками в углах. Ряд угла сверху
+    // отнимает высоту до своего низа + 16, снизу — от своего верха + 16 (как отступ от края). Скрытые (hidden,
+    // display: none — номер выключен, счётчик у одного снимка) места не берут; opacity и visibility у них — только
+    // проявление и подмена редактора (css/14-annot.css), кнопка на месте — место за ней.
+    const s = D.viewer.sess, ol = s?.overlay?.getBoundingClientRect();
+    if (ol?.height) {
+      D.viewer.numVw(); // номер слева вверху — на своём месте до замера
+      for (const el of [s.numEl, ...s.overlay.querySelectorAll(':scope > :is(.eo-vw-ctrl, .eo-vw-zgrp, .eo-vw-nav)')]) {
+        const r = el && !el.hidden ? el.getBoundingClientRect() : null;
+        if (!r?.width) continue;
+        if (r.top + r.height / 2 < ol.top + ol.height / 2) p.t = Math.max(p.t, Math.round(r.bottom - ol.top + 16));
+        else p.b = Math.max(p.b, Math.round(ol.bottom - r.top + 16));
+      }
+    }
+    // Низкое или узкое окно: снимок вписывается в то, что осталось между кнопками, даже мельче прежних 160 × 200 (как
+    // картинка окна редактора — CSS 33 без нижнего предела); меньше VW_FREE — поля ужимаются поровну по доле.
+    for (const [a, b, size] of [['t', 'b', H], ['l', 'r', W]]) {
+      if (!(size > 0) || p[a] + p[b] <= size - VW_FREE) continue;
+      const k = Math.max(0, size - VW_FREE) / (p[a] + p[b]);
+      p[a] = Math.floor(p[a] * k); p[b] = Math.floor(p[b] * k);
+    }
     return p;
+  }
+  // Размер и центр снимка «вписать» (layoutViewer): целиком в зоне без полей, не крупнее своего размера (100 %).
+  function vwFit(nw, nh, pad, W, H) {
+    const k = Math.min(Math.max(1, W - pad.l - pad.r) / nw, Math.max(1, H - pad.t - pad.b) / nh, 1);
+    return { w: nw * k, h: nh * k, cx: (pad.l + W - pad.r) / 2, cy: (pad.t + H - pad.b) / 2 };
   }
   const vwPad = () => Object.fromEntries(['t', 'r', 'b', 'l'].map((k) => [k, parseFloat(html.style.getPropertyValue(`--eo-vw-p${k}`)) || ({ t: 54, b: 56 }[k] || 16)]));
   // Правая кнопка в просмотре: по чему — что двигаем (панель рисования, ✕-кнопки, масштаб, ‹ N из M ›).
@@ -356,7 +382,7 @@
     if (c2) {
       pad.r = Math.max(r0, Math.round(W / 2));
       const L = W / 2 + 8, R = W - r0, nw = c2.naturalWidth || 800, nh = c2.naturalHeight || 600;
-      const k = Math.min((R - L) / nw, (H - pad.t - pad.b) / nh, 1), w = nw * k, h = nh * k;
+      const k = Math.min(Math.max(1, R - L) / nw, Math.max(1, H - pad.t - pad.b) / nh, 1), w = nw * k, h = nh * k;
       Object.assign(c2.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${(L + R - w) / 2}px, ${(pad.t + H - pad.b - h) / 2}px)` });
       return;
     }
@@ -428,7 +454,7 @@
   }
   D.viewer = {
     TILE, ANNOTATE, until, CHEVRON, CROSS, DISK, SHARE, SLIDERS, SLIDE_MS, MODE_KEY, ICON_LEFT, ICON_FULL, wantLeft,
-    rightPanelWidth, applyViewMode, VW_KEY, vwLayout, applyVwLayout, vwLayoutOff, vwInsets, vwPad, vwLayoutAt, vwMenu,
+    rightPanelWidth, applyViewMode, VW_KEY, vwLayout, applyVwLayout, vwLayoutOff, VW_FREE, vwInsets, vwFit, vwPad, vwLayoutAt, vwMenu,
     STAR_KEY, starMove, galToggle, galBuild, galMark, galFit, cmpImg, cmpOff,
   };
 })();

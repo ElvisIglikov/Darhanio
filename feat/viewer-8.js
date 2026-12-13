@@ -11,7 +11,7 @@
 //   feat/html.js (D.hv.HV_MODES, D.hv.hvIcon, D.hv.HV_TEXT +1), feat/html-panel.js (D.hv.hvOpen, D.hv.hvCopyTab),
 //   feat/nav-newtab.js (D.newtab.rareSub, D.newtab.rareClose), feat/limits.js (D.limits.orgId),
 //   feat/select-3.js (D.select.selShare), kit/toast.js (D.ui.toast), feat/rec.js (D.rec.fmtMB),
-//   feat/tiles.js (D.tiles.shotUndoArm), feat/viewer-3.js (D.viewer.vwBarEl), feat/viewer-6.js (D.viewer.lbIndex),
+//   feat/tiles.js (D.tiles.shotUndoArm), feat/viewer-3.js (D.viewer.vwBarEl, D.viewer.relayout), feat/viewer-6.js (D.viewer.lbIndex),
 //   feat/viewer-7.js (D.viewer.lbz).
 // Зовут: feat/viewer-7.js ×3, feat/viewer-3.js ×2, feat/html-menu.js ×2, feat/video.js ×2, feat/attach-menu.js ×2,
 //   feat/viewer.js ×1, feat/viewer-2.js ×1, feat/viewer-4.js ×1, feat/bookmarks-3.js ×1.
@@ -297,6 +297,7 @@
     D.cn.numCfg = { ...D.cn.numCfg, ...patch };
     try { localStorage.setItem(D.cn.NUM_KEY, JSON.stringify(D.cn.numCfg)); } catch {}
     D.cn.numLoad();
+    D.viewer.relayout(); // номер вернули, скрыли или сменили размер — его ряд и поля открытого просмотра заново
     numVw();
     numLb(D.viewer.lbz);
     D.video.numVid();

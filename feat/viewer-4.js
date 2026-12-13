@@ -295,7 +295,7 @@
   const vwNat = (s) => (s.cur === s.edIdx && s.ed?.isConnected ? D.viewer.realImg(s.ed)?.naturalWidth : 0) || s.imgs?.[s.cur]?.naturalWidth || 0;
   const vwAreaW = (s) => s.ed?.getBoundingClientRect().width || s.overlay?.getBoundingClientRect().width || innerWidth;
   // Ширина для «вписать по ширине» — как maxW в layoutViewer (поля раскладки vwInsets).
-  const vwFillW = (s) => { const p = D.viewer.vwPad(); return Math.max(200, vwAreaW(s) - p.l - p.r); };
+  const vwFillW = (s) => { const p = D.viewer.vwPad(); return Math.max(1, vwAreaW(s) - p.l - p.r); };
   const vwMax = (s) => zMaxOf(s.base?.w || 0, vwNat(s), vwFillW(s));
   const vwMin = (s) => zMinOf(s.base?.w || 0, vwNat(s));
   function zoomUiVw(s) {
@@ -306,7 +306,7 @@
   // ‹ «1 из 3» ›, у края 16 px).
   function zoomLim(s) {
     const b = s.base;
-    const p = D.viewer.vwPad(), W = vwAreaW(s) - p.l - p.r, H = innerHeight - p.t - p.b; // поля раскладки (vwInsets)
+    const p = D.viewer.vwPad(), W = Math.max(1, vwAreaW(s) - p.l - p.r), H = Math.max(1, innerHeight - p.t - p.b); // поля раскладки (vwInsets)
     return { mx: Math.max(0, (b.w * s.z - W) / 2), my: Math.max(0, (b.h * s.z - H) / 2) };
   }
   function clampPan(s) {

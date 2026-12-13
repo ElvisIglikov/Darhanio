@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.html, D.signal, D.t, feat/viewer.js (D.viewer.starMove, D.viewer.cmpOff, D.viewer.cmpImg +14),
+// Опоры: D.html, D.signal, D.t, feat/viewer.js (D.viewer.starMove, D.viewer.cmpOff, D.viewer.cmpImg +15),
 //   feat/viewer-2.js (D.viewer.editorEl, D.viewer.sess, D.viewer.tileSrcs +12),
 //   feat/viewer-4.js (D.viewer.zoomBy, D.viewer.zoomTo, D.viewer.wheelK +10),
 //   feat/viewer-5.js (D.viewer.switchTo, D.viewer.goViewer, D.viewer.closeViewer +3),
@@ -291,6 +291,12 @@
   function layoutViewer(animate) {
     const s = D.viewer.sess;
     if (!s?.overlay) return;
+    // До замеров углов: видимость «N из M» (data-single) и его текст решают, берёт ли он место (vwInsets).
+    const n = s.imgs.length;
+    s.count.textContent = n > 1 ? D.t(`${s.cur + 1} из ${n}`, `${s.cur + 1} of ${n}`) : '';
+    s.prev.disabled = s.cur === 0;
+    s.next.disabled = s.cur === n - 1;
+    s.overlay.toggleAttribute('data-single', n < 2);
     const W = s.ed?.getBoundingClientRect().width || s.overlay.getBoundingClientRect().width || innerWidth; // в режиме «слева» — до правой панели
     // узко («Поделиться / ⛶ / ✕» справа ушли бы под панель рисования по центру) — панель во втором ряду
     // (CSS 33, html.eo-vw-tight). Ширина панели — худшая (439 — с «отменить/вернуть»), чтобы ряд не прыгал после
@@ -340,7 +346,7 @@
     if (tz < 1) html.style.setProperty('--eo-vw-tz', tz.toFixed(3)); else html.style.removeProperty('--eo-vw-tz');
     if (bx) html.style.setProperty('--eo-vw-bx', `${bx}px`); else html.style.removeProperty('--eo-vw-bx');
     html.classList.toggle('eo-vw-tight', tight);
-    const pad = D.viewer.vwInsets(tight, bar);
+    const pad = D.viewer.vwInsets(tight, bar, W, H);
     D.viewer.galFit(s, pad, W, H); // галерея превью и сравнение
     for (const k in pad) html.style.setProperty(`--eo-vw-p${k}`, `${pad[k]}px`);
     const real = s.ed && D.viewer.realImg(s.ed);
@@ -350,20 +356,17 @@
     const zoomedEd = !!(real && s.boxZoomed);
     if (zoomedEd) { const box = D.viewer.zoomBox(s.ed); if (box) D.viewer.zoomUnbox(box, real); }
     let rr = real && real.getBoundingClientRect().width ? D.viewer.rectOf(real) : null;
-    // Как padding окна редактора в CSS 33 (vwInsets): полосы панели рисования и ‹ «1 из 3» › по центру; углы не теснят.
-    const maxW = Math.max(200, W - pad.l - pad.r);
-    const maxH = Math.max(160, H - pad.t - pad.b);
+    // Как padding окна редактора в CSS 33 (vwInsets): полосы панели рисования, ‹ «1 из 3» › и ряды углов.
     const GAP = 48;
     const OUT = 8;
     const size = s.imgs.map((im, i) => {
       if (i === s.edIdx && rr) return [rr.width, rr.height];
-      const nw = im.naturalWidth || 800;
-      const nh = im.naturalHeight || 600;
-      const k = Math.min(maxW / nw, maxH / nh, 1);
-      return [nw * k, nh * k];
+      const f = D.viewer.vwFit(im.naturalWidth || 800, im.naturalHeight || 600, pad, W, H);
+      return [f.w, f.h];
     });
-    const cx = rr ? rr.left + rr.width / 2 : (pad.l + W - pad.r) / 2;
-    const cy = rr ? rr.top + rr.height / 2 : (pad.t + H - pad.b) / 2;
+    const zone = D.viewer.vwFit(1, 1, pad, W, H);
+    const cx = rr ? rr.left + rr.width / 2 : zone.cx;
+    const cy = rr ? rr.top + rr.height / 2 : zone.cy;
     const x = [];
     x[s.cur] = 0;
     const edge = (i, d) => Math.max(size[s.cur][0] / 2 + GAP, (d > 0 ? W - cx : cx) + OUT) * d + (d > 0 ? size[i][0] / 2 : -size[i][0] / 2);
@@ -391,12 +394,7 @@
       s.overlay.classList.remove('eo-vw-still');
       D.viewer.showReal(s.cur === s.edIdx);
     }
-    const n = s.imgs.length;
-    s.count.textContent = n > 1 ? D.t(`${s.cur + 1} из ${n}`, `${s.cur + 1} of ${n}`) : '';
-    s.prev.disabled = s.cur === 0;
-    s.next.disabled = s.cur === n - 1;
     markTile(s.els[s.cur]);
-    s.overlay.toggleAttribute('data-single', n < 2);
     if (zoomedEd) D.viewer.zoomApply(s, false); // вернуть приближение картинки редактора (снято на время замера)
     D.viewer.zoomUiVw(s); // настоящий масштаб и на «целиком» — база и натуральный размер известны только здесь
     D.viewer.galMark(s);
