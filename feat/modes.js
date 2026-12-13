@@ -1,10 +1,11 @@
-// feat/modes.js — режимы: Manual → Auto, Bypass, «Не засыпать».
+// feat/modes.js — режимы: пункт режима в меню модели, Manual → Auto, Bypass, «Не засыпать».
 // Пила (tools/pila) из content.js: «48. Режим Manual — предложить Auto», «50. Bypass в меню режима», «48. «Не засыпать» — чашка кофе». Часть 1 из 2: порядок действий при загрузке (п. 2.3).
 //
-// Разделы: 48. Режим Manual — предложить Auto; 50. Bypass в меню режима; 48. «Не засыпать» — чашка кофе.
+// Разделы: 48. Режим Manual — предложить Auto; 48а. Режим в меню модели; 50. Bypass в меню режима;
+//   48. «Не засыпать» — чашка кофе.
 // Стили: css/47-modes.css, css/49-feed.css.
-// Опоры: D.SEL, D.ru, D.signal, D.t, feat/dock-2.js (D.dock.ownText), feat/context.js (D.context.sessionId),
-//   kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled), core/loop.js (D.loop.schedule).
+// Опоры: D.SEL, D.ru, D.signal, D.t, D.wait, D.shown, D.menu.inject, feat/dock-2.js (D.dock.ownText),
+//   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled), core/loop.js (D.loop.schedule).
 // Зовут: feat/theme-menu.js ×3, feat/modes-2.js ×3, feat/themes-menu.js ×2, core/loop-2.js ×1, feat/fullview.js ×1,
 //   feat/dock-tablet.js ×1.
 // Отдаёт D.modes: mh, manualHint, bypassMenuItem, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend, setAwake.
@@ -84,6 +85,127 @@
     mh.style.bottom = `${innerHeight - r.top + 8}px`;
   }
   signal.addEventListener('abort', () => { manualHintClose(); document.querySelectorAll('[data-eo-pick]').forEach((e) => e.removeAttribute('data-eo-pick')); });
+
+  /* ───────────── 48а. Режим в меню модели ─────────────
+     claude.ai (13.12) в Авто режим в строке под полем не рисует (в поле лишь невидимая копия кнопки
+     для замера) — и мы не рисуем. Режим — строкой «Режим · Авто ›» в меню модели под «Уровень усилий», в его виде;
+     выбор — родное меню «+» → «Режим разрешений» с фокусом на отмеченном. Сами режим не переключаем. Не в Авто в строке
+     под полем — родной чип claude.ai. */
+  D.SEL.add('rezhimy', {
+    rzTrig: 'button[aria-haspopup="menu"]', rzHidden: '[hidden]',
+    rzMenu: '[role="menu"]', rzRadio: '[role="menuitemradio"]', rzRadioOn: '[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"]):not([data-disabled])',
+  });
+  const MODE_NAME = /^(?:Режим\s+разрешений|Permission\s+mode)$/i;
+  const MODE_ITEM = /^[-\s]*(?:Режим\s+разрешений|Permission\s+mode)/i; // у пункта меню впереди значок-глиф
+  const EFFORT = /^(?:Уровень усилий|Effort(?: level)?)$/i;
+  // Подпись режима — из родной кнопки «Режим разрешений»: сперва видимый чип (не Авто), иначе невидимая копия (Авто);
+  // текст кнопки без спрятанного названия.
+  function modeNow(prompt) {
+    let hid = '';
+    for (const b of prompt.querySelectorAll(SEL.rzTrig)) {
+      const name = [...b.querySelectorAll(SEL.rzHidden)].find((e) => MODE_NAME.test(e.textContent.trim()));
+      const label = name && b.textContent.replace(name.textContent, '').trim();
+      if (!label) continue;
+      if (D.shown(b)) return label;
+      hid ||= label;
+    }
+    return hid;
+  }
+  const effortRow = (menu) => [...menu.querySelectorAll(SEL.menuItem)]
+    .find((x) => x.closest(SEL.nativeMenu) === menu && EFFORT.test(x.firstElementChild?.textContent.trim() || ''));
+  // «+» поля — видимый и доступный (скрытая или выключенная копия раньше по DOM не мешает)
+  const plusButton = (prompt) => [...prompt.querySelectorAll(SEL.rzTrig)].find((b) => /^(Добавить|Add)(?!\p{L})/iu.test(b.getAttribute('aria-label') || '')
+    && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && b.getClientRects().length && D.shown(b));
+  // Открытое меню кнопки или пункта — по связке base-ui (aria-controls ↔ aria-labelledby); закрытое ([data-closed]) — нет.
+  const live = (m) => !!m && m.isConnected && !m.hasAttribute('data-closed');
+  function menuOf(b) {
+    const id = b?.getAttribute('aria-controls');
+    const m = id && document.getElementById(id);
+    return m && m.matches(SEL.rzMenu) && m.getAttribute('aria-labelledby') === b.id && live(m) ? m : null;
+  }
+  // { back, plus, item, top, sub, mo } — «+» и подменю режимов, открытые нашим пунктом; back — кнопка модели. Пара жива,
+  // пока оба меню открыты и связаны со своими кнопками: закрыли (мышью, выбором, ←) — снимаем сразу.
+  let pair = null;
+  let modeTry = 0; // номер попытки открытия: новая или действие пользователя отменяет прежнюю
+  const pairOk = (p) => menuOf(p.plus) === p.top && menuOf(p.item) === p.sub && p.plus.getAttribute('aria-expanded') === 'true';
+  function pairDrop() {
+    pair?.mo.disconnect();
+    pair = null;
+  }
+  signal.addEventListener('abort', pairDrop);
+  /* Esc в паре, которую открыли мы: родное меню закрыло бы только подменю и оставило «+» — открывали одним выбором,
+     закрываем одним Esc оба уровня, фокус — на кнопку модели (docs/STANDART.md §3.1, E13а). */
+  function modeKey(e) {
+    if (e.key !== 'Escape' || !pair) return;
+    const p = pair;
+    if (!pairOk(p)) { pairDrop(); return; }
+    const a = document.activeElement;
+    if (!p.top.contains(a) && !p.sub.contains(a)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    pairDrop();
+    p.plus.click();
+    // Фокус — на модель, только если пользователь его никуда не увёл (остался в меню, на «+» или ушёл с узлом меню).
+    D.wait(() => !live(p.top) && !live(p.sub), { timeout: 600 }).then((done) => requestAnimationFrame(() => {
+      const f = document.activeElement;
+      if (done && !signal.aborted && p.back.isConnected && (!f || f === document.body || f === p.plus || p.top.contains(f) || p.sub.contains(f))) p.back.focus();
+    }));
+  }
+  async function modeOpen(menu, trig) {
+    const my = ++modeTry;
+    pairDrop();
+    const prompt = trig.closest(SEL.prompt);
+    const plus = prompt && plusButton(prompt);
+    const toast = () => D.ui.toast(D.t('Режим меняется в меню «+» → «Режим разрешений»', 'Change the mode in the “+” menu → “Permission mode”'), 4000);
+    if (!plus) { toast(); return; }
+    // Своё нажатие или клавиша пользователя во время открытия — попытка отменяется (наши щелчки — не isTrusted).
+    const cancel = (e) => { if (e.isTrusted && my === modeTry) modeTry++; };
+    addEventListener('pointerdown', cancel, { capture: true, signal });
+    addEventListener('keydown', cancel, { capture: true, signal });
+    try {
+      let top = null;
+      const alive = () => !signal.aborted && my === modeTry && plus.isConnected && (!top || live(top));
+      // Меню модели закрыл Esc (kit/menu-inject.js) и вернул фокус на свою кнопку — «+» открываем после него.
+      const closed = await D.wait(() => !live(menu), { timeout: 600 });
+      await new Promise((ok) => requestAnimationFrame(ok));
+      if (!alive()) return;
+      if (!closed) { toast(); return; }
+      if (menuOf(plus)) { toast(); return; } // «+» уже открыт не нами — не трогаем
+      // Не вышло за срок — закрываем только меню этой попытки, фокус — на модель, подсказка — куда идти.
+      const fail = () => { if (top && menuOf(plus) === top) plus.click(); if (trig.isConnected) trig.focus(); toast(); };
+      plus.click();
+      top = await D.wait(() => menuOf(plus), { timeout: 800 });
+      if (!alive()) return;
+      if (!top) { fail(); return; }
+      const item = await D.wait(() => [...top.querySelectorAll(SEL.menuItem)].find((e) => e.closest(SEL.rzMenu) === top && MODE_ITEM.test(e.textContent)), { timeout: 800 });
+      if (!alive()) return;
+      if (!item) { fail(); return; }
+      if (!menuOf(item)) item.click();
+      // Ждём подменю с отмеченным доступным пунктом: пункты и aria-checked могут прийти следующей отрисовкой.
+      const on = (s) => s?.querySelector(SEL.rzRadioOn); // отмеченный и доступный
+      const sub = await D.wait(() => (on(menuOf(item)) ? menuOf(item) : null), { timeout: 800 }) || menuOf(item);
+      if (!alive()) return;
+      if (!sub) { fail(); return; }
+      const p = { back: trig, plus, item, top, sub, mo: new MutationObserver(() => { if (pair === p && !pairOk(p)) pairDrop(); }) };
+      p.mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-closed', 'aria-expanded'] });
+      pair = p;
+      (on(sub) || sub.querySelector(SEL.rzRadio))?.focus();
+    } finally {
+      removeEventListener('pointerdown', cancel, true);
+      removeEventListener('keydown', cancel, true);
+    }
+  }
+  addEventListener('keydown', modeKey, { capture: true, signal });
+  D.menu.inject.add({
+    id: 'model-mode', menu: 'any', prio: 0,
+    match: ({ menu, trig }) => {
+      const prompt = trig?.closest(SEL.prompt);
+      const after = prompt && effortRow(menu);
+      const value = after && modeNow(prompt);
+      return value ? { menu, trig, after, value } : null;
+    },
+    items: (ctx) => [{ id: 'mode', after: ctx.after, label: D.t('Режим', 'Mode'), value: ctx.value, more: true,
+      run: () => modeOpen(ctx.menu, ctx.trig) }],
+  });
 
   /* ───────────── 50. Bypass в меню режима ─────────────
      Меню режима claude.ai для сессий Remote Control

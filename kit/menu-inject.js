@@ -57,8 +57,10 @@
 //   off();
 // c в match: { menu, trig, src } — меню, его кнопка, кнопка или цель правой кнопки. match → ctx | true | null (без
 //   match — ctx = c). Пункт — простой пункт D.menu: { id, icon (узел или имя из D.icon.add), label, tip, disabled, run(e, ctx) };
-//   sep, check, value, sub в родном меню не ставятся; more: true — пункт открывает своё меню (на месте родного): стрелка
+//   sep, check, sub в родном меню не ставятся, value — только с after; more: true — пункт открывает своё меню (на месте родного): стрелка
 //   «›» справа, как у строк подменю, и → тоже открывает (r21-lenta-menu: «Шрифт ленты ›», «Масштаб ›»).
+//   after: строка родной настройки — копия её вида сразу за ней, вне верхнего блока: label слева, value справа, её стрелка,
+//   без значка («Режим · Авто ›» под «Уровень усилий»).
 // Полоса для своей вставки в родное меню (старые зоны): D.menu.inject.sep(menu) — копия видимой родной полосы или запасная.
 (() => {
   const D = globalThis.Darhanio;
@@ -119,26 +121,37 @@
   // Пункт — копия родного: вид, отступы, наведение — как у claude.ai.
   function make(menu, tpl, { r, it, ctx }) {
     const item = tpl.cloneNode(true);
+    // — after: копия строки родной настройки
+    // целиком («Уровень усилий · Средний ›»): слева label, справа value, её же стрелка; без своего значка, как она.
+    if (it.after) {
+      for (const a of ['disabled', 'aria-label', 'aria-labelledby', 'aria-keyshortcuts', 'data-cds-shortcut', 'data-testid', 'data-popup-open']) item.removeAttribute(a);
+    }
     item.style.removeProperty('display'); // образец мог спрятать сосед (родной «Скачать» плашки) — копия видна
     for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-checked', 'data-checked', 'data-unchecked', 'data-state']) item.removeAttribute(a);
     item.querySelectorAll(SEL.menuCheckMark).forEach((x) => x.remove()); // индикатор ✓ радио-пункта
     item.setAttribute('role', 'menuitem');
-    item.setAttribute('data-eo-mi-top', '');
+    if (!it.after) item.setAttribute('data-eo-mi-top', '');
     item.setAttribute('data-eo-inject', `${r.id}:${it.id ?? ''}`);
     item.tabIndex = -1;
     if (it.tip) item.title = it.tip; else item.removeAttribute('title');
     if (it.disabled) { item.setAttribute('aria-disabled', 'true'); item.setAttribute('data-disabled', ''); }
-    const old = item.querySelector(SEL.menuIcon);
-    const ic = D.el('span', { class: 'eo-mi-icon', 'aria-hidden': 'true' }, iconOf(it, `${r.id}:${it.id ?? ''}`));
-    if (old?.style.fontSize) ic.style.fontSize = old.style.fontSize;
-    if (old) old.replaceWith(ic); else item.prepend(ic);
+    let ic = null;
+    if (!it.after) {
+      const old = item.querySelector(SEL.menuIcon);
+      ic = D.el('span', { class: 'eo-mi-icon', 'aria-hidden': 'true' }, iconOf(it, `${r.id}:${it.id ?? ''}`));
+      if (old?.style.fontSize) ic.style.fontSize = old.style.fontSize;
+      if (old) old.replaceWith(ic); else item.prepend(ic);
+    }
     if (it.more) { item.setAttribute('aria-haspopup', 'menu'); item.eoMore = true; }
     const texts = [];
     const walk = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) if (walk.currentNode.nodeValue.trim() && !ic.contains(walk.currentNode)) texts.push(walk.currentNode);
+    // у after значок-стрелка — глиф шрифта текстом внутри [data-cds=Icon]: его не трогаем
+    const skip = (n) => (ic ? ic.contains(n) : !!n.parentElement?.closest(SEL.menuIcon));
+    while (walk.nextNode()) if (walk.currentNode.nodeValue.trim() && !skip(walk.currentNode)) texts.push(walk.currentNode);
     const label = it.label ?? '';
-    if (texts.length && typeof label === 'string') { texts[0].nodeValue = label; texts.slice(1).forEach((t) => (t.nodeValue = '')); } else { texts.forEach((t) => (t.nodeValue = '')); item.append(label); }
-    if (it.more) item.append(D.el('svg', { class: 'eo-ctx-go', viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor',
+    if (it.after && texts.length > 1) { texts[0].nodeValue = label; texts[1].nodeValue = it.value ?? ''; texts.slice(2).forEach((t) => (t.nodeValue = '')); }
+    else if (texts.length && typeof label === 'string') { texts[0].nodeValue = label; texts.slice(1).forEach((t) => (t.nodeValue = '')); } else { texts.forEach((t) => (t.nodeValue = '')); item.append(label); }
+    if (it.more && !it.after) item.append(D.el('svg', { class: 'eo-ctx-go', viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: 'currentColor',
       'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, D.el('path', { d: 'M9.5 5.5L16 12l-6.5 6.5' })));
     const hi = (on) => (on ? item.setAttribute('data-highlighted', '') : item.removeAttribute('data-highlighted'));
     item.addEventListener('pointerenter', () => { hi(true); item.focus({ preventScroll: true }); });
@@ -149,6 +162,7 @@
       e.preventDefault();
       e.stopPropagation();
       if (it.disabled) return;
+      if (it.after && (!item.isConnected || !menu.contains(item) || menu.hidden || menu.matches(SEL.menuClosed))) return;
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
       try { it.run?.(e, ctx); } catch (err) { reportError(err); }
     });
@@ -167,7 +181,8 @@
   }
   function fill(menu) {
     clear(menu);
-    if (!menu.isConnected || ours(menu) || menu.matches(SEL.menuClosed)) return;
+    // спрятанное (hidden) — тоже: иначе снятая и тут же вставленная копия будит наблюдатель по кругу
+    if (!menu.isConnected || ours(menu) || menu.hidden || menu.matches(SEL.menuClosed)) return;
     // образец — родной пункт без меток наших зон (data-eo-*), лучше простой и не отмеченный
     const own = items(menu).filter((x) => ![...x.attributes].some((a) => a.name.startsWith('data-eo-')));
     const free = own.filter((x) => !x.matches(SEL.menuChecked));
@@ -189,7 +204,22 @@
       } catch (err) { reportError(err); }
     }
     if (!list.length) return;
-    const nodes = list.map((x) => make(menu, tpl, x));
+    // after — рядом с конкретной родной настройкой, вне верхнего блока и без его разделителя. На одну строку — один
+    // пункт: второй с тем же after встал бы между ней и первым (и проверка в watch его бы не узнала).
+    const nodes = [], placed = [];
+    for (const x of list) {
+      const { after } = x.it;
+      if (!after) { nodes.push(make(menu, tpl, x)); continue; }
+      const n = make(menu, after.matches(SEL.menuItem) ? after : tpl, x);
+      n.eoAfter = after;
+      after.after(n);
+      placed.push(n);
+    }
+    if (nodes.length) putTop(menu, own, nodes);
+    shown.set(menu, nodes.concat(placed));
+    keysOn();
+  }
+  function putTop(menu, own, nodes) {
     const sep = menu.querySelector('[data-eo-mi-topsep]'); // старый блок miTop — встаём над его полосой
     // сверху: перед первым пунктом или полосой меню, а если он в группе — перед группой (и её подписью)
     const top = [...menu.querySelectorAll(SEL.menuRow)].find((x) => x.closest(SEL.nativeMenu) === menu);
@@ -206,8 +236,6 @@
       at.before(...nodes, d);
       nodes.push(d);
     }
-    shown.set(menu, nodes);
-    keysOn();
   }
   const keysOn = () => { offKey ||= D.early('keydown', keys, 3001); };
   // Свои стрелки в меню с нашими пунктами: по видимым пунктам, наши — первыми.
@@ -312,7 +340,8 @@
     if (it && it !== w.next && w.menu.contains(it)) aim(w);
   }
   function sweep() {
-    for (const m of [...shown.keys()]) if (!m.isConnected) shown.delete(m);
+    // «но ведь она где-то переключается» — сайт может вернуть тот же узел меню вместе со старыми пунктами.
+    for (const m of [...shown.keys()]) if (!m.isConnected) clear(m);
     for (const m of [...legacy]) if (!m.isConnected || m.matches(SEL.menuClosed)) legacy.delete(m);
     if (!shown.size && !legacy.size && offKey) { offKey(); offKey = null; }
   }
@@ -337,7 +366,8 @@
       }
       if (!legacy.has(menu) && menu.isConnected && menu.querySelector(KEYED)) { legacy.add(menu); keysOn(); }
       const nodes = shown.get(menu);
-      if (nodes && nodes.every((x) => menu.contains(x))) continue; // блок цел (наши же вставки)
+      if (nodes && nodes.every((x) => menu.contains(x) && (!x.eoAfter ||
+        (x.previousElementSibling === x.eoAfter && !menu.matches(SEL.menuClosed) && !menu.hidden)))) continue;
       fill(menu);
     }
     sweep();
