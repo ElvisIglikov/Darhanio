@@ -145,11 +145,10 @@
     m.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
     m.style.top = `${Math.max(8, r.top - 4 - h)}px`;
   }
-  // Подсказка и метка режима у кнопки (CSS: зелёная точка в режиме Dictator).
+  // Подсказка у кнопки — в ней и режим (постоянной зелёной точки «режим Dictator» больше нет).
   function micView() {
     const on = micMode() === 'dictator';
     for (const b of document.querySelectorAll(MIC_SEL)) {
-      if (b.hasAttribute('data-eo-mic-dict') !== on) b.toggleAttribute('data-eo-mic-dict', on);
       const tip = on ? D.t('Диктовка (Dictator)', 'Dictation (Dictator)') : D.t('Диктовка', 'Dictation'); // подсказка 1–3 слова; выбор микрофона — правой кнопкой
       // вид — как у родных (kit/toast.js); родная подсказка claude.ai в две строки над нашей прячется (css/38-toast.css)
       if (b.dataset.eoTip !== tip) b.dataset.eoTip = tip;

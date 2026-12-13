@@ -36,12 +36,13 @@ html.eo-dock [data-perf-region="side_pane"],
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt {
   --cds-text-primary: var(--cds-text-secondary) !important;
 }
+/* Нажатая кнопка поля (идёт встроенная диктовка у «Диктовать») — без серого: остаётся цвет акцента claude.ai. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .text-primary:not(.epitaxy-titlebar-end *),
 html.eo-dock [data-perf-region="side_pane"] .text-primary,
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .text-primary:not([data-size][data-touch-size] *),
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt .text-primary:not([data-size][data-touch-size] *):not([aria-pressed="true"], [aria-pressed="true"] *),
 html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:not(.epitaxy-titlebar-end button),
 html.eo-dock [data-perf-region="side_pane"] button,
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button:not([data-size][data-touch-size] button),
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button:not([data-size][data-touch-size] button):not([aria-pressed="true"]),
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt button.eo-tokens:not([aria-pressed="true"]) {
   color: var(--cds-text-secondary) !important;
 }

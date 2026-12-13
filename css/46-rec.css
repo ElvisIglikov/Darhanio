@@ -9,10 +9,9 @@
 .eo-rec[data-rec][data-tfit]::after { content: attr(data-t); position: absolute; left: calc(100% + 4px); top: 50%; translate: 0 -50%;
   font: 12px/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; color: #ff3b30; pointer-events: none; }
 .eo-rec[aria-busy="true"] { cursor: progress; }
-/* в режиме Dictator — зелёная точка у кнопки микрофона (меню выбора — движок kit/menu.js, галочка слева). */
-button[data-eo-mic-dict] { position: relative; }
-button[data-eo-mic-dict]::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
-  background: #34c759; box-shadow: 0 0 0 1.5px var(--cds-surface-primary, #1f1e1d); pointer-events: none; }
+/* →: постоянной зелёной точки «режим Dictator» у кнопки микрофона больше нет.
+   Запись встроенной диктовкой видна и так (claude.ai: aria-pressed → цвет акцента); запись и отклик Dictator странице
+   не известны (dictator:// без ответа) — режим виден в подсказке «Диктовка (Dictator)» и в меню правой кнопки. */
 /* плашка под кнопкой записи — звука не будет (крупно красным, почему) или Chrome сейчас спросит микрофон. */
 .eo-rec-note { position: fixed; left: 50%; top: 56px; z-index: 2147483001; display: flex; align-items: flex-start; gap: 10px;
   max-width: min(520px, calc(100vw - 16px)); padding: 12px 10px 12px 16px; border-radius: 12px; box-sizing: border-box;
