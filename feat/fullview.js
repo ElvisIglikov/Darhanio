@@ -9,7 +9,8 @@
 //   feat/dock-tablet.js (D.tablet.tabletFocus, D.tablet.tabletOpen, D.tablet.dragUntil),
 //   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookPut),
 //   feat/context.js (D.context.activityButton), feat/dock-2.js (D.dock.rowNeed), kit/cols.js (D.cols.promptAlign),
-//   feat/html-panel.js (D.hv.hv), feat/video.js (D.video.vid), feat/modes.js (D.modes.mh).
+//   feat/pole-menu.js (D.pole.fit), feat/html-panel.js (D.hv.hv), feat/video.js (D.video.vid),
+//   feat/modes.js (D.modes.mh).
 // Зовут: feat/dock.js ×2, feat/themes-more.js ×2, feat/dock-6.js ×2, feat/dock-tablet.js ×2, feat/dock-2.js ×1,
 //   feat/viewer-5.js ×1, core/loop.js ×1, core/loop-2.js ×1.
 // Отдаёт D.fullview: fullPage, setFull, sideFull, toggleLayout, fullView, pmin, setPmin, ownOpen, escGuardOn,
@@ -583,6 +584,13 @@
     gapOff();
     pminLead?.remove();
   });
+  /* Бока этажей 2 и 3 (r40-pole-otstupy): отступы обёртки текста wrap, px, чтобы край редактора (pr) встал от рамки
+     (cr) на pf.left и pf.right; замер — при нынешних отступах обёртки (wcs), сдвиг обёртки двигает редактор ровно на столько
+     же. Метка этажа уже стоит: CSS 52 снял родной отступ прокрутки, CSS 61 — наш. Меньше 0 — не бывает (0). */
+  function floorSides(cr, pr, wcs, pf) {
+    return { l: Math.max(0, Math.round((parseFloat(wcs.paddingLeft) || 0) + cr.left + pf.left - pr.left)),
+      r: Math.max(0, Math.round((parseFloat(wcs.paddingRight) || 0) + pr.right - (cr.right - pf.right))) };
+  }
   // c — рамка поля (fullView). Свёрнуто — одна строка во всех видах (поле внизу, в правой панели, режим строки).
   function pminView(c) {
     const page = fullPage();
@@ -716,30 +724,32 @@
       if (floorEl !== (floor ? wrap : null)) { floorOff(); if (floor) floorEl = wrap; }
       const ink = plusB && !line ? inkL(plusB) : null;
       if (floor) {
+        // Метка — до замера: правила этажа (CSS 52, 61, 22) снимают отступы прокрутки, замер этого кадра — уже без них.
+        if (wrap.dataset.eoFloor !== floor) wrap.dataset.eoFloor = floor;
         const tr = trail ? trail.getBoundingClientRect() : plus;
         const box = wrap.parentElement.getBoundingClientRect();
         // Слева: начало текста (край содержимого редактора) — на штрих «+»; свой отступ редактора и обёрток внутри этажа
         // учтены замером (сдвиг этажа двигает текст ровно на столько же).
-        const pm = ed.querySelector(SEL.pm) || ed, pr = pm.getBoundingClientRect(), pcs = getComputedStyle(pm);
-        const textL = pr.left + (parseFloat(pcs.borderLeftWidth) || 0) + (parseFloat(pcs.paddingLeft) || 0);
-        const wcs = getComputedStyle(wrap);
-        const fl = floor === '1' ? 0 : (parseFloat(wcs.paddingLeft) || 0) + ink - textL;
-        // Раскрыто: справа текст кончается на том же расстоянии от рамки, что слева.
-        const textR = pr.right - (parseFloat(pcs.borderRightWidth) || 0) - (parseFloat(pcs.paddingRight) || 0);
-        const fr = floor === '1' ? (trail ? wr.right - tr.left + 6 : 0) : (parseFloat(wcs.paddingRight) || 0) + textR - (cr.right - (ink - cr.left));
-        const fv = { '--eo-floor-l': Math.max(0, Math.round(fl)), '--eo-floor-h': floor === '2' ? Math.round(box.bottom - Math.min(plus.top, tr.top)) : 0,
-          '--eo-floor-r': Math.max(0, Math.round(fr)) };
+        // r40-pole-otstupy: раскрыто — бока редактора от рамки по «Отступам» поля (правая кнопка в поле,
+        // feat/pole-menu.js D.pole.fit; по умолчанию 20 и 20); «Шрифт → Отступ» — внутри редактора, сверх них. Раньше —
+        // начало текста на штрих «+» и справа столько же.
+        const pm = ed.querySelector(SEL.pm) || ed;
+        const fs = floor === '1' ? { l: 0, r: Math.max(0, Math.round(trail ? wr.right - tr.left + 6 : 0)) }
+          : floorSides(cr, pm.getBoundingClientRect(), getComputedStyle(wrap), D.pole.fit(cr.width));
+        const fv = { '--eo-floor-l': fs.l, '--eo-floor-h': floor === '2' ? Math.round(box.bottom - Math.min(plus.top, tr.top)) : 0,
+          '--eo-floor-r': fs.r };
         for (const [k, v] of Object.entries(fv)) if (wrap.style.getPropertyValue(k) !== `${v}px`) wrap.style.setProperty(k, `${v}px`);
-        if (wrap.dataset.eoFloor !== floor) wrap.dataset.eoFloor = floor;
       }
-      // Полка вложений: первая плитка — на штрих «+» (родной отступ полки под «+» сбоку — 32 px). Полку прокрутили — не мерим.
+      // Полка вложений: первая плитка — на начало текста («Отступы» поля и «Отступ» шрифта, r40-pole-otstupy; было — штрих
+      // «+»: текст и скрины на одной линии; родной отступ полки под «+» сбоку — 32 px). Полку прокрутили — не мерим.
       const shelf = ink != null && card.querySelector(SEL.shelf);
       if (shelfEl && shelfEl !== shelf) shelfOff();
       const tile = shelf && shelf.querySelector(SEL.attach);
       let sc = false;
       for (let e = tile?.parentElement; e && e !== card && !sc; e = e.parentElement) sc = e.scrollLeft !== 0;
       if (tile && !sc) {
-        const v = `${Math.max(0, Math.round((parseFloat(getComputedStyle(shelf).paddingLeft) || 0) + ink - tile.getBoundingClientRect().left))}px`;
+        const pf = D.pole.fit(cr.width);
+        const v = `${Math.max(0, Math.round((parseFloat(getComputedStyle(shelf).paddingLeft) || 0) + cr.left + pf.left + pf.pad - tile.getBoundingClientRect().left))}px`;
         if (shelf.style.getPropertyValue('--eo-shelf-l') !== v) shelf.style.setProperty('--eo-shelf-l', v);
         shelfEl = shelf;
       }

@@ -33,12 +33,16 @@ html ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
    отступ — 8 px слева и 0 справа, за полосой: строки в 8 px от обоих краёв. */
 html [data-eo-scroll] { padding-inline: 8px 0; }
 /* Полоса в поле ввода — у самого края поля (4px), а не в 12px от него: прокрутку растягиваем вправо
-   на отступ поля, текст остаётся где был. */
+   на отступ поля, текст остаётся где был. Отступ справа — 2px; по «Отступам» поля (--eo-pole-pe, feat/pole-menu.js polePads,
+   r40-pole-otstupy) — там же, где их ставит CSS 61 (не в строке и не на этажах 2 и 3: там бока ставит этаж). */
 html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {
   box-sizing: border-box !important;
   width: calc(100% + 10px) !important;
   margin-inline-end: -10px !important;
-  padding-inline-end: 2px !important;
+  padding-inline-end: var(--eo-pole-pe-on, 2px) !important;
   scrollbar-gutter: stable !important; /* место под полосу всегда, чтобы текст не прыгал, когда она появляется */
+}
+html.eo-tall[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto:not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) {
+  --eo-pole-pe-on: var(--eo-pole-pe, 2px);
 }
 

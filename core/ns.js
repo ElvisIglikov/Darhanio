@@ -159,6 +159,8 @@
     btnSvg: ':is(button, [role="button"]) svg', // значки этих кнопок (их размер — колонке луп, uzHeadSize)
     // Левый край поля (pminView): рисунок значка «+», редактор, полка вложений и плитка на ней.
     svgShape: 'path, line, rect, circle, polyline, polygon', pm: '.ProseMirror', shelf: '.epitaxy-attachment-shelf', attach: '[data-cds-attachment]',
+    // Рамка поля и прокрутка текста в ней: отступы текста поля от рамки (polePads, r40-pole-otstupy).
+    composerCard: '[data-cds-part="composer-card"]', promptInput: '.epitaxy-prompt-input',
     chinTrail: '[data-cds-part="chin-trailing"]', // правая группа ряда «+» (модель, кольцо) — не цепочка «⌄» (pminView, r7-glaza-b)
     chinInk: '[data-cds-part="chin-trailing"] svg', // значки этой группы: правый край поля в «строке» — по кольцу (promptAlign, r24-pole-kraya)
     chin: '[data-cds="ChatComposerChin"]', modelRow: '[data-size][data-touch-size]', // ряд под полем и строка модели в нём (pminView, r24-svertka)

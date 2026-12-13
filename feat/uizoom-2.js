@@ -174,14 +174,16 @@
      правая кнопка в поле ввода (feat/pole-menu.js). Строки «Слева − 54 +» и «Справа − 54 +», как
      «Размер заголовка» (feat/fonts.js): число — поле в px, нажатие по нему — вернуть по умолчанию. icon(имя) — значок
      меню-хозяина (у «Оформления» свой, у D.menu — hvIcon 16), done() — после нажатия (значение у строки «Отступы ›»).
-     Нажатие в одной строке меняет и «+» соседней (места тексту меньше) — обновляем обе. */
+     Нажатие в одной строке меняет и «+» соседней (места тексту меньше) — обновляем обе. src — чьи отступы: поля ленты
+     (FEED_PADS, по умолчанию) или свои у поля ввода (r40-pole-otstupy: feat/pole-menu.js POLE_PADS) — та же форма. */
   Object.assign(D.hv.HV_ICONS, {
     margins: ['M3 4v16', 'M21 4v16', 'M7 12h10', 'm10 9-3 3 3 3', 'm14 9 3 3-3 3'], // «Отступы» — поля ленты слева и справа
     padLeft: ['M4 4v16', 'M9 7h11', 'M9 12h11', 'M9 17h7'], // поле слева от текста
     padRight: ['M20 4v16', 'M4 7h11', 'M4 12h11', 'M8 17h7'], // поле справа от текста
   });
-  const padsVal = () => `${feedGet('left')} · ${feedGet('right')}`;
-  function padRows(icon, done) {
+  const FEED_PADS = { get: feedGet, set: feedSet, def: FEED_DEF, min: FEED_MIN, max: FEED_MAX, step: FEED_STEP, room: feedRoom };
+  const padsVal = (src = FEED_PADS) => `${src.get('left')} · ${src.get('right')}`;
+  function padRows(icon, done, src = FEED_PADS) {
     const rows = ['left', 'right'].map((side) => {
       const [nRu, nEn] = side === 'left' ? ['Слева', 'Left'] : ['Справа', 'Right'], name = D.t(nRu, nEn);
       const row = document.createElement('div');
@@ -196,13 +198,13 @@
       const step = document.createElement('span'); step.className = 'eo-pf-step';
       const btn = {};
       row.eoSync = () => {
-        const n = feedGet(side);
+        const n = src.get(side);
         btn.num.textContent = String(n);
-        btn.num.setAttribute('aria-label', D.t(`${nRu}: ${n} — вернуть ${FEED_DEF[side]}`, `${nEn}: ${n}, reset to ${FEED_DEF[side]}`));
-        btn.minus.setAttribute('aria-disabled', String(n <= FEED_MIN[side]));
-        btn.plus.setAttribute('aria-disabled', String(n >= FEED_MAX || !feedRoom())); // тексту уже некуда сужаться — «+» гаснет
+        btn.num.setAttribute('aria-label', D.t(`${nRu}: ${n} — вернуть ${src.def[side]}`, `${nEn}: ${n}, reset to ${src.def[side]}`));
+        btn.minus.setAttribute('aria-disabled', String(n <= src.min[side]));
+        btn.plus.setAttribute('aria-disabled', String(n >= src.max || !src.room())); // тексту уже некуда сужаться — «+» гаснет
       };
-      for (const [id, tip, d] of [['minus', D.t('Уже', 'Narrower'), -1], ['num', D.t(`Вернуть ${FEED_DEF[side]}`, `Reset to ${FEED_DEF[side]}`), 0], ['plus', D.t('Шире', 'Wider'), 1]]) {
+      for (const [id, tip, d] of [['minus', D.t('Уже', 'Narrower'), -1], ['num', D.t(`Вернуть ${src.def[side]}`, `Reset to ${src.def[side]}`), 0], ['plus', D.t('Шире', 'Wider'), 1]]) {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
@@ -211,7 +213,7 @@
         b.addEventListener('click', (e) => {
           e.preventDefault(); e.stopPropagation();
           if (b.getAttribute('aria-disabled') === 'true') return;
-          feedSet(side, d ? feedGet(side) + d * FEED_STEP : FEED_DEF[side]);
+          src.set(side, d ? src.get(side) + d * src.step : src.def[side]);
           for (const r of rows) r.eoSync();
           done?.();
         });

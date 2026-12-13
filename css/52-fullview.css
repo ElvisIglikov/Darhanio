@@ -76,6 +76,11 @@ html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"][
 .epitaxy-chat-panel .epitaxy-prompt [data-eo-floor]:not([data-eo-floor="3"]) { padding-bottom: var(--eo-floor-h, 0px) !important; }
 /* 3 — текст уже над рядом «+»: только бока. */
 .epitaxy-chat-panel .epitaxy-prompt :is([data-eo-floor="2"], [data-eo-floor="3"]) { padding-left: var(--eo-floor-l, 0px); padding-right: var(--eo-floor-r, 0px); }
+/* на этажах 2 и 3 бока текста — только отступы обёртки (их ставит этаж по «Отступам» поля): родной ps-[8px]
+   прокрутки и подсказки (есть не во всех сборках claude.ai) снимаем — иначе 12 слева недостижимы (8 рамки + 8 прокрутки).
+   :not(#eo-pole) — сильнее классов claude.ai; у подсказки остаётся «Отступ» шрифта (CSS 61). */
+.epitaxy-chat-panel .epitaxy-prompt :is([data-eo-floor="2"], [data-eo-floor="3"]) .epitaxy-prompt-input:not(#eo-pole) { padding-inline-start: 0; }
+.epitaxy-chat-panel .epitaxy-prompt :is([data-eo-floor="2"], [data-eo-floor="3"]) [data-composer-placeholder]:not(#eo-pole) { padding-inline-start: var(--eo-fpad-input, 0px); }
 .epitaxy-chat-panel .epitaxy-prompt [data-eo-floor="1"] { padding-right: var(--eo-floor-r, 0px); }
 html.eo-pline .epitaxy-chat-panel .epitaxy-prompt .ProseMirror :is(p, li, pre, code) { white-space: pre; }
 html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] {

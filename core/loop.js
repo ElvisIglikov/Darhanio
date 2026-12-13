@@ -5,7 +5,7 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.SEL, D.emit, D.html, D.on, D.onStop, D.signal, D.step,
 //   feat/watchdog.js (D.wd.wdErr, D.wd.frameError, D.wd.health), feat/dock-2.js (D.dock.queueHint),
-//   feat/fullview.js (D.fullview.fullView), feat/sync.js (D.sync.syncDraft).
+//   feat/fullview.js (D.fullview.fullView), feat/pole-menu.js (D.pole.pads), feat/sync.js (D.sync.syncDraft).
 // Зовут: core/loop-2.js ×7, core/start.js ×4, feat/nav.js ×2, core/ns.js ×1, core/css.js ×1, feat/dock.js ×1,
 //   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1, feat/header.js ×1,
 //   feat/dock-3.js ×1, feat/improve.js ×1, feat/tiles.js ×1, feat/file-nums.js ×1, feat/viewer-3.js ×1,
@@ -248,7 +248,8 @@
   function polePass() {
     poleQueued = false;
     if (signal.aborted) return;
-    for (const [name, fn] of [['queueHint', D.dock?.queueHint], ['fullView', D.fullview?.fullView], ['syncDraft', D.sync?.syncDraft]]) {
+    // polePads — после fullView, как в полном кадре (feat/pole-menu.js: отступы поля без этажа).
+    for (const [name, fn] of [['queueHint', D.dock?.queueHint], ['fullView', D.fullview?.fullView], ['polePads', D.pole?.pads], ['syncDraft', D.sync?.syncDraft]]) {
       if (typeof fn !== 'function') continue; // пропажу шага сторож узнает от полного кадра
       guard(`поле: ${name}`, fn);
     }

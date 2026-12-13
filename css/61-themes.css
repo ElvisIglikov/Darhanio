@@ -96,6 +96,14 @@ html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { font-size: ca
    иначе просвечивал) и текст
    своих сообщений (без пузыря). */
 html[data-eo-fpad-input] .epitaxy-prompt :is(.ProseMirror, [data-composer-placeholder]) { padding: var(--eo-fpad-input); }
+/* r40-pole-otstupy: отступы текста поля от рамки слева и справа (правая кнопка в поле → «Отступы ›»,
+   feat/pole-menu.js polePads) — отступы прокрутки поля по замеру; подсказка-заглушка — слева тот же (лежит от того же
+   края) плюс «Отступ» шрифта. :not(#eo-pole) — сильнее классов claude.ai (ps-[8px]) и «Отступа» шрифта; у высокого поля
+   отступ справа ставит растяжка прокрутки (CSS 22) — той же переменной --eo-pole-pe. Не в строке (eo-pline; полный
+   просмотр без раскрытия) — там текст между кнопками, по нему меряют ширину строки (fullview.js pminView), — и не на
+   этажах 2 и 3 (бока ставит этаж, CSS 52): условием здесь, а не только снятием в polePads — замер этого же кадра их не видит. */
+html[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt .epitaxy-prompt-input:not(#eo-pole):not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) { padding-inline: var(--eo-pole-ps) var(--eo-pole-pe); }
+html[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder]:not(#eo-pole):not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) { padding-inline-start: calc(var(--eo-pole-ps) + var(--eo-fpad-input, 0px)); }
 html[data-eo-fpad-chat] [data-epitaxy-behind-title-bar="scroller"][data-epitaxy-behind-title-bar],
 html[data-eo-fpad-chat] [data-epitaxy-behind-title-bar="scroller"] .cds-root.cds-root {
   --cds-leading-prose: calc(1.3125rem * var(--eo-fs-k, 1) * var(--eo-fpad-chat));

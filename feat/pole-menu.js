@@ -3,11 +3,11 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.menu, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
-//   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +2),
+//   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +3),
 //   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set),
 //   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows), kit/toast.js (D.ui.toast), core/loop.js (D.loop.schedule).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Зовут: core/loop.js ×1, feat/fullview.js ×1.
+// Отдаёт D.pole: fit, pads.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - родное меню Chrome в поле — полтора десятка строк, нужны из них три; наше — «Вырезать», «Копировать», «Вставить»,
@@ -21,6 +21,8 @@
 //     sizeStep), тот же, что ползунок «Дополнительно → Шрифты → Размер шрифта → Поле ввода»: 70…150 %, шаг 5 %
 //     (css/61-themes.css, 10-dock.css — × --eo-fs-k). Шрифт — darhanio.font.input, тот же, что «Оформление → Шрифты → Поле
 //     ввода». Своих ключей нет.
+//   - «Отступы ›» — свои у поля (r40-pole-otstupy): текст от рамки слева и справа, ключи darhanio.pole.text.left /
+//     .right (старые darhanio.pole.left / .right — сдвиг рамки r28, другой смысл — стираем), строки — общие с полями ленты (D.uizoom.padRows со своим источником), ставит замер polePads.
 // Камни:
 //   - выделение помним при открытии и ставим обратно перед правкой: фокус уходит в меню, а поле могло его сменить.
 //   - пункт «Вставить» серым становится уже после открытия (чтение буфера — обещание); был в фокусе — фокус на
@@ -190,7 +192,9 @@
   // Выравнивание текста поля — по ширине (по умолчанию, как ответы в ленте, feat/feed-align.js) или слева. Свой ключ:
   // поле и лента выбираются отдельно. Переносы по языку: lang — на обёртке поля (не на узлах ProseMirror, их он
   // перерисовывает), по буквам набранного текста.
-  D.KEYS.add('pole', { 'darhanio.align.pole': { where: 'local' } }); // нет — по ширине, 'left' — слева
+  D.KEYS.add('pole', { 'darhanio.align.pole': { where: 'local' }, // нет — по ширине, 'left' — слева
+    'darhanio.pole.text.left': { where: 'local' }, 'darhanio.pole.text.right': { where: 'local' }, // отступы текста поля, px (нет — по умолчанию)
+    'darhanio.pole.left': { where: 'local' }, 'darhanio.pole.right': { where: 'local' } }); // старые (r28: сдвиг рамки, шаг 14) — стираем
   const ALIGN_KEY = 'darhanio.align.pole';
   const justifyOn = () => D.store.get(ALIGN_KEY) !== 'left';
   const setJustify = (on) => { D.store.set(ALIGN_KEY, on ? null : 'left'); D.loop.schedule(); };
@@ -210,6 +214,85 @@
   }
   D.onStart(() => D.step('poleAlign', poleAlign, { after: 'applyFonts' }));
 
+  /* r40-pole-otstupy: «Отступы ›» правой кнопки в поле — свои у поля: текст поля
+     (ProseMirror) от краёв его рамки (composer-card), слева и справа, px. Строки — те же, что у полей ленты
+     (D.uizoom.padRows с источником POLE_PADS), ключи свои. По умолчанию 20 и 20: слева — как у claude.ai (рамка 8,
+     обёртка 4, ps-[8px] прокрутки поля), справа у него 12 — уже левого (снимок 262: «справа отступ меньше»). Ставим
+     замером: где текст сейчас — отступы прокрутки поля (.epitaxy-prompt-input) правим на разницу (CSS 61,
+     html[data-eo-pole-pad]); полоса прокрутки и растяжка прокрутки высокого поля (CSS 22) учтены замером. Подсказка-
+     заглушка лежит от того же края, что прокрутка, — слева у неё тот же отступ. Не уже 12: столько текст стоит от рамки
+     без отступов прокрутки (рамка 8, обёртка 4). Тексту не уже POLE_TEXT_MIN (с «Отступом» шрифта с обеих сторон):
+     «+» гаснет, а поле, суженное после выбора, ставит отступы уже выбранных (poleFit) — выбор хранится, шире — вернётся.
+     Раскрытое поле с этажом (feat/fullview.js pminView, data-eo-floor 2 и 3 — и вне полного просмотра, где claude.ai
+     кладёт текст над рядом «+») бока текста ставит этаж — по тем же числам (D.pole.fit); свёрнутое (этаж 1) — своё.
+     Там отступы прокрутки снимаем: два замера одного края спорили бы. Шаг — после fullView: этаж уже решён в этом кадре.
+     В строке (eo-pline; полный просмотр без раскрытия) не ставим: текст там между кнопками, по нему меряют строку.
+     Ключи — свои для отступа текста: прежние darhanio.pole.left / .right (r28, de5f15d5) хранили сдвиг рамки с шагом 14 —
+     14/70 стали бы отступом текста; их стираем при первом чтении, выбор начинается с 20 и 20. */
+  const POLE_KEYS = { left: 'darhanio.pole.text.left', right: 'darhanio.pole.text.right' };
+  const POLE_OLD = { left: 'darhanio.pole.left', right: 'darhanio.pole.right' };
+  const POLE_DEF = { left: 20, right: 20 }, POLE_MIN = { left: 12, right: 12 }, POLE_MAX = 64, POLE_STEP = 4, POLE_TEXT_MIN = 160;
+  const poleM = { left: null, right: null }; // null — не читали
+  const poleClamp = (side, n) => Math.max(POLE_MIN[side], Math.min(POLE_MAX, Math.round(n) || 0));
+  const poleGet = (side) => {
+    if (poleM[side] == null) {
+      if (D.store.get(POLE_OLD[side]) != null) D.store.set(POLE_OLD[side], null);
+      const n = parseInt(D.store.get(POLE_KEYS[side]), 10);
+      poleM[side] = n > 0 ? poleClamp(side, n) : POLE_DEF[side];
+    }
+    return poleM[side];
+  };
+  function poleSet(side, n) {
+    poleM[side] = poleClamp(side, n);
+    D.store.set(POLE_KEYS[side], poleM[side] === POLE_DEF[side] ? null : String(poleM[side]));
+    D.loop.schedule();
+  }
+  let poleW = 0; // ширина рамки поля при последнем замере, px (0 — не мерили)
+  const poleFpad = () => D.fonts.lookOf('pad', 'input'); // «Шрифт → Отступ» поля — внутри редактора, с обеих сторон
+  const poleRoom = () => !poleW || poleW - 2 * poleFpad() - poleGet('left') - poleGet('right') - POLE_STEP >= POLE_TEXT_MIN;
+  // Отступы для рамки шириной w, px: выбранные; тексту тесно — сужаются поровну своей добавке над POLE_MIN, до POLE_MIN.
+  function poleFit(w) {
+    let l = poleGet('left'), r = poleGet('right');
+    const over = l + r - (w - 2 * poleFpad() - POLE_TEXT_MIN), add = l - POLE_MIN.left + r - POLE_MIN.right;
+    if (over > 0 && add > 0) { const q = Math.max(0, 1 - over / add); l = POLE_MIN.left + (l - POLE_MIN.left) * q; r = POLE_MIN.right + (r - POLE_MIN.right) * q; }
+    return { left: Math.round(l * 10) / 10, right: Math.round(r * 10) / 10 };
+  }
+  const POLE_PADS = { get: poleGet, set: poleSet, def: POLE_DEF, min: POLE_MIN, max: POLE_MAX, step: POLE_STEP, room: poleRoom };
+  addEventListener('storage', (e) => { if (e.key === null || e.key === POLE_KEYS.left || e.key === POLE_KEYS.right) { poleM.left = poleM.right = null; D.loop.schedule(); } }, { signal });
+  // Отступ прокрутки: нынешний cur плюс разница между нужным местом текста want и нынешним now, px; не меньше 0.
+  const polePadNext = (cur, now, want) => Math.max(0, Math.round((cur + want - now) * 10) / 10);
+  function polePadOff() {
+    if (!html.hasAttribute('data-eo-pole-pad')) return;
+    html.removeAttribute('data-eo-pole-pad');
+    html.style.removeProperty('--eo-pole-ps');
+    html.style.removeProperty('--eo-pole-pe');
+  }
+  signal.addEventListener('abort', polePadOff);
+  function polePads() {
+    const card = document.querySelector(SEL.prompt)?.querySelector(SEL.composerCard);
+    const pm = card?.querySelector(SEL.pm);
+    const sc = pm?.closest(SEL.promptInput);
+    if (!sc || !card.contains(sc)) return;
+    const cl = html.classList, row = cl.contains('eo-pline') || (cl.contains('eo-full') && !cl.contains('eo-open'));
+    if (row || card.querySelector('[data-eo-floor]')) { polePadOff(); return; }
+    const c = card.getBoundingClientRect(), p = pm.getBoundingClientRect();
+    if (!(c.width > 100) || !p.width) return; // поле скрыто — держим поставленное
+    poleW = c.width;
+    const cs = getComputedStyle(sc), f = poleFit(c.width);
+    const ps = `${polePadNext(parseFloat(cs.paddingInlineStart) || 0, p.left - c.left, f.left)}px`;
+    const pe = `${polePadNext(parseFloat(cs.paddingInlineEnd) || 0, c.right - p.right, f.right)}px`;
+    if (html.style.getPropertyValue('--eo-pole-ps') !== ps) html.style.setProperty('--eo-pole-ps', ps);
+    if (html.style.getPropertyValue('--eo-pole-pe') !== pe) html.style.setProperty('--eo-pole-pe', pe);
+    if (!html.hasAttribute('data-eo-pole-pad')) html.setAttribute('data-eo-pole-pad', '');
+  }
+  D.onStart(() => D.step('polePads', polePads, { after: 'fullView' }));
+  // Этаж раскрытого поля (feat/fullview.js pminView) — те же отступы: fit(ширина рамки) — { left, right, pad }, px (pad —
+  // «Отступ» шрифта внутри редактора: начало текста — left + pad). pads — короткий проход поля (core/loop.js polePass).
+  D.pole = { fit: (w) => { poleW = w; return { ...poleFit(w), pad: poleFpad() }; }, pads: polePads };
+
+  // «Отступы» ставит polePads полю открытого чата (первое .epitaxy-chat-panel .epitaxy-prompt) — у других полей пункта нет.
+  const poleOwn = (ed) => !!document.querySelector(SEL.prompt)?.querySelector(SEL.composerCard)?.contains(ed);
+
   // Поле ввода — зона 8 pole: 4000 + 10 × 8 + 0.
   signal.addEventListener('abort', D.menu.context.add({
     id: 'pole-edit', prio: 4080,
@@ -228,15 +311,15 @@
           sub: () => [true, false].map((on) => ({ id: on ? 'align-justify' : 'align-left', icon: ic(on ? 'alignJustify' : 'alignLeft'),
             label: alignName(on), check: justifyOn() === on, run: () => setJustify(on) })) },
         // r26-pole-otstupy: та же вылетка, что «Оформление → Отступы ›»
-        // (D.uizoom.padRows). Поле снизу стоит по краям текста ленты (kit/cols.js promptAlign) — отступы задают ширину
-        // поля и ленты вместе. Значение у строки — оба числа, после нажатия свежее.
-        { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(),
+        // (D.uizoom.padRows), но отступы — самого поля (r40-pole-otstupy: POLE_PADS выше), не полей ленты.
+        // Значение у строки — оба числа, после нажатия свежее.
+        poleOwn(ctx.ed) && { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(POLE_PADS),
           build: (sub) => sub.append(...D.uizoom.padRows(ic, () => {
             const v = sub.parentElement?.querySelector(':scope > [data-eo-sub="pads"] > .eo-ctx-val');
-            if (v) v.textContent = D.uizoom.padsVal();
-          })) },
+            if (v) v.textContent = D.uizoom.padsVal(POLE_PADS);
+          }, POLE_PADS)) },
         { id: 'font', icon: ic('fontA'), label: D.t('Шрифт', 'Font'), value: () => face(D.fonts.fontOf('input')), sub: () => fontItems('input'), build: lookRows('input') },
-      ];
+      ].filter(Boolean);
     },
     build: (m) => { const b = m.querySelector('[data-eo-item="paste"]'); if (b) pasteState(b); },
   }));

@@ -5,7 +5,7 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon).
-// Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×5, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
+// Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×6, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
 //   feat/ext-api.js ×2, feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
 // Отдаёт D.fonts: PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelSizeStep, PANEL_SIZE_MIN,
 //   PANEL_SIZE_MAX, PANEL_SIZE_DEFAULT, panelScale, pfFace, pfFaceState, panelFontLoad, applyPanelLook, UI_FONTS,
