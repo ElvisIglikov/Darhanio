@@ -127,10 +127,8 @@
        «…» только когда правда не влезает (было: не шире 220 px и 64 px пустыми до кнопок за «⌄» — в узкой панели имя
        ужималось до «Pi…»). Вкладки панели в строке есть — плашка за ними и берёт не больше половины строки. */
     const gl = Math.min(...[...g.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width).map((x) => x.left));
-    // r25-poloska: «•••» лежит под папкой (метка data-eo-fold-trig, feat/header-2.js folderTrig) — в строке ей места нет:
-    // chevL — край группы, папке достаётся и место «•••»; саму «•••» не двигаем (её место ставит folderTrig).
-    const trig = chev.hasAttribute('data-eo-fold-trig');
-    const chevL = (Number.isFinite(gl) ? gl : ar.left) - (trig ? 0 : TB_GAP + cr.width);
+    // «•••» всегда на своём месте левее палитры (под плашку папки больше не прячется, feat/header-2.js folderTrig).
+    const chevL = (Number.isFinite(gl) ? gl : ar.left) - TB_GAP - cr.width;
     let fc = bar.querySelector('.eo-folder');
     if (fc?.parentElement.dataset.eoFolder !== 'top') fc = null;
     if (foldRow && foldRow !== fc) foldOff();
@@ -176,7 +174,7 @@
       }
       const dx = chevL - cr.left;
       const dy = ar.top + ar.height / 2 - (cr.top + cr.height / 2);
-      if (!trig && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) {
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
         const x0 = parseFloat(html.style.getPropertyValue('--eo-chev-x'));
         const y0 = parseFloat(html.style.getPropertyValue('--eo-chev-y'));
         D.dock.setVar('--eo-chev-x', (Number.isNaN(x0) ? cr.left : x0) + dx);
