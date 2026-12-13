@@ -53,3 +53,7 @@ html.eo-polya-tap [data-epitaxy-behind-title-bar="scroller"] { cursor: pointer; 
 .eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 0; background: var(--eo-focus-fill);
   opacity: 0; transition: opacity var(--eo-dur-fade) ease; }
 .eo-polya.eo-on { opacity: 1; transition: opacity var(--eo-dur-fade) ease var(--eo-hover-delay); }
+/* колонка закладок — внутри правого поля;
+   поле под мышью горит или мышь над плиткой/значком колонки в поле (feat/feed-polya.js) — своя подложка колонки прозрачна
+   (приглашения и значки остаются): одна подсветка на зону. */
+html:is(.eo-polya-tap, .eo-polya-col) .eo-bmz { opacity: 0; }

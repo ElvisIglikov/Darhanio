@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/70-feed.css.
-// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.menu, D.signal, D.t,
+// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.menu, D.onStart, D.signal, D.step, D.t,
 //   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR, D.uizoom.padsVal +2),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.waveAt, D.feed.waveRawAt), core/store.js (D.store.get, D.store.set),
 //   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), feat/bookmarks.js (D.bm.bmFeed, D.bm.bmBox), kit/toast.js (D.ui.toast),
@@ -72,8 +72,19 @@
     document.body.append(el);
     return el;
   }
-  signal.addEventListener('abort', () => { for (const el of Object.values(hl)) el.remove(); html.classList.remove('eo-polya-tap'); });
-  function hovSet(f) {
+  signal.addEventListener('abort', () => { for (const el of Object.values(hl)) el.remove(); html.classList.remove('eo-polya-tap', 'eo-polya-col'); });
+  /* колонка закладок лежит
+     в правом поле, у неё своя подложка (.eo-bmz, feat/bookmarks-5.js) — горели обе. Одна подсветка на зону: поле горит —
+     подложка колонки прозрачна (css/70-feed.css); над плиткой, значком или приглашением колонки поле гаснет, как над лупами
+     слева (наши колонки — не поле), но и подложка колонки не загорается вместо него (класс eo-polya-col). */
+  const BM_COL = '.eo-bmc, .eo-bm-ui';
+  function overBmCol(x, y, t) {
+    if (!(t instanceof Element) || !t.closest(BM_COL)) return false;
+    const u = document.elementsFromPoint(x, y).find((el) => !el.closest(BM_COL));
+    return !!u && !!fieldAt(x, y, u);
+  }
+  function hovSet(f, col = false) {
+    if (html.classList.contains('eo-polya-col') !== col) html.classList.toggle('eo-polya-col', col);
     if (!f && !hov) return;
     if (!!f !== !!hov) html.classList.toggle('eo-polya-tap', !!f);
     for (const side of ['left', 'right']) {
@@ -92,11 +103,28 @@
     const e = mv;
     mv = null;
     // Тянут (выделение, плитку), касание, выключено — подложки нет.
-    hovSet(e && e.pointerType !== 'touch' && !e.buttons && tapOn() ? fieldAt(e.clientX, e.clientY, e.target) : null);
+    const ok = e && e.pointerType !== 'touch' && !e.buttons && tapOn();
+    const f = ok ? fieldAt(e.clientX, e.clientY, e.target) : null;
+    hovSet(f, !!ok && !f && overBmCol(e.clientX, e.clientY, e.target));
   }
-  addEventListener('pointermove', (e) => { mv = e; raf ||= requestAnimationFrame(look); }, { capture: true, passive: true, signal });
-  addEventListener('mouseout', (e) => { if (!e.relatedTarget) { mv = null; hovSet(null); } }, { capture: true, passive: true, signal });
-  addEventListener('blur', () => hovSet(null), { signal });
+  const plan = (e) => { mv = e; raf ||= requestAnimationFrame(look); };
+  addEventListener('pointermove', plan, { capture: true, passive: true, signal });
+  // (ревью Astra п. 4): значок у строки (.eo-bmh) появляется по таймеру под неподвижной мышью — Chrome шлёт pointerover
+  // без движения: пересчитываем по нему, иначе поле горело бы под значком вместе с его подсветкой.
+  addEventListener('pointerover', plan, { capture: true, passive: true, signal });
+  // Сброс (мышь ушла из окна, окно без фокуса, выгрузка, смена чата): и отложенный кадр — он вернул бы класс или слой.
+  function reset() {
+    mv = null;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    hovSet(null);
+  }
+  addEventListener('mouseout', (e) => { if (!e.relatedTarget) reset(); }, { capture: true, passive: true, signal });
+  addEventListener('blur', reset, { signal });
+  signal.addEventListener('abort', reset);
+  // Смена чата клавиатурой без движения мыши (ревью Astra п. 2): классы на общем <html> не переносим в новый чат.
+  let path = location.pathname;
+  D.onStart(() => D.step('polyaPath', () => { if (location.pathname !== path) { path = location.pathname; reset(); } }, { after: 'navWatch' }));
 
   // Заметки поверх поля: щелчок по пустому месту окна или панели заметок (не текст, не кнопка), под
   // которым поле, — ленту не уводим, а говорим плашкой, почему.

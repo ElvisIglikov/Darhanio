@@ -333,8 +333,11 @@
     // мышь
     // над нашим окном (заметки, калькулятор, окна HTML), меню или панелью над полем — полоса под ними не горит.
     if (!bmInZ(e.clientX, e.clientY) || e.target.closest?.(BMZ_OVER)) { bmZoff(); return; }
-    // Тянут плитку или выделяют — не зажигаем.
-    if (bmZon || bmZt || e.buttons) return;
+    // Тянут плитку или выделяют — не зажигаем. (ревью Astra п. 1): протяжка с ленты (выделение) — и гасим: поле
+    // ленты при зажатой кнопке гаснет (feat/feed-polya.js), полоса не должна проявиться вместо него. Своё (плитка,
+    // значок, приглашение) — не гасим: нажатие на приглашение со сдвигом спрятало бы его до отпускания.
+    if (e.buttons) { if (!e.target.closest?.('.eo-bmc, .eo-bm-ui')) bmZoff(); return; }
+    if (bmZon || bmZt) return;
     bmZt = setTimeout(() => { bmZt = 0; bmZlight(); }, 1000);
   }, { capture: true, passive: true, signal });
   addEventListener('mouseout', (e) => { if (!e.relatedTarget) bmZoff(); }, { capture: true, passive: true, signal });
