@@ -1,6 +1,10 @@
 /* ── 22. Кольцо — заполнение контекста (рисует content.js поверх кольца claude.ai) ── */
 .epitaxy-prompt button:has(> .eo-ring) { position: relative !important; }
 .epitaxy-prompt button:has(> .eo-ring) > :not(.eo-ring) { visibility: hidden !important; }
+/* родная полоска контекста (капсула 24×10 с синей точкой — похожа на переключатель) не видна никогда — и пока
+   наше кольцо ещё не легло (кнопку модели не нашли, кадр не прошёл). Место держит: ширина кнопки та же. */
+.epitaxy-prompt [data-testid="composer-context-meter"] { visibility: hidden; }
+.eo-ring[data-eo-zero] .eo-ring-fill { display: none; }
 .eo-ring {
   position: absolute;
   inset: 0;

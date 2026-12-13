@@ -75,7 +75,18 @@
 
   function tokenButton() {
     const prompt = document.querySelector(SEL.prompt);
-    const model = prompt && [...prompt.querySelectorAll('button[aria-label]')].find((b) => /^(Модель|Model)/.test(b.getAttribute('aria-label')));
+    // кольцо — до поиска модели: модель появилась позже кольца или сменила подпись — полоска claude.ai всё равно под ним.
+    const ring = ringButton();
+    const saved = ctxNow(ring);
+    // Числа нет или оно 0 (сессия только началась) — кнопку не показываем совсем.
+    const tokens = saved ? tokenCount(saved.text) : 0;
+    const empty = tokens === 0;
+    // Подсветка по размеру контекста: от 200 тыс. — бледно-жёлтый, от 300 тыс. — бледно-красный,
+    // от 500 тыс. — ярко-красный (CSS, раздел 16).
+    const level = tokens >= 500000 ? 'max' : tokens >= 300000 ? 'high' : tokens >= 200000 ? 'warn' : ''; // по числу токенов, не по % от порога
+    contextRing(ring, empty ? null : saved, level);
+    const model = prompt && (prompt.querySelector(SEL.modelBtn)
+      || [...prompt.querySelectorAll('button[aria-label]')].find((b) => /^(Модель|Model)/.test(b.getAttribute('aria-label'))));
     if (!model) return;
     let btn = prompt.querySelector('.eo-tokens');
     if (!btn) {
@@ -87,14 +98,10 @@
       btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); ctxToggle(); });
     }
     // Число — справа, рядом с кольцом; кольца нет — после «Opus 5.5».
-    const ring = ringButton();
     const anchor = ring && D.annot.outer(ring, ring.closest('[data-size][data-touch-size]'));
     if (anchor) { if (btn.nextElementSibling !== anchor) anchor.before(btn); }
     else if (btn.previousElementSibling !== model) model.after(btn);
 
-    const saved = JSON.parse(localStorage.getItem(ctxKey()) || 'null');
-    // Числа нет или оно 0 (сессия только началась) — кнопку не показываем совсем.
-    const empty = !saved || tokenCount(saved.text) === 0;
     if (btn.hasAttribute('data-eo-empty') !== empty) btn.toggleAttribute('data-eo-empty', empty);
     const label = saved ? shortLabel(saved.text) : '';
     const num = btn.querySelector('.eo-tokens-num');
@@ -105,14 +112,9 @@
     if (btn.dataset.eoTip !== title) btn.dataset.eoTip = title; // подсказка как у родных (kit/toast.js)
     const aria = `${D.t('Токены контекста', 'Context tokens')}: ${saved ? label : D.t('неизвестно', 'unknown')}`;
     if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria);
-    // Подсветка по размеру контекста: от 200 тыс. — бледно-жёлтый, от 300 тыс. — бледно-красный,
-    // от 500 тыс. — ярко-красный (CSS, раздел 16).
-    const tokens = saved ? tokenCount(saved.text) : 0;
-    const level = tokens >= 500000 ? 'max' : tokens >= 300000 ? 'high' : tokens >= 200000 ? 'warn' : ''; // по числу токенов, не по % от порога
     if ((btn.getAttribute('data-eo-level') || '') !== level) level ? btn.setAttribute('data-eo-level', level) : btn.removeAttribute('data-eo-level');
     const pressed = ctxPop || D.dock.railShown() ? 'true' : 'false';
     if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
-    contextRing(ring, empty ? null : saved, level);
   }
 
   /* Кольцо внизу справа показывает заполнение контекста, а не недельный лимит (он и так слева вверху, «6% week»).
@@ -120,7 +122,8 @@
      цвет — как у числа токенов. Кнопку claude.ai не трогаем: прячем её рисунок и кладём поверх свой
      (CSS, раздел 22). Нажатие по-прежнему открывает окно claude.ai с лимитами. */
   // Нажатие на кольцо открывает окошко контекста (раздел 6б; до того — «Панель активности», 03.12.2026),
-  // а не окно claude.ai с лимитами. Только когда кольцо уже наше (есть число).
+  // а не окно claude.ai с лимитами. Только когда кольцо уже наше: у кнопки с полоской claude.ai — всегда (и пустое),
+  // у прежней «Использование» — когда есть число.
   for (const type of ['pointerdown', 'mousedown', 'click']) {
     addEventListener(type, (e) => {
       const r = e.target.closest?.('.epitaxy-prompt button:has(> .eo-ring)');
@@ -132,19 +135,45 @@
   }
   /* Кольцо в поле ввода (r17-koltso, 12.12): claude.ai рисует в нём контекст — «Контекстное окно» / «Context window»,
      полоска data-testid="composer-context-meter"; прежняя кнопка лимита — «Использование: …» / «Usage: …» (полоски нет,
-     claude.ai выбирает вид сам). Ищем по полоске, без неё — по любому из четырёх названий. */
-  D.SEL.add('context', { ringMeter: '[data-testid="composer-context-meter"]' });
-  const RING_LABEL = /^(Использование|Usage|Контекстное окно|Context window)/;
+     claude.ai выбирает вид сам). Ищем по полоске, без неё — по названию (с 13.12 claude.ai зовёт её и «Контекст: …»). */
+  D.SEL.add('context', { ringMeter: '[data-testid="composer-context-meter"]', modelBtn: 'button[data-testid="epitaxy-cds-model-selector"]' });
+  const RING_LABEL = /^(Использование|Usage|Контекстное окно|Context window|Контекст:|Context\s+\d)/;
   const ringButton = () => document.querySelector(`.epitaxy-prompt button:has(${SEL.ringMeter})`)
     || [...document.querySelectorAll('.epitaxy-prompt button[aria-label]')].find((b) => RING_LABEL.test(b.getAttribute('aria-label')));
+  /* в только что созданном чате нашего числа ещё нет (запрос сессии
+     не ответил, «Панель активности» не открывали) — кольцо снималось, и в строке оставалась родная полоска claude.ai
+     (composer-context-meter: капсула 24×10 с синей точкой — похожа на переключатель), а «30 тыс.» пропадало. claude.ai
+     пишет число в название кнопки («Контекст: 30,1 тыс. / 1 млн (3%)», «Context 30.1K / 1M (3%)») — пока своего нет,
+     берём его. Только у кнопки с полоской: у прежней «Использование: …» в названии недельный лимит, не контекст.
+     Процент в скобках — не обязателен («(<1%)», «(0,5 %)», без скобок): долю кольцо считает само (ctxLimit). */
+  const RING_CTX = /(\d[\d\s.,]*(?:тыс\.?|млн|[KM])?)\s*\/\s*(\d[\d\s.,]*(?:тыс\.?|млн|[KM])?)(?:\s*\(\D*(\d+(?:[.,]\d+)?)\s*%\))?/i;
+  function ringCtx(ring) {
+    if (!ring?.querySelector(SEL.ringMeter)) return null;
+    const m = (ring.getAttribute('aria-label') || '').replace(/\u00a0/g, ' ').match(RING_CTX);
+    if (!m) return null;
+    const text = `${m[1].trim()} / ${m[2].trim()}`;
+    const max = tokenCount(m[2]);
+    return { text, pct: m[3] ? m[3].replace(',', '.') : String(max ? Math.round(tokenCount(text) / max * 100) : 0) };
+  }
+  // Число для строки и окошка: своё (localStorage); нет его или в нём 0 (запрос ответил до первого хода), а у claude.ai
+  // в названии кольца больше нуля — число claude.ai.
+  function ctxNow(ring) {
+    let own = null;
+    try { own = JSON.parse(localStorage.getItem(ctxKey()) || 'null'); } catch { own = null; }
+    if (own && tokenCount(own.text) > 0) return own;
+    const cl = ringCtx(ring);
+    return cl && tokenCount(cl.text) > 0 ? cl : own || cl;
+  }
   const RING_R = 7;
   const RING_LEN = 2 * Math.PI * RING_R;
   function contextRing(ring, saved, level) {
     if (!ring) return;
     let svg = ring.querySelector(':scope > .eo-ring');
-    if (!saved) { if (svg) svg.remove(); return; }
-    const limit = ctxLimit(saved); // до порога автосжатия (раздел 6б)
-    const pct = Math.max(0, Math.min(100, limit ? (tokenCount(saved.text) / limit) * 100 : parseFloat(saved.pct) || 0));
+    // Родную полоску не показываем никогда: числа нет и у claude.ai — кольцо пустое; без полоски (прежняя
+    // кнопка «Использование») — рисунок claude.ai, как было.
+    if (!saved && !ring.querySelector(SEL.ringMeter)) { if (svg) svg.remove(); return; }
+    const limit = saved ? ctxLimit(saved) : 0; // до порога автосжатия (раздел 6б)
+    const pct = !saved ? 0 : Math.max(0, Math.min(100, limit ? (tokenCount(saved.text) / limit) * 100 : parseFloat(saved.pct) || 0));
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'eo-ring');
@@ -156,6 +185,8 @@
     const off = String(Math.round(RING_LEN * (1 - pct / 100) * 100) / 100);
     const fill = svg.querySelector('.eo-ring-fill');
     if (fill.getAttribute('stroke-dashoffset') !== off) fill.setAttribute('stroke-dashoffset', off);
+    // 0 % — дуги нет совсем (круглые концы остатка рисовали точку сверху), только обод.
+    if (svg.hasAttribute('data-eo-zero') !== !(pct > 0)) svg.toggleAttribute('data-eo-zero', !(pct > 0));
     if ((svg.getAttribute('data-eo-level') || '') !== level) level ? svg.setAttribute('data-eo-level', level) : svg.removeAttribute('data-eo-level');
   }
 
@@ -173,7 +204,7 @@
      Класс — eo-cw, не eo-ctx: eo-ctx у меню плиток (раздел 16), их общие закрывалки снимали бы и виджет. */
   let ctxPop = null;
   const CTX_HIT = '.epitaxy-prompt :is(.eo-tokens, button:has(> .eo-ring))';
-  const ctxSaved = () => { try { return JSON.parse(localStorage.getItem(ctxKey()) || 'null'); } catch { return null; } };
+  const ctxSaved = () => ctxNow(ringButton());
   /* Порог автосжатия. Страница порога не знает (он в ~/.claude/settings.json, autoCompactWindow) —
      свой выбор в Darhanio, по умолчанию 300 тыс.; полоса, кольцо и «свободно» считают до него (не больше окна модели).
      Строка «Автосжатие» в виджете раскрывает, где порог меняется по-настоящему, и выбор порога здесь. */
