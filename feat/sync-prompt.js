@@ -161,7 +161,14 @@
     syncGrab(files);
   }, { capture: true, signal });
   let pasteSig = '', pasteAt = -1e9;
-  addEventListener('drop', (e) => { if (D.prompt.aimed(e.target, 'drop')) syncGrab([...(e.dataTransfer?.files || [])]); }, { capture: true, signal });
+  // Бросок на свободное место колонки (шапка) учтён здесь и пересылается в поле (feat/dock-5.js) с меткой eoSynced — второй
+  // раз не учитываем: две записи на плитку отдали бы соседям прежний снимок под номером следующего (ревью pole-fajly3, Б3).
+  // Бросок снаружи колонки (правая панель, левое меню) здесь не учтён — его пересылка учитывается как обычный бросок.
+  addEventListener('drop', (e) => {
+    if (e.eoSynced || !D.prompt.aimed(e.target, 'drop')) return;
+    e.eoSynced = true;
+    syncGrab([...(e.dataTransfer?.files || [])]);
+  }, { capture: true, signal });
   addEventListener('change', (e) => { if (D.prompt.aimed(e.target, 'change')) syncGrab([...(e.target.files || [])]); }, { capture: true, signal });
   function injectFile(h, file, n) {
     const st = D.sync.syncSt;

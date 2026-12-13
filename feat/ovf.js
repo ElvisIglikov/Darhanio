@@ -69,7 +69,8 @@
     if (!files.length || !document.querySelector(SEL.prompt)) return;
     // Больше 30 МБ — путём, без тоста claude.ai (раздел 69б): большие уходят в bigTake, остальные — дальше как было.
     // Только настоящие действия человека (isTrusted): скрипт страницы не должен узнавать пути файлов дома (ревью).
-    const big = e.isTrusted ? files.filter((f) => f.size > BIG_MAX) : [];
+    // eoHuman — бросок человека вне поля, переброшенный в поле (feat/dock-5.js, п.3); свойство нашего мира, страница его не видит и не ставит.
+    const big = e.isTrusted || e.eoHuman ? files.filter((f) => f.size > BIG_MAX) : [];
     if (big.length) {
       files = files.filter((f) => f.size <= BIG_MAX);
       bigTake(big);

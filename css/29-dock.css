@@ -18,3 +18,39 @@ html[lang^="ru"].eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditabl
    своей подсказки нет. :has — у ближнего родителя поля (>), не у html; вес выше правил выше — без пометки важности. */
 html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
 
+/* п.3: файл над окном
+   (html.eo-dropfiles, feat/dock-5.js; в любом режиме, где есть поле) — рамка фокуса и надпись на самом поле, подсказка
+   зоны колонки чата над лентой скрыта; бросок на свободное место окна кладёт файлы в поле. Чужие зоны загрузки — свои. */
+/* Надпись сайта над лентой скрыта в колонке с полем всегда, не по таймеру своей рамки: после отмены переноса (Esc, очередь
+   сверх 20 гасит бросок при нуле мест — feat/ovf.js) claude.ai её не гасит, а html.eo-dropfiles через 300 мс уходит —
+   в полном виде она возвращалась над лентой (ревью pole-fajly4, п.3). Чужие зоны — свои. */
+.epitaxy-chat-panel:has(.epitaxy-prompt) div.dframe-drop-overlay-badge[data-files] { display: none; }
+/* Кнопка «Свернуть / Развернуть» поля (.eo-plead, в body поверх поля, css/52-fullview.css) закрывала начало надписи
+   (ревью pole-fajly4, п.4): на время переноса — невидима, место и размеры те же (по ним меряют). */
+html.eo-dropfiles .eo-plead { visibility: hidden; }
+/* Зелёная точка Dictator у кнопки «Диктовать» (css/46-rec.css) светила сквозь надпись на узком поле — на время переноса
+   не видна (ревью круга 4, r4-podskazka-w480). */
+html.eo-dropfiles button[data-eo-mic-dict]::after { visibility: hidden; }
+/* Надпись — по самому полю: в обычном поле (без дока) оно в потоке, и ::after мерился от предка шире поля — рамка и
+   надпись уезжали вправо (ревью pole-fajly3, r4-podskazka). :where — вес 0: в доке поле fixed (правила дока сильнее). */
+:where(html.eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt) { position: relative; }
+html.eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt::after {
+  content: "Drop files here";
+  position: absolute;
+  inset: 0;
+  z-index: var(--eo-z-raise);
+  display: grid;
+  place-items: center;
+  padding: 0 12px; /* длинная надпись в узком поле — переносом, не до края */
+  text-align: center;
+  overflow: hidden;
+  border-radius: var(--eo-tile-r);
+  outline: var(--eo-focus-ring);
+  outline-offset: -2px;
+  background: var(--eo-focus-fill);
+  backdrop-filter: blur(2px);
+  color: var(--eo-focus-c);
+  font-weight: 600;
+  pointer-events: none;
+}
+html[lang^="ru"].eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt::after { content: "Перетащите файлы сюда"; }

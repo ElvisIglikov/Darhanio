@@ -12,6 +12,32 @@ html { --eo-tile-h: 5.5rem; }
 html[data-eo-tile-size="s"] { --eo-tile-h: 4rem; }
 html[data-eo-tile-size="l"] { --eo-tile-h: 7.5rem; }
 html[data-eo-tile-size="xl"] { --eo-tile-h: 10rem; }
+/* п.4: родная плитка файла — квадрат 7.5rem при любой высоте снимков, ряд
+   вложений рос. Плитка — квадрат высотой снимка, карточка внутри — та же родная 7.5rem, уменьшенная zoom: имя и значок
+   типа мельче, переносы и обрезка — как у claude.ai. --eo-tile-k = --eo-tile-h / 7.5rem (меняешь высоту — меняй и его);
+   режим «полный вид» — css/53-dock.css. Номер и «Удалить» — на самой плитке, вне zoom: размер как у снимков. */
+html { --eo-tile-k: 0.7333; }
+html[data-eo-tile-size="s"] { --eo-tile-k: 0.5333; }
+html[data-eo-tile-size="l"] { --eo-tile-k: 1; }
+html[data-eo-tile-size="xl"] { --eo-tile-k: 1.3333; }
+.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant]) {
+  width: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1)); height: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1));
+}
+/* Содержимое плитки (Card; без него — что есть) — под zoom, «Удалить» — вне; содержимое без Card — родным квадратом 7.5rem. */
+.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant]) > :not([data-cds-attachment-remove]) { zoom: var(--eo-tile-k); }
+.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant]) > :not([data-cds="Card"], [data-cds-attachment-remove]) {
+  width: calc(7.5rem * var(--cds-rem-scale, 1)); height: calc(7.5rem * var(--cds-rem-scale, 1)); box-sizing: border-box; overflow: hidden;
+}
+/* Номер вверху плитки закрывал начало имени файла («15 …l.txt», ревью Claude п.6): имя — ниже кружка номера (размер и
+   отступ номера — переменные выше, внутри zoom делим на --eo-tile-k). Номер слева снизу закрывал значок типа (TXT) —
+   значок поднят над кружком (ревью pole-fajly3, В3); справа снизу или выключен — сдвига нет. Длинное имя (4 строки)
+   выталкивало значок типа за низ плитки: имя занимает только место над значком, целыми строками. */
+html:not([data-eo-num-list="br"], [data-eo-num-list-off]) .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant])[data-eo-n] > [data-cds="Card"] [data-cds-tile-content] {
+  > :first-child { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  > :first-child > span { max-height: round(down, 100%, 1lh); }
+}
+html:not([data-eo-num-list^="b"], [data-eo-num-list-off]) .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant])[data-eo-n] > [data-cds="Card"] [data-cds-tile-content] { padding-top: calc((var(--eo-nl-s) + var(--eo-nl-o)) / var(--eo-tile-k)); }
+html[data-eo-num-list="bl"]:not([data-eo-num-list-off]) .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant])[data-eo-n] > [data-cds="Card"] [data-cds-tile-content] { padding-bottom: calc((var(--eo-nl-s) + var(--eo-nl-o)) / var(--eo-tile-k)); }
 /* В ленте claude.ai сам подгоняет плитку под картинку, но не уже 120px: снимок с телефона (74px) стоял с пустыми
    полями слева и справа. Убираем нижнюю границу ширины (оставляем 24px, чтобы крошечные было куда нажать; было 48 —
    узкий снимок 0.27 стоял с полосами по бокам). */
