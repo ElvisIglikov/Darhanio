@@ -95,6 +95,14 @@
     const body = document.createElement('div');
     body.className = 'eo-wdock-body';
     box.append(grip, body);
+    // Файл, брошенный в поле панели (пункт заметки), — не чату: claude.ai ловит бросок на всё окно чата и вложил бы его
+    // (ревью Astra, R-cl-zametki-dubl2). Своего приёма файлов у полей панели нет — бросок файла в поле гасим.
+    for (const type of ['dragenter', 'dragover', 'drop']) box.addEventListener(type, (ev) => {
+      if (!ev.target.closest?.(D.SEL.field) || ![...(ev.dataTransfer?.types || [])].includes('Files')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (type !== 'drop') ev.dataTransfer.dropEffect = 'none';
+    }, { signal: AbortSignal.any([signal, ac.signal]) });
     const me = (wdk = { id, box, body, ac, inst: null, tx: 0 });
     grip.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;

@@ -231,7 +231,7 @@
     // ‹ › «N из M» — листание, как ← →: панель остаётся, чтобы сравнивать вид на разных скринах.
     if (!box || !t?.closest || box.contains(t) || t.closest('.eo-vw-nav, .eo-vw-gal, [data-eo-lb-nav]')) return false;
     lookToggle(s, false, false, box);
-    if (t.closest('button, input, textarea, a, canvas, [contenteditable="true"], [role="menu"], [role="listbox"], [data-side]')) return false;
+    if (t.closest(`button, a, canvas, [role="menu"], [role="listbox"], [data-side], ${D.SEL.field}`)) return false;
     if (html.classList.contains('eo-vw-left') && t.closest(SEL.panel)) return false;
     if (!D.viewer.sess) return !t.closest('img, .eo-lb-tools') && !(html.classList.contains('eo-lb-left') && t.closest(SEL.panel)); // чат: мимо — только панель; картинку claude.ai приближает сама
     const inRect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
@@ -361,7 +361,7 @@
       lookToggle(D.viewer.sess || D.viewer.lbz, false, true, lookOpenBox());
       return;
     }
-    if (e.key !== 'Escape' || !e.isTrusted || e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+    if (e.key !== 'Escape' || !e.isTrusted || e.target.closest?.(D.SEL.field)) return;
     if (document.querySelector('[role="menu"][data-open], .eo-ctx')) return; // Esc закрывает открытое меню
     if (D.video.vid) return; // поверх открыт плеер видео (раздел 45) — Esc сначала закрывает его
     // Галерея превью: Esc по очереди — сравнение, галерея, потом сам просмотр.
@@ -383,7 +383,7 @@
   addEventListener('keydown', (e) => {
     if (!D.viewer.PAN_KEY[e.key]) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    if (e.target.closest?.('input, textarea, select, [contenteditable="true"], [role="slider"], [role="menu"], [role="listbox"]')) return;
+    if (e.target.closest?.(`${D.SEL.field}, [role="slider"], [role="menu"], [role="listbox"]`)) return;
     if (document.querySelector('[role="menu"][data-open], [role="listbox"][data-open], .eo-ctx')) return;
     if (!D.viewer.sess?.overlay) return;
     // Приближено — стрелки двигают картинку (arrowPan); листаем, только когда в ту сторону двигать некуда.

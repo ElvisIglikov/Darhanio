@@ -140,7 +140,7 @@
     const root = ownModal();
     if (!root) return;
     const ed = document.querySelector('[data-image-annotator-popup]');
-    const field = e.target instanceof Element && e.target.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
+    const field = e.target instanceof Element && e.target.closest(D.SEL.field);
     if (field && (root.contains(field) || ed?.contains(field) || field.closest('.eo-bmm-veil'))) { e.stopImmediatePropagation(); return; }
     e.preventDefault();
     e.stopImmediatePropagation();

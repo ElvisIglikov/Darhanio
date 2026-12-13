@@ -149,10 +149,8 @@
   // ловит change ниже — второе место в очереди отдало бы чужую плитку.
   addEventListener('paste', (e) => {
     const t = e.target;
-    if (!t.closest?.('.epitaxy-prompt')) {
-      if (t.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
-      if ([...document.querySelectorAll('[role="dialog"]')].some(D.viewer.isLightbox)) return;
-    }
+    if (!D.prompt.aimed(t, 'paste')) return; // другое поле (и пункт заметки, r40-zametki-dubl)
+    if (!t.closest(D.SEL.promptBox) && [...document.querySelectorAll('[role="dialog"]')].some(D.viewer.isLightbox)) return;
     // При открытом просмотре поля один ⌘V приходит двумя событиями (в поле и в окно просмотра, стенд 08.12) — одна
     // картинка, одно место в очереди: тот же набор файлов в пределах 300 мс не берём.
     const files = [...(e.clipboardData?.files || [])];
@@ -163,8 +161,8 @@
     syncGrab(files);
   }, { capture: true, signal });
   let pasteSig = '', pasteAt = -1e9;
-  addEventListener('drop', (e) => { if (e.target.closest?.('.epitaxy-chat-panel')) syncGrab([...(e.dataTransfer?.files || [])]); }, { capture: true, signal });
-  addEventListener('change', (e) => { if (e.target.matches?.('.epitaxy-prompt input[type="file"]')) syncGrab([...(e.target.files || [])]); }, { capture: true, signal });
+  addEventListener('drop', (e) => { if (D.prompt.aimed(e.target, 'drop')) syncGrab([...(e.dataTransfer?.files || [])]); }, { capture: true, signal });
+  addEventListener('change', (e) => { if (D.prompt.aimed(e.target, 'change')) syncGrab([...(e.target.files || [])]); }, { capture: true, signal });
   function injectFile(h, file, n) {
     const st = D.sync.syncSt;
     const f = file instanceof File ? file : new File([file], 'image.png', { type: file.type || 'image/png' });

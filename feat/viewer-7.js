@@ -362,7 +362,7 @@
   addEventListener('keydown', (e) => {
     if (!e.isTrusted || e.altKey || D.viewer.sess || !lbz?.dlg.isConnected) return;
     const mod = e.metaKey || e.ctrlKey;
-    if (!mod && e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+    if (!mod && e.target?.closest?.(D.SEL.field)) return;
     const k = e.key;
     // Приближено — стрелки двигают картинку (arrowPan); у края ← → — родное листание claude.ai.
     if (D.viewer.PAN_KEY[k]) {
@@ -451,7 +451,7 @@
      её берёт сам claude.ai). Картинки из буфера кладём в поле сами, как выбранные (attachFile). Вставку в поле ввода
      или другое поле (фокус там, claude.ai её уже взял) не трогаем. */
   addEventListener('paste', (e) => {
-    if (e.defaultPrevented || e.target?.closest?.('input, textarea, [contenteditable="true"], [contenteditable=""]')) return;
+    if (e.defaultPrevented || e.target?.closest?.(D.SEL.field)) return;
     if (!D.viewer.sess?.chat && ![...document.querySelectorAll('[role="dialog"]')].some(D.viewer.isLightbox)) return; // и в просмотре чата
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;

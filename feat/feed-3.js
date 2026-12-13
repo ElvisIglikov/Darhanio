@@ -41,7 +41,7 @@
     if (now.height) sc.scrollTop += now.top - top;
   }
   addEventListener('contextmenu', (e) => {
-    if (e.shiftKey || e.altKey || e.target.closest?.('a, button, input, textarea, [contenteditable="true"]')) return;
+    if (e.shiftKey || e.altKey || e.target.closest?.(`a, button, ${D.SEL.field}`)) return;
     const on = D.feed.wavesOn();
     // Скрытая линия: на выделенном тексте первой строки — меню Chrome («Копировать»), не наше.
     const wv = on ? D.feed.waveAt(e.clientX, e.clientY) : !String(getSelection?.() || '').trim() && hiddenWaveAt(e.clientX, e.clientY);

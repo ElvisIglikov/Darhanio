@@ -88,7 +88,7 @@
       el = btn && [...btn.querySelectorAll('span, div')].find((e) => e.textContent.trim() && !e.querySelector('svg, input, textarea') &&
         ![...e.children].some((c) => c.textContent.trim()));
     }
-    if (el?.closest('input, textarea, [contenteditable="true"]')) el = null;
+    if (el?.closest(D.SEL.field)) el = null;
     if (titleMarked === undefined) { for (const o of document.querySelectorAll('[data-eo-title-text]')) if (o !== el) o.removeAttribute('data-eo-title-text'); }
     else if (titleMarked && titleMarked !== el) titleMarked.removeAttribute('data-eo-title-text');
     if (el && !el.hasAttribute('data-eo-title-text')) { el.setAttribute('data-eo-title-text', ''); el.translate = false; } // имя чата — данные: метка делает узел нашим, смена языка его не переводит (kit/text.js)

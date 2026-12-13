@@ -360,7 +360,7 @@
     const s = D.viewer.sess;
     if (!s?.overlay || !e.isTrusted || e.altKey) return;
     const t = e.target;
-    const typing = t?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]');
+    const typing = t?.closest?.(D.SEL.field);
     const mod = e.metaKey || e.ctrlKey;
     if (!mod && typing) return;
     const k = e.key;

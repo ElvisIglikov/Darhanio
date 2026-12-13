@@ -50,7 +50,7 @@
   const { signal } = D;
   const THRESHOLD = 4; // px — короче обычный щелчок (nav-order)
   const DIM = '0.4';
-  const FIELD = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]';
+  const FIELD = D.SEL.field;
   const MARK_CSS = 'position:fixed;pointer-events:none;border-radius:1px;z-index:var(--eo-z-drag, 2147483600);background:var(--eo-drag-mark, var(--eo-accent, Highlight))';
   const vis = (el) => { const r = el.getBoundingClientRect(); return r.width || r.height ? r : null; };
 

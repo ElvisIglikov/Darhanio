@@ -43,9 +43,6 @@
     dublRow: '.epitaxy-prompt [data-cds-composer-attachments-row]', // ряд плиток поля
     dublImg: 'img', // превью плитки (blob:)
     dublPick: '.epitaxy-prompt input[type="file"]', // «+» → файл
-    dublDrop: '.epitaxy-chat-panel', // куда бросают файлы (как feat/ovf.js)
-    dublIn: '.epitaxy-prompt', // вставка в поле ввода
-    dublOther: 'input, textarea, select, [contenteditable="true"], [contenteditable=""]', // чужое поле — его вставка
     dublEd: '.epitaxy-prompt [contenteditable="true"]', // редактор поля: цель вставки, если прежней нет
   });
   const HOLD = 15000;
@@ -192,13 +189,11 @@
   function take(e, kind) {
     if (e.eoDubl || signal.aborted) return;
     let files;
+    if (!D.prompt.aimed(e.target, kind)) return; // чужое поле (заметки, наши окна) — не наше (r40-zametki-dubl)
     if (kind === 'change') {
-      if (!e.isTrusted || !e.target.matches?.(SEL.dublPick)) return;
+      if (!e.isTrusted) return;
       files = [...(e.target.files || [])];
     } else {
-      const t = e.target;
-      if (kind === 'drop' && !t.closest?.(SEL.dublDrop) && !t.closest?.(SEL.dublIn)) return;
-      if (kind === 'paste' && !t.closest?.(SEL.dublIn) && t.closest?.(SEL.dublOther)) return;
       files = [...((kind === 'paste' ? e.clipboardData : e.dataTransfer)?.files || [])];
     }
     if (!files.length || !document.querySelector(SEL.prompt)) return;

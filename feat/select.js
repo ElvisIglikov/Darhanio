@@ -412,14 +412,14 @@
     if (!sel.on && !sel.busy) return;
     if (e.key === 'Escape' && !e.isComposing) {
       if (document.querySelector(`${D.overlay.ESC_BUSY}, .eo-viewer`)) return; // открыт просмотр, меню, окно — Esc им
-      if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return; // Esc в поле — claude.ai (остановить ответ)
+      if (e.target instanceof Element && e.target.closest(D.SEL.field)) return; // Esc в поле — claude.ai (остановить ответ)
       e.preventDefault(); e.stopImmediatePropagation();
       if (sel.busy) sel.busy.ac.abort(); else selExit();
       return;
     }
     if (sel.on && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyA') {
       const t = e.target;
-      if (t instanceof Element && t.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return;
+      if (t instanceof Element && t.closest(D.SEL.field)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       for (const x of selList) if (!x.na) selSet(x.el, true);
       D.ui.toast(D.t(`Выделено на экране: ${selFiles(selList.filter((x) => !x.na).length, true)} — лента подгружается по мере прокрутки`, `Selected on screen: ${selFiles(selList.filter((x) => !x.na).length, false)} — more load as you scroll`), 3000);

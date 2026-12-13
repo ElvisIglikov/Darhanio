@@ -53,12 +53,13 @@
   // тот же Esc закрывал ещё и вкладку.
   const ESC_BUSY = '[role="menu"], [role="listbox"], [role="dialog"], .eo-ctx, .eo-theme-menu, .eo-input-fly, .eo-vw-dim, .eo-lim';
   let escFree = false;
+  const FIELD = D.SEL.field;
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') escFree = e.target.isConnected !== false && !e.target.closest?.(ESC_BUSY) && !document.querySelector(ESC_BUSY.replace(/\[role="(menu|listbox)"\]/g, '[role="$1"][data-open]'));
   }, { capture: true, signal });
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !escFree || !e.isTrusted || e.defaultPrevented || e.isComposing || !D.header.tabX || D.header.tabX.hidden) return;
-    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (e.target.closest?.(FIELD)) return;
     if (D.header.closeTab()) e.preventDefault();
   }, { signal });
   /* один большой просмотр за раз. Открывается просмотр kind — 'field' (картинка поля ввода, раздел 16) или
@@ -75,7 +76,6 @@
   /* Р2.3а: оверлеи. reg — id → { o (объект из add), open (открыт при последней сверке), at (номер открытия) }. */
   const reg = new Map();
   let seq = 0;
-  const FIELD = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]';
   const NATIVE_MENU = '[role="menu"][data-open], [role="listbox"][data-open]';
   const OLD_LAYER = ESC_BUSY.split(', ').filter((s) => s.startsWith('.eo-')).join(', ');
   // Открыт наш слой из ESC_BUSY, которого нет в el открытых регистраций (зовать после refresh).

@@ -11,9 +11,10 @@
 // Почему так:
 //   - ~. Состояния: (а) «Недавние» раскрыты — все
 //     чаты; (б) свёрнуты — строка открытого чата (её claude.ai оставляет сам) и заметки; (в) свёрнуты без заметок.
-//     Свёртка родная (claude.ai помнит её сам); свернули любым путём — (б) при флаге AUTO (по умолчанию), иначе (в):
+//     Свёртка родная (claude.ai помнит её сам); свернули любым путём — (б) при флаге AUTO, иначе (в) (по умолчанию):
 //     ловим смену aria-expanded подписи в apply. Флаг — в меню панели (ext/notes.js sideMenu, opts.items); снятие не
 //     прячет открытые сейчас заметки — только следующие свёртки.
+//   - флаг по умолчанию снят: заметки встают на место «Недавних» только по кнопке.
 //   - кнопка «Заметки» (feat/nav-own.js): заметки не видны — (б) (раскрытые «Недавние» сворачиваем сами), фокус в
 //     заметку; видны — прячет: открыла их эта же кнопка из (а) — назад в (а), иначе (в). Подсветки нет (08:50).
 //     KEY — в localStorage claude.ai: один во всех чатах и вкладках (событие storage).
@@ -33,7 +34,7 @@
   const D = globalThis.Darhanio;
   const { signal } = D;
   const KEY = 'darhanio.nav.notes'; // '1' — под свёрнутыми «Недавними» заметки; '0' — без них; нет — по флагу AUTO
-  const AUTO = 'darhanio.nav.notesauto'; // '0' — «Показывать автоматически» снят; нет — включён
+  const AUTO = 'darhanio.nav.notesauto'; // '1' — «Показывать автоматически» включён; нет (и '0') — снят
   D.KEYS.add('levaya', { [KEY]: { where: 'local' }, [AUTO]: { where: 'local' } });
   // Опоры claude.ai: подпись группы «Недавние», её кнопка-свёртка, прокрутка левой панели.
   D.SEL.add('levaya', { recentsLabel: '[data-row-key="label:recents"]', groupToggle: '[data-group-toggle]', navScroll: '.dframe-nav-scroll' });
@@ -45,7 +46,7 @@
   const recents = () => [...document.querySelectorAll(D.SEL.recentsLabel)].find((x) => x.getClientRects().length) || null;
   const caret = (lab) => lab?.querySelector(D.SEL.groupToggle) || null;
   const opened = (lab) => caret(lab)?.getAttribute('aria-expanded') !== 'false';
-  const auto = () => D.store.get(AUTO) !== '0';
+  const auto = () => D.store.get(AUTO) === '1';
   const want1 = () => { const v = D.store.get(KEY); return v === '1' || (v == null && auto()); };
   const on = () => { const lab = recents(); return !!lab && !opened(lab) && want1(); }; // заметки видны: (б)
 
@@ -103,7 +104,7 @@
     D.ext.extLoad('notes').then((m) => {
       if (sig.aborted || !m?.side) return;
       view = m.side(h, sig, { id: w0?.id, focus: !!w0?.focus, items: () => [
-        { label: D.t('Показывать автоматически', 'Show automatically'), icon: 'side', checked: auto(), fn: () => D.store.set(AUTO, auto() ? '0' : null) },
+        { label: D.t('Показывать автоматически', 'Show automatically'), icon: 'side', checked: auto(), fn: () => D.store.set(AUTO, auto() ? null : '1') },
       ] });
       if (want) apply();
     });

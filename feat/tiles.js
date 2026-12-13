@@ -133,7 +133,7 @@
     const u = shotUndo[shotUndo.length - 1];
     if (!u || Date.now() - u.at > 10 * 60e3 || u.at < shotEditAt) return;
     const a = document.activeElement;
-    if (a?.matches?.('input, textarea, [contenteditable]:not([contenteditable="false"])') && !a.closest('.epitaxy-prompt')) return; // чужое поле — его ⌘Z
+    if (a?.matches?.(D.SEL.field) && !a.closest('.epitaxy-prompt')) return; // чужое поле — его ⌘Z
     e.preventDefault();
     e.stopImmediatePropagation();
     shotUndo.pop();

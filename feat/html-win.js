@@ -406,7 +406,7 @@
     // cancelBubble — Esc уже взял обработчик раньше (меню тем закрывается своим stopPropagation и к нам приходит закрытым).
     if (e.key !== 'Escape' || e.defaultPrevented || e.cancelBubble || D.hv.hv || !(hvWins.size || extWins.size) || document.querySelector('.eo-ctx')) return;
     if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some((d) => d.getClientRects().length)) return;
-    if (e.target.closest?.('[contenteditable="true"], textarea, input')) return;
+    if (e.target.closest?.(D.SEL.field)) return;
     // Окна расширений (раздел 68) — наравне с окнами файлов: закрывается верхнее из всех.
     let w = hvwTop();
     for (const x of extWins.values()) if (!x.box.hidden && !x.min && (!w || (+x.box.style.zIndex || 0) > (+w.box.style.zIndex || 0))) w = x;

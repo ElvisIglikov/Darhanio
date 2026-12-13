@@ -575,7 +575,7 @@
   addEventListener('keydown', (e) => { // ← → — панели меню (m.eoArrow выше); в ползунке и поле — его клавиши
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return;
     const a = document.activeElement;
-    if (!a?.closest?.('.eo-theme-menu') || a.matches('input, textarea, [contenteditable="true"]')) return;
+    if (!a?.closest?.('.eo-theme-menu') || a.matches(D.SEL.field)) return;
     if (mainThemeMenu()?.eoArrow?.(e.key, a)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, { capture: true, signal });
   addEventListener('keydown', (e) => {

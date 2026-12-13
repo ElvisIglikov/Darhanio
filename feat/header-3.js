@@ -21,7 +21,7 @@
     // название скрыто — и без панели по всей шапке (иначе вернуть его было бы негде).
     if (!h2 && (html.classList.contains('eo-dock') || D.header.titleOff()) && !e.target.closest?.('button, a')) h2 = e.target.closest?.(SEL.title)?.querySelector('h2');
     if (!h2 && html.classList.contains('eo-dock') && D.header.dockBarHit(e)) h2 = document.querySelector(`${SEL.title} h2`);
-    if (!h2 || e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    if (!h2 || e.target.closest(D.SEL.field)) return;
     const f = D.header.folderNow();
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -108,7 +108,7 @@
       const tg = e.target;
       if (t === 'keydown') {
         if (!SCROLL_KEYS.has(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
-        if (tg.closest?.('[contenteditable="true"], input, textarea, select, button, [role="menu"], [role="listbox"]')) return;
+        if (tg.closest?.(`${D.SEL.field}, button, [role="menu"], [role="listbox"]`)) return;
       } else if (t === 'pointerdown') {
         // Щелчок — только по самой ленте (её полоса прокрутки), не по сообщению: щёлкнул в текст, а ленту сдвинул
         // потоковый ответ — это не прокрутка человека.

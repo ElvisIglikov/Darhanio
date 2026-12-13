@@ -147,7 +147,7 @@
      дошло до окна последним) не трогаем — туда пункт сверху ставит bmCtxItem. */
   addEventListener('contextmenu', (e) => {
     if (e.defaultPrevented || e.shiftKey || e.altKey || signal.aborted) return;
-    if (e.target.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+    if (e.target.closest?.(D.SEL.field)) return;
     const c = bmAt(e.clientX, e.clientY, e.target);
     if (!c) return;
     e.preventDefault();

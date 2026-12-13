@@ -50,7 +50,7 @@
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) { keepReadArm(); return; }
-    if (keepRd && /^(PageUp|PageDown|Home|End|ArrowUp|ArrowDown| )$/.test(e.key) && !e.target.closest?.('.epitaxy-prompt, input, textarea, [contenteditable="true"]')) keepRd = null;
+    if (keepRd && /^(PageUp|PageDown|Home|End|ArrowUp|ArrowDown| )$/.test(e.key) && !e.target.closest?.(`.epitaxy-prompt, ${D.SEL.field}`)) keepRd = null;
   }, { capture: true, signal });
   addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.(D.dock.SEND_BTN)) keepReadArm(); }, { capture: true, signal });
   for (const ev of ['wheel', 'touchstart', 'pointerdown']) {

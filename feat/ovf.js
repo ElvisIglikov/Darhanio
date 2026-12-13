@@ -60,13 +60,10 @@
   function ovfTake(e, kind) {
     if (e.eoOvf || signal.aborted) return;
     let files;
+    if (!D.prompt.aimed(e.target, kind)) return; // вставка в чужое поле (пункт заметки) — не в очередь (r40-zametki-dubl)
     if (kind === 'change') {
-      if (!e.target.matches?.('.epitaxy-prompt input[type="file"]')) return;
       files = [...(e.target.files || [])];
     } else {
-      const t = e.target;
-      if (kind === 'drop' && !t.closest?.('.epitaxy-chat-panel')) return;
-      if (kind === 'paste' && !t.closest?.('.epitaxy-prompt') && t.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
       files = [...((kind === 'paste' ? e.clipboardData : e.dataTransfer)?.files || [])];
     }
     if (!files.length || !document.querySelector(SEL.prompt)) return;

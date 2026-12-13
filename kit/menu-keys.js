@@ -35,7 +35,7 @@
       || document.activeElement?.closest?.('.eo-theme-menu') || document.querySelector('.eo-theme-menu:not(.eo-input-fly)');
     if (!m) return;
     if (m.eoNative && !m.contains(document.activeElement)) return; // фокус в меню claude.ai — стрелки его
-    const ed = e.target.closest?.('.eo-wm-input, input, textarea, [contenteditable="true"]');
+    const ed = e.target.closest?.(`.eo-wm-input, ${D.SEL.field}`);
     if (ed && (m.contains(ed) || !m.matches('.eo-folder-ctx, .eo-cols-ctx'))) return; // в поле — стрелки по буквам (меню-подсказка при наборе их не берёт)
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // фокус внутри «Оформления чата» — стрелки по его строкам; «назад» (→ при подменю слева) на его строке — закрыть.

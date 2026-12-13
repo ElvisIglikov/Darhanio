@@ -239,7 +239,7 @@
     if (e.key !== 'Escape' || !D.hv.hv || e.defaultPrevented || document.querySelector('.eo-ctx')) return;
     // Открыто меню или окно claude.ai — Esc его.
     if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some((d) => d.getClientRects().length)) return;
-    if (e.target.closest?.('[contenteditable="true"], textarea, input') && !D.hv.hv.box.contains(e.target)) return; // Esc в поле ввода — claude.ai
+    if (e.target.closest?.(D.SEL.field) && !D.hv.hv.box.contains(e.target)) return; // Esc в поле ввода — claude.ai
     e.preventDefault();
     e.stopImmediatePropagation();
     if (D.hv.hv.then) hvAsk(null); else if (D.hv.hv.edit) hvLeave(); else hvClose();

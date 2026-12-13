@@ -147,6 +147,9 @@
   D.early('click', (e) => D.select?.selClick(e), 1007);
   D.early('keydown', (e) => D.select?.selKey(e), 1008);
   const SEL = {
+    // Поле, где человек печатает: любое, и contenteditable="plaintext-only" (пункт заметки) — одно определение для
+    // горячих клавиш и перехватов вложений (r40-zametki-dubl: узкий список пропускал пункт заметки).
+    field: 'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
     panel: '[data-perf-region="side_pane"]',
     title: '.epitaxy-chat-panel .epitaxy-titlebar',
     sideTop: '.df-titlebar, .df-top-row', // шапка левой панели: надпись недели и переключатель (с рельсом — в .df-top-row, r8-shapka)

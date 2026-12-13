@@ -1,10 +1,10 @@
-// kit/prompt.js — поле ввода claude.ai для своих кнопок: положить текст (D.prompt.insert) или файл (D.prompt.attach), узнать, что сообщение отправили (D.prompt.onSent) (Р2.6).
+// kit/prompt.js — поле ввода claude.ai для своих кнопок: положить текст (D.prompt.insert) или файл (D.prompt.attach), узнать, что сообщение отправили (D.prompt.onSent), узнать, адресовано ли событие вложения полю чата (D.prompt.aimed) (Р2.6).
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.SEL, D.early, D.signal.
 // Зовут: feat/file-nums.js ×2, feat/glass.js ×2, feat/mods-chat.js ×2, feat/chatday.js ×1.
-// Отдаёт D.prompt: field, insert, attach, onSent.
+// Отдаёт D.prompt: field, insert, attach, onSent, aimed.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - одна вставка вместо трёх копий (feat/file-nums.js cnInsert, feat/glass.js promptInsert, folds.js ansPut; план
@@ -55,6 +55,7 @@
 //   D.prompt.attach(blob, 'Рисунок.png');                        // false — поля файлов нет
 //   const off = D.prompt.onSent((e, how) => { if (e.isTrusted) ... });  // how: 'enter' | 'button'; off() — снять
 //   D.prompt.field()                                             // поле (ProseMirror) или null
+//   if (!D.prompt.aimed(e.target, 'paste')) return;              // вставка (бросок, change) не полю чата — не наша
 (() => {
   const D = globalThis.Darhanio;
   const { signal, SEL } = D;
@@ -63,6 +64,9 @@
     promptEdAny: '.epitaxy-prompt [contenteditable="true"]',
     promptFile: `${SEL.prompt} input[type="file"]`,
     promptFileAny: '.epitaxy-prompt input[type="file"]',
+    promptBox: '.epitaxy-prompt', // поле ввода любого окна чата: всё внутри — его
+    promptPanel: '.epitaxy-chat-panel', // окно чата: брошенный в него файл claude.ai кладёт в поле
+    promptOwn: '.eo-wdock', // наша панель над полем (feat/ext-dock.js): её поля — не поле чата
     promptBlock: 'p, li, pre, blockquote, h1, h2, h3, h4, h5, h6', // абзацы ProseMirror
     // кнопка «Отправить» — та же опора, что feat/dock-4.js SEND_BTN (kit/ не зовёт feat/; зона перейдёт на эту в волне 3)
     promptSend: '.epitaxy-prompt button[aria-label*="Отправ"], .epitaxy-prompt button[aria-label*="Send"], .epitaxy-prompt button[type="submit"]',
@@ -70,6 +74,23 @@
   // Поле открытого чата; на /code без сессии чат-панели нет — первое поле страницы.
   const field = () => document.querySelector(SEL.promptEd) ?? document.querySelector(SEL.promptEdAny);
   const fileInput = () => document.querySelector(SEL.promptFile) ?? document.querySelector(SEL.promptFileAny);
+  /* Событие вложения (paste, drop, change) адресовано полю ввода чата — одно определение для перехватов вложений
+     (проверка дубля feat/shot-dubl.js, очередь сверх 20 feat/ovf.js, «Окна вместе» feat/sync-prompt.js). Цель в поле —
+     да; бросок в окно чата — да (claude.ai кладёт его в поле; и на поле правки своей реплики — как было); вставка без
+     фокуса в поле — да (claude.ai кладёт её в поле, стенд 13.12: цель body — плитка встала); change — только у его
+     input[type=file]. Вставка в чужое поле (D.SEL.field вне поля чата: заметки, наши окна, поиск) — нет: r40-zametki-dubl,
+     снимок из пункта заметки шёл в проверку дубля (ложная плашка) и в очередь сверх 20 (ушёл бы в чат). Бросок в наше
+     поле (класс eo-… у поля или панель над полем .eo-wdock — закреплённая заметка лежит внутри окна чата) — нет, раньше
+     проверки окна чата: иначе файл из заметки ушёл бы в очередь и автоотправку (ревью Astra, R-cl-zametki-dubl2). */
+  const own = (f) => !!f && (/(^|\s)eo-/.test(f.className) || !!f.closest(SEL.promptOwn));
+  const aimed = (t, kind) => {
+    if (!t?.closest) return false;
+    if (kind === 'change') return t.matches(SEL.promptFileAny);
+    if (t.closest(SEL.promptBox)) return true;
+    const f = t.closest(SEL.field);
+    if (kind === 'drop') return !own(f) && !!t.closest(SEL.promptPanel);
+    return !f;
+  };
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
   // Место вставки: 'caret' — курсор в поле (нет — конец), 'end' — конец, 'replace' — всё поле, узел внутри поля — он.
@@ -154,5 +175,5 @@
     return off;
   }
 
-  D.prompt = { field, insert, attach, onSent };
+  D.prompt = { field, insert, attach, onSent, aimed };
 })();
