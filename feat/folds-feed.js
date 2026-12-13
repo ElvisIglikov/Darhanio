@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +20).
+// Опоры: D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +25).
 // Зовут: feat/folds-start.js ×15.
 // Отдаёт D.folds: scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap,
 //   tablePaint, tableNeeds, safeTables, waveRows, waveIdx.
@@ -29,7 +29,7 @@
   const D = globalThis.Darhanio;
   const { // folds.js
     st, HEAD, NOT_ANSWER, LIVE, STOP, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR,
-    WAVE_RE, WAVE_BLOCK, norm, own, set, valueOf, textOf, place,
+    WAVE_RE, WAVE_BLOCK, RAW, waveParagraph, WAVE_AREA, hasCode, turnKey, norm, own, set, valueOf, textOf, place,
   } = D.folds;
 
   // Ответ-точка: строка ленты Claude, весь видимый текст которой — «·». Ход из одной точки — строка целиком (и
@@ -224,21 +224,33 @@
      — 0» (folds.js BARE_RE) одним абзацем через <br>. Свёртки прячут строки голов (st.blank), а textOf отдаёт их
      оригинал — заготовка не узнавалась, и под линией по времени хода оставалась сырая строка «〰… 01:16 〰…». Узнаём
      и по видимому тексту абзаца: спрятанное свёртками не в счёт. */
-  const shown = (n) => (n.nodeType === 3 ? (n.nodeValue === '' && st.blank.has(n) ? '' : String(n.nodeValue ?? ''))
-    : n.nodeType === 1 && !own(n) ? [...n.childNodes].map(shown).join('') : '');
-  const waveHit = (p) => WAVE_RE.exec(norm(textOf(p))) ?? (st.blank.size ? WAVE_RE.exec(norm(shown(p))) : null);
-  const WAVE_AREA = '[data-epitaxy-behind-title-bar="scroller"],[data-perf-region="transcript"]';
+  const shown = (n) => (n.nodeType === 3 ? n.nodeValue
+    : n.nodeType === 1 && !own(n) && !n.hasAttribute(RAW) ? [...n.childNodes].map(shown).join('') : '');
+  const waveHit = (p) => WAVE_RE.exec(norm(textOf(p))) ?? WAVE_RE.exec(norm(shown(p)));
+  const waveFrom = (p) => {
+    // первую строку уже спрятал paint.
+    // Остаток абзаца виден, а линия идёт выше его готовых плашек, даже пока пишется следующая.
+    const line = st.waveLines?.get(p);
+    if (!line && (!p.textContent.includes(WAVE_CHAR) || hasCode(p))) return null;
+    const time = line?.time ?? waveHit(p)?.[1];
+    if (!time) return null;
+    let before = line?.owner ?? p;
+    while (p.contains(before.previousElementSibling?.eoFold?.open ?? null)) before = before.previousElementSibling;
+    if (before.previousElementSibling?.eoAnswer) before = before.previousElementSibling;
+    return { rule: 'A', time, label: time, parent: before.parentElement, before, p, raw: line?.hide.length ? null : p };
+  };
   const waveStray = () => {
     const out = [];
     for (const area of document.querySelectorAll(WAVE_AREA)) {
       if (area.parentElement?.closest(WAVE_AREA)) continue; // вложенная область — уже во внешней
-      // абзацы с волной не в коде (code, pre) — отбор самим XPath
-      const it = document.evaluate(`.//p[contains(., '${WAVE_CHAR}')][not(ancestor::code or ancestor::pre)]`, area, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      // У смешанного абзаца строка уже скрыта. Ищем также её перенос.
+      const line = st.waveLines ? ` or br[@${RAW}]` : '';
+      const it = document.evaluate(`.//p[contains(., '${WAVE_CHAR}')${line}][not(ancestor::code or ancestor::pre)]`, area, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
       for (let i = 0; i < it.snapshotLength; i++) {
         const p = it.snapshotItem(i);
-        if (p.closest(ROW) || p.closest(USER_TURN) || !p.parentElement || out.some((w) => w.raw === p)) continue;
-        const hit = waveHit(p);
-        if (hit) out.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
+        if (p.closest(ROW) || p.closest(USER_TURN) || !waveParagraph(p) || !p.parentElement || out.some((w) => w.p === p)) continue;
+        const hit = waveFrom(p);
+        if (hit) out.push(hit);
       }
     }
     return out;
@@ -247,12 +259,12 @@
   const waveOf = (row) => {
     if (row.hasAttribute(DOT)) return null; // ответ-точка «·» целиком — без линии
     // A: абзац-заготовка главного чата — время из его текста.
-    if ((row.textContent ?? '').includes(WAVE_CHAR)) {
+    if ((row.textContent ?? '').includes(WAVE_CHAR) || (st.waveLines && row.querySelector(`br[${RAW}]`))) {
       const hits = [];
       for (const p of row.querySelectorAll('p')) {
-        if (p.closest('code,pre') || p.querySelector('code') || !waveRawOk(p) || !p.parentElement) continue;
-        const hit = waveHit(p);
-        if (hit) hits.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
+        if (!waveParagraph(p) || !waveRawOk(p) || !p.parentElement) continue;
+        const hit = waveFrom(p);
+        if (hit) hits.push(hit);
       }
       if (hits.length) return hits.length > 1 ? { ...hits[0], more: hits.slice(1) } : hits[0];
     }
@@ -297,6 +309,7 @@
     const rows = waveRowsNow();
     const want = new Map();
     const turns = st.waveTurns;
+    const previous = st.waveWant;
     if (!only) st.waveWant = new Map(); // весь проход — каждый ряд заново: ушедшие ряды выпадают сами
     let moved = false; // у ряда появилась линия — он встал в конец Map: порядок ленты восстановить
     for (const row of only ? only : rows) {
@@ -306,6 +319,12 @@
       // Сбой одного ряда — без линии только у него, проход идёт дальше (иначе одна ошибка гасит все линии ленты).
       let w = null;
       try { w = waveOf(row); } catch (e) { console.warn('Darhanio folds (〰 ряд):', e); }
+      // React заменил заготовку обычным ответом на том же месте. При снятии ряда
+      // из ленты сюда не заходим — память хода при прокрутке остаётся.
+      if (w?.rule !== 'A' && (previous.get(row)?.rule === 'A' || w?.rule === 'B')) {
+        const { id, index } = turnKey(row);
+        if (index ? turns.get(id) === index : previous.get(row)?.rule === 'A') turns.delete(id);
+      }
       if (!w) { st.waveWant.delete(row); continue; }
       if (only && !st.waveWant.has(row)) moved = true;
       st.waveWant.set(row, w);
@@ -316,8 +335,8 @@
       // (раньше путь only собирал строки заново и снимал её на первой же порции). Один closest на ряд с линией.
       if (only && (!row.isConnected || row.closest(NOT_ANSWER))) return wavePaint(); // ушедший ряд — запас (ревью 10.12)
       const turn = turnOf(row);
-      if (w.rule === 'A' && turn) keep(turns, turn, true);
-      for (const m of w.more || []) want.set(m.raw, m); // ещё заготовки того же ряда — ключ их абзац
+      if (w.rule === 'A' && turn) keep(turns, turn, turnKey(row).index);
+      for (const m of w.more || []) want.set(m.p, m); // ещё заготовки того же ряда — ключ их абзац
       if (!w.dotTail) { want.set(row, w); continue; }
       // Хвост хода — точка: линия с его временем над текстом ближайшего ряда выше того же хода.
       if (!turn) continue;
@@ -330,7 +349,7 @@
       }
     }
     if (!only) waveStrayHits = waveStray(); // заготовки вне строк ленты — ключ их абзац
-    for (const w of waveStrayHits) want.set(w.raw, w);
+    for (const w of waveStrayHits) want.set(w.p, w);
     // Заготовка в другом ряду того же хода — вторая линия по B не нужна. Ходы с заготовкой помним: ряд с ней
     // лента снимает при прокрутке, и линия B у хвоста того же хода иначе появлялась и пропадала.
     for (const [row, w] of want) if (w.rule === 'B' && turns.has(turnOf(row))) want.delete(row);
@@ -387,17 +406,17 @@
       const target = r.target?.nodeType === 1 ? r.target : r.target?.parentElement;
       if (!target) continue;
       const row = waveRow(target);
-      if (r.type === 'characterData') {
-        const p = target.closest('p');
-        const hit = p && (p.hasAttribute(WAVE_RAW) || (p.textContent ?? '').includes(WAVE_CHAR));
-        if (hit && row) only.add(row);
-        else if (hit && !p.closest(ROW) && p.closest(WAVE_AREA)) all = true; // вне строки ленты (waveStray) — весь проход
-        continue;
+      const p = target.closest('p');
+      if (p && (st.waveLines?.has(p) || p.hasAttribute(WAVE_RAW) || (p.textContent ?? '').includes(WAVE_CHAR)
+          || st.waves.has(p) || (row && st.waveWant.get(row)?.p === p))) {
+        if (row) only.add(row);
+        else if (!p.closest(ROW) && p.closest(WAVE_AREA)) all = true; // вне строки ленты (waveStray) — весь проход
       }
+      if (r.type === 'characterData') continue;
       for (const n of r.removedNodes) {
         if (n.nodeType !== 1) continue;
         if (row) only.add(row);
-        else if (own(n) || st.waveRaw.has(n) || n.querySelector(`[${WAVE}]`)) all = true;
+        else if (own(n) || st.waveRaw.has(n) || st.waves.has(n) || n.querySelector(`[${WAVE}]`)) all = true;
       }
       const added = [...r.addedNodes].filter((n) => n.nodeType === 1 ? !own(n) : n.nodeType === 3 && (n.nodeValue ?? '').includes(WAVE_CHAR));
       if (!added.length) continue;

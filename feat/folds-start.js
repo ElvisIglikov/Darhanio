@@ -39,13 +39,20 @@
   const { paint, safePaint, needs } = D.folds; // feat/folds-paint.js
 
   // Колбэк наблюдателя — микрозадача до отрисовки кадра: разметка встаёт раньше, чем тег мелькнёт сырым.
+  // Лента может переиспользовать ряд, сменив только id.
+  // За этой сменой следят только свёртки, остальные проходы получают прежний набор записей.
+  const turnAttrs = ['data-turn-key', 'data-epitaxy-entry'];
   const mo = new MutationObserver((records) => {
-    try { if (needs(records)) paint(); } catch (e) { console.warn('Darhanio folds:', e); }
+    const turnChanged = records.some((r) => turnAttrs.includes(r.attributeName));
+    if (turnChanged) records = records.filter((r) => !turnAttrs.includes(r.attributeName));
+    try { if ((turnChanged && st.heads.size) || needs(records)) paint(); } catch (e) { console.warn('Darhanio folds:', e); }
+    if (!records.length) return;
     try { if (dotNeeds(records)) dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); }
     try { const only = waveNeeds(records); if (only) wavePaint(only === true ? null : only); } catch (e) { console.warn('Darhanio folds (〰):', e); }
     try { if (tableNeeds(records)) tablePaint(); } catch (e) { console.warn('Darhanio folds (таблицы):', e); }
   });
-  mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-is-streaming', 'data-perf-row-streaming'] });
+  mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true,
+    attributeFilter: ['data-is-streaming', 'data-perf-row-streaming', ...turnAttrs] });
 
   // Открыть / закрыть (all — все свёртки того же ответа в то же состояние).
   const toggle = (head, all = false) => {

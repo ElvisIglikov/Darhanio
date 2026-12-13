@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +27),
+// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +28),
 //   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet),
 //   feat/folds-whole.js (D.folds.barPlace).
 // Зовут: feat/folds-start.js ×3.
@@ -27,7 +27,7 @@
   const D = globalThis.Darhanio;
   const { // folds.js
     st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL_MIN,
-    WAIT_RE, ANS_ITEM, ANS_OPT, LINE, load, save, remember, known, chosen, own, set, rawOf, bareOf, edgesOf, within,
+    WAIT_RE, ANS_ITEM, ANS_OPT, LINE, load, save, remember, known, chosen, own, set, valueOf, rawOf, bareOf, edgesOf, within,
     answers, liveOf, find, makeHead, place,
   } = D.folds;
   const { barPlace } = D.folds; // feat/folds-whole.js
@@ -79,18 +79,39 @@
     let ansWait = false;
     const inside = new Set();
     const blanks = new Set();
+    const waves = new Map();
     let pending = 0;
     const works = []; // [голова, свёртка] «🔨 ДЕЛАЮ» по порядку ленты
     const list = answers();
     const live = liveOf(list);
+    // При замене ряда одновременно с появлением id
+    // переносим временный выбор только при одном совпадении до и после замены.
+    const waiting = new Map();
+    for (const h of st.heads.values()) {
+      const old = h.eoFold;
+      if (!old.turn && known(old)) waiting.set(old.key, waiting.has(old.key) ? null : old);
+    }
+    const parsed = new Map();
+    const matches = new Map();
     for (const answer of list) {
-      const folds = find(answer, live(answer));
+      const folds = find(answer, live(answer), waves);
+      parsed.set(answer, folds);
+      if (waiting.size) for (const f of folds) {
+        if (waiting.get(f.temp)) matches.set(f.temp, matches.has(f.temp) ? null : f);
+      }
+    }
+    for (const [answer, folds] of parsed) {
       pending += folds.filter((f) => f.pending).length;
       let opened = 0;
       for (const f of folds) {
-        // Ключ сменился у того же тега (ответ дописался, у хода появился id) — выбор едет за тегом.
-        const was = st.heads.get(f.open)?.eoFold;
-        if (was && (was.key !== f.key || was.alias !== f.alias) && !known(f) && known(was)) { remember(f, chosen(was)); save(); }
+        // Один DOM-узел может обслуживать разные ходы. У известного id выбор остаётся своим.
+        const prev = st.heads.get(f.open)?.eoFold;
+        const was = prev ?? (f.turn && matches.get(f.temp) === f ? waiting.get(f.temp) : null);
+        if (was && (!was.turn || was.turn === f.turn) && was.key !== f.key && known(was)) {
+          if (!known(f)) remember(f, chosen(was));
+          if (!was.turn) st.open.delete(was.key);
+          save();
+        }
         const empty = emptyOf(f);
         const open = empty || (known(f) ? chosen(f) : f.start);
         const head = st.heads.get(f.open) ?? makeHead();
@@ -102,7 +123,8 @@
         const later = new Set(folds.filter((o) => o !== f && o.parent === f.parent && o.at > f.at).map((o) => st.heads.get(o.open)).filter(Boolean));
         let before = f.before ?? (st.ends.get(answer)?.parentNode === f.parent ? st.ends.get(answer) : null); // нижняя строка — последней
         for (let prev = before ? before.previousElementSibling : f.parent.lastElementChild; prev && (kinHeads.has(prev) || later.has(prev)); prev = prev.previousElementSibling) before = prev;
-        if (!place(head, f.parent, before)) continue;
+        // после вводной готовая плашка встаёт перед переносом дописываемой строки.
+        if (!place(head, before?.parentElement ?? f.parent, before)) continue;
         heads.set(f.open, head);
         set(head, HEAD, open ? 'open' : 'closed');
         set(head, 'aria-expanded', empty ? null : String(open));
@@ -158,6 +180,12 @@
     for (const [answer, end] of st.ends) if (ends.get(answer) !== end) end.remove();
     st.bars = bars;
     st.ends = ends;
+    // в смешанном абзаце прячем
+    // только строку времени с её переносом. Возврат текста при замене узлов и остановке общий с головами.
+    for (const { hide } of waves.values()) {
+      for (const n of hide) if (n.nodeType === 3) blanks.add(n); else mark(n, RAW, '');
+    }
+    st.waveLines = waves.size ? new WeakMap(waves) : null;
     for (const n of st.marked) {
       const m = marks.get(n);
       for (const name of ATTRS) if (!m?.has(name)) set(n, name, null);
@@ -171,7 +199,7 @@
       if (n.nodeValue === '') n.nodeValue = value;
       st.blank.delete(n);
     }
-    for (const n of blanks) if (n.nodeValue !== '') { st.blank.set(n, n.nodeValue); n.nodeValue = ''; }
+    for (const n of blanks) if (n.nodeValue !== '') { st.blank.set(n, valueOf(n)); n.nodeValue = ''; }
     st.pending = pending;
   }
   const safePaint = () => { try { paint(); } catch (e) { console.warn('Darhanio folds:', e); } };
@@ -185,11 +213,19 @@
       const target = r.target?.nodeType === 1 ? r.target : r.target?.parentElement;
       if (!target) continue;
       const para = target.closest(LINE);
+      if (st.waveLines?.has(para) || st.waveRaw.has(para)) return true;
       if (r.type === 'characterData') {
         if (para && (para.hasAttribute(RAW) || rawOf(para) || bareOf(para) || edgesOf(para, true))) return true;
         continue;
       }
       if (st.pending && r.removedNodes.length) return true;
+      // Подгрузка пунктов меняет границу между плашками.
+      for (const n of r.removedNodes) if (!own(n) && n.hasAttribute?.(BODY)) return true;
+      if ((target.tagName === 'OL' || target.tagName === 'UL') && [...r.addedNodes, ...r.removedNodes].some((n) => n.tagName === 'LI')) {
+        for (const k of target.parentElement?.children ?? []) if (k.hasAttribute(HEAD)) return true;
+      }
+      // старый абзац шапки могут снять за проход до вставки нового.
+      for (const n of r.removedNodes) if (st.waveLines?.has(n) || st.waveRaw.has(n)) return true;
       const added = [...r.addedNodes].filter((n) => !own(n));
       if (!added.length) continue;
       if (para && (rawOf(para) || bareOf(para) || edgesOf(para, true))) return true;

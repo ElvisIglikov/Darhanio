@@ -8,12 +8,13 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×30, feat/folds-feed.js ×23, feat/folds-start.js ×18, feat/folds-ans.js ×14,
+// Зовут: feat/folds-paint.js ×31, feat/folds-feed.js ×28, feat/folds-start.js ×18, feat/folds-ans.js ×14,
 //   feat/folds-whole.js ×8.
 // Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
 //   WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
 //   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
-//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE.
+//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE,
+//   waveParagraph, WAVE_AREA, hasCode, turnKey.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
@@ -78,10 +79,13 @@
   // Пустая свёртка — «— 0» в подписи («❗ ЖДЁТ ТЕБЯ — 0», «💬 ОТВЕЧАЮ — 0»): всегда открыта, без ▸/▾ и без отклика на
   // нажатие и клавиши; строку «Развернуть / Свернуть» не считает.
   const EMPTY = 'data-eo-fold-empty';
+  // У обеих плашек ноль бывает без пробела перед тире.
   const EMPTY_RE = /[—–-]\s*0$/u; // «— 0» и «—0»: тот же ноль, что принимает BARE_RE (не «— 10»)
-  // Голая голова (BARE_RE) без строк в теле (find) — тоже пустая: без ▸, раскрывать нечего.
   // Голая голова или пустая свёртка одной строкой (whole) без тела и без свёрток-детей (subs, find) — пустая.
-  const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean((f.bare || f.whole) && !f.pending && !f.body?.length && !f.subs);
+  // При снятии пунктов могут остаться заголовок и пустой список. У них тоже нечего раскрывать.
+  const isList = (n) => n.tagName === 'OL' || n.tagName === 'UL';
+  const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean((f.bare || f.whole) && !f.subs && !f.body?.some((n) =>
+    isList(n) ? n.childElementCount : !n.matches(HEADING)));
   // Строка «Развернуть · Свернуть» сверху и снизу ответа с двумя свёртками и больше (
   // ): bar — строка, open | close — её кнопки; ALL_END — нижняя.
   const ALL = 'data-eo-fold-all';
@@ -117,6 +121,7 @@
   const WAVE_RAW = 'data-eo-wave-raw'; // абзац-заготовка «〰… ЧЧ:ММ 〰…» или <hr> первой строкой — спрятан
   const WAVE_CHAR = '〰';
   const WAVE_RE = /^(?:〰\ufe0f?){3,}\s*(\d{1,2}:\d{2})\s*(?:〰\ufe0f?){3,}$/;
+  const WAVE_AREA = '[data-epitaxy-behind-title-bar="scroller"],[data-perf-region="transcript"]';
   const WAVE_BLOCK = 'p,ul,ol,pre,hr,h1,h2,h3,h4,h5,h6,table,blockquote';
   const STORE = 'darhanio-folds-open:';
   const STORE_MAX = 400;
@@ -172,7 +177,16 @@
     return BARE_RE.test(text) ? { kind: 'open', start: false, title: text, bare: true, n: Number(/\d+$/.exec(text)[0]) } : null;
   };
   // Текст узла, как его дал React: спрятанный нами — по оригиналу.
-  const valueOf = (n) => (n.nodeValue === '' && st.blank.has(n) ? st.blank.get(n) : String(n.nodeValue ?? ''));
+  const valueOf = (n) => {
+    const value = String(n.nodeValue ?? '');
+    const saved = st.blank.get(n);
+    if (!saved) return value;
+    if (!value) return saved;
+    // в смешанном абзаце за вводной скрыта только подпись. appendData('2') у
+    // обнулённой «Отвечаю — 1» дописывает цифру к её оригиналу. Новая полная строка заменяет его.
+    return st.pending && n === n.parentNode?.lastChild && st.waveLines?.has(n.parentNode)
+      && /^\d+$/.test(value) && bareTag(saved) ? saved + value : value;
+  };
   const blanked = (n) => st.blank.size > 0 && [...n.childNodes].some((k) => k.nodeType === 3 && k.nodeValue === '' && st.blank.has(k));
   const textOf = (n) => {
     if (n?.nodeType === 3) return valueOf(n);
@@ -182,7 +196,9 @@
     return out;
   };
   // Сырой <p>: весь текст — тег, без кода внутри (`<details>` в строке кода — не тег).
-  const plainP = (n) => n?.tagName === 'P' && !n.querySelector('code') && !blanked(n);
+  const hasCode = (n) => Boolean(n.querySelector('code'));
+  const plainP = (n) => n?.tagName === 'P' && !hasCode(n) && !blanked(n);
+  const waveParagraph = (p) => !p.closest('code,pre,table');
   const rawOf = (n) => (plainP(n) ? tagOf(n.textContent) : null);
   // Абзац — голая голова блока (BARE_RE): только для find, остальные читатели тегов её не видят.
   const bareOf = (n) => (plainP(n) ? bareTag(n.textContent) : null);
@@ -195,34 +211,58 @@
     }
     return lines;
   };
-  const lineTag = (line, bare) => {
+  const lineText = (line) => {
     let text = '';
     for (const n of line.nodes) {
       if (n.nodeType === 3) { text += valueOf(n); continue; }
-      if (n.tagName === 'CODE' || n.querySelector('code')) return null;
+      if (n.tagName === 'CODE' || hasCode(n)) return null;
       text += n.textContent ?? '';
     }
-    return line.nodes.length ? tagOf(text) ?? (bare ? bareTag(text) : null) : null;
+    return text;
   };
   // Строки-теги в начале (голова) и в конце (хвост) абзаца; все строки — теги — всё хвостом.
   const edgesOf = (p, bare = false) => {
     if ((p?.tagName !== 'P' && p?.tagName !== 'LI') || ![...p.childNodes].some((n) => n.tagName === 'BR') || rawOf(p) || (bare && bareOf(p))) return null;
     const lines = linesOf(p);
     if (lines.length < 2) return null;
-    const tags = lines.map((line) => lineTag(line, bare));
+    const texts = lines.map(lineText);
+    const tags = texts.map((text) => text && (tagOf(text) ?? (bare ? bareTag(text) : null)));
+    /* код проверяем построчно. Пока в абзаце только
+       время и готовые плашки, прячем его целиком. Последний текст остаётся у React для дописки цифр.
+       Пустой перенос в конце шапки не должен стать первым пунктом «Отвечаю». */
+    let wave = null;
+    let fragment = null;
+    const time = bare && p.tagName === 'P' && WAVE_RE.exec(norm(texts[0]))?.[1];
+    if (time && waveParagraph(p) && (p.closest(ROW) || p.closest(WAVE_AREA))) {
+      while (lines.length > 1 && lines.at(-1).nodes.every((n) => n.nodeType === 3 && !norm(valueOf(n)))) {
+        lines.pop(); tags.pop(); texts.pop();
+      }
+      const whole = tags.slice(1).every((t) => t?.bare);
+      wave = { time, hide: whole ? [] : [...lines[0].nodes, lines[1].br] };
+      if (!whole) {
+        lines.shift(); tags.shift();
+        // Последняя подпись ещё не дописана. Готовые строки перед ней остаются плашками,
+        // фрагмент остаётся на виду, даже если предыдущий счётчик больше нуля.
+        if (tags.at(-2)?.bare && !tags.at(-1) && /^[❓❗💬🔨⚙⏸]/u.test(norm(texts.at(-1)))) {
+          fragment = lines.pop().br;
+          tags.pop();
+        }
+      }
+    }
     let head = 0;
     while (head < tags.length && tags[head]) head += 1;
-    const all = head === tags.length;
+    const all = !fragment && head === tags.length;
     if (all) head = 0;
     let tail = tags.length;
     while (tail > head && tags[tail - 1]) tail -= 1;
-    if (!head && tail === tags.length) return null;
+    if (!head && tail === tags.length && !wave) return null;
     const group = [];
     const item = (i, side) => {
       const line = lines[i];
-      const hide = side === 'head' ? [...line.nodes, lines[i + 1]?.br] : [line.br, ...line.nodes];
+      const hide = wave && !wave.hide.length ? [] : side === 'head'
+        ? [...line.nodes, lines[i + 1]?.br ?? fragment] : [line.br, ...line.nodes];
       const at = side === 'head' ? line.nodes[0] : line.br ?? line.nodes[0];
-      const e = { edge: true, side, p, all, group, at, hide: hide.filter(Boolean), ...tags[i] };
+      const e = { edge: true, side, p, all, group, at, fragment, hide: hide.filter(Boolean), ...tags[i] };
       group.push(e);
       return e;
     };
@@ -230,7 +270,7 @@
     for (let i = 0; i < head; i += 1) heads.push(item(i, 'head'));
     const tails = [];
     for (let i = tail; i < tags.length; i += 1) tails.push(item(i, 'tail'));
-    return { head: heads, tail: tails };
+    return { head: heads, tail: tails, wave };
   };
   // Хозяин строк края: от абзаца вверх через пункт, список, цитату, пока узел — последний (хвост) / первый (голова).
   const UP = new Set(['LI', 'UL', 'OL', 'BLOCKQUOTE']);
@@ -264,10 +304,11 @@
   };
 
   // Свёртки одного ответа: по каждому родителю сырых тегов — проход стеком.
-  const find = (answer, live) => {
+  const find = (answer, live, waves) => {
     const folds = [];
     const parents = new Set();
     const edges = new Map();
+    const starts = new Set();
     const lay = (owner, side, items) => {
       if (!edges.has(owner)) edges.set(owner, { head: [], tail: [] });
       edges.get(owner)[side].push(...items);
@@ -277,14 +318,43 @@
       if (!p.parentElement) continue;
       if (rawOf(p) || bareOf(p)) { parents.add(p.parentElement); continue; }
       const edge = edgesOf(p, true);
+      if (edge?.wave || (p.tagName === 'P' && p.textContent.includes(WAVE_CHAR) && WAVE_RE.test(norm(p.textContent)) && waveParagraph(p) && !hasCode(p))) {
+        // волна и обе плашки имеют одного хозяина. Если в цитате ещё есть
+        // вводная или другой ответ, не выносим плашки за границы цитаты.
+        const start = ownerOf(p, false);
+        starts.add(p);
+        starts.add(start);
+        if (edge?.wave) {
+          const owner = start === ownerOf(p, true) ? start : p;
+          waves?.set(p, { ...edge.wave, owner });
+          for (const it of [...edge.head, ...edge.tail]) it.owner = owner;
+        }
+      }
       if (!edge) continue;
-      for (const it of edge.head) it.owner = ownerOf(p, false);
-      for (const it of edge.tail) it.owner = ownerOf(p, true);
+      for (const it of edge.head) it.owner ??= ownerOf(p, false);
+      for (const it of edge.tail) it.owner ??= ownerOf(p, true);
       if (edge.head.length) lay(edge.head[0].owner, 'head', edge.head);
       if (edge.tail.length) lay(edge.tail[0].owner, 'tail', edge.tail);
     }
+    // в одном Prose бывают соседние ответы. Подбор владельца и всё тело, включая
+    // вводную, ограничены следующей шапкой. Хвост предыдущего ответа ставим перед её волной.
+    const groups = [];
     for (const parent of parents) {
-      const kids = [...parent.children].filter((k) => !own(k));
+      let group;
+      for (const k of parent.children) {
+        if (own(k)) continue;
+        if (!group || starts.has(k)) {
+          if (group) group.next = k;
+          group = { parent, kids: [], next: null };
+          groups.push(group);
+        }
+        group.kids.push(k);
+      }
+    }
+    for (const { parent, kids, next } of groups) {
+      let end = next;
+      while (end && next.contains(end.previousElementSibling?.eoFold?.open ?? null)) end = end.previousElementSibling;
+      if (end?.previousElementSibling?.hasAttribute(WAVE)) end = end.previousElementSibling;
       const seq = kids.flatMap((k) => [...(edges.get(k)?.head ?? []), k, ...(edges.get(k)?.tail ?? [])]);
       const tag = (it) => (it?.edge ? it : rawOf(it) ?? bareOf(it));
       const stack = [];
@@ -293,7 +363,7 @@
          заголовок сразу под головой резал тело, плашка выходила пустой (без ▸, щелчок мимо). Теперь заголовок кончает
          тело, только когда в нём уже N пунктов (ориентир — «— N»: пункт списка или абзац); «— 0» — сразу.
          Головы подряд без строк между («❓ Ждёт тебя — 0⏎💬 Отвечаю — 6»): строки после них берёт голова с N > 0;
-         таких несколько — та, чьё N равно числу пунктов до следующей головы, иначе первая.
+         если разделить пункты нельзя (sections) — та, чьё N равно числу пунктов до следующей головы, иначе первая.
          «❓ Ждёт тебя — 0» строкой, следом свёртки
          <details> «💬 Отвечаю», «🔨 Делаю», «⏸ Висит» — вкладывались в голую голову и получали «да / нет» пунктов.
          Открытие <details> кончает тело голой головы, когда это шапка раздела (подпись по BARE_RE: ❓ 💬 🔨 ⏸ …) или
@@ -326,11 +396,45 @@
       };
       const got = (e, i, wait = WAIT_RE.test(e.title)) => items(e.from, i, wait);
       const bareEnd = (to) => { const e = stack.pop(); e.to = to; made.push(e); };
+      const itemCount = (n) => n.edge ? 0
+        : isList(n) ? [...n.children].filter((k) => k.tagName === 'LI').length
+          : n.tagName === 'P' ? 1 : 0;
       const filled = (e, to) => seq.slice(e.from, to).some((n) => !n.edge);
       const run = []; // голые головы подряд, тело каждой пусто
-      const owner = (list, at) => {
-        const full = list.filter((e) => e.n > 0);
-        if (full.length < 2) return full[0] ?? list[list.length - 1];
+      /*
+         Каждой непустой плашке — свой список, даже пока он дописывается. У абзацев границу даёт
+         число пунктов. Итог после последнего блока остаётся снаружи. Теги разбирает обычный стек. */
+      const sections = (full, at) => {
+        if (full.length < 2) return null;
+        const parts = [];
+        for (let j = 0; j < full.length; j += 1) {
+          const from = at;
+          while (seq[at]?.matches?.(HEADING)) at += 1;
+          const node = seq[at];
+          if (!node || tag(node)) break;
+          if (isList(node)) {
+            // При снятии соседнего списка оставшийся узел сохраняет хозяина. Если вопросов
+            // не было и сразу пришли три ответа при 2 / 3, выбираем по числу пунктов.
+            const count = itemCount(node);
+            const prev = full.findIndex((o, k) => k >= j && st.heads.get(o.open)?.eoFold.body.includes(node));
+            if (prev >= j && count <= full[prev].n) j = prev;
+            else if (count > full[j].n || (!parts.length && at + 1 === seq.length)) {
+              const exact = full.findIndex((o, k) => k >= j && o.n === count);
+              if (exact >= 0) j = exact;
+            }
+            if (count > full[j].n) return null;
+            at += 1;
+          } else {
+            let count = 0;
+            while (count < full[j].n && seq[at]?.tagName === 'P' && !tag(seq[at])) { count += 1; at += 1; }
+            if (count !== full[j].n) break;
+          }
+          parts.push({ fold: full[j], from, to: at });
+        }
+        return parts.length ? parts : null;
+      };
+      const owner = (full, at) => {
+        if (full.length < 2) return full[0];
         let end = at;
         while (end < seq.length && !section(end)) end += 1;
         return full.find((e) => e.n === items(at, end, WAIT_RE.test(e.title))) ?? full[0];
@@ -339,7 +443,16 @@
         const raw = tag(seq[i]);
         const top = stack[stack.length - 1];
         if (!seq[i].edge && !raw?.bare && top?.bare && run.length && !filled(top, i)) {
-          const e = owner([...run, top], i);
+          const full = [...run, top].filter((e) => e.n > 0);
+          const parts = sections(full, i);
+          if (parts) {
+            bareEnd(i);
+            for (const { fold, from, to } of parts) { fold.from = from; fold.to = to; }
+            run.length = 0;
+            i = parts[parts.length - 1].to - 1;
+            continue;
+          }
+          const e = owner(full, i) ?? top;
           if (e !== top) { bareEnd(i); made.splice(made.indexOf(e), 1); e.from = i; stack.push(e); }
         }
         if (!seq[i].edge && !raw?.bare) run.length = 0;
@@ -360,7 +473,7 @@
           made.push(e);
         }
       }
-      while (stack[stack.length - 1]?.bare && !live()) bareEnd(seq.length);
+      while (stack[stack.length - 1]?.bare && (next || !live())) bareEnd(seq.length);
       // Без пары — только пока ответ пишется: тело — всё после тега.
       while (stack.length && live()) {
         const e = stack.pop();
@@ -379,12 +492,15 @@
           else if (!spent.has(t.p)) e.hide.push(...t.hide);
           else if (!e.hide.includes(t.p)) e.hide.push(t.p);
         }
-        e.body = seq.slice(e.from, e.to).filter((n) => !n.edge && !spent.has(n));
+        const first = seq[e.at];
+        e.body = seq.slice(e.from, e.to).filter((n) => !n.edge && !spent.has(n) && !(first.fragment && n === first.owner));
         e.subs = made.some((m) => m.up === e);
         // Куда встаёт заголовок: перед сырым <p>; строка головы — перед хозяином; строка хвоста — перед следующим
         // настоящим ребёнком, нет его — в конец.
-        const first = seq[e.at];
-        e.before = !first.edge ? first : first.side === 'head' ? first.owner : seq.slice(e.at + 1).find((n) => !n.edge) ?? null;
+        // Если целая шапка спрятана, её абзац — постоянная опора перед телом, даже когда
+        // следующий ответ уже пришёл, а волна над ним ещё не вставлена.
+        e.before = !first.edge ? first : first.side === 'head' || !first.hide.length ? first.owner
+          : first.fragment ?? seq.slice(e.at + 1).find((n) => !n.edge) ?? end;
         delete e.tags;
         folds.push(e);
       }
@@ -410,7 +526,10 @@
     for (const e of order) {
       const n = twins.get(e.title) ?? 0;
       twins.set(e.title, n + 1);
-      e.alias = `t|${base}|${e.title}|${n}`;
+      // при подгрузке одинаковое начало другого хода не переносит выбор.
+      e.turn = id;
+      e.temp = `t|${base}|${e.title}|${n}`;
+      e.alias = id ? `t|${id}|${base}|${e.title}|${n}` : e.temp;
       e.key = id ? `id|${id}|${index}|${e.title}|${n}` : e.alias;
     }
   };
@@ -431,6 +550,7 @@
     ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
     WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
     DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
-    valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE,
+    valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE, waveParagraph,
+    WAVE_AREA, hasCode, turnKey,
   }));
 })();
