@@ -125,19 +125,19 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
 .eo-hvt-x:hover { background: #d33; }
 /* Состояние файла (feat/html-tiles.js, hvTileState) — значком на правом верхнем углу плитки, за краем номера (номер не
    задевает; ✕ при наведении встаёт поверх): не просмотрен — точка акцента, просмотрен — галочка в кружке, изменился после
-   просмотра — галочка в оранжевом кружке. Кружок залит — галочка читается и на номере, и на картинке. Те же значки — у
-   кнопки списка «Файлы чата»: точка — в нём есть неоткрытые, оранжевая галочка — есть изменившиеся (r19-znachki2, человек
-   — было: оранжевая точка, другой знак того же смысла).
+   просмотра — галочка в оранжевом кружке. Кружок залит — галочка читается и на номере, и на картинке.
    Словами состояние — в подсказке номера (feat/html-tiles-view.js, HVT_ST). */
+/* на кнопке «Файлы чата»
+   оставляем только точку для неоткрытых. Об изменённых говорят подсказка и aria-label, галочки — на самих файлах. */
 .eo-hvt-tile[data-st="new"]::before, .eo-uz > .eo-hvt-dd[data-st="new"]::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--eo-accent, var(--eo-drag-mark)); }
 .eo-hvt-tile[data-st]::before { position: absolute; top: 2px; right: -3px; pointer-events: none; }
-.eo-hvt-tile:is([data-st="seen"], [data-st="changed"])::before, .eo-uz > .eo-hvt-dd[data-st="changed"]::after { content: '✓'; top: -4px; right: -5px; width: 14px; height: 14px; border-radius: 50%;
+.eo-hvt-tile:is([data-st="seen"], [data-st="changed"])::before { content: '✓'; top: -4px; right: -5px; width: 14px; height: 14px; border-radius: 50%;
   background: var(--eo-badge-bg); color: var(--eo-badge-fg); font: 700 9px/14px system-ui, -apple-system, sans-serif; text-align: center;
   box-shadow: 0 0 0 1px var(--eo-badge-ring); }
 /* Тёмный кружок на тёмных темах сливался с фоном (снимок 65) — светлый ободок; на светлой теме кружок и так виден. */
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvt-tile[data-st]::before,
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-uz > .eo-hvt-dd[data-st]::after { box-shadow: none; }
-.eo-hvt-tile[data-st="changed"]::before, .eo-uz > .eo-hvt-dd[data-st="changed"]::after { background: var(--eo-changed); }
+.eo-hvt-tile[data-st="changed"]::before { background: var(--eo-changed); }
 .eo-uz > .eo-hvt-dd[data-st] { position: relative; }
 .eo-uz > .eo-hvt-dd[data-st]::after { position: absolute; pointer-events: none; }
 .eo-uz > .eo-hvt-dd[data-st="new"]::after { top: 4px; right: 4px; }
