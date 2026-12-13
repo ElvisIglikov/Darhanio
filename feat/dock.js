@@ -549,6 +549,10 @@
 
   function keepSideOpen() {
     if (!onCode()) return;
+    /*
+       адрес уже /code, а разметка ещё от обычного чата — кнопка «Боковая панель» та, чужая, и клик открывал её панель.
+       Нет колонки чата Code — разметка не наша, ждём следующего кадра. */
+    if (!document.getElementsByClassName(SEL.chatPanel)[0]) return;
     if (!enabled() || sideAuto || D.store.lookGet(SIDE_KEY) === '1' || document.hidden || sideOpen()) return;
     const b = sideButton();
     if (!b || b.getAttribute('aria-expanded') === 'true' || Date.now() - lastSide < 3000) return;
