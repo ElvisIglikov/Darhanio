@@ -134,6 +134,7 @@
   // Нужен ли проход точек: тронута строка-кандидат (короткая, с «·»), спрятанная или её соседка; пришла новая строка.
   const dotNeeds = (records) => {
     const seen = new Set();
+    let removed = false;
     for (const r of records) {
       if (r.type === 'attributes') continue;
       const row = assistantRow(r.target?.nodeType === 1 ? r.target : r.target?.parentElement);
@@ -146,8 +147,14 @@
         if (n.nodeType !== 1 || own(n)) continue;
         if (n.matches(ROW) || n.querySelector(ROW)) return true;
       }
-      for (const n of r.removedNodes) if (n.nodeType === 1 && (st.dots.has(n) || n.querySelector?.(`[${DOT}]`))) return true;
+      for (const n of r.removedNodes) {
+        if (n.nodeType !== 1) continue;
+        removed = true;
+        if (st.dots.has(n) || n.querySelector?.(`[${DOT}]`)) return true;
+      }
     }
+    // Под замером и обычные строки с «·» внутри текста. Метки DOT у них нет.
+    if (removed) for (const row of dotWatch) if (!row.isConnected) return true;
     return false;
   };
   const safeDots = () => { try { dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); } };
@@ -161,6 +168,9 @@
   const WAVE_KEEP = 5000;
   const waveTimes = new Map(); // id ряда → время конца хода (ISO)
   const amIds = new WeakMap(); // узел сообщения → id ряда: повторно мостик не спрашиваем
+  // узел сообщения законченного хода, не хвост (линии нет, мостик не спрашиваем; WF3) → строка ленты ниже в тот момент
+  const amNone = new WeakMap();
+  const rowNext = (row) => { const i = waveIdx.get(row); return i === undefined ? null : waveRows?.[i + 1] ?? null; };
   const keep = (map, key, value) => {
     map.delete(key);
     map.set(key, value);
@@ -169,9 +179,10 @@
   const turnTime = (row, live) => {
     const am = row.querySelector('[data-cds="AssistantMessage"]');
     if (!am) return '';
-    if (live) amIds.delete(am); // пишется — после конца спросим заново: время конца хода сдвинется
+    if (live) { amIds.delete(am); amNone.delete(am); } // пишется — после конца спросим заново: время конца хода сдвинется
     const known = amIds.get(am);
     if (known && waveTimes.has(known)) return waveTimes.get(known);
+    if (amNone.has(am) && amNone.get(am) === rowNext(row)) return '';
     let v = null;
     try {
       am.dispatchEvent(new CustomEvent('darhanio:fiber-time', { bubbles: true }));
@@ -183,7 +194,14 @@
     const id = v?.id || (v?.ts ? `${turnOf(row)}|${v.ts}` : '');
     if (!id) return '';
     if (!live) amIds.set(am, id);
+    /* WF3 13.12: у законченного хода запоминаем и пустой ответ ряда не-хвоста (линии нет) — на узле (amNone): раньше
+       его не помнили, и каждый полный проход заново спрашивал мостик у всех таких рядов. Не в waveTimes: там предел
+       WAVE_KEEP, пустые ответы вытесняли бы время хвостов. Запомненное время id (ход продолжился) проверяется
+       раньше amNone — линия остаётся. Хвост без времени не запоминаем: время может прийти следующим проходом.
+       Ревью WF3, п. 5: вместе с ответом помним строку ниже — ряды хода ниже сняты (правка, перегенерация), и ряд мог
+       стать хвостом: строка ниже другая — мостик спрашиваем заново. */
     if (v.ended && v.tail && v.ts) keep(waveTimes, id, v.ts);
+    else if (v.ended && !v.tail && !live) amNone.set(am, rowNext(row));
     return waveTimes.get(id) ?? '';
   };
   const two = (n) => String(n).padStart(2, '0');
@@ -220,6 +238,13 @@
      ленту стенд не видит (Д3), поэтому заготовка решается только по абзацу: не в реплике человека и не в поле ввода — линия,
      какого бы рода ни была строка; и вне строки ленты (ход, который claude.ai ещё не сложил в transcript-row) — waveStray. */
   const waveRawOk = (p) => p.closest(CLAUDE_MSG) || !p.closest(USER_TURN);
+  /* заготовка первой строкой абзаца, ниже — голые головы блоков «❓ Ждёт тебя
+     — 0» (folds.js BARE_RE) одним абзацем через <br>. Свёртки прячут строки голов (st.blank), а textOf отдаёт их
+     оригинал — заготовка не узнавалась, и под линией по времени хода оставалась сырая строка «〰… 01:16 〰…». Узнаём
+     и по видимому тексту абзаца: спрятанное свёртками не в счёт. */
+  const shown = (n) => (n.nodeType === 3 ? (n.nodeValue === '' && st.blank.has(n) ? '' : String(n.nodeValue ?? ''))
+    : n.nodeType === 1 && !own(n) ? [...n.childNodes].map(shown).join('') : '');
+  const waveHit = (p) => WAVE_RE.exec(norm(textOf(p))) ?? (st.blank.size ? WAVE_RE.exec(norm(shown(p))) : null);
   const WAVE_AREA = '[data-epitaxy-behind-title-bar="scroller"],[data-perf-region="transcript"]';
   const waveStray = () => {
     const out = [];
@@ -230,21 +255,21 @@
       for (let i = 0; i < it.snapshotLength; i++) {
         const p = it.snapshotItem(i);
         if (p.closest(ROW) || p.closest(USER_TURN) || !p.parentElement || out.some((w) => w.raw === p)) continue;
-        const hit = WAVE_RE.exec(norm(textOf(p)));
+        const hit = waveHit(p);
         if (hit) out.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
       }
     }
     return out;
   };
   let waveStrayHits = [];
-  const waveOf = (row) => {
+  const waveOf = (row, dateLabel) => {
     if (row.hasAttribute(DOT)) return null; // ответ-точка «·» целиком — без линии
     // A: абзац-заготовка главного чата — время из его текста.
     if ((row.textContent ?? '').includes(WAVE_CHAR)) {
       const hits = [];
       for (const p of row.querySelectorAll('p')) {
         if (p.closest('code,pre') || p.querySelector('code') || !waveRawOk(p) || !p.parentElement) continue;
-        const hit = WAVE_RE.exec(norm(textOf(p)));
+        const hit = waveHit(p);
         if (hit) hits.push({ rule: 'A', time: hit[1], label: hit[1], parent: p.parentElement, before: p, raw: p });
       }
       if (hits.length) return hits.length > 1 ? { ...hits[0], more: hits.slice(1) } : hits[0];
@@ -261,7 +286,7 @@
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return null;
     let label = `${two(d.getHours())}:${two(d.getMinutes())}`;
-    try { label = d.toLocaleString(D.t('ru-RU', 'en-US'), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch {}
+    try { label = dateLabel(d); } catch {}
     // Хвост-точка — коробки нет (box null): раньше здесь читался box.children, ход падал TypeError и с ним весь проход —
     // заготовки всех ходов оставались сырой строкой, пока ряд-точка в ленте (жалоба 09.12, снимки 110–111).
     if (dotTail) return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, dotTail: true };
@@ -288,6 +313,12 @@
   function wavePaint(only = null) {
     if (!only) waveRows = null; // весь проход — список строк заново, как до памяти: устаревший список дальше не живёт
     const rows = waveRowsNow();
+    // Догрузка будит весь проход. У тысяч подписей один язык и часовой пояс на проход.
+    let fmt;
+    const dateLabel = (d) => {
+      fmt ||= new Intl.DateTimeFormat(D.t('ru-RU', 'en-US'), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return fmt.format(d);
+    };
     const want = new Map();
     const turns = st.waveTurns;
     if (!only) st.waveWant = new Map(); // весь проход — каждый ряд заново: ушедшие ряды выпадают сами
@@ -298,7 +329,7 @@
       if (only && !waveIdx.has(row)) return wavePaint();
       // Сбой одного ряда — без линии только у него, проход идёт дальше (иначе одна ошибка гасит все линии ленты).
       let w = null;
-      try { w = waveOf(row); } catch (e) { console.warn('Darhanio folds (〰 ряд):', e); }
+      try { w = waveOf(row, dateLabel); } catch (e) { console.warn('Darhanio folds (〰 ряд):', e); }
       if (!w) { st.waveWant.delete(row); continue; }
       if (only && !st.waveWant.has(row)) moved = true;
       st.waveWant.set(row, w);
@@ -445,6 +476,7 @@
     for (const cell of nowrap.marked) if (!cell.isConnected) nowrap.marked.delete(cell);
   }
   // Нужен ли проход таблиц: тронута таблица, пришла таблица или строка, снялась метка потока, ушла кнопка «Стоп».
+  const NOWRAP_SEL = `[${NOWRAP}]`;
   const tableNeeds = (records) => {
     for (const r of records) {
       if (r.type === 'attributes') { if (r.attributeName === 'data-is-streaming') return true; continue; }
@@ -452,7 +484,8 @@
       if (target?.closest('table')) return true;
       if (r.type !== 'childList') continue;
       for (const n of r.addedNodes) if (n.nodeType === 1 && (n.tagName === 'TABLE' || n.tagName === 'TR' || n.querySelector('table'))) return true;
-      for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches(STOP) || n.querySelector(STOP))) return true;
+      for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches(STOP) || n.querySelector(STOP) ||
+          (nowrap.marked.size && !n.isConnected && n.querySelector(NOWRAP_SEL)))) return true;
     }
     return false;
   };

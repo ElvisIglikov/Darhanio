@@ -1,20 +1,23 @@
 // Darhanio: листы PDF под карточкой в ленте (content.js, раздел 56). Скрытая рамка страницы расширения:
-// берёт копию файла с claude.ai (с куками), рисует первые 4 листа pdf.js и отдаёт странице картинки (webp).
+// берёт копию файла с claude.ai (с куками), рисует первые 4 листа pdf.js и отдаёт картинки (webp) в порт hvRead.
 // pdf.js — pdfjs-dist 6.5.438 (Apache-2.0, lib/pdfjs/LICENSE), без wasm: картинки JBIG2/JPEG2000 в сканах могут
 // не нарисоваться. intent 'print' обязателен: с 'display' в невидимой рамке render() ждёт requestAnimationFrame вечно.
 import * as pdfjs from './lib/pdfjs/pdf.min.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = './lib/pdfjs/pdf.worker.min.mjs';
-const COPY = /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/;
+const COPY = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/;
 const MAX = 40 * 1024 * 1024; // больше — не рисуем ('big'), плашка остаётся как есть
 // Один воркер pdf.js на все файлы: getDocument без worker заводит свой на каждый файл, и он оставался жить в рамке.
 let worker = null;
 addEventListener('message', async (e) => {
   const d = e.data;
   if (e.origin !== 'https://claude.ai' || e.source !== parent || d?.darhanio !== 'pdf-thumb') return;
+  const port = e.ports[0];
+  if (!port || typeof d.nonce !== 'string') return;
   let task = null;
   try {
-    if (!COPY.test(d.url)) throw new Error('bad url');
+    if (typeof d.url !== 'string' || !COPY.test(d.url)) throw new Error('bad url');
+    if (await chrome.runtime.sendMessage({ type: 'darhanio:read-check', nonce: d.nonce }) !== true) return;
     const r = await fetch(d.url, { credentials: 'include' });
     if (!r.ok) throw new Error(`http ${r.status}`);
     if (Number(r.headers.get('content-length')) > MAX) throw new Error('big');
@@ -38,9 +41,9 @@ addEventListener('message', async (e) => {
       c.width = c.height = 0;
       page.cleanup();
     }
-    parent.postMessage({ darhanio: 'pdf-thumb', id: d.id, n: doc.numPages, pages }, e.origin);
+    port.postMessage({ id: d.id, n: doc.numPages, pages });
   } catch (err) {
-    parent.postMessage({ darhanio: 'pdf-thumb', id: d.id, error: String(err?.message || err) }, e.origin);
+    port.postMessage({ id: d.id, error: String(err?.message || err) });
   } finally {
     // Документ закрываем и на пути с ошибкой; общий воркер (передан снаружи) destroy() не гасит.
     if (task) await task.destroy().catch(() => {});

@@ -2,15 +2,15 @@
 // Распил-2 раздела «62. Закладки в ленте»; значки и плитки — feat/bookmarks-3.js выше.
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
+// Стили: css/39-html.css, css/52-fullview.css, css/59-bookmarks.css, css/62-bookmarks.css.
 // Опоры: D.html, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmBlocks +8),
 //   feat/bookmarks-3.js (D.bm.bmLayerEl, D.bm.bmBusy, D.bm.bmIcons +3),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId +1),
 //   feat/bookmarks-4.js (D.bm.bmShotGet, D.bm.bmFragGet, D.bm.bmFragSave), feat/bookmarks-send.js (D.bmSend.keepRd),
 //   kit/toast.js (D.ui.toast), feat/bm-manager.js (D.bmMan.bmShot), feat/uizoom.js (D.uizoom.stripK),
 //   feat/uizoom-2.js (D.uizoom.uzMidR).
-// Зовут: feat/bookmarks-3.js ×6, feat/html-panel.js ×1, feat/html-win.js ×1, feat/bookmarks-send.js ×1,
-//   feat/bm-manager.js ×1.
+// Зовут: feat/bookmarks-3.js ×6, feat/html-panel.js ×1, feat/html-win.js ×1, feat/feed-polya.js ×1,
+//   feat/bookmarks-send.js ×1, feat/bm-manager.js ×1.
 // Отдаёт D.bm: bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, bmZr, bmZon.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

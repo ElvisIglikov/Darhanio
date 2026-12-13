@@ -6,13 +6,14 @@
 //   feat/ext-api.js (D.ext.extLoad), feat/html.js (D.hv.HV_ICONS), feat/ext-wbar.js (D.ext.wbarPlace),
 //   core/loop.js (D.loop.schedule), core/store-2.js (D.store.lookSet), feat/html-win.js (D.hvw.extWins),
 //   feat/nav-own.js (D.navOrder.extToggle).
-// Зовут: feat/fullview.js ×3, feat/ext-api.js ×3, feat/ext-wbar.js ×3, feat/ext-2.js ×2, feat/dock.js ×1.
+// Зовут: feat/fullview.js ×3, feat/ext-wbar.js ×3, feat/ext-api.js ×2, feat/ext-2.js ×2, feat/nav-vidzhet.js ×2,
+//   feat/dock.js ×1.
 // Отдаёт D.ext: WBAR, wdockState, wdockSet, wdockSync, wdockRoom, wbarClick, widgetTop, widgetIn, widgetsClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - своя подсистема 68б: узел .eo-wdock в потоке страницы перед полем ввода (в правой панели — fixed над полем), его
 //     высота и место под ним в раскладке правой панели (wdockRoom — его зовёт feat/dock.js). Содержимое рисует модуль
-//     (mod.dock); где «заметки над полем» — здесь, а не в окне модуля.
+//     (mod.dock). Заметки выведены из этой панели, их место — слева (feat/nav-notes.js).
 //   - сюда же wbarClick — нажатие кнопки виджета (feat/ext-wbar.js): решает «окно или панель» и ставит фокус в
 //     открытую панель (читает wdk этого файла).
 //   - значки pin, burger, scaling (D.hv.HV_ICONS) — здесь, на прежнем месте порядка загрузки; берут их скрепка
@@ -41,13 +42,14 @@
        mod.dock(host, { signal, close }) → { close }; его же плавающее окно модуль при этом закрывает (заметки — в одном
        месте). Esc в панели — закрыть, фокус — в поле ввода. */
   Object.assign(D.hv.HV_ICONS, {
+    noteBell: ['M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8', 'M10 20a2.5 2.5 0 0 0 4 0'],
     pin: ['M12 17v5', 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'],
     burger: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
     scaling: ['M21 3 9 15', 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M16 3h5v5', 'M14 15H9v-5'],
   });
   const WDOCK_KEY = 'darhanio.wdock';
   const WDOCK_H = 170, WDOCK_MIN = 96;
-  const WBAR = [{ id: 'calc', dock: false }, { id: 'calendar', dock: true }, { id: 'notes', dock: true }];
+  const WBAR = [{ id: 'calc', dock: false }, { id: 'calendar', dock: true }];
   let wdockC = null;
   function wdockState() {
     if (wdockC) return wdockC;

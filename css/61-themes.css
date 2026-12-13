@@ -16,34 +16,35 @@ html[data-eo-font-input] .epitaxy-prompt, html[data-eo-font-input] .epitaxy-prom
 .eo-first-veil { position: fixed; inset: 0; z-index: var(--eo-z-top); display: grid; place-items: center; background: color-mix(in srgb, var(--eo-media-bg) 30%, transparent); } /* слабее, чем у закладок: тема видна за окном */
 .eo-first {
   display: flex; flex-direction: column; width: min(460px, calc(100vw - 48px)); max-height: calc(100vh - 64px);
-  border-radius: 12px; overflow: hidden; background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
+  border-radius: 12px; overflow: hidden; background: var(--eo-pop-bg); color: var(--eo-text-default);
   box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent), var(--eo-shadow-pop);
   font: 13px/1.3 var(--cds-font-sans, system-ui, -apple-system, sans-serif);
 }
-.eo-first-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; min-height: 34px; box-sizing: border-box; }
-.eo-first-head b { font-size: 13px; font-weight: 600; }
-.eo-first-ic { display: inline-grid; opacity: 0.7; }
-.eo-first-x { margin-left: auto; display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; }
-.eo-first-x:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-.eo-first-lead { padding: 0 12px 4px; font-size: 12px; line-height: 1.4; opacity: 0.75; text-wrap: balance; } /* «цвета чатов и удобства»: текст с края плиток (10 + 2, как подписи групп) */
-.eo-first-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 10px 10px; overflow-y: auto; }
-.eo-first-grp { grid-column: 1 / -1; padding: 6px 2px 0; font-size: 12px; opacity: 0.6; }
-.eo-first-tile {
+/* Шапка выбора темы и закладок: значок и кнопка закрытия на равном расстоянии от краёв. */
+.eo-first-head, .eo-bmm-head { display: flex; align-items: center; gap: 6px; padding: 4px 10px; min-height: 34px; box-sizing: border-box; }
+.eo-first-head b, .eo-bmm-head b { font-size: 13px; font-weight: 600; }
+.eo-first-ic, .eo-bmm-ic, .eo-first-x, .eo-bmm-x { display: grid; place-items: center; flex: none; width: 26px; height: 26px; opacity: 0.7; }
+.eo-first-x, .eo-bmm-x { margin-left: auto; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+.eo-first-x:hover, .eo-bmm-x:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.eo-first-lead { padding: 0 12px 4px; font-size: 12px; line-height: 1.4; color: var(--eo-text-muted); text-wrap: balance; } /* «цвета чатов и удобства»: текст с края плиток (10 + 2, как подписи групп) */
+.eo-first .eo-first-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 2px 10px; overflow-y: auto; background: none; }
+.eo-first-grp { grid-column: 1 / -1; padding: 6px 2px 0; font-size: 12px; color: var(--eo-text-muted); }
+.eo-first-grid > .eo-first-tile {
   display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 4px 6px; border: 1px solid transparent; border-radius: 9px;
   background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; font: inherit; cursor: pointer; outline: none;
 }
 .eo-first-tile:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .eo-first-tile:focus-visible { border-color: color-mix(in srgb, currentColor 40%, transparent); }
-.eo-first-tile[aria-checked="true"] { border-color: var(--eo-accent-fill); background: color-mix(in srgb, var(--eo-accent-fill) 14%, transparent); }
+.eo-first-grid > .eo-first-tile[aria-checked="true"] { border-color: var(--eo-accent-fill); background: color-mix(in srgb, var(--eo-accent-fill) 14%, transparent); }
 .eo-first-sw { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent); }
 .eo-first-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .eo-first-foot { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
-.eo-first-note { flex: 1 1 auto; min-width: 0; font-size: 12px; opacity: 0.7; text-wrap: balance; } /* одна строка; не влезла (крупный шрифт) — две ровные, без «слева» сиротой */
+.eo-first-note { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--eo-text-muted); text-wrap: balance; } /* одна строка; не влезла (крупный шрифт) — две ровные, без «слева» сиротой */
 .eo-first-ok {
-  flex: none; height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--eo-accent-fill); color: var(--eo-media-ink); font: inherit; font-weight: 600; cursor: pointer; /* главная кнопка — как «Установить» в окне модуля */
+  flex: none; height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--eo-accent-button); color: var(--eo-action-fg); font: inherit; font-weight: 600; cursor: pointer; /* главная кнопка — как «Установить» в окне модуля */
 }
 .eo-first-ok:hover { filter: brightness(0.92); }
-.eo-first-ok:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
+.eo-first-ok:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; } /* r18-b: белая 50 % не видна в светлой теме — общая рамка фокуса */
 /* Размер шрифта по областям (feat/fonts.js — sizeOf, applyFonts; «Дополнительно → Шрифты → Размер шрифта»).
    На <html> — --eo-fs-<область> (доля), у области — --eo-fs-k (общий × области, наследуется вниз). claude.ai берёт
    размеры из переменных --cds-font-size-* (объявлены заново на каждом .cds-root) и --text-* (Tailwind): объявляем их
@@ -58,10 +59,25 @@ html:is([data-eo-fs-ui], [data-eo-fs-left]) aside.dframe-sidebar.dframe-sidebar 
   --df-group-font: calc(.75rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   line-height: calc(1.25rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
 }
-html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-chat)); }
+/* Подсказка «Улучшено» живёт в body. Ей и ленте нужен один множитель, без масштаба вкладки. */
+html[data-eo-fs-chat] :is([data-epitaxy-behind-title-bar="scroller"], .eo-imp-tip) { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-chat)); }
 html[data-eo-fs-input] .epitaxy-prompt { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-input)); }
+/* Подписи Darhanio в ленте. Вложенные строки берут готовый размер, чтобы не умножать его ещё раз. */
+[data-epitaxy-behind-title-bar="scroller"], .eo-imp-tip {
+  --eo-feed-label: calc(13px * var(--eo-fs-k, 1));
+  --eo-feed-caption: calc(12px * var(--eo-fs-k, 1));
+}
+/* Меняем только размеры подписей. Цвета и переносы остаются у самих карточек и кнопок. */
+[data-epitaxy-behind-title-bar="scroller"] :is(.eo-tema-add, .eo-hvp-ph, .eo-hvp-cap, .eo-lk) { font-size: var(--eo-feed-label); }
+[data-epitaxy-behind-title-bar="scroller"] :is(.eo-hvp-cap span, .eo-hvp-btn, .eo-lk-site, .eo-lk-name, .eo-lk-desc),
+.eo-imp-tip { font-size: var(--eo-feed-caption); }
+[data-epitaxy-behind-title-bar="scroller"] .eo-hvp-btn { height: auto; min-height: 24px; padding-block: 4px; }
+/* Локальная настройка меняет переменные только своей области и её вложенных .cds-root. */
 html[data-eo-fs-ui],
-html:is([data-eo-fs-ui], [data-eo-fs-left], [data-eo-fs-chat], [data-eo-fs-input]) :is(.cds-root, aside.dframe-sidebar, [data-epitaxy-behind-title-bar="scroller"], .epitaxy-prompt) {
+html[data-eo-fs-ui] :is(.cds-root, aside.dframe-sidebar, [data-epitaxy-behind-title-bar="scroller"], .epitaxy-prompt),
+html[data-eo-fs-left] aside.dframe-sidebar, html[data-eo-fs-left] aside.dframe-sidebar .cds-root,
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"], html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] .cds-root,
+html[data-eo-fs-input] .epitaxy-prompt, html[data-eo-fs-input] .epitaxy-prompt .cds-root {
   --cds-font-size-caption: calc(.75rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   --cds-font-size-footnote: calc(.8125rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   --cds-font-size-body: calc(.875rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
@@ -87,6 +103,15 @@ html:is([data-eo-fs-ui], [data-eo-fs-left], [data-eo-fs-chat], [data-eo-fs-input
 /* Лента: размер текста claude.ai ставит выше прокрутки (--chat-body у .epitaxy-transcript-typography) — тут только
    множитель ленты (общий уже внутри --chat-body). */
 html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { font-size: calc(var(--chat-body, 1em) * var(--eo-fs-chat)); }
+/* r25-shrift: компоненты claude.ai с плотностью ([data-size]: строка «Сейчас» с кнопками под сообщением —
+   MessageActions, кнопки Button — «Показать ещё» и др.) объявляют свои размеры заново — шрифт calc(.6875rem *
+   var(--cds-rem-scale)), высота --cds-h-control (24 px), мимо множителя выше: в 130 % оставались 11 px и 24 px. В ленте
+   растим такой компонент целиком (шрифт, значки, высота, промежутки — × множитель ленты, каждый в своей доле: подпись
+   мельче текста); вложенные — уже внутри, второй раз не множим. Вне ленты и без выбора размера — как у claude.ai. */
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] [data-size]:not([data-epitaxy-behind-title-bar="scroller"] [data-size] *) { zoom: var(--eo-fs-k, 1); }
+/* Карточка файла в ленте (Card max-w-60 = 15rem): значок типа и «Скачать» внутри растут (правило выше), имя — с текстом;
+   предел ширины — тем же множителем, иначе в 130 % имя «zametka.txt» сокращалось до «zam….txt». */
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] [data-cds="Card"].max-w-60 { max-width: calc(15rem * var(--eo-fs-k, 1)); }
 /* Отступ и яркость текста ленты и поля ввода (r20-pole, ~09:25; feat/fonts.js — lookOf, applyFonts; меню —
    «Дополнительно → Шрифты» и правая кнопка в поле → «Шрифт ›»). Нет атрибута — вид claude.ai как был.
    Поле: отступ — padding самого ProseMirror и подсказки-заглушки (обе лежат в одной точке), рамка и кнопки поля на месте.

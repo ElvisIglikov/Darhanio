@@ -59,6 +59,33 @@
     signal.addEventListener('abort', onAbort);
   });
   const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  // Копии ленты и панелей из хранилища. В template скрипты, рамки и картинки ещё не активны.
+  // Теневое дерево кода восстанавливаем только после той же очистки, что прошла сама строка.
+  function staticFragment(markup) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = markup;
+    const clean = (root) => {
+      for (const x of root.querySelectorAll('*')) {
+        if (/^(?:script|iframe|object|embed|link|meta|base|form|foreignObject|animate\w*|set)$/i.test(x.localName)) { x.remove(); continue; }
+        if (x.localName === 'template') {
+          const host = x.parentElement;
+          if (x.content && host && !host.shadowRoot && x.getAttribute('shadowrootmode') === 'open') {
+            clean(x.content);
+            try { host.attachShadow({ mode: 'open' }).append(x.content); } catch { x.replaceWith(x.content.textContent); continue; }
+          }
+          x.remove();
+          continue;
+        }
+        if (x.localName === 'style' && root === tpl.content) { x.remove(); continue; }
+        for (const a of [...x.attributes]) {
+          if (/^on|^(id|name|is|href|xlink:href|srcset|srcdoc|action|formaction|form|autofocus|poster|background|ping)$/i.test(a.name)) x.removeAttributeNode(a);
+          if (a.name === 'src' && !(x.localName === 'img' && /^(?:\/(?![\/\\])|(?:blob:)?https:\/\/claude\.ai\/|data:image\/)/i.test(a.value.replace(/[\t\n\r]/g, '')))) x.removeAttributeNode(a);
+        }
+      }
+    };
+    clean(tpl.content);
+    return tpl.content;
+  }
   const icons = new Map(); // имя → образец <svg>
   const icon = (name) => {
     const s = icons.get(name);
@@ -84,12 +111,12 @@
   };
   /* Появление всплывающего (r17-anim) — один вид на класс, время и кривая — токены css/00-tokens.css (там же
      «уменьшить движение»: время 0 — видно сразу). motion(kind): { duration, easing } — 'pop' меню, подменю, подсказки;
-     'win' окна; 'fly' перелёт окна в док. popIn(el, kind, dir): 'menu' — проявление и увеличение (как @keyframes
-     eo-pop-in), 'sub' — сдвиг к родителю (dir 1 — подменю слева, −1 — справа), 'win' — окно. */
+     'win' окна; 'fly' перелёт окна в док; число — своё время элемента в мс (плашки, окна HTML…), при «уменьшить
+     движение» 0 (r18-rm). popIn(el, kind, dir): 'menu' — проявление и увеличение (как @keyframes eo-pop-in), 'sub' — сдвиг к родителю (dir 1 — подменю слева, −1 — справа), 'win' — окно. */
   const motion = (kind = 'pop') => {
     const cs = getComputedStyle(document.documentElement);
-    const v = cs.getPropertyValue(`--eo-${kind}-dur`).trim();
-    return { duration: (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000), easing: cs.getPropertyValue('--eo-pop-ease').trim() || 'ease-out' };
+    const v = cs.getPropertyValue(`--eo-${typeof kind === 'number' ? 'pop' : kind}-dur`).trim(), ms = (parseFloat(v) || 0) * (v.endsWith('ms') ? 1 : 1000);
+    return { duration: typeof kind === 'number' ? ms && kind : ms, easing: cs.getPropertyValue('--eo-pop-ease').trim() || 'ease-out' };
   };
   const popIn = (el, kind = 'menu', dir = 1) => {
     const cs = getComputedStyle(document.documentElement);
@@ -97,5 +124,5 @@
       : `scale(${parseFloat(cs.getPropertyValue(kind === 'win' ? '--eo-win-scale' : '--eo-pop-scale')) || 1})`;
     return el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], motion(kind === 'win' ? 'win' : 'pop'));
   };
-  Object.assign(D, { el, q, wait, esc, icon, motion, popIn });
+  Object.assign(D, { el, q, wait, esc, staticFragment, icon, motion, popIn });
 })();

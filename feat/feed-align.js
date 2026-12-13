@@ -2,8 +2,8 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/70-feed.css.
-// Опоры: D.KEYS, D.SEL, D.html, D.onStart, D.step, core/store.js (D.store.get, D.store.set),
-//   core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_ICONS).
+// Опоры: D.KEYS, D.SEL, D.feedFresh, D.feedN, D.html, D.onStart, D.signal, D.step,
+//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_ICONS).
 // Зовут: feat/themes-more.js ×2, feat/glass.js ×1.
 // Отдаёт D.align: ALIGN_KEY, justifyOn, setJustify.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -22,8 +22,8 @@
 //   - абзац целиком жирным (подзаголовок «**Почему так**») — слева, data-eo-head: по ширине его первая из двух строк
 //     растягивалась дырами между словами.
 // Камни:
-//   - абзац, пока Claude его печатает, короткий — язык решаем, когда в нём набралось LETTERS букв; до того — каждый
-//     кадр заново (это короткие строки, дёшево).
+//   - абзац, пока Claude его печатает, короткий — язык решаем, когда в нём набралось LETTERS букв; до того — при
+//     каждом изменении строки.
 //   - lang на узлах React безопасен: React не трогает атрибуты, которых сам не ставил; узел пересоздан — шаг
 //     поставит заново.
 // Проверка: живой claude.ai — ответ по-русски и по-английски, узкая и широкая лента; «Дополнительно» → «Выравнивание».
@@ -34,13 +34,15 @@
   const ALIGN_KEY = 'darhanio.align';
   const justifyOn = () => D.store.get(ALIGN_KEY) !== 'left';
   const setJustify = (on) => { D.store.set(ALIGN_KEY, on ? null : 'left'); D.loop.schedule(); };
+  addEventListener('storage', (e) => { if (e.key === ALIGN_KEY || e.key === null) D.loop.schedule(); }, { signal: D.signal });
   // Абзацы и пункты ответов Claude — те же опоры ответа, что у свёрток (folds.js ANSWER).
-  D.SEL.add('lenta', { alignAnswer: '[data-cds="AssistantMessage"],[data-testid="assistant-message"],.font-claude-response' });
+  D.SEL.add('lenta', { alignAnswer: '[data-cds="AssistantMessage"],[data-testid="assistant-message"],.font-claude-response', alignText: 'p, li' });
   const ANSWER = D.SEL.alignAnswer;
-  const TEXT = `:is(${ANSWER}) :is(p, li)`;
+  const TEXT = `:is(${ANSWER}) :is(${D.SEL.alignText})`; // абзацы ответов, без поля ввода
   const LETTERS = 24;
   const MIN_EM = 18; // уже — ответ слева: в узкой колонке по ширине между словами «реки»
   const decided = new WeakSet(); // узлы, чей язык решён окончательно
+  let checked = new WeakMap(); // ответ → строка и номер изменения при разборе абзацев
   const langOf = (s) => {
     const cyr = (s.match(/[Ѐ-ӿ]/g) || []).length;
     const lat = (s.match(/[a-z]/gi) || []).length;
@@ -50,17 +52,31 @@
     const on = justifyOn();
     if (html.classList.contains('eo-justify') !== on) html.classList.toggle('eo-justify', on);
     if (!on) {
-      for (const el of document.querySelectorAll('[data-eo-lang],[data-eo-head],[data-eo-narrow]')) { if (el.hasAttribute('data-eo-lang')) el.removeAttribute('lang'); el.removeAttribute('data-eo-lang'); el.removeAttribute('data-eo-head'); el.removeAttribute('data-eo-narrow'); decided.delete(el); }
+      // Поле ввода выбирает выравнивание независимо и тоже ставит data-eo-lang.
+      checked = new WeakMap();
+      for (const el of document.querySelectorAll(`${TEXT}[data-eo-lang],[data-eo-head],[data-eo-narrow]`)) { if (el.hasAttribute('data-eo-lang')) el.removeAttribute('lang'); el.removeAttribute('data-eo-lang'); el.removeAttribute('data-eo-head'); el.removeAttribute('data-eo-narrow'); decided.delete(el); }
       return;
     }
-    // Узкая колонка (меньше MIN_EM знаков шрифта ответа) — этот ответ слева: у каждой панели чата своя ширина.
+    // Сначала все ширины, затем все записи. Иначе при сужении ленты каждая метка заставляет
+    // пересчитать раскладку перед чтением следующей ширины. Текст зависит только от своей строки.
+    const resize = [], changed = [];
     let em = 0;
     for (const a of document.querySelectorAll(ANSWER)) {
       em ||= parseFloat(getComputedStyle(a).fontSize) || 16;
-      const narrow = a.clientWidth > 0 && a.clientWidth < MIN_EM * em;
-      if (a.hasAttribute('data-eo-narrow') !== narrow) a.toggleAttribute('data-eo-narrow', narrow);
+      const width = a.clientWidth, narrow = width > 0 && width < MIN_EM * em;
+      if (a.hasAttribute('data-eo-narrow') !== narrow) resize.push(a);
+      const prev = checked.get(a);
+      if (!prev || !D.feedFresh(prev.row, prev) || !prev.row.contains(a)) changed.push(a);
     }
-    for (const el of document.querySelectorAll(TEXT)) {
+    for (const a of resize) a.toggleAttribute('data-eo-narrow');
+    for (const a of changed) {
+      markText(a);
+      const row = a.closest(D.SEL.feedRow);
+      if (row) checked.set(a, { row, n: D.feedN });
+    }
+  }
+  function markText(a) {
+    for (const el of a.querySelectorAll(D.SEL.alignText)) {
       // Абзац целиком жирным — подзаголовок: по ширине его вторая строка растягивается дырами — слева.
       const b = el.childElementCount === 1 && /^(STRONG|B)$/.test(el.firstElementChild.tagName) ? el.firstElementChild : null;
       const head = !!b && b.textContent.length >= el.textContent.trim().length;

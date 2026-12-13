@@ -3,16 +3,17 @@
 //
 // Разделы: 66. «Закладки» в левой панели и менеджер закладок.
 // Стили: css/62-bookmarks.css.
-// Опоры: D.SEL, D.T, D.html, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +9),
-//   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmBlob +5),
+// Опоры: D.SEL, D.T, D.html, D.menu, D.motion, D.signal, D.t,
+//   feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +10),
+//   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmBlob +4),
 //   feat/nav.js (D.nav.navBox, D.nav.navRows, D.nav.navMoreItems),
 //   feat/nav-own.js (D.navOrder.navOwnRows, D.navOrder.navOwnHidden),
 //   feat/nav-order.js (D.navOrder.navKeyOf, D.navOrder.navLayoutApply),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR),
-//   feat/bookmarks-5.js (D.bm.bmGo), kit/toast.js (D.ui.undoToast).
+//   feat/bookmarks-5.js (D.bm.bmGo).
 // Зовут: feat/themes-menu.js ×3, feat/bookmarks.js ×3, feat/nav-own.js ×3, core/loop-2.js ×2, feat/glass.js ×1,
 //   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/nav-order.js ×1, feat/nav-notes.js ×1,
-//   feat/nav-edit.js ×1.
+//   feat/nav-vidzhet.js ×1, feat/nav-edit.js ×1.
 // Отдаёт D.bmMan: navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot, bmNextCheck, bmmEl,
 //   bmmClose, bmmOpen, bmmRefresh.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -41,7 +42,7 @@
     const rows = D.nav.navRows();
     // Образец — родная строка; нет строк — первый узел блока со ссылкой или кнопкой (не пустая заглушка чужого списка).
     const proto = (rows.find((r) => !r.el.matches('[aria-current="page"], [data-active="true"]')) || rows[0])?.w ||
-      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]):is(a, button, :has(a, button))');
+      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin]):is(a, button, :has(a, button))');
     if (proto) D.navOrder.navOwnRows(box, proto); // «Оформление», «Расширения», закреплённые расширения — после «Создать» и «Поиска» (раздел 70)
     // Своё «Ещё» — только когда родного нет, а спрятанные строки есть (— и наши спрятанные строки). В режиме
     // «Настроить панель» спрятанные родные — data-eo-navdim вместо data-eo-navx: «Ещё» остаётся, его можно двигать.
@@ -194,11 +195,13 @@
 
   // Переход к закладке другого чата: строка чата в левой панели (переход без перезагрузки), иначе адрес.
   function bmOpen(path, id) {
+    // Ключ из localStorage — только путь на этом сайте. Схема, другой хост и обратные косые черты недопустимы.
+    if (typeof path !== 'string' || !/^\/(?!\/)[^\\?#\x00-\x1f]*$/.test(path)) return;
     // окно закладок плавает рядом с чатом (как HTML) — переход его не закрывает, видно, куда приехали.
-    if (path === location.pathname) { D.bm.bmGo(id); return; }
-    try { sessionStorage.setItem(BMNEXT, JSON.stringify({ path, id, at: Date.now() })); } catch {}
+    if (path === location.pathname) { if (id) D.bm.bmGo(id); return; }
+    if (id) try { sessionStorage.setItem(BMNEXT, JSON.stringify({ path, id, at: Date.now() })); } catch {}
     const a = document.querySelector(`aside a[href="${CSS.escape(path)}"], nav a[href="${CSS.escape(path)}"]`);
-    if (a) a.click(); else location.assign(path);
+    if (a?.origin === location.origin) a.click(); else location.assign(location.origin + path);
   }
   let bmNextT = 0;
   function bmNextCheck() {
@@ -224,12 +227,20 @@
   let bmmEl = null;
   const BMM_VIEW = 'darhanio.bmView';
   const BMM_POS = 'darhanio.bmPos2'; // место и размер плавающего окна закладок (— компактное, новый ключ)
+  // Вкладка могла сузиться. Учитываем размер после ограничений CSS, чтобы крестик остался в окне.
+  function bmmFit(m) {
+    const x = m.offsetLeft, y = m.offsetTop;
+    const left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8));
+    const top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8));
+    if (left !== x) m.style.left = `${left}px`;
+    if (top !== y) m.style.top = `${top}px`;
+  }
   function bmmClose() {
     if (!bmmEl) return;
     const m = bmmEl;
     bmmEl = null;
     m.eoCleanup?.();
-    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.then(() => m.remove(), () => m.remove());
+    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.then(() => m.remove(), () => m.remove());
     navBookmarks();
   }
   /* окно узкое (380 px), шапка 34 px; в ряд — поиск, чат, одна кнопка вида (значок; в
@@ -267,12 +278,13 @@
       if (!need.length) return;
       need.forEach((id) => shotsAsked.add(id));
       D.bm.bmBlob({ get: need.flatMap((id) => [`bmshot:${id}`, `bmfrag:${id}`]) }).then((a) => {
+        if (bmmEl !== veil) return;
         const r = a?.v;
         for (const id of need) {
           const v = r?.[`bmshot:${id}`], f = r?.[`bmfrag:${id}`];
-          if (v?.d) { shots.set(id, v.d); D.bm.bmShotMem.set(id, v.d); } else if (f?.h) { frags.set(id, f); D.bm.bmFragMem.set(id, f); }
+          if (v?.d) shots.set(id, v.d); else if (f?.h) frags.set(id, f);
         }
-        if (bmmEl === veil) thumbs();
+        thumbs();
       });
     };
     // Миниатюра: снимок; нет — фрагмент ленты (раздел 62, bmFrag), уменьшенный в рамку; нет и его — номер крупно.
@@ -306,7 +318,8 @@
       peekT = setTimeout(() => {
         const w = m.getBoundingClientRect(), rr = r.getBoundingClientRect();
         const box = w.left - 18 >= 260 ? { l: 8, r: w.left - 10, t: rr.top } : { l: w.right + 10, r: Math.min(innerWidth - 8, w.right + 530), t: rr.top };
-        D.bm.bmPeek(b, path, box, r);
+        // Миниатюры всех чатов нужны только этому окну. Превью берёт уже полученный снимок или фрагмент.
+        D.bm.bmPeek(b, path, box, r, frags.get(b.id), shots.get(b.id));
       }, 300);
     };
     let shownRaw = null; // закладки, которые окно сейчас показывает (JSON) — bmmRefresh сверяет с ним
@@ -426,7 +439,7 @@
           hn.textContent = String(c.items.length);
           h.append(ht, hn);
           if (c.p === location.pathname) h.setAttribute('data-here', '');
-          h.addEventListener('click', (e) => { e.preventDefault(); if (c.p !== location.pathname) { const a = document.querySelector(`aside a[href="${CSS.escape(c.p)}"], nav a[href="${CSS.escape(c.p)}"]`); if (a) a.click(); else location.assign(c.p); } });
+          h.addEventListener('click', (e) => { e.preventDefault(); bmOpen(c.p); });
           g.append(h);
           for (const b of c.items) g.append(card(c, b, false));
           list.append(g);
@@ -436,16 +449,7 @@
       thumbs();
     };
     const del = (path, id) => {
-      const before = (D.bm.bmAll()[path] || []).map((b) => ({ ...b }));
-      const at = before.findIndex((b) => b.id === id);
-      if (at < 0) return;
-      const bm = before[at];
-      D.bm.bmSave(before.filter((b) => b.id !== id), path);
-      render();
-      navBookmarks();
-      D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
-        const now = (D.bm.bmAll()[path] || []).map((b) => ({ ...b }));
-        if (!now.some((b) => b.id === id)) { now.splice(Math.min(at, now.length), 0, bm); D.bm.bmSave(now, path); }
+      D.bm.bmDelUndo(id, null, path, () => {
         if (bmmEl === veil) render();
         navBookmarks();
       });
@@ -461,8 +465,8 @@
     const head = m.querySelector('.eo-bmm-head');
     try {
       const g = JSON.parse(localStorage.getItem(BMM_POS) || 'null');
-      if (g && g.w >= 260 && g.h >= 200) Object.assign(m.style, { width: `${Math.min(g.w, innerWidth - 16)}px`, height: `${Math.min(g.h, innerHeight - 16)}px` });
-      if (g && Number.isFinite(g.x)) Object.assign(m.style, { left: `${Math.max(8, Math.min(g.x, innerWidth - 160))}px`, top: `${Math.max(8, Math.min(g.y, innerHeight - 60))}px` });
+      if (g && g.w >= 260 && g.h >= 200) Object.assign(m.style, { width: `${g.w}px`, height: `${g.h}px` });
+      if (Number.isFinite(g?.x) && Number.isFinite(g.y)) Object.assign(m.style, { left: `${g.x}px`, top: `${g.y}px` });
     } catch {}
     const keep = () => { const r = m.getBoundingClientRect(); try { localStorage.setItem(BMM_POS, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })); } catch {} };
     head.addEventListener('pointerdown', (e) => {
@@ -481,7 +485,7 @@
     m.addEventListener('pointerup', () => { if (!m.style.width) { const r = m.getBoundingClientRect(); m.style.width = `${Math.round(r.width)}px`; m.style.height = `${Math.round(r.height)}px`; } ro.observe(m); });
     // Esc: в поиске текст — очистить; иначе — закрыть.
     const onKey = (e) => {
-      if (e.key !== 'Escape' || bmmEl !== veil) return;
+      if (e.key !== 'Escape' || bmmEl !== veil || !m.checkVisibility({ visibilityProperty: true })) return;
       if (!m.contains(document.activeElement) && document.activeElement !== document.body) return; // фокус в чате — Esc его
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -509,14 +513,20 @@
     veil.eoRefresh = () => { if (bmmEl !== veil) return; D.bm.bmCache = null; if (JSON.stringify(D.bm.bmAll()) !== shownRaw) render(); };
     const onStore = (e) => { if (e.key === D.bm.BM_KEY) bmmRefresh(); };
     addEventListener('storage', onStore, { signal });
-    veil.eoCleanup = () => { ro.disconnect(); clearTimeout(peekT); D.bm.bmPeek(null); removeEventListener('keydown', onKey, { capture: true }); removeEventListener('storage', onStore); };
+    const fit = () => bmmFit(m);
+    veil.eoCleanup = () => {
+      ro.disconnect(); clearTimeout(peekT); D.bm.bmPeek(null);
+      removeEventListener('keydown', onKey, { capture: true }); removeEventListener('storage', onStore); removeEventListener('resize', fit);
+    };
     bmmEl = veil;
     bmChatsRemember();
     render();
     document.body.append(veil);
+    fit();
+    addEventListener('resize', fit, { signal });
     thumbs();
-    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
-    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' });
+    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
     q.focus({ preventScroll: true });
     navBookmarks();
   }
@@ -529,7 +539,7 @@
     bmmRefreshQ = true;
     queueMicrotask(() => { bmmRefreshQ = false; bmmEl?.eoRefresh?.(); });
   }
-  signal.addEventListener('abort', () => { bmmEl?.remove(); bmmEl = null; });
+  signal.addEventListener('abort', () => { bmmEl?.eoCleanup?.(); bmmEl?.remove(); bmmEl = null; });
   D.bmMan = {
     navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot,
     bmNextCheck, get bmmEl() { return bmmEl; }, bmmClose, bmmOpen, bmmRefresh,

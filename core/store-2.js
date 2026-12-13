@@ -4,12 +4,14 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: feat/themes.js (D.themes.VIEWER_LOOK_KEY, D.themes.LOOK_KEYS, D.themes.lookDrop),
-//   core/store.js (D.store.LOOK_PANELS), feat/context.js (D.context.sessionId), core/loop.js (D.loop.schedule).
-// Зовут: feat/themes-menu.js ×11, feat/themes-2.js ×3, feat/dock.js ×2, feat/limits.js ×2, feat/uizoom.js ×2,
-//   feat/header.js ×2, feat/viewer.js ×2, core/store.js ×2, feat/themes-more.js ×2, feat/themes-first.js ×2,
-//   feat/html-panel.js ×2, feat/header-2.js ×2, feat/fonts.js ×2, feat/viewer-3.js ×1, feat/viewer-7.js ×1,
-//   feat/themes.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1, feat/html.js ×1, feat/html-menu.js ×1,
-//   feat/video.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1, feat/chatday.js ×1, feat/ext-dock.js ×1.
+//   core/store.js (D.store.LOOK_PANELS, D.store.lookBase), feat/context.js (D.context.sessionId),
+//   core/loop.js (D.loop.schedule).
+// Зовут: feat/themes-menu.js ×11, feat/themes-2.js ×4, feat/dock.js ×2, feat/limits.js ×2, feat/uizoom.js ×2,
+//   feat/header.js ×2, feat/viewer.js ×2, feat/theme-menu.js ×2, core/store.js ×2, feat/themes-more.js ×2,
+//   feat/themes-first.js ×2, feat/html-panel.js ×2, feat/header-2.js ×2, feat/fonts.js ×2, feat/improve.js ×1,
+//   feat/viewer-3.js ×1, feat/viewer-7.js ×1, feat/themes.js ×1, feat/themes-svoy.js ×1, feat/themes-cveta.js ×1,
+//   feat/html.js ×1, feat/html-menu.js ×1, feat/video.js ×1, feat/fullview.js ×1, feat/dock-6.js ×1,
+//   feat/chatday.js ×1, feat/ext-dock.js ×1.
 // Отдаёт D.store: LOOK_SHARED, LOOK_PUSH, LOOK_PING, TAB_KEY, TAB_ID, jsonGet, lookOk, look, lookGet, lookSnap,
 //   lookSave, lookPut, lookSet, lookChatSync.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -57,8 +59,14 @@
   if (lookOk(look) && !(look.at >= allAt())) look = { v: Object.fromEntries(D.store.LOOK_PANELS.filter((k) => k in look.v).map((k) => [k, look.v[k]])), src: 'user', at: allAt() };
   else if (!lookOk(look)) look = lookOfChat(D.context.sessionId());
   let lookChat = D.context.sessionId();
-  for (const k of LOOK_SHARED) { const x = look?.v?.[k]; if (x != null && localStorage.getItem(k) == null) try { localStorage.setItem(k, x); } catch {} }
-  const lookGet = (k) => (!LOOK_SHARED.includes(k) && look && k in look.v ? look.v[k] : localStorage.getItem(k));
+  for (const k of LOOK_SHARED) {
+    const x = look?.v?.[k];
+    try { if (x != null && localStorage.getItem(k) == null) localStorage.setItem(k, x); } catch {}
+  }
+  const lookGet = (k) => {
+    if (!LOOK_SHARED.includes(k) && look && k in look.v) return look.v[k];
+    try { return localStorage.getItem(k); } catch { return null; }
+  };
   const lookSnap = () => Object.fromEntries(D.themes.LOOK_KEYS.map((k) => [k, lookGet(k)]));
   const lookSave = () => {
     try { sessionStorage.setItem(LOOK_SS, JSON.stringify(look)); } catch {} // не записалось — вид держится в памяти
@@ -74,8 +82,9 @@
   // Полный снимок, а не правка одного ключа: иначе «Ко всем» с другой вкладки протекло бы сюда через общий слой.
   const lookPut = (vals, src = 'user', at = Date.now()) => { look = { v: { ...lookSnap(), ...vals }, src, at }; lookSave(); };
   const lookSet = (k, v) => {
-    if (!LOOK_SHARED.includes(k)) return lookPut({ [k]: v ?? null });
-    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch {}
+    if (LOOK_SHARED.includes(k)) return D.store.lookBase(k, v == null ? null : String(v));
+    lookPut({ [k]: v ?? null });
+    return true; // снимок остаётся в памяти даже при отказе sessionStorage
   };
   // Вкладка перешла в другой чат (без перезагрузки): свой выбор едет с ней и запоминается для нового чата; вид,
   // взятый из записи прошлого чата, меняется на запись нового (нет её — общий слой).

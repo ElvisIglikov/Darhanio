@@ -58,26 +58,28 @@
   const WEEK_KEY = 'darhanio.week';
   const WEEKLY = /(Еженедельно|Weekly|На этой неделе|This week)/i;
   const idsText = (ids) => (ids || '').split(/\s+/).map((id) => (id && document.getElementById(id)?.textContent) || '').join(' ').trim();
-  // «вс» — в окне лимитов, «воскресенье» — в настройках (первые две буквы: во, по, че, пя, су).
-  const WEEKDAY = { вс: 0, пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, во: 0, по: 1, че: 4, пя: 5, су: 6, sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+  // «вс» — в окне лимитов, «воскресенье» — в настройках. Сверяем слово целиком: «после» — не понедельник.
+  const WEEKDAY = {
+    вс: 0, пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6,
+    воскресенье: 0, понедельник: 1, вторник: 2, среда: 3, среду: 3, четверг: 4, пятница: 5, пятницу: 5, суббота: 6, субботу: 6,
+    sunday: 0, monday: 1, tuesday: 2, tues: 2, wednesday: 3, thursday: 4, thur: 4, thurs: 4, friday: 5, saturday: 6,
+  };
   function nextReset(label) {
-    const m = label.match(/(?:Сброс|Resets?)\s*:?\s*(?:([a-zа-яё]+)\.?,?\s+)?(\d{1,2}):(\d{2})\s*([AP]M)?/i);
+    const m = label.match(/(?:Сброс|Resets?)\s*:?\s*(?:(?:во?|on|at)\s+)?(?:([a-zа-яё]+)\.?,?\s+)?(?:(?:в|at)\s+)?(\d{1,2}):(\d{2})(?!\d)\s*([AP]M)?/i);
     if (!m) return null;
     const word = (m[1] || '').toLowerCase();
     const rel = /^(сегодня|today)$/.test(word) ? 0 : /^(завтра|tomorrow)$/.test(word) ? 1 : null;
-    const wd = word && rel === null ? WEEKDAY[word.slice(0, /[a-z]/.test(word) ? 3 : 2)] : null;
-    if (word && rel === null && wd === undefined) return null; // незнакомое слово — лучше без чёрточек, чем неверные
+    const wd = Object.hasOwn(WEEKDAY, word) ? WEEKDAY[word] : null;
+    if (word && rel === null && wd === null) return null; // незнакомое слово — лучше без чёрточек, чем неверные
     let h = +m[2];
+    if (+m[3] > 59 || (m[4] ? h < 1 || h > 12 : h > 23)) return null;
     if (m[4]) h = (h % 12) + (/pm/i.test(m[4]) ? 12 : 0);
     const now = new Date();
-    const t = new Date(now);
-    t.setHours(h, +m[3], 0, 0);
-    if (wd != null) {
-      t.setDate(t.getDate() + ((wd - t.getDay() + 7) % 7));
-      if (t <= now) t.setDate(t.getDate() + 7);
-    } else if (rel != null) t.setDate(t.getDate() + rel);
-    else if (t <= now) t.setDate(t.getDate() + 1);
-    return t;
+    // Сразу ставим час нужного дня: в день перевода часов сегодняшнего 02:30 может не быть.
+    const at = (days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, h, +m[3]);
+    if (rel !== null) return at(rel);
+    const t = at(wd === null ? 0 : (wd - now.getDay() + 7) % 7);
+    return t > now ? t : at(wd === null ? 1 : 7);
   }
   /* WF2 09.12 (Г5а): надписи «Code» и блоки полос лимитов — из памяти D.qsAll (core/ns.js сбрасывает её, когда такой узел
      пришёл или ушёл), а не поиском по всему документу каждый кадр: на lenta-4000 (80 тыс. узлов) поиски полос, надписей и
@@ -359,6 +361,7 @@
     D.fonts.panelFontLoad(); // «Source Serif 4» в списке — самим шрифтом
     const m = document.createElement('div');
     m.className = 'eo-ctx eo-cols-ctx eo-wm-ctx';
+    m.eoPrev = document.activeElement;
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', D.t('Надпись', 'Label'));
     const mode = wmMode();
@@ -482,11 +485,11 @@
     m.append(size);
     m.eoAnchor = wm;
     document.body.append(m);
-    const r = m.getBoundingClientRect();
+    const r = D.menu.rect(m);
     m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
     m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
     D.popIn(m);
-    m.querySelector('.eo-ctx-item')?.focus({ preventScroll: true });
+    D.menu.focusOpen(m, m.querySelector('.eo-ctx-item')); // мышью — фокус на меню, с клавиатуры — на первый
   }
   // Страница «Использование» claude.ai — как раньше вело нажатие на надпись: настройки, раскрытая «неделя».
   function openUsage() {

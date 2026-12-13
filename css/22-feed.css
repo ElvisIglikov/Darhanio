@@ -32,6 +32,11 @@ html ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
    (data-eo-scroll ставит хозяин: панели «Оформления» — feat/themes-menu.js, журнал скачиваний — feat/select-3.js),
    отступ — 8 px слева и 0 справа, за полосой: строки в 8 px от обоих краёв. */
 html [data-eo-scroll] { padding-inline: 8px 0; }
+/* В окнах с постоянной шириной полоса занимает 8 px из поля. Столько же оставляем с другой
+   стороны, чтобы содержимое не сдвигалось при появлении прокрутки. */
+.eo-first-grid, .eo-bmm-list, .eo-mods, .eo-modi, .eo-lim, .eo-vw-set-panel, .eo-vw-gal-grid {
+  scrollbar-gutter: stable both-edges;
+}
 /* Полоса в поле ввода — у самого края поля (4px), а не в 12px от него: прокрутку растягиваем вправо
    на отступ поля, текст остаётся где был. */
 html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {

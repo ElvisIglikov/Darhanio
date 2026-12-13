@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/25-menu.css.
-// Опоры: D.signal.
+// Опоры: D.menu, D.signal.
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -75,4 +75,25 @@
       if (items[i].getAttribute('aria-disabled') !== 'true') { items[i].focus(); break; }
     }
   }, { capture: true, signal });
+  // подсвечен один пункт — текущий (фокус), как у меню claude.ai (Radix) и macOS. Мышь на пункте — фокус на нём
+  // (стрелки пойдут от него), мышь ушла с пунктов (поле меню, разделитель, погашенный пункт, мимо меню) — фокус на
+  // уровень меню, где он был: подсветки нет. Для всех наших меню — движка и собранных руками. Не трогаем, если фокус не
+  // у нашего меню (подсказка при наборе, меню под меню claude.ai — фокус у поля и у родного) и если он в поле внутри
+  // меню (набор не рвём). Только настоящее движение: после прокрутки и пересборки Chrome шлёт мыши «движение» на месте —
+  // оно увело бы фокус с пункта, выбранного стрелками (css/25-menu.css гасит наведение без фокуса).
+  const BOX = '.eo-pf-sub, .eo-ctx, .eo-theme-menu';
+  let mx = NaN, my = NaN;
+  addEventListener('mousemove', (e) => {
+    if (e.clientX === mx && e.clientY === my) return; // мышь на месте окна, двинулось содержимое
+    mx = e.clientX; my = e.clientY;
+    const a = document.activeElement;
+    const home = a?.closest?.(BOX);
+    if (home ? a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) : a && a !== document.body) return;
+    const box = e.target.closest?.(BOX);
+    let it = box && e.target; // кнопка под мышью внутри меню — по имени тега: чужие селекторы растят храповик check.js, п. 9
+    while (it && it !== box && it.tagName !== 'BUTTON') it = it.parentElement;
+    if (it && it !== box && !it.disabled && it.getAttribute('aria-disabled') !== 'true') {
+      if (it !== a) it.focus({ preventScroll: true });
+    } else if (home && a !== home) D.menu.hold(home);
+  }, { capture: true, passive: true, signal });
 })();

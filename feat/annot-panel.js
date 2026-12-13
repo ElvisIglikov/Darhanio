@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/14-annot.css.
-// Опоры: D.signal, feat/annot.js (D.annot.q, D.annot.outer, D.annot.HISTORY),
+// Опоры: D.signal, D.staticFragment, feat/annot.js (D.annot.q, D.annot.outer, D.annot.HISTORY),
 //   feat/viewer-6.js (D.viewer.cacheToolbar), feat/viewer-2.js (D.viewer.sess), feat/viewer-7.js (D.viewer.lbz),
 //   feat/video.js (D.video.vid).
 // Зовут: feat/annot.js ×1.
@@ -99,9 +99,7 @@
     if (ghosts.length || !save) return;
     const cached = localStorage.getItem(GHOST_KEY);
     if (!cached) return;
-    const tpl = document.createElement('template');
-    tpl.innerHTML = cached;
-    const nodes = [...tpl.content.children];
+    const nodes = [...D.staticFragment(cached).children];
     for (const n of nodes) {
       n.setAttribute('data-eo-ghost', '');
       n.setAttribute('aria-hidden', 'true');

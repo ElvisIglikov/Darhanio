@@ -20,7 +20,7 @@
 //     ставятся в том же порядке, что и до распила.
 //   - подсказка у значка (~95 строк) не вынесена — мельче 150 строк и сцеплена с impPaint (impTipFor, impTipHide).
 // Камни:
-//   - сообщение узнаём по буквам текста (impSig): лента съедает «1.», «**», переводы строк; подпись блока кешируется
+//   - сообщение узнаём по буквам и цифрам без начального номера списка (impSig). Подпись блока кешируется
 //     в impSigOf — сообщение после отправки не меняется.
 //   - подсказка — одна на страницу, в body с position: fixed (предки ленты с transform её сдвинули бы).
 //   - Esc подсказки — на захвате с stopPropagation: Esc страницы (остановить ответ) при открытой подсказке не срабатывает.
@@ -38,7 +38,7 @@
     while (tg && !tg.contains(ps[ps.length - 1])) tg = tg.parentElement;
     return tg;
   };
-  const impSigOf = new WeakMap(); // блок текста → буквы (сообщение после отправки не меняется)
+  const impSigOf = new WeakMap(); // блок текста → подпись (сообщение после отправки не меняется)
   function impUnpaint(um) {
     um.removeAttribute('data-eo-imp'); um.removeAttribute('data-eo-imp-id');
     um.querySelectorAll('[data-eo-imp-tg]').forEach((x) => x.removeAttribute('data-eo-imp-tg'));
@@ -110,15 +110,17 @@
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'eo-imp-badge'; }
     if (b.previousElementSibling !== bubble) bubble.after(b);
     const load = it.st === 'load' ? impLoadLabel(it) : '';
-    const k = `${D.ru()}|${it.st}|${show}|${it.why}|${load}`; // язык — в ключе: сменился — подписи заново (r21-yazyk4)
+    const k = `${D.ru()}|${it.st}|${show}|${it.partial}|${it.why}|${load}`; // язык — в ключе: сменился — подписи заново (r21-yazyk4)
     if (b.dataset.k === k) return;
     b.dataset.k = k;
     b.dataset.st = it.st === 'ready' ? show : it.st;
-    b.textContent = it.st === 'load' ? load : it.st === 'err' ? D.t('Не улучшилось', 'Not improved') : show === 'better' ? D.t('Улучшено', 'Improved') : D.t('Исходный', 'Original');
+    b.textContent = it.st === 'load' ? load : it.st === 'err' ? D.t('Не улучшилось', 'Not improved')
+      : show === 'orig' ? D.t('Исходный', 'Original') : it.partial ? D.t('Часть ответа', 'Partial answer') : D.t('Улучшено', 'Improved');
     const t = it.st === 'load' ? `${D.t('Отменить улучшение', 'Cancel improving')}${it.orig.length > 8000
       ? ` (${D.t('до', 'up to')} ${D.improve.impDur(D.improve.impTotal(it.orig.length))})` : ''}`
       : it.st === 'err' ? `${D.t('Повторить', 'Retry')} (${D.improve.impWhy(it.why)})`
       : show === 'better' ? D.t('Показать исходный текст', 'Show original text')
+      : it.partial ? D.t('Показать часть ответа', 'Show partial answer')
       : D.t('Показать улучшенный текст', 'Show improved text');
     // Готовое — своя подсказка (impTip) вместо title: две сразу не показываем; что делает нажатие — в aria-label.
     if (it.st === 'ready') { b.removeAttribute('title'); b.setAttribute('aria-label', `${b.textContent}: ${t.toLowerCase()}`); b.setAttribute('aria-describedby', 'eo-imp-tip'); }

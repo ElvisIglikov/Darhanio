@@ -7,7 +7,7 @@
 // Опоры: D.html, D.signal, feat/dock.js (D.dock.userToggledSide, D.dock.KEY, D.dock.SIDE_KEY),
 //   feat/fullview.js (D.fullview.sideFull), feat/context.js (D.context.activityButton).
 // Зовут: feat/dock-3.js ×8, feat/nav.js ×3, feat/context-2.js ×2, feat/context.js ×1, core/loop.js ×1,
-//   feat/modes.js ×1.
+//   feat/modes.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1.
 // Отдаёт D.dock: railShown, railOpen, lastOpen, queueHint, ROW_EN, ownText, rowEnglish, rowWaves, rowCut, rowNeed,
 //   fitSig, rowOver.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

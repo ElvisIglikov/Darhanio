@@ -1,4 +1,5 @@
-/* css/70-feed.css — выравнивание текста ответов Claude по ширине (feat/feed-align.js, класс eo-justify на <html>).
+/* css/70-feed.css — выравнивание текста ответов Claude по ширине (feat/feed-align.js, класс eo-justify на <html>);
+   превью ссылок (feat/feed-links.js) — в конце файла.
    Только абзацы и пункты списков; код, таблицы, заголовки, строки свёрток внутри них и абзац целиком жирным
    (data-eo-head, подзаголовок) — слева, без переносов; узкий ответ (data-eo-narrow) — весь слева. */
 html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) :is(p, li):where(:not([data-eo-narrow] *)) {
@@ -13,3 +14,52 @@ html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-messa
   hyphens: manual;
   -webkit-hyphens: manual;
 }
+/* Превью ссылок в ленте (feat/feed-links.js): ряд карточек сайтов под ответом (за текстом и рядом превью HTML)
+   и справа под сообщением человека. Не шире 280 px; в ряду — по ширине колонки (замер ряда, container): уже 412 px —
+   по одной, до 636 — по две, шире — по три (в ленте 444 px было по одной карточке друг под другом). Высота карточки после ответа сайта не меняется: место под картинку (1,91 : 1, как og:image) есть
+   сразу, описание — всегда две строки; карточка без загрузки (личная ссылка, локальная сеть) — без места под картинку.
+   Вся карточка — ссылка: ::after у a.eo-lk-a; фокус с клавиатуры — рамкой на карточке. */
+.eo-lk-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--eo-sp-6); container-type: inline-size;
+  width: 100%; min-width: 0; margin: var(--eo-sp-6) 0; box-sizing: border-box; }
+.eo-lk-row[data-side="human"] { justify-content: flex-end; margin: var(--eo-sp-2) 0 0; }
+.eo-lk { position: relative; flex: none; display: flex; flex-direction: column; width: min(280px, 100%); min-width: 0; overflow: hidden; border-radius: var(--eo-tile-r);
+  box-shadow: 0 0 0 1px var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)); transition: box-shadow var(--eo-dur-hover) ease;
+  font: 13px/1.3 var(--cds-font-sans, system-ui, sans-serif); text-align: start; }
+@container (min-width: 412px) { .eo-lk { width: min(280px, calc((100cqi - var(--eo-sp-6)) / 2)); } }
+@container (min-width: 636px) { .eo-lk { width: min(280px, calc((100cqi - 2 * var(--eo-sp-6)) / 3)); } }
+.eo-lk:hover { box-shadow: 0 0 0 1px var(--cds-border-line, rgba(255, 255, 255, 0.2)); }
+.eo-lk:has(.eo-lk-a:focus-visible) { outline: var(--eo-focus-ring); outline-offset: 2px; }
+.eo-lk-media { position: relative; display: grid; place-items: center; aspect-ratio: 1.91 / 1; overflow: hidden;
+  color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); background: color-mix(in srgb, currentColor 8%, transparent); }
+.eo-lk[data-state="wait"] .eo-lk-media { animation: eo-pdf-wait var(--eo-dur-wait) ease-in-out infinite alternate; }
+.eo-lk-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--eo-dur-fade) ease; }
+.eo-lk-pic[data-ok] { opacity: 1; }
+/* Лицо сайта без картинки (feat/feed-links.js lkFace): значок крупно на светлой плашке (тёмные значки видны в
+   любой теме), нет значка — первая буква домена на ней же; под ним имя сайта. В том же месте 1,91 : 1 — высота не меняется. */
+.eo-lk-face { display: flex; flex-direction: column; align-items: center; gap: var(--eo-sp-3); max-width: calc(100% - 2 * var(--eo-sp-5)); min-width: 0; }
+.eo-lk-big { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--eo-r-l); background: var(--eo-favicon-bg);
+  box-shadow: 0 0 0 1px var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)); }
+.eo-lk-big img { width: 32px; height: 32px; object-fit: contain; }
+.eo-lk-big[data-letter] { color: var(--eo-badge-bg); font-size: 22px; font-weight: 600; }
+.eo-lk-name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 500; }
+.eo-lk-body { display: flex; flex-direction: column; gap: var(--eo-sp-1); min-width: 0; padding: var(--eo-sp-4) var(--eo-sp-5) var(--eo-sp-5); }
+.eo-lk-site { display: flex; align-items: center; gap: var(--eo-sp-3); min-width: 0; font-size: 12px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
+.eo-lk-site > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Значок сайта — на светлой подложке в любой теме: тёмные значки (github) на тёмной карточке не видны. */
+.eo-lk-ico { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--eo-r-xs); }
+.eo-lk-ico:has(img) { background: var(--eo-favicon-bg); }
+.eo-lk-ico img { width: 12px; height: 12px; object-fit: contain; }
+.eo-lk-a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--cds-text-primary, #eee);
+  text-decoration: none; outline: none; }
+.eo-lk-a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.eo-lk-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2lh;
+  font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
+/* Пустые поля ленты (r26-polya, feat/feed-polya.js): «Вниз по щелчку» включён — над полем указатель сразу, подложка поля —
+   после задержки наведения и плавно, заливкой наведения наших пунктов (--eo-focus-fill); мышь не ловит. */
+html.eo-polya-tap [data-epitaxy-behind-title-bar="scroller"] { cursor: pointer; }
+.eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 12px; background: var(--eo-focus-fill);
+  opacity: 0; transition: opacity var(--eo-dur-fade) ease; }
+.eo-polya.eo-on { opacity: 1; transition: opacity var(--eo-dur-fade) ease var(--eo-hover-delay); }
+/* r29-polya: открыто меню поля — подложка на обеих полосах вместе с меню, без задержки наведения (и та, что уже
+   проявлялась под мышью): куда щелчок ведёт вниз. Гаснут плавно — по правилу выше. */
+html.eo-polya-menu .eo-polya.eo-on { transition: none; }

@@ -12,7 +12,7 @@
 // Камни:
 //   - корень домов — '/' + 'Users' из частей: литерал пути ловит скан запретных слов выпуска (tools/release-public.sh).
 //   - DL_URL — только claude.ai, data: и file:///; другой адрес — null в ids, страница покажет, что не скачалось.
-//   - notes.md пишется поверх (conflictAction: 'overwrite'); значок загрузок прячем на запись (downloads.ui) и
+//   - первая запись рядом с прежней копией, затем обновляем только свой файл. Значок загрузок прячем (downloads.ui) и
 //     возвращаем, только когда очередь пуста (notesBusy).
 // Проверка: node tools/test/unit/run.js (zametki-fajl.test.js); прогон зон fajly, rasshireniya (zametki), html под замком.
 // Образец вызова (со страницы):
@@ -24,6 +24,7 @@
 // file:/// — файл этого Мака по ссылке в ленте (content.js fileDlLocal, жалоба 09.12): копия с диска, не через сервер.
 const DL_URL = /^(https:\/\/claude\.ai\/|data:|file:\/\/\/)/;
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type === 'darhanio:share-open') {
     const tab = sender.tab?.id;
     if (tab == null) return;
@@ -114,21 +115,26 @@ async function findFiles(msg) {
   return paths;
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:find-file' || !Array.isArray(msg.files) || !msg.files.length || msg.files.length > 50) return;
   if (msg.files.some((f) => typeof f?.name !== 'string' || !f.name || /[/\0]/.test(f.name))) return reply({ paths: [] });
-  findFiles(msg).then((paths) => reply({ paths }), () => reply({ paths: [] }));
+  const find = () => findFiles(msg).then((paths) => reply({ paths }), () => reply({ paths: [], error: 'search' }));
+  // Пустой список при запрете file:// иначе неотличим от «файл не найден».
+  if (chrome.extension?.isAllowedFileSchemeAccess) {
+    chrome.extension.isAllowedFileSchemeAccess((ok) => ok === false ? reply({ paths: [], error: 'noaccess' }) : find());
+  } else find();
   return true;
 });
 
 // Заметки на диске (ext/notes.js; — хранить вне аккаунта и вне чата). Заметки — в
-// chrome.storage.local (dnote:<id> = { id, text, at, title? }; title — заголовок); копия — файл Загрузки/Darhanio/notes.md: через 3 с после правки,
-// поверх старого, без «Сохранить как», значок загрузок не мигает (downloads.ui), в журнале загрузок — одна последняя
+// chrome.storage.local (dnote:<id> = { id, text, at, title?, created?, itemIds?, files? }; title — заголовок); копия — файл Загрузки/Darhanio/notes.md: через 3 с после правки,
+// без «Сохранить как», значок загрузок не мигает (downloads.ui), в журнале загрузок — одна последняя
 // запись (по ней «Показать в Finder»). Путь и номер — dnotes.file. Права «Загрузки» нет — тихо не пишем; его даёт кнопка
 // «Разрешить» окошка notesfile.html (пункт «Файл заметок…» в меню заметок). Переустановили расширение (хранилище
 // пустое, нет dnotes.init) — читаем файл по file:// из Загрузок каждого дома (как lsDir) и сливаем по id, свежее at.
 // Формат — читаем человеку и Claude, notesParse разбирает обратно (юнит tools/test/unit/zametki-fajl.test.js).
 const NOTES_HEAD = '# Заметки Darhanio\n\n<!-- darhanio-notes v1 -->\nКопия заметок расширения Darhanio, пишется сама. Правки здесь назад не попадают — меню заметок «Восстановить из файла…».\n\n';
-const NOTE_RE = /^<!-- note id="([^"\n]*)" at="(\d+)"(?: title="([^"\n]*)")? -->\n## [^\n]*\n/gm;
+const NOTE_RE = /^<!-- note id="([^"\n]*)" at="(\d+)"(?: title="([^"\n]*)")?(?: created="(\d+)")? -->\n## [^\n]*\n/gm;
 // Заголовок — в метке (title="…", кавычки и & — сущностями) и человеку в строке «## заголовок · дата»; пустой — нигде.
 const ttlOf = (n) => (typeof n.title === 'string' ? n.title.replace(/\s+/g, ' ').trim() : '');
 const ttlAttr = (t) => (t ? ` title="${t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"` : '');
@@ -136,7 +142,7 @@ const notesMd = (list) => {
   const p2 = (n) => String(n).padStart(2, '0');
   const day = (at) => { const d = new Date(at); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
   return NOTES_HEAD + [...list].sort((a, b) => b.at - a.at).map((n) =>
-    `<!-- note id="${String(n.id).replace(/["\n]/g, '')}" at="${Math.round(+n.at || 0)}"${ttlAttr(ttlOf(n))} -->\n## ${ttlOf(n) ? `${ttlOf(n)} · ` : ''}${day(+n.at || 0)}\n${n.text.replace(/^(\\*)<!-- note /gm, '\\$1<!-- note ')}\n\n`).join('');
+    `<!-- note id="${String(n.id).replace(/["\n]/g, '')}" at="${Math.round(+n.at || 0)}"${ttlAttr(ttlOf(n))}${n.created ? ` created="${Math.round(n.created)}"` : ''} -->\n## ${ttlOf(n) ? `${ttlOf(n)} · ` : ''}${day(+n.at || 0)}\n${n.text.replace(/^(\\*)<!-- note /gm, '\\$1<!-- note ')}\n\n`).join('');
 };
 const notesParse = (md) => {
   const t = String(md || '').replace(/\r\n/g, '\n'), out = [], ms = [...t.matchAll(NOTE_RE)];
@@ -145,6 +151,7 @@ const notesParse = (md) => {
     if (body.endsWith('\n\n')) body = body.slice(0, -2);
     const n = { id: m[1], text: body.replace(/^\\(\\*<!-- note )/gm, '$1'), at: +m[2] };
     if (m[3]) n.title = m[3].replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    if (+m[4] > 0 && Number.isFinite(+new Date(+m[4]))) n.created = +m[4];
     if (m[1]) out.push(n);
   });
   return out;
@@ -162,7 +169,16 @@ async function notesMerge(list) {
   const want = list.filter((n) => okN(n) && (n.text.trim() || ttlOf(n)));
   if (!want.length) return 0;
   const have = await chrome.storage.local.get(want.map((n) => `dnote:${n.id}`)), put = {};
-  for (const n of want) { const h = have[`dnote:${n.id}`]; if (!okN(h) || (+h.at || 0) < n.at) put[`dnote:${n.id}`] = { id: n.id, text: n.text, at: +n.at || 0, ...(ttlOf(n) ? { title: n.title } : {}) }; }
+  for (const n of want) {
+    const k = `dnote:${n.id}`, h = have[k], cur = put[k] || h; // K2: повтор id в списке — сверка и со взятым, не только с диском
+    if (okN(cur) && (+cur.at || 0) >= n.at) continue;
+    put[k] = { id: n.id, text: n.text, at: +n.at || 0 };
+    if (ttlOf(n)) put[k].title = n.title;
+    if (n.created || h?.created) put[k].created = n.created || h.created;
+    // Восстановление текста из Markdown не удаляет локальные вложения.
+    if (h?.files?.length) put[k].files = h.files;
+    if ((h?.text === n.text || h?.files?.length) && h.itemIds) put[k].itemIds = h.itemIds;
+  }
   if (Object.keys(put).length) await chrome.storage.local.set(put);
   return Object.keys(put).length;
 }
@@ -183,21 +199,37 @@ const dlDone = (id) => new Promise((ok) => {
   chrome.downloads.onChanged.addListener(on);
   chrome.downloads.search({ id }).then((r) => { if (r[0] && r[0].state !== 'in_progress') fin(); }, () => {});
 });
-// Первая запись после установки (нет dnotes.file): прежний notes.md мог не прочитаться при запуске (файл не в Загрузках
-// дома, нет доступа к file://) — ищем его в журнале загрузок (он переживает переустановку) и сливаем, иначе overwrite
-// затрёт его неполным списком. Заметок нет совсем — не пишем: пустой файл поверх старого не нужен.
+// После переустановки ищем последнюю копию, в том числе с номером от Chrome.
+// Вернём имя для ручного восстановления, '' после слияния, null при пустом или недоступном журнале.
 async function notesFirst() {
-  const [d] = await chrome.downloads.search({ filenameRegex: 'Darhanio/notes\\.md$', exists: true, orderBy: ['-startTime'], limit: 1 }).catch(() => []);
-  if (d?.filename) {
-    const r = await fetch('file://' + encodeURI(d.filename)).catch(() => null);
-    if (r?.ok) await notesMerge(notesParse(await r.text())).catch(() => 0);
-  }
+  const [d] = await chrome.downloads.search({ filenameRegex: 'Darhanio/notes( \\([0-9]+\\))?\\.md$', exists: true, orderBy: ['-startTime'], limit: 1 }).catch(() => []);
+  if (!d?.filename) return null;
+  const name = d.filename.split(/[\\/]/).pop();
+  try {
+    const r = await fetch('file://' + encodeURI(d.filename));
+    if (!r.ok) return name;
+    const list = notesParse(await r.text());
+    if (!list.length) return name;
+    await notesMerge(list);
+    return '';
+  } catch { return name; }
 }
 let notesBusy = 0; // записей в очереди: значок загрузок возвращаем, только когда очередь пуста
+// r29 (paket4 §1.3, хвост 4): свой файл помним и вне chrome.storage.local — переполненное хранилище не даст записать
+// dnotes.file, и каждая запись считала бы себя первой (uniquify — новая копия на каждую правку). session — своя квота.
+let notesLast = null;
+const notesMem = async () => notesLast || (await chrome.storage.session?.get('dnotes.file').catch(() => null))?.['dnotes.file'] || null;
 async function notesWrite() {
   if (!chrome.downloads || !(await dlHas())) return null;
   let { 'dnotes.file': old } = await chrome.storage.local.get('dnotes.file');
-  if (!old) await notesFirst();
+  old ||= await notesMem();
+  // Даже без записи в журнале на диске может лежать единственный экземпляр notes.md.
+  // При повторной записи берём только имя нашей завершённой загрузки из папки Darhanio.
+  const own = old?.path?.match(/(?:^|[\\/])Darhanio[\\/](notes(?: \(\d+\))?\.md)$/)?.[1];
+  // Хвост 2: заметки уже вернулись (копия страницы или файлы при пуске фона, dnotes.back) — звать восстанавливать незачем.
+  const back = !old && (await chrome.storage.local.get('dnotes.back'))['dnotes.back'];
+  const restore = old ? old.restore : back ? '' : await notesFirst();
+  const conflictAction = own && own !== restore ? 'overwrite' : 'uniquify';
   const all = await notesAll();
   if (!old && !all.length) return null;
   const md = notesMd(all);
@@ -205,13 +237,19 @@ async function notesWrite() {
   if (ui) await chrome.downloads.setUiOptions({ enabled: false }).catch(() => {});
   let ok = false;
   try {
-    const id = await chrome.downloads.download({ url: `data:text/markdown;charset=utf-8;base64,${notesB64(md)}`, filename: 'Darhanio/notes.md', conflictAction: 'overwrite', saveAs: false });
+    const id = await chrome.downloads.download({ url: `data:text/markdown;charset=utf-8;base64,${notesB64(md)}`, filename: 'Darhanio/' + (own || 'notes.md'), conflictAction, saveAs: false });
     const it = await dlDone(id);
     if (it?.state !== 'complete') return null;
     ({ 'dnotes.file': old } = await chrome.storage.local.get('dnotes.file'));
+    old ||= await notesMem();
     if (Number.isInteger(old?.id) && old.id !== id) chrome.downloads.erase({ id: old.id }).catch(() => {});
     const file = { id, path: it.filename || '', at: Date.now() };
-    await chrome.storage.local.set({ 'dnotes.file': file });
+    if (restore) file.restore = restore;
+    else if (restore === null && /notes \(\d+\)\.md$/.test(file.path)) file.restore = 'notes.md';
+    notesLast = file;
+    chrome.storage.session?.set({ 'dnotes.file': file }).catch(() => {});
+    // Хранилище переполнено — файл всё равно записан: путь отдаём, имя помнит notesLast.
+    await chrome.storage.local.set({ 'dnotes.file': file }).catch(() => {});
     ok = true;
     return file;
   } catch { return null; } finally {
@@ -222,24 +260,49 @@ async function notesWrite() {
 }
 let notesQ = Promise.resolve(), notesT = 0;
 const notesSave = () => { notesBusy++; return (notesQ = notesQ.then(notesWrite, notesWrite).finally(() => { notesBusy--; })); };
+// Хвост 1 (paket4 §1.3): «Восстановить из файла…» слил настоящий файл заметок — подсказка восстановить больше не нужна
+// (раньше restore тянулся в каждую запись, и «Файл заметок…» звал восстанавливать вечно). В очереди — после идущей записи.
+async function notesUnhint() {
+  const { 'dnotes.file': f } = await chrome.storage.local.get('dnotes.file');
+  const m = await notesMem();
+  if (m?.restore) { delete m.restore; chrome.storage.session?.set({ 'dnotes.file': m }).catch(() => {}); }
+  if (!f?.restore) return;
+  delete f.restore;
+  await chrome.storage.local.set({ 'dnotes.file': f }).catch(() => {});
+}
+const notesRestored = () => (notesQ = notesQ.then(notesUnhint, notesUnhint));
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== 'local' || !Object.keys(ch).some((k) => k.startsWith('dnote:'))) return;
   clearTimeout(notesT);
   notesT = setTimeout(() => notesSave().catch(() => {}), NOTES_WAIT);
 });
 chrome.permissions.onAdded.addListener((p) => { if (p.permissions?.includes('downloads')) notesSave().catch(() => {}); });
-(async () => {
+// Хвост 3 (paket4 §1.3): после переустановки свежий файл мог стать «notes (1).md», а notes.md устарел — читаем все
+// notes*.md папки (слияние по id, свежее at — порядок не важен). Вернулось хоть что-то — dnotes.back (без подсказки).
+async function notesInit() {
   if ((await chrome.storage.local.get('dnotes.init'))['dnotes.init']) return;
+  let got = 0;
   if (!(await notesAll()).length) {
     const home = await ownHome();
     for (const h of home ? [home] : []) {
-      const r = await fetch('file://' + `${h}/Downloads/Darhanio/notes.md`.split('/').map(encodeURIComponent).join('/')).catch(() => null); // файла нет — мимо
-      if (r?.ok) await notesMerge(notesParse(await r.text())).catch(() => 0);
+      const dir = `${h}/Downloads/Darhanio`;
+      for (const e of await lsDir(dir)) {
+        if (e.dir || !/^notes( \(\d+\))?\.md$/.test(e.name)) continue;
+        const r = await fetch('file://' + `${dir}/${e.name}`.split('/').map(encodeURIComponent).join('/')).catch(() => null); // файла нет — мимо
+        if (r?.ok) got += await notesMerge(notesParse(await r.text())).catch(() => 0);
+      }
     }
   }
-  await chrome.storage.local.set({ 'dnotes.init': Date.now() });
-})().catch(() => {});
+  await chrome.storage.local.set({ 'dnotes.init': Date.now(), ...(got ? { 'dnotes.back': Date.now() } : {}) });
+}
+notesInit().catch(() => {});
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === 'darhanio:notes-write') {
+    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('notesfile.html?'))) return;
+    notesSave().then((f) => reply({ path: f?.path || '', restore: f?.restore }), () => reply({}));
+    return true;
+  }
+  if (!fromChat(sender)) return;
   if (msg?.type === 'darhanio:notes-file') {
     (async () => {
       if (!chrome.downloads || !(await dlHas(true))) {
@@ -248,10 +311,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       const f = await notesSave();
       if (f) chrome.downloads.show(f.id);
-      return { path: f?.path || '' };
+      return { path: f?.path || '', restore: f?.restore };
     })().then(reply, () => reply({}));
     return true;
   }
-  if (msg?.type === 'darhanio:notes-write') { notesSave().then((f) => reply({ path: f?.path || '' }), () => reply({})); return true; }
-  if (msg?.type === 'darhanio:notes-merge' && typeof msg.text === 'string') { notesMerge(notesParse(msg.text)).then((n) => reply({ n }), () => reply({})); return true; }
+  if (msg?.type === 'darhanio:notes-merge' && typeof msg.text === 'string') {
+    const list = notesParse(msg.text);
+    notesMerge(list).then(async (n) => { if (list.length) await notesRestored(); reply({ n }); }, () => reply({}));
+    return true;
+  }
 });

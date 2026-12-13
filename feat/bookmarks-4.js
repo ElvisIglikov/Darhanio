@@ -2,11 +2,11 @@
 // Распил-2 раздела «62. Закладки в ленте»; плитки — feat/bookmarks-3.js выше.
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.signal, D.t, feat/bookmarks-3.js (D.bm.bmLeft, D.bm.bmFragIdx),
+// Стили: css/39-html.css, css/52-fullview.css, css/59-bookmarks.css, css/62-bookmarks.css.
+// Опоры: D.signal, D.staticFragment, D.t, feat/bookmarks-3.js (D.bm.bmLeft, D.bm.bmFragIdx),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/bookmarks.js (D.bm.bmFind),
 //   feat/html-2.js (D.hv.hvpPopCol), feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/uizoom.js (D.uizoom.stripK).
-// Зовут: feat/bm-manager.js ×8, feat/bookmarks-5.js ×3, feat/bookmarks.js ×2, feat/bookmarks-3.js ×2,
+// Зовут: feat/bm-manager.js ×7, feat/bookmarks-5.js ×3, feat/bookmarks.js ×2, feat/bookmarks-3.js ×2,
 //   feat/viewer-2.js ×1, feat/bookmarks-2.js ×1.
 // Отдаёт D.bm: bmShotMem, bmWhen, bmCapNo, bmFragMem, bmFragOf, bmFragNode, bmPeek, bmTip, bmShotGet, bmFragSave,
 //   bmFragGet, bmBlob.
@@ -85,7 +85,11 @@
       : { left: 'auto', right: `${Math.round((innerWidth - r.right) / k)}px`, top: `${Math.round(r.top / k)}px`, height: `${Math.round(r.height / k)}px` });
     bmTipEl.classList.add('eo-on');
   }
-  const bmShotMem = new Map();
+  // У фона по 150 снимков и фрагментов (bg/sys.js, bmFragSave). Вкладка переживает смену чатов
+  // и вытеснение старых записей в других окнах — в памяти тоже держим не больше этого.
+  const BM_PREV_MAX = 150, BMFRAG_SIZE = 300000;
+  const bmShotMem = new Map(), bmFragMem = new Map();
+  signal.addEventListener('abort', () => { clearTimeout(bmTipT); bmPrevFor = null; bmShotMem.clear(); bmFragMem.clear(); });
   /* r17-hranenie: снимки и фрагменты — в IndexedDB расширения через фон (bg/blobs.js), не в chrome.storage.local:
      10 МБ на всё расширение они забивали, и молча не записывались заметки и настройки. Ответ фона — объект или null. */
   const bmBlob = (msg) => new Promise((ok) => {
@@ -93,7 +97,12 @@
   });
   function bmShotGet(id) {
     if (bmShotMem.has(id)) return Promise.resolve(bmShotMem.get(id));
-    return bmBlob({ get: [`bmshot:${id}`] }).then((r) => { const d = r?.v?.[`bmshot:${id}`]?.d || ''; if (d) bmShotMem.set(id, d); return d; });
+    return bmBlob({ get: [`bmshot:${id}`] }).then((r) => {
+      const d = r?.v?.[`bmshot:${id}`]?.d || '';
+      if (d && !signal.aborted) bmShotMem.set(id, d);
+      if (bmShotMem.size > BM_PREV_MAX) bmShotMem.delete(bmShotMem.keys().next().value);
+      return d;
+    });
   }
   const bmWhen = (t) => {
     const d = new Date(t), now = new Date();
@@ -108,8 +117,6 @@
      показывало одно имя. Поэтому место хранится ещё и фрагментом ленты (bmFrag): разметка строки вокруг места (код — с
      теневым DOM), в превью рисуется стилями claude.ai, как в ленте. «bmfrag:<id>» в IndexedDB расширения (bmBlob), до 150. */
   let bmCapNo = false; // снимок экрана не дали (нет activeTab) — до пункта в меню Chrome не просим, окна не прячем
-  const BMFRAG_MAX = 150, BMFRAG_SIZE = 300000;
-  const bmFragMem = new Map();
   // Фрагмент — как снимок экрана: строка места и соседние строки ленты (выше — треть, ниже — до высоты превью 16:10),
   // каждая — своей обёрткой с классами строки; место помечено data-eo-bm-at.
   function bmFragOf(row, el) {
@@ -149,15 +156,17 @@
     return { h: before + h + after, w: Math.round(rr.width), v: 2 };
   }
   function bmFragSave(id, row, el, f = bmFragOf(row, el)) {
-    if (!f) return;
+    if (!f || signal.aborted) return;
+    bmFragMem.delete(id);
     bmFragMem.set(id, f);
+    if (bmFragMem.size > BM_PREV_MAX) bmFragMem.delete(bmFragMem.keys().next().value);
     D.bm.bmFragIdx?.add(id);
     try {
       chrome.storage.local.get('bmfrag-index', (r) => {
         void chrome.runtime.lastError;
         const idx = [...(r?.['bmfrag-index'] || []).filter((x) => x !== id), id];
-        const drop = idx.splice(0, Math.max(0, idx.length - BMFRAG_MAX));
-        for (const x of drop) D.bm.bmFragIdx?.delete(x);
+        const drop = idx.splice(0, Math.max(0, idx.length - BM_PREV_MAX));
+        for (const x of drop) { D.bm.bmFragIdx?.delete(x); bmFragMem.delete(x); }
         bmBlob({ put: { [`bmfrag:${id}`]: f }, del: drop.map((x) => `bmfrag:${x}`) });
         chrome.storage.local.set({ 'bmfrag-index': idx }, () => void chrome.runtime.lastError);
       });
@@ -165,7 +174,12 @@
   }
   function bmFragGet(id) {
     if (bmFragMem.has(id)) return Promise.resolve(bmFragMem.get(id));
-    return bmBlob({ get: [`bmfrag:${id}`] }).then((r) => { const f = r?.v?.[`bmfrag:${id}`] || null; if (f) bmFragMem.set(id, f); return f; });
+    return bmBlob({ get: [`bmfrag:${id}`] }).then((r) => {
+      const f = r?.v?.[`bmfrag:${id}`] || null;
+      if (f && !signal.aborted) bmFragMem.set(id, f);
+      if (bmFragMem.size > BM_PREV_MAX) bmFragMem.delete(bmFragMem.keys().next().value);
+      return f;
+    });
   }
   // Узел превью из фрагмента: без скриптов, рамок и обработчиков; inert — мышь и фокус мимо.
   function bmFragNode(f) {
@@ -174,21 +188,13 @@
     box.style.width = `${f.w}px`;
     const row = document.createElement('div');
     row.setAttribute('inert', '');
-    try { if (row.setHTMLUnsafe) row.setHTMLUnsafe(f.h); else row.innerHTML = f.h; } catch { row.innerHTML = f.h; }
-    const clean = (root) => {
-      for (const x of root.querySelectorAll('script, iframe, object, embed, link, meta, base, form')) x.remove();
-      for (const x of root.querySelectorAll('*')) {
-        for (const a of [...x.attributes]) if (/^on/i.test(a.name) || a.name === 'id' || (/^(href|src|xlink:href|action)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) x.removeAttribute(a.name);
-        if (x.shadowRoot) clean(x.shadowRoot);
-      }
-    };
-    clean(row);
+    row.append(D.staticFragment(f.h));
     box.append(row);
     return box;
   }
   // Превью закладки bm (чат path) в полосе box: { l, r } — левый и правый край места (окно встаёт к правому), t — верх,
   // h — высота (колонка ленты у плитки; нет — 16:10). owner — плитка или строка окна: ушла мышь — превью не показываем.
-  function bmPeek(bm, path, box, owner) {
+  function bmPeek(bm, path, box, owner, frag, shot) {
     if (!bm) { bmPrevFor = null; bmPrevEl?.classList.remove('eo-on'); bmNameTip(null); return; }
     const W = Math.round(box.h ? box.r - box.l : Math.min(520, box.r - box.l));
     if (W < 200) { bmPeek(null); return; }
@@ -197,7 +203,7 @@
     const x = path === location.pathname ? bmFind(bm) : null;
     const fx = x && bmFragOf(x.row, x.el);
     if (fx && !D.bm.bmFragIdx?.has(bm.id)) bmFragSave(bm.id, x.row, x.el, fx);
-    Promise.all([fx || bmFragGet(bm.id), fx ? '' : bmShotGet(bm.id)]).then(([f, d]) => {
+    Promise.all([fx || frag || bmFragGet(bm.id), fx ? '' : shot || bmShotGet(bm.id)]).then(([f, d]) => {
       if (bmPrevFor !== owner || !owner.isConnected || !owner.matches(':hover, :focus-visible')) return;
       if (!f && !d) {
         // Показать нечего — без плашки с пояснением: у плитки имя, у строки окна ничего (имя в строке).

@@ -8,13 +8,13 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×35, feat/folds-whole.js ×29, feat/folds-feed.js ×23, feat/folds-start.js ×19,
+// Зовут: feat/folds-paint.js ×37, feat/folds-whole.js ×29, feat/folds-feed.js ×23, feat/folds-start.js ×19,
 //   feat/folds-ans.js ×12.
 // Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN,
 //   WHOLE, LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX,
 //   ANS, ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
 //   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
-//   set, valueOf, textOf, rawOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place.
+//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
@@ -80,7 +80,8 @@
   // нажатие и клавиши; строку «Развернуть / Свернуть» не считает.
   const EMPTY = 'data-eo-fold-empty';
   const EMPTY_RE = /\s[—–-]\s*0$/u;
-  const emptyOf = (f) => EMPTY_RE.test(f.title);
+  // Голая голова (BARE_RE) без строк в теле (find) — тоже пустая: без ▸, раскрывать нечего.
+  const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean(f.bare && !f.pending && !f.body?.length);
   // Строка «Развернуть · Свернуть» сверху и снизу ответа с двумя свёртками и больше (
   // ): bar — строка, open | close — её кнопки; ALL_END — нижняя.
   const ALL = 'data-eo-fold-all';
@@ -135,6 +136,12 @@
   const OPEN_RE = /^<details(\s+open(?:\s*=\s*["']?[^"'>]*["']?)?)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?$/i;
   const SUMMARY_RE = /^<summary>([\s\S]*?)<\/summary>$/i;
   const CLOSE_RE = /^<\/details>$/i;
+  /* главный чат пишет головы блоков ответа и без тегов —
+     голой строкой «❓ Ждёт тебя — 0», «💬 Отвечаю — 4» (образец SkilZZZ/templates/otvet-glavnogo-chata.md так их и
+     показывает), сразу под строкой «〰… ЧЧ:ММ 〰…» одним абзацем. Такая строка — голова свёртки без </details>: тело —
+     до следующей такой головы или конца (find); заголовок кончает тело, только когда в нём уже N пунктов.
+     Строго: значок, слово блока и «— N», вся строка. */
+  const BARE_RE = /^[^\p{L}\p{N}\s<]+\s*(?:Жд[её]т\s+тебя|Отвечаю|Делаю|В\s+работе|Висит)\s*[—–-]\s*\d+$/iu;
 
   // Выбор человека: ключ → открыта ли; по пути чата в sessionStorage вкладки (перезапуск folds.js его не теряет).
   const load = (path) => {
@@ -172,6 +179,10 @@
     if (hit) return { kind: 'summary', title: hit[1] };
     return CLOSE_RE.test(text) ? { kind: 'close' } : null;
   };
+  const bareTag = (value) => {
+    const text = norm(value);
+    return BARE_RE.test(text) ? { kind: 'open', start: false, title: text, bare: true, n: Number(/\d+$/.exec(text)[0]) } : null;
+  };
   // Текст узла, как его дал React: спрятанный нами — по оригиналу.
   const valueOf = (n) => (n.nodeValue === '' && st.blank.has(n) ? st.blank.get(n) : String(n.nodeValue ?? ''));
   const blanked = (n) => st.blank.size > 0 && [...n.childNodes].some((k) => k.nodeType === 3 && k.nodeValue === '' && st.blank.has(k));
@@ -185,10 +196,10 @@
     return out;
   };
   // Сырой <p>: весь текст — тег, без кода внутри (`<details>` в строке кода — не тег).
-  const rawOf = (n) => {
-    if (n?.tagName !== 'P' || n.querySelector('code') || blanked(n)) return null;
-    return tagOf(n.textContent);
-  };
+  const plainP = (n) => n?.tagName === 'P' && !n.querySelector('code') && !blanked(n);
+  const rawOf = (n) => (plainP(n) ? tagOf(n.textContent) : null);
+  // Абзац — голая голова блока (BARE_RE): только для find, остальные читатели тегов её не видят.
+  const bareOf = (n) => (plainP(n) ? bareTag(n.textContent) : null);
   // Строки абзаца (пункта) — прямые дети между прямыми <br>.
   const linesOf = (p) => {
     const lines = [{ nodes: [], br: null }];
@@ -198,21 +209,21 @@
     }
     return lines;
   };
-  const lineTag = (line) => {
+  const lineTag = (line, bare) => {
     let text = '';
     for (const n of line.nodes) {
       if (n.nodeType === 3) { text += valueOf(n); continue; }
       if (n.tagName === 'CODE' || n.querySelector('code')) return null;
       text += n.textContent ?? '';
     }
-    return line.nodes.length ? tagOf(text) : null;
+    return line.nodes.length ? tagOf(text) ?? (bare ? bareTag(text) : null) : null;
   };
   // Строки-теги в начале (голова) и в конце (хвост) абзаца; все строки — теги — всё хвостом.
-  const edgesOf = (p) => {
-    if ((p?.tagName !== 'P' && p?.tagName !== 'LI') || ![...p.childNodes].some((n) => n.tagName === 'BR') || rawOf(p)) return null;
+  const edgesOf = (p, bare = false) => {
+    if ((p?.tagName !== 'P' && p?.tagName !== 'LI') || ![...p.childNodes].some((n) => n.tagName === 'BR') || rawOf(p) || (bare && bareOf(p))) return null;
     const lines = linesOf(p);
     if (lines.length < 2) return null;
-    const tags = lines.map(lineTag);
+    const tags = lines.map((line) => lineTag(line, bare));
     let head = 0;
     while (head < tags.length && tags[head]) head += 1;
     const all = head === tags.length;
@@ -278,8 +289,8 @@
     };
     for (const p of answer.querySelectorAll(LINE)) {
       if (!p.parentElement) continue;
-      if (rawOf(p)) { parents.add(p.parentElement); continue; }
-      const edge = edgesOf(p);
+      if (rawOf(p) || bareOf(p)) { parents.add(p.parentElement); continue; }
+      const edge = edgesOf(p, true);
       if (!edge) continue;
       for (const it of edge.head) it.owner = ownerOf(p, false);
       for (const it of edge.tail) it.owner = ownerOf(p, true);
@@ -289,13 +300,42 @@
     for (const parent of parents) {
       const kids = [...parent.children].filter((k) => !own(k));
       const seq = kids.flatMap((k) => [...(edges.get(k)?.head ?? []), k, ...(edges.get(k)?.tail ?? [])]);
-      const tag = (it) => (it?.edge ? it : rawOf(it));
+      const tag = (it) => (it?.edge ? it : rawOf(it) ?? bareOf(it));
       const stack = [];
       const made = [];
+      /* Голая голова (bare) кончается перед следующей голой головой или в конце.: «💬 Отвечаю — 3⏎⏎# В работе: …⏎1.–3.» —
+         заголовок сразу под головой резал тело, плашка выходила пустой (без ▸, щелчок мимо). Теперь заголовок кончает
+         тело, только когда в нём уже N пунктов (ориентир — «— N»: пункт списка или абзац); «— 0» — сразу.
+         Головы подряд без строк между («❓ Ждёт тебя — 0⏎💬 Отвечаю — 6»): строки после них берёт голова с N > 0;
+         таких несколько — та, чьё N равно числу пунктов до следующей головы, иначе первая. */
+      const bareEnd = (to) => { const e = stack.pop(); e.to = to; made.push(e); };
+      const itemsOf = (from, to) => seq.slice(from, to).reduce((sum, n) => sum + (n.edge ? 0
+        : n.tagName === 'OL' || n.tagName === 'UL' ? [...n.children].filter((k) => k.tagName === 'LI').length
+          : n.tagName === 'P' ? 1 : 0), 0);
+      const filled = (e, to) => seq.slice(e.from, to).some((n) => !n.edge);
+      const run = []; // голые головы подряд, тело каждой пусто
+      const owner = (list, at) => {
+        const full = list.filter((e) => e.n > 0);
+        if (full.length < 2) return full[0] ?? list[list.length - 1];
+        let end = at;
+        while (end < seq.length && !tag(seq[end])?.bare) end += 1;
+        const count = itemsOf(at, end);
+        return full.find((e) => e.n === count) ?? full[0];
+      };
       for (let i = 0; i < seq.length; i += 1) {
         const raw = tag(seq[i]);
+        const top = stack[stack.length - 1];
+        if (!seq[i].edge && !raw?.bare && top?.bare && run.length && !filled(top, i)) {
+          const e = owner([...run, top], i);
+          if (e !== top) { bareEnd(i); made.splice(made.indexOf(e), 1); e.from = i; stack.push(e); }
+        }
+        if (!seq[i].edge && !raw?.bare) run.length = 0;
+        const cur = stack[stack.length - 1];
+        const cut = cur?.bare && (raw?.bare || (!seq[i].edge && seq[i].matches?.(HEADING) && itemsOf(cur.from, i) >= cur.n));
+        if (cut && raw?.bare) { if (filled(cur, i)) run.length = 0; else run.push(cur); }
+        if (cut) bareEnd(i);
         if (raw?.kind === 'open') {
-          const e = { open: raw.edge ? raw.at : seq[i], title: raw.title, start: raw.start, from: i + 1, at: i, answer, parent, up: stack[stack.length - 1] ?? null, tags: [seq[i]] };
+          const e = { open: raw.edge ? raw.at : seq[i], title: raw.title, start: raw.start, from: i + 1, at: i, answer, parent, up: stack[stack.length - 1] ?? null, tags: [seq[i]], bare: Boolean(raw.bare), n: raw.n ?? 0 };
           const next = raw.title == null ? tag(seq[i + 1]) : null;
           if (next?.kind === 'summary') { e.tags.push(seq[i + 1]); e.title = next.title; e.from = i + 2; i += 1; }
           e.title = titleOf(e.title);
@@ -307,6 +347,7 @@
           made.push(e);
         }
       }
+      while (stack[stack.length - 1]?.bare && !live()) bareEnd(seq.length);
       // Без пары — только пока ответ пишется: тело — всё после тега.
       while (stack.length && live()) {
         const e = stack.pop();
@@ -377,6 +418,6 @@
     LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX, ANS,
     ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
     DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
-    valueOf, textOf, rawOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place,
+    valueOf, textOf, rawOf, bareOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place,
   }));
 })();

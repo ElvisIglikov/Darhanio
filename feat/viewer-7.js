@@ -2,7 +2,7 @@
 // Распил-2 из feat/viewer-2.js: часть зоны D.viewer (что в какой части — шапка feat/viewer-2.js).
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/25-menu.css, css/30-viewer.css, css/44-viewer.css.
+// Стили: css/30-viewer.css, css/44-viewer.css.
 // Опоры: D.SEL, D.html, D.signal, D.t,
 //   feat/viewer-6.js (D.viewer.lbDialogs, D.viewer.isLightbox, D.viewer.centerImg +7),
 //   feat/viewer-4.js (D.viewer.zoomToneSoon, D.viewer.zoomUi, D.viewer.zoomStop +7),
@@ -14,10 +14,10 @@
 //   feat/select-3.js (D.select.selZip, D.select.selOne), feat/viewer-5.js (D.viewer.zoomBar, D.viewer.lookBlock),
 //   feat/html.js (D.hv.hvIcon), kit/toast.js (D.ui.toast), feat/themes-2.js (D.themes.viewerLook),
 //   core/store-2.js (D.store.lookSet).
-// Зовут: feat/viewer-6.js ×8, feat/viewer-4.js ×2, feat/annot-panel.js ×1, feat/viewer-3.js ×1, feat/viewer-5.js ×1,
+// Зовут: feat/viewer-6.js ×9, feat/viewer-4.js ×2, feat/annot-panel.js ×1, feat/viewer-3.js ×1, feat/viewer-5.js ×1,
 //   feat/viewer-8.js ×1, core/loop-2.js ×1.
 // Отдаёт D.viewer: lightboxShare, lightboxBm, lbz, lightboxZoom, lightboxEnter, lightboxMode, vwChatSource,
-//   vwBmButtons, vwBm, lbSrc, lbCur, lbzTo, lbzPan, lbFrom, LB_OPEN.
+//   vwBmButtons, vwBm, lbSrc, lbCur, lbzTo, lbzPan, lbFrom, LB_OPEN, LB_IN.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от распознавания и рисования из чата (viewer-6): здесь кнопки и поведение открытого окна — закладка на
@@ -286,8 +286,7 @@
     if (!s?.dlg.isConnected) return false;
     if (!tween) D.viewer.zoomStop(s);
     if (!lbzImg(s)) return false;
-    z = Math.max(D.viewer.Z_MIN, Math.min(D.viewer.zMaxOf(s.w, s.img.naturalWidth, lbSlideW(s, s.img)), z));
-    if (Math.abs(z - 1) < 0.02) z = 1;
+    z = Math.max(D.viewer.zMinOf(s.w, s.img.naturalWidth), Math.min(D.viewer.zMaxOf(s.w, s.img.naturalWidth, lbSlideW(s, s.img)), z));
     if (ax == null) { ax = s.cx + s.px; ay = s.cy + s.py; }
     const k = z / s.z;
     s.px = ax - s.cx - (ax - s.cx - s.px) * k;
@@ -303,8 +302,8 @@
     const s = lbz;
     if (!s?.dlg.isConnected || !lbzImg(s) || !s.w || !s.h) return;
     const slide = lbSlideW(s, s.img);
-    const nat = s.img.naturalWidth, zmax = D.viewer.zMaxOf(s.w, nat, slide);
-    const to = Math.max(D.viewer.Z_MIN, Math.min(zmax, D.viewer.zoomStep(s.tw ? s.tw.to : s.z, dir, slide / s.w, nat ? nat / s.w : 0, zmax)));
+    const nat = s.img.naturalWidth, zmax = D.viewer.zMaxOf(s.w, nat, slide), zmin = D.viewer.zMinOf(s.w, nat);
+    const to = Math.max(zmin, Math.min(zmax, D.viewer.zoomStep(s.tw ? s.tw.to : s.z, dir, slide / s.w, nat ? nat / s.w : 0, zmax, zmin)));
     D.viewer.zoomTween(s, to, (z) => lbz === s && s.dlg.isConnected && lbzTo(z, null, null, true) !== false);
   }
   function lbzPan(dx, dy) {
@@ -360,13 +359,13 @@
     D.viewer.zoomToneSoon();
   }
   addEventListener('keydown', (e) => {
-    if (!e.isTrusted || e.altKey || D.viewer.sess || !lbz?.dlg.isConnected) return;
+    if (!e.isTrusted || e.altKey || e.isComposing || e.defaultPrevented || D.viewer.sess || !lbz?.dlg.isConnected) return;
     const mod = e.metaKey || e.ctrlKey;
     if (!mod && e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
     const k = e.key;
     // Приближено — стрелки двигают картинку (arrowPan); у края ← → — родное листание claude.ai.
     if (D.viewer.PAN_KEY[k]) {
-      if (mod || e.isComposing || document.querySelector('[role="menu"][data-open], [role="listbox"][data-open], .eo-ctx')) return;
+      if (mod || document.querySelector(SEL.vwOpenMenu)) return;
       if (D.viewer.arrowPan(e, lbz, lbzLim, lbzPan)) { e.preventDefault(); e.stopImmediatePropagation(); }
       return;
     }
@@ -408,6 +407,8 @@
     if (r) D.viewer.lbThumb = im;
   }, { capture: true, signal });
   const LB_OPEN = { duration: 240, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' };
+  // появление — 120 мс (перелёт, затемнение, кнопки); закрытие — LB_OPEN.
+  const LB_IN = { ...LB_OPEN, duration: 120 };
   function lightboxEnter() {
     for (const d of document.querySelectorAll('[role="dialog"]:not([data-image-annotator-popup]):not([data-eo-lb-seen])')) {
       if (!D.viewer.isLightbox(d)) continue;
@@ -443,7 +444,7 @@
       mo.disconnect();
       html.classList.remove('eo-lb-open');
     };
-    setTimeout(end, LB_OPEN.duration + 60);
+    setTimeout(end, LB_IN.duration + 60);
   }
   signal.addEventListener('abort', () => html.classList.remove('eo-lb-open'));
   /* в открытом просмотрщике
@@ -456,19 +457,19 @@
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     e.preventDefault();
-    for (const f of files) if (!D.viewer.attachFile(f)) return D.ui.toast(D.t('Скрин не вставить: нет поля ввода', 'Can’t attach screenshot: no message box'), 2500);
+    for (const f of files) if (!D.viewer.attachFile(f)) return D.ui.toast(D.t('Скрин не вставился. Повторите вставку в поле ввода', 'Couldn’t attach the screenshot. Paste it in the message box'), 3500);
   }, { signal });
   function lightboxOpenAnim(d) {
     const from = lbFrom && performance.now() - lbFrom.at < 1500 ? lbFrom.r : null;
     lbFrom = null;
-    setTimeout(() => html.classList.remove('eo-lb-novt'), LB_OPEN.duration + 60);
+    setTimeout(() => html.classList.remove('eo-lb-novt'), LB_IN.duration + 60);
     const back = d.closest('[data-eo-lb-back]') || d.querySelector('[data-eo-lb-back]') || d;
     const R = innerWidth - (D.viewer.rightPanelWidth() || 0);
     const pick = [...d.querySelectorAll('img[data-eo-lb-img]')].map((i) => [i, i.getBoundingClientRect()])
       .filter(([, r]) => r.width > 8 && r.height > 8 && r.right > 0 && r.left < R)
       .sort((a, z) => Math.abs(a[1].left + a[1].width / 2 - R / 2) - Math.abs(z[1].left + z[1].width / 2 - R / 2))[0];
     // Картинка ещё не загрузилась или нажали не мышью — просто проявляем окно.
-    if (!pick || !from) return d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    if (!pick || !from) return d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LB_IN.duration, easing: 'ease-out' });
     lbHideFly();
     // Двигаем обёртку картинки того же размера (у claude.ai она обрезает края — картинка внутри неё обрезалась бы).
     let mover = pick[0];
@@ -481,21 +482,21 @@
     mover.animate([
       { transformOrigin: '0 0', transform: `translate(${from.left - z.left}px, ${from.top - z.top}px) scale(${from.width / z.width}, ${from.height / z.height})` },
       { transformOrigin: '0 0', transform: 'none' },
-    ], LB_OPEN);
+    ], LB_IN);
     // Всё остальное в окне (кнопки, «1 из 3», панель рисования) проявляется, фон темнеет — той же анимацией.
     const stop = back.contains(d) ? back : d;
     const chain = new Set();
     for (let n = mover; n; n = n.parentElement) { chain.add(n); if (n === stop) break; }
     for (const n of chain) {
       if (n === mover) continue;
-      for (const c of n.children) if (!chain.has(c)) c.animate([{ opacity: 0 }, { opacity: 1 }], LB_OPEN);
+      for (const c of n.children) if (!chain.has(c)) c.animate([{ opacity: 0 }, { opacity: 1 }], LB_IN);
     }
     if (back.contains(mover) && back.hasAttribute('data-eo-lb-back')) {
-      back.animate([{ '--eo-lb-dim': '0' }, { '--eo-lb-dim': String(D.themes.viewerLook().dim / 100) }], LB_OPEN); // фон с !important (CSS 33) — через переменную; сила — из вида просмотра
+      back.animate([{ '--eo-lb-dim': '0' }, { '--eo-lb-dim': String(D.themes.viewerLook().dim / 100) }], LB_IN); // фон с !important (CSS 33) — через переменную; сила — из вида просмотра
     } else if (back.contains(mover)) {
       const bg = getComputedStyle(back).backgroundColor;
-      back.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, { backgroundColor: bg }], LB_OPEN);
-    } else back.animate([{ opacity: 0 }, { opacity: 1 }], LB_OPEN);
+      back.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, { backgroundColor: bg }], LB_IN);
+    } else back.animate([{ opacity: 0 }, { opacity: 1 }], LB_IN);
   }
 
   let lbCatch = false; // стоят ли метки data-eo-lb-catch (снять, когда окно уйдёт)
@@ -582,6 +583,6 @@
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({
     lightboxShare, lightboxBm, get lbz() { return lbz; }, lightboxZoom, lightboxEnter, lightboxMode, vwChatSource,
     vwBmButtons, vwBm, lbSrc, lbCur, lbzTo, lbzPan, get lbFrom() { return lbFrom; }, set lbFrom(v$) { lbFrom = v$; },
-    LB_OPEN,
+    LB_OPEN, LB_IN,
   }));
 })();

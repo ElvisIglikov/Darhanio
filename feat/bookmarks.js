@@ -3,15 +3,17 @@
 //
 // Разделы: 62. Закладки в ленте.
 // Стили: css/39-html.css, css/52-fullview.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.SEL, D.feedRows, D.qsAll, D.t, feat/sync.js (D.sync.SYNC_ROW, D.sync.SYNC_SCROLLER, D.sync.rowId +1),
+// Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.qsAll, D.t,
+//   feat/sync.js (D.sync.SYNC_ROW, D.sync.SYNC_SCROLLER, D.sync.rowId +1),
 //   feat/bm-manager.js (D.bmMan.bmmRefresh, D.bmMan.bmChatsRemember, D.bmMan.bmShot),
 //   kit/toast.js (D.ui.toast, D.ui.undoToast), feat/bookmarks-4.js (D.bm.bmFragSave, D.bm.bmTip),
 //   feat/dock.js (D.dock.onCode), feat/bookmarks-3.js (D.bm.bmPlace).
-// Зовут: feat/bookmarks-3.js ×14, feat/bm-manager.js ×12, feat/bookmarks-2.js ×11, feat/bookmarks-5.js ×11,
-//   feat/viewer-7.js ×7, feat/attach-menu.js ×2, feat/feed-3.js ×2, feat/html-2.js ×1, feat/bookmarks-4.js ×1,
-//   feat/bookmarks-send.js ×1, feat/select-2.js ×1.
+// Зовут: feat/bookmarks-3.js ×14, feat/bm-manager.js ×13, feat/bookmarks-2.js ×11, feat/bookmarks-5.js ×11,
+//   feat/viewer-7.js ×7, feat/bookmarks-send.js ×3, feat/attach-menu.js ×2, feat/feed-3.js ×2, feat/feed-polya.js ×2,
+//   feat/html-2.js ×1, feat/sync-scroll.js ×1, feat/bookmarks-4.js ×1, feat/select-2.js ×1.
 // Отдаёт D.bm: BM_KEY, BM_SVG, BM_NUM, BM_X, bmCache, bmAll, bmList, bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind,
-//   bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmAt, bmName, bmDelUndo, bmBoxMem.
+//   bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmRowsFor, bmAt, bmName, bmDelUndo,
+//   bmBoxMem.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от вида: здесь нет ни слушателей, ни элементов на странице — только запись в localStorage и поиск
@@ -147,10 +149,11 @@
     bmCache = null;
     const all = bmAll();
     if (list.length) all[path] = list; else delete all[path];
-    try { localStorage.setItem(BM_KEY, JSON.stringify(all)); } catch {}
+    try { localStorage.setItem(BM_KEY, JSON.stringify(all)); } catch { bmCache = null; return false; }
     bmCache = null;
     D.bm.bmPlace();
     D.bmMan?.bmmRefresh(); // открытое окно закладок — та же вкладка не получает событие storage
+    return true;
   }
   // Блоки строки ленты, которые можно заложить: абзац внутри пункта, кода, цитаты, таблицы — частью своего блока.
   function bmBlocks(row) {
@@ -210,13 +213,12 @@
     if (ti?.height && ti.left < sr.right && ti.right > sr.left && ti.top <= t + 1 && ti.bottom > t) t = ti.bottom;
     const p = bmFirst(SEL.prompt)?.getBoundingClientRect();
     if (p?.height && p.left < sr.right && p.right > sr.left && p.top < b && p.bottom >= b - 1) b = p.top;
-    const v = { l: sr.left, r: sr.right, t, b };
+    const v = { l: sr.left, r: sr.right, t, b, sTop: sr.top }; // для позиции закладки — верх ленты до поправки на шапку
     bmBoxMem = { s, t: now, v };
     return v;
   }
   // Высота значка у блока: середина первой строки.
-  function bmY(b) {
-    const r = b.getBoundingClientRect();
+  function bmY(b, r = b.getBoundingClientRect()) {
     const lh = b.matches(D.sync.SYNC_ROW) ? 22 : parseFloat(getComputedStyle(b).lineHeight) || 22;
     return Math.round(r.top + Math.min(r.height, b.matches('img, video, pre, .epitaxy-codeblock, table') ? 28 : lh) / 2);
   }
@@ -239,24 +241,25 @@
      только внешние, иначе рамки перекрываются и порядок «сверху вниз» не держится. Строка без рамки (display: none —
      hideChangeCards прячет строку с одной карточкой «Edited N files»; или уже снятая лентой, пока память не сброшена)
      даёт top = bottom = 0 и увела бы поиск вниз мимо нужной строки: такую обходим — берём ближайшую ниже с рамкой. */
-  let bmRowsMem = null; // { all — список D.feedRows, из которого отобрали, s — лента, rows — её внешние строки }
+  const bmRowsMem = new WeakMap(); // список D.feedRows → { s — лента, rows — её внешние строки }
   const ROW = () => D.sync.SYNC_ROW;
-  function bmRowAt(s, y, target) {
+  function bmRowAt(s, y, target, next = false) {
     let own = target instanceof Element ? target.closest(ROW()) : null;
     for (let up = own?.parentElement?.closest(ROW()); up && s.contains(up); up = up.parentElement?.closest(ROW())) own = up;
     if (own && s.contains(own)) { const q = own.getBoundingClientRect(); if (y >= q.top && y < q.bottom) return own; }
     const all = D.feedRows();
-    if (bmRowsMem?.all !== all || bmRowsMem.s !== s) bmRowsMem = { all, s, rows: all.filter((r) => s.contains(r) && !r.parentElement?.closest(ROW())) };
-    const rows = bmRowsMem.rows;
-    let lo = 0, hi = rows.length - 1;
+    let mem = bmRowsMem.get(all);
+    if (mem?.s !== s) bmRowsMem.set(all, (mem = { s, rows: all.filter((r) => s.contains(r) && !r.parentElement?.closest(ROW())) }));
+    const rows = mem.rows;
+    let lo = 0, hi = rows.length - 1, below = null;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       let m = mid, q = rows[m].getBoundingClientRect();
       while (!q.height && m < hi) q = rows[++m].getBoundingClientRect(); // без рамки — к ближайшей ниже с рамкой
       if (!q.height) { hi = mid - 1; continue; } // от mid до hi рамок нет — точка может быть только выше
-      if (y < q.top) hi = mid - 1; else if (y >= q.bottom) lo = m + 1; else return rows[m];
+      if (y < q.top) { below = rows[m]; hi = mid - 1; } else if (y >= q.bottom) lo = m + 1; else return rows[m];
     }
-    return null;
+    return next ? below : null; // для места чтения промежуток относится к следующей строке
   }
   // Блок напротив точки (x, y): содержащий её или ближайший в той же строке; рядом нет — вся строка.
   function bmAt(x, y, target) {
@@ -280,9 +283,30 @@
     for (const b of c.blocks) { if (b === c.el) break; if (bmSig(b) === sig) n++; }
     return { rid: D.sync.rowId(c.row), ri: D.sync.rowIdx(c.row), sig, n };
   }
+  // bmPlace ищет каждую закладку на каждом кадре прокрутки. Список строк живёт до догрузки,
+  // а ключ в уже стоящей строке может появиться позже. У одного хода бывает несколько строк с одним id.
+  const bmIndex = new WeakMap();
+  function bmRowsFor(rows, rid) {
+    let index = bmIndex.get(rows);
+    if (index && index.n !== D.feedN) {
+      for (let i = 0; i < rows.length; i++) {
+        if (!D.feedFresh(rows[i], index) && D.sync.rowId(rows[i]) !== index.ids[i]) { index = null; break; }
+      }
+      if (index) index.n = D.feedN;
+    }
+    if (!index) {
+      const byId = new Map(), ids = rows.map(D.sync.rowId);
+      ids.forEach((id, i) => {
+        if (!byId.has(id)) byId.set(id, []);
+        byId.get(id).push(rows[i]);
+      });
+      bmIndex.set(rows, (index = { n: D.feedN, byId, ids }));
+    }
+    return index.byId.get(rid) || [];
+  }
   // Блок закладки в отрисованной ленте (лента виртуальная — далёкой строки в DOM нет).
   function bmFind(bm, rows) {
-    for (const row of rows || document.querySelectorAll(`${D.sync.SYNC_SCROLLER} ${D.sync.SYNC_ROW}`)) {
+    for (const row of rows ? bmRowsFor(rows, bm.rid) : document.querySelectorAll(`${D.sync.SYNC_SCROLLER} ${D.sync.SYNC_ROW}`)) {
       if (D.sync.rowId(row) !== bm.rid) continue;
       if (bm.sig === 'ROW') return { el: row, row, blocks: [], s: row.closest(D.sync.SYNC_SCROLLER) };
       const blocks = bmBlocks(row);
@@ -303,9 +327,15 @@
      (o), не номера; снятая освобождает свой номер (новые его не берут, пока есть номера больше). Старым без k — номера по
      нынешнему порядку, один раз: на экране ничего не сменится. */
   function bmNumFix(list) {
-    if (list.every((b) => b.k > 0)) return false;
+    const seen = new Set();
+    for (const b of list) if (b.k > 0) seen.add(b.k);
+    if (seen.size === list.length) return false;
+    seen.clear();
     let k = Math.max(0, ...list.map((b) => b.k || 0));
-    for (const b of [...list].sort(bmCmp)) if (!(b.k > 0)) b.k = ++k;
+    for (const b of [...list].sort(bmCmp)) {
+      if (!(b.k > 0) || seen.has(b.k)) b.k = ++k;
+      seen.add(b.k);
+    }
     return true;
   }
   function bmAdd(id, base) {
@@ -317,28 +347,35 @@
     const nid = Math.random().toString(36).slice(2, 10);
     bmNumFix(list);
     list.push({ id: nid, ...id, name, at: Date.now(), k: Math.max(0, ...list.map((b) => b.k || 0)) + 1 });
-    bmSave(list);
+    if (!bmSave(list)) {
+      D.ui.toast(D.t('Закладка не сохранилась: хранилище заполнено', 'Bookmark not saved: storage is full'), 3000);
+      return;
+    }
     D.bmMan.bmChatsRemember();
     // Снимок места для превью — до плашки, чтобы её не было на снимке; и фрагмент ленты (bmFrag).
     const f = bmFind(list[list.length - 1]);
     if (f) D.bm.bmFragSave(nid, f.row, f.el);
     D.bmMan.bmShot(nid, f?.el).then(() => D.ui.toast(D.t('Закладка добавлена', 'Bookmark added'), 1400));
   }
-  function bmDel(id) { bmSave(bmList().filter((b) => b.id !== id)); }
+  function bmDel(id) { return bmSave(bmList().filter((b) => b.id !== id)); }
   // Снять с отменой: «Отменить» возвращает закладку в тот же чат на то же место в списке. el — плитка или
   // значок, с которого сняли: плашка встаёт рядом с ним (undoToast, near).
-  function bmDelUndo(id, el) {
-    const path = location.pathname;
-    const list = bmList(path);
+  function bmDelUndo(id, el, path = location.pathname, refresh) {
+    const list = bmAll()[path] || [];
     const at = list.findIndex((b) => b.id === id);
     if (at < 0) return;
-    const bm = list[at];
+    const bm = { ...list[at] };
     const near = el?.isConnected ? el.getBoundingClientRect() : null;
     D.bm.bmTip(null);
-    bmDel(id);
+    if (!bmSave(list.filter((b) => b.id !== id), path)) return;
+    refresh?.();
     D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
+      bmCache = null; // другая вкладка уже могла занять освободившийся номер
       const now = (bmAll()[path] || []).map((b) => ({ ...b }));
-      if (!now.some((b) => b.id === id)) { now.splice(Math.min(at, now.length), 0, bm); bmSave(now, path); }
+      if (now.some((b) => b.id === id)) return;
+      if (now.some((b) => b.k === bm.k)) bm.k = Math.max(0, ...now.map((b) => b.k || 0)) + 1;
+      now.splice(Math.min(at, now.length), 0, bm);
+      if (bmSave(now, path)) refresh?.();
     }, 5, near);
   }
 
@@ -356,7 +393,7 @@
   D.bm = {
     BM_KEY, BM_SVG, BM_NUM, BM_X, get bmCache() { return bmCache; }, set bmCache(v$) { bmCache = v$; }, bmAll, bmList,
     bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind, bmNumFix, bmAdd, bmDel, bmCmp, bmReorder,
-    bmFirstShown, bmReal, bmY, bmRowAt, bmAt, bmName, bmDelUndo,
+    bmFirstShown, bmReal, bmY, bmRowAt, bmRowsFor, bmAt, bmName, bmDelUndo,
     get bmBoxMem() { return bmBoxMem; }, set bmBoxMem(v$) { bmBoxMem = v$; },
   };
 })();

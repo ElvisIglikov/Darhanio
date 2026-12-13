@@ -4,11 +4,12 @@
 //
 // Разделы: 9. Редактор скриншотов.
 // Стили: css/14-annot.css.
-// Опоры: D.html, D.qsAll, D.signal, D.t, feat/context-2.js (D.context.wait), feat/viewer-2.js (D.viewer.sess),
-//   feat/annot-panel.js (D.annotPanel.toolbarSeps).
-// Зовут: feat/viewer-6.js ×4, feat/annot-panel.js ×3, feat/viewer-7.js ×2, feat/context.js ×1, kit/overlay.js ×1,
-//   feat/header.js ×1, feat/viewer-2.js ×1, feat/viewer-3.js ×1, feat/viewer-4.js ×1, feat/viewer-5.js ×1.
-// Отдаёт D.annot: q, press, outer, HISTORY, stroking, annotator.
+// Опоры: D.html, D.qsAll, D.signal, D.t, core/store.js (D.store.get, D.store.set), feat/context-2.js (D.context.wait),
+//   feat/viewer-2.js (D.viewer.sess), feat/annot-panel.js (D.annotPanel.toolbarSeps).
+// Зовут: feat/viewer-6.js ×5, feat/annot-panel.js ×3, feat/viewer-5.js ×2, feat/viewer-7.js ×2, feat/context.js ×1,
+//   kit/overlay.js ×1, feat/header.js ×1, feat/viewer-2.js ×1, feat/viewer-3.js ×1, feat/viewer-4.js ×1,
+//   feat/header-2.js ×1.
+// Отдаёт D.annot: q, press, outer, HISTORY, stroking, annotator, barDefault.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от вида панели: здесь всё, что выбирает инструмент через меню claude.ai, — у этих частей общее состояние
@@ -82,12 +83,30 @@
   }
 
   // Подпись пункта без значка: значок — шрифтовой (span[data-cds="Icon"]), его символ попадал в подпись («?Прямоугольник»).
-  const textWithoutIcons = (el) => { const c = el.cloneNode(true); c.querySelectorAll('svg, [data-cds="Icon"]').forEach((i) => i.remove()); return c.textContent.trim(); };
+  // И без подсказки клавиши (span[data-cds="Shortcut"] с <kbd>, claude.ai 13.12): подпись была «ЛинияL», «Стрелка⇧ShiftL» —
+  // «Тонкая линия» пропала (ищется «Линия»), выбор фигуры не узнавал своё (aria-description «Линия») и жал меню трижды.
+  const textWithoutIcons = (el) => { const c = el.cloneNode(true); c.querySelectorAll('svg, [data-cds="Icon"], [data-cds="Shortcut"], kbd').forEach((i) => i.remove()); return c.textContent.trim(); };
 
   /* Кнопки фигур ставим заново, если claude.ai перерисовал панель (наши пропали, снова видно «Фигуры»): раньше
      ставили один раз на окно, и после перерисовки панель оставалась родной. Не больше 3 попыток на кнопку. */
   const shapeTries = new WeakMap();
   let shapesBusy = false;
+  /* пункты меню
+     «Фигуры» (подпись и значок) помним в localStorage darhanio.annShapes — следующий редактор ставит кнопки сразу, без
+     открытия меню (оно открывалось не сразу, и панель ждала его). Меню поменялось — память обновит первый выбор фигуры
+     (shapeSeen), кнопки по ней — со следующего редактора; пункт выбирается по подписи, не по номеру. */
+  // Память — { v: 2, items }: в прежней (список) подписи с подсказкой клавиши («ЛинияL») — её не берём, меню прочитаем заново.
+  const SHAPE_KEY = 'darhanio.annShapes';
+  const shapeItems = (els) => els.map((m) => ({ label: textWithoutIcons(m), icon: m.querySelector('svg, [data-cds="Icon"]')?.cloneNode(true) }));
+  const shapeMem = () => {
+    const v = D.store.get(SHAPE_KEY, { json: true });
+    return v?.v === 2 && Array.isArray(v.items) ? v.items.filter((x) => x?.label).map(({ label, icon }) => ({ label, icon: icon ? new DOMParser().parseFromString(icon, 'text/html').body.firstElementChild : null })) : [];
+  };
+  const shapeSeen = (els) => {
+    const items = shapeItems(els).filter((x) => x.label);
+    const v = JSON.stringify({ v: 2, items: items.map(({ label, icon }) => ({ label, icon: icon?.outerHTML || '' })) });
+    if (items.length && D.store.get(SHAPE_KEY) !== v) D.store.set(SHAPE_KEY, v);
+  };
   /* Липкая фигура: наша кнопка нажата, а claude.ai после штриха стоит на указателе и держит новую фигуру
      выделенной — это покой, а не повод перевыбирать. Имя — здесь, а не только в aria-pressed: при пересборке панели
      «Фигуры» в покое не нажата, и без него липкость молча терялась бы. selecting — идущий выбор пункта (один на всех). */
@@ -186,20 +205,24 @@
     const shapes = q(editor, ['Фигуры', 'Shapes']);
     const pen = q(editor, ['Ручка', 'Pen']);
     const text = q(editor, ['Текст', 'Text']);
-    seenEditor.add(editor);
     if (!shapes || !pen || shapesBusy || (shapeTries.get(shapes) || 0) >= 3) return;
     shapeTries.set(shapes, (shapeTries.get(shapes) || 0) + 1);
-    shapesBusy = true;
-    let items = [];
-    try {
-      editor.querySelectorAll('.eo-shape').forEach((b) => b.remove()); // от прошлой копии скрипта или старой панели
-      const menu = await openShapesMenu(shapes);
-      items = menu ? [...menu.querySelectorAll('[role^="menuitem"]')].map((m) => ({ label: textWithoutIcons(m), icon: m.querySelector('svg, [data-cds="Icon"]')?.cloneNode(true) })) : [];
-      if (menuOpen(shapes)) press(shapes); // закрыть меню
-      await D.context.wait(50);
-    } finally {
-      quiet(false);
-      shapesBusy = false;
+    editor.querySelectorAll('.eo-shape').forEach((b) => b.remove()); // от прошлой копии скрипта или старой панели
+    // пункты «Фигур» — из памяти прошлого раза, кнопки встают в том же кадре, что редактор (без меню ~0,3 с).
+    let items = shapeMem();
+    if (!items.length) {
+      shapesBusy = true;
+      try {
+        const menu = await openShapesMenu(shapes);
+        const els = menu ? [...menu.querySelectorAll('[role^="menuitem"]')] : [];
+        items = shapeItems(els);
+        if (els.length) shapeSeen(els);
+        if (menuOpen(shapes)) press(shapes); // закрыть меню
+        await D.context.wait(50);
+      } finally {
+        quiet(false);
+        shapesBusy = false;
+      }
     }
     if (!items.length || !shapes.isConnected || editor.querySelector('.eo-shape')) return;
 
@@ -246,7 +269,9 @@
           try {
             for (let attempt = 0; attempt < 3 && !chosen(); attempt++) {
               const m = await openShapesMenu(shapes, step);
-              const it = m && m.querySelectorAll('[role^="menuitem"]')[i];
+              const all = m ? [...m.querySelectorAll('[role^="menuitem"]')] : [];
+              if (all.length) shapeSeen(all);
+              const it = all.find((x) => textWithoutIcons(x) === item) || all[i];
               if (it) it.click(); else if (menuOpen(shapes)) press(shapes);
               for (let k = 0; k < 150 / step && !chosen(); k++) await D.context.wait(step);
             }
@@ -294,13 +319,18 @@
     if (thinSaved !== null && stickyShape !== THIN()) setTimeout(() => viaLock(() => thinWidth(editor, false, 25)), 300);
     /* 0.6.83: только что открытый редактор — сразу инструмент «Шаг»
        (①), выбранный по-настоящему (через меню «Фигуры») и видный выбранным (html.eo-ann-fresh снимаем). Не трогаем,
-       если инструмент выбирает другой путь: «рисовать» из просмотра чата (sess.fromChat) или переход к соседней
-       картинке (sess.switching) — там выбирают свой инструмент, наш выбор с ним бы спорил. */
+       если инструмент выбирает другой путь: «рисовать» из просмотра чата (sess.fromChat), переход к соседней
+       картинке (sess.switching) или инструмент из панели просмотра заметки (sess.ownTool, ext/notes-draw.js; r29: «Ручка»
+       давала «Шаг») — там выбирают свой инструмент, наш выбор с ним бы спорил. */
     const step = mine.find((x) => /^(Шаг|Step)$/.test(x.getAttribute('aria-label') || ''));
-    if (step && html.classList.contains('eo-ann-fresh') && !D.viewer.sess?.fromChat && !D.viewer.sess?.switching) {
+    const own = D.viewer.sess?.fromChat || D.viewer.sess?.switching || D.viewer.sess?.ownTool;
+    if (step && html.classList.contains('eo-ann-fresh') && !own) {
       html.classList.remove('eo-ann-fresh');
-      // «Шаг» (цифры) — всегда; цвет и толщина — запомненные.
-      annRestore(editor, () => { if (!chosenStep()) { pick(step); step.eoSelect(); } });
+      // «Шаг» (цифры) — всегда; цвет и толщина — запомненные.: «Шаг» нажат сразу, панель видна —
+      // нажатие на холст, пока ставятся цвет, толщина и «Шаг» в меню claude.ai, придержит липкая фигура (ниже) и
+      // отдаст холсту, когда «Шаг» выбран: пометка ставится с первого нажатия.
+      pick(step);
+      annRestore(editor, () => { if (!chosenStep()) step.eoSelect(); });
     }
     function chosenStep() { return shapes.getAttribute('aria-pressed') === 'true' && shapes.getAttribute('aria-description') === step.getAttribute('aria-label'); }
   }
@@ -349,7 +379,7 @@
     const h = held = { x: e.clientX, y: e.clientY, mx: e.clientX, my: e.clientY, up: null };
     let ok = false;
     try { ok = await on.eoSelect(true); } finally { held = null; }
-    if (!ok || !cv.isConnected) return; // не включилось — ничего не шлём
+    if (!ok || h.cancelled || signal.aborted || !cv.isConnected) return;
     fireCanvas(cv, 'pointerdown', h.x, h.y, 1);
     if (h.mx !== h.x || h.my !== h.y) fireCanvas(cv, 'pointermove', h.mx, h.my, 1);
     if (h.up) fireCanvas(cv, 'pointerup', h.up.x, h.up.y, 0);
@@ -359,6 +389,8 @@
       if (!e.isTrusted) return;
       if (ev === 'pointerup' || ev === 'pointercancel' || (ev === 'pointermove' && !(e.buttons & 1))) stroking = false;
       if (!held) return;
+      // Отмена пришла, пока выбирали фигуру. Не начинаем на холсте штрих, у которого уже не будет pointerup.
+      if (ev === 'pointercancel') held.cancelled = true;
       if (ev === 'pointermove' && !held.up) { held.mx = e.clientX; held.my = e.clientY; }
       if (ev === 'pointerup') held.up = { x: e.clientX, y: e.clientY };
       e.preventDefault();
@@ -408,8 +440,11 @@
     if (m.color || m.width) {
       annBusy = true;
       try {
-        await annMenuPick(annMenuBtn(ed, ANN_COLOR), m.color);
-        await annMenuPick(annWidthBtn(ed), m.width);
+        // Под замком выбора: нажатие на холст ждёт цвет и толщину и только потом выбирает «Шаг».
+        await viaLock(async () => {
+          await annMenuPick(annMenuBtn(ed, ANN_COLOR), m.color);
+          await annMenuPick(annWidthBtn(ed), m.width);
+        });
       } finally {
         annBusy = false;
       }
@@ -433,9 +468,16 @@
   /* Панель собрана: кнопки фигур стоят, меню фигур, цвета, толщины и выбор «Шага» отработали — метка data-eo-tb, по ней
      CSS 17 проявляет панель готовой (до метки панель прозрачна). Раз на редактор. Зовут annotator (шаг цикла)
      и конец выбора (eoSelect, viaLock): последний выбор кончается без перемен в DOM — шага цикла после него может не
-     быть. Не пришла — CSS проявит сам через --eo-ready-wait. */
+     быть. Не пришла — CSS проявит сам через --eo-ready-wait.: метка — как
+     только кнопки фигур встали (из памяти — тем же кадром, что редактор); цвет, толщину и «Шаг» в меню claude.ai панель
+     не ждёт — «Шаг» нажат сразу, нажатие на холст до выбора придержит липкая фигура. У панели claude.ai свой
+     transition-opacity 120 мс: метка сперва «snap» (CSS 14 — без перехода), чтение стиля, затем пустая — панель встаёт
+     сразу, а переход claude.ai дальше остаётся как был. */
   const tbReady = (editor = annEditor()) => {
-    if (editor && !shapesBusy && !annBusy && !selecting && !editor.hasAttribute('data-eo-tb') && editor.querySelector('.eo-shape')) editor.setAttribute('data-eo-tb', '');
+    if (!editor || shapesBusy || editor.hasAttribute('data-eo-tb') || !editor.querySelector('.eo-shape')) return;
+    editor.setAttribute('data-eo-tb', 'snap');
+    void getComputedStyle(editor.querySelector('.eo-shape')).opacity; // пересчёт стиля с «snap» — переход не начнётся
+    editor.setAttribute('data-eo-tb', '');
   };
   function annotator() {
     for (const dlg of D.qsAll('[role="dialog"]')) {
@@ -448,14 +490,50 @@
        класс уже есть или его нет: на каждом кадре без редактора remove давал запись на <html> (наблюдатели атрибутов
        страницы, проба TRACK=1 plans/wf2-1209/prof-gigant.js). */
     const fresh = html.classList.contains('eo-ann-fresh');
-    if (editor && !seenEditor.has(editor) && !fresh) html.classList.add('eo-ann-fresh');
+    // Уже собранная панель пропускает shapeButtons. Повторная сверка не должна скрыть сделанные пометки от drawn().
+    if (editor && !seenEditor.has(editor)) {
+      seenEditor.add(editor);
+      if (!fresh) html.classList.add('eo-ann-fresh');
+    }
     if (editor && !editor.querySelector('.eo-shape') && q(editor, ['Фигуры', 'Shapes'])) shapeButtons(editor);
     if (!editor && fresh) html.classList.remove('eo-ann-fresh');
     if (editor) D.annotPanel.toolbarSeps(editor); // вид панели — feat/annot-panel.js
     tbReady(editor);
     if (editor) annRemember(editor);
   }
+  /* Просмотр ленты показывает снимок панели
+     редактора поля (feat/viewer-6.js: cacheToolbar, barClone). Кто редактор поля ещё не открывал, у того снимка нет — и
+     в просмотре ленты панели не было вовсе. barDefault — та же панель, что редактор получает от claude.ai и от
+     shapeButtons: Ручка | Тонкая и Толстая линия, Стрелка, Прямоугольник, Эллипс, Шаг, Скрыть | Текст | Цвет (Clay —
+     цвет нового человека у claude.ai, токен --eo-ann-ink), Толщина. Подписи — на языке страницы,
+     теми же словами, что в редакторе: нажатие ищет в нём кнопку по подписи. Значки — шрифт значков claude.ai (символы
+     его меню «Фигуры» на 13.12), вид — классы его кнопок. Первый открытый редактор даёт живой снимок, дальше — он.
+     Камень: claude.ai сменит символы значков или классы — до первого редактора панель новичка будет не того вида,
+     нажатия при этом работают (по подписям). */
+  const BAR_ICON = (code) => `<span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;">&#x${code};</span>`;
+  const BAR_BTN = 'cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] border-0 outline-none h-control font-sans text-body rounded text-primary font-normal font-control aria-pressed:text-accent aspect-square w-control px-0';
+  const BAR_PAINT = 'absolute inset-0 rounded-[inherit] bg-transparent group-hover/btn:bg-fill-button-ghost-hover group-aria-pressed/btn:bg-accent';
+  function barDefault() {
+    const cds = (label, inner) => `<button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" class="${BAR_BTN}" aria-label="${label}" aria-pressed="false">`
+      + `<span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="${BAR_PAINT}"></span></span>`
+      + `<span class="inline-flex min-w-0 items-center gap-1">${inner}</span></button>`;
+    const shape = (label, icon) => `<button type="button" class="${BAR_BTN} eo-shape" aria-label="${label}" aria-pressed="false" title="${label}">${icon}</button>`;
+    const dot = (cls, style) => `<span class="flex size-icon shrink-0 items-center justify-center"><span aria-hidden="true" class="block ${cls}" style="${style}"></span></span>`;
+    const sep = (name) => `<span class="eo-sep" data-eo-sep="${name}" aria-hidden="true"></span>`;
+    const shapes = [['Стрелка', 'Arrow', 'e139'], ['Прямоугольник', 'Rectangle', 'f088'], ['Эллипс', 'Ellipse', 'e186'], ['Шаг', 'Step', 'f0e2'], ['Скрыть', 'Redact', 'e06a']];
+    return `<div data-cds="EditorToolbar" data-surface="panel" role="toolbar" aria-label="${D.t('Инструменты аннотирования', 'Annotation tools')}"`
+      + ' class="rounded-card bg-surface-2 flex min-h-[calc(var(--cds-h-control)_+_0.5rem)] w-fit max-w-full items-center gap-1 p-1 outline-none pointer-events-auto"'
+      + ' style="--cds-surface-2: var(--cds-editor-toolbar-fill); --cds-ring-color: var(--cds-editor-toolbar-ring);"><div class="flex w-max items-center gap-1">'
+      + `<div role="group" aria-label="${D.t('Инструменты рисования', 'Drawing tools')}" class="flex items-center gap-1 rounded">`
+      + cds(D.t('Ручка', 'Pen'), BAR_ICON('e064')) + sep('pen')
+      + shape(THIN(), lineIcon(1).outerHTML) + shape(THICK(), lineIcon(3.5).outerHTML)
+      + shapes.map(([ru, en, code]) => shape(D.t(ru, en), BAR_ICON(code))).join('')
+      + cds(D.t('Текст', 'Text'), BAR_ICON('e14e')) + sep('text') + '</div>'
+      + cds(D.t('Цвет чернил', 'Ink color'), dot('size-4 rounded-full', 'background: var(--eo-ann-ink);'))
+      + cds(D.t('Толщина линии', 'Line width'), dot('w-4 rounded-full bg-current', 'height: 4px;'))
+      + '</div></div>';
+  }
   D.annot = {
-    q, press, outer, HISTORY, get stroking() { return stroking; }, annotator,
+    q, press, outer, HISTORY, get stroking() { return stroking || !!held; }, annotator, barDefault,
   };
 })();

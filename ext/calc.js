@@ -31,7 +31,7 @@
       asking: 'Считаю…', listen: 'Слушаю…', micNo: 'Микрофон запрещён', micSrc: 'Микрофон', micDef: 'Системный', voiceNo: 'Не расслышал', noTask: 'Это не задача на счёт',
       size: 'Размер', sz: { s: 'Маленький', m: 'Средний', l: 'Крупный' }, keysOff: 'Скрыть кнопки', keysOn: 'Показать кнопки' };
   const EN = { title: 'Calculator', expr: 'Expression', menu: 'Settings', mic: 'Voice', back: 'Delete', back1: 'Reuse',
-      dp: 'Decimal places', all: 'All', fs: 'Font size', font: 'Font', sep: 'Thousands spaces', copy: 'Copy result',
+      dp: 'Decimal places', all: 'All', fs: 'Font size', font: 'Font', sep: 'Group thousands', copy: 'Copy result',
       clear: 'Clear history', copied: 'Copied', zero: 'Cannot divide by zero', big: 'Number too large', bad: 'Not an expression', ask: 'Enter — ask the model',
       asking: 'Thinking…', listen: 'Listening…', micNo: 'Microphone blocked', micSrc: 'Microphone', micDef: 'System default', voiceNo: 'Didn\'t catch that', noTask: 'Not a calculation',
       size: 'Size', sz: { s: 'Small', m: 'Medium', l: 'Large' }, keysOff: 'Hide keypad', keysOn: 'Show keypad' };
@@ -57,7 +57,14 @@
   const DPS = [0, 1, 2, 3, 4, 6, -1];
   const SIZES = [16, 18, 20, 22, 24, 28, 32];
   const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
-  let set = { ...DEF, ...readJson(SET_KEY, {}) };
+  function readSet() {
+    const s = { ...DEF, ...readJson(SET_KEY, {}) };
+    if (!DPS.includes(s.dp)) s.dp = DEF.dp; // toFixed не принимает произвольную точность
+    if (!SIZES.includes(s.fs)) s.fs = DEF.fs;
+    if (typeof s.size !== 'string' || !Object.hasOwn(SIZE, s.size)) s.size = DEF.size;
+    return s;
+  }
+  let set = readSet();
   let hist = readJson(HIST_KEY, []);
   if (!Array.isArray(hist)) hist = [];
   const putSet = (v) => { set = { ...set, ...v }; try { localStorage.setItem(SET_KEY, JSON.stringify(set)); } catch {} look(); live(); };
@@ -93,7 +100,8 @@
   function fmt(v, group = set.sep) {
     if (!Number.isFinite(v)) return '';
     const neg = v < 0;
-    const a = Math.abs(+v.toPrecision(15));
+    // Крупные числа округлит toExponential. Промежуточное округление MAX_VALUE до 15 цифр даёт Infinity.
+    const a = Math.abs(v) >= 1e15 ? Math.abs(v) : Math.abs(+v.toPrecision(15));
     let s;
     if (a !== 0 && (a >= 1e15 || (set.dp < 0 && a < 1e-9))) s = a.toExponential(6).replace(/\.?0+e/, 'e').replace('e+', 'e');
     else if (set.dp < 0) s = String(+a.toPrecision(15));
@@ -139,6 +147,7 @@
     close: (why) => { if (why !== 'stop') w.close(); },
   });
   let win = null;
+  let box = null, dockApi = null; // где калькулятор сейчас: окно (win.el) или место в левой панели (dock, feat/nav-vidzhet.js)
   let inp = null, res = null, note = null, histEl = null, keysEl = null, micBtn = null;
   let last = 0; // прошлый ответ (ans)
   let lastShown = null; // число, которое сейчас в строке результата (⌘C, «Копировать результат»)
@@ -158,10 +167,10 @@
   ];
   const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   function look() {
-    if (!win) return;
+    const root = box?.querySelector('.eo-calc');
+    if (!root) return;
     const f = X.fonts().find((x) => x.id === set.font) || X.fonts()[0];
     if (set.font === 'source') X.fontLoad();
-    const root = win.body.firstElementChild;
     root.style.setProperty('--calc-fs', `${set.fs}px`);
     root.style.zoom = String(SIZE[sizeOf()].k);
     root.dataset.size = sizeOf();
@@ -171,7 +180,9 @@
   }
   function open(opts = {}) {
     if (win) { win.restore(); inp.focus(); return; }
+    const d = dockApi; dockApi = null; d?.close(); // был в левой панели — калькулятор один: там закрываем
     X.style('ext/calc.css');
+    set = readSet(); // модуль остаётся в памяти и после закрытия окна, слушатель storage — нет
     wac = new AbortController();
     const sig = AbortSignal.any([X.signal, wac.signal]);
     const migrate = !set.z; // окно прежних размеров — один раз маленьким (блок 1)
@@ -181,7 +192,7 @@
       id: ID, title: T.title, min: limFor(sizeOf(), set.keys), noMax: true, noMaxMem: true, noMenuBtn: true, remember: 'darhanio.ext.calc.rect',
       rect: { l: innerWidth - sz.w - 24, t: Math.max(56, innerHeight - sz.h - 96), w: sz.w, h: set.keys ? sz.h : sz.hk },
       onClose: (why) => {
-        askAc?.abort(); const r = rec; rec = null; r?.stop(); wac?.abort(); X.release(ID); win = null;
+        askAc?.abort(); const r = rec; rec = null; r?.stop(); wac?.abort(); X.release(ID); win = null; box = null;
         if (D.hvw.extWins.get(ID)?.box === w.el) D.hvw.extWins.delete(ID);
         if (why === 'stop') return;
         openList(false);
@@ -199,16 +210,39 @@
     w.el.dataset.eoExt = ID;
     w.body.classList.add('eo-xw-body');
     D.hvw.extWins.set(ID, extRec(w));
+    openList(true);
+    extSync();
+    build(w.body, w.el, sig, opts);
+    if (migrate) { putSet({}); fit(); }
+    // Клавиши окна — только окну: claude.ai и наши общие сочетания их не видят (кроме Esc — им и закрываем).
+    w.el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }, { signal: sig });
+  }
+  /* Калькулятор на месте заметок в левой панели: тот же калькулятор без окна — в host, договор панели над полем ввода (feat/ext-dock.js):
+     dock(host, { signal, close, focus }) → { close }. Окно калькулятора при этом закрываем — калькулятор один (строка,
+     история, вопрос модели); открыли окно — закрываем здесь (open, dockApi.close). Клавиши места (не дальше host), Esc без
+     набранного — фокус из калькулятора, как у заметок слева: место ставит feat/nav-vidzhet.js. */
+  function dock(host, api) {
+    win?.close();
+    X.style('ext/calc.css');
+    set = readSet();
+    wac?.abort(); // прежнее место, если его не закрыли
+    wac = new AbortController();
+    const ac = wac;
+    dockApi = api;
+    build(host, host, AbortSignal.any([X.signal, ac.signal, api.signal]), { nofocus: !api.focus }); // фокус — только по нажатию строки
+    return { close: () => { ac.abort(); if (wac !== ac) return; askAc?.abort(); const r = rec; rec = null; r?.stop(); X.release(ID); box = null; dockApi = null; } };
+  }
+  // Строка, история и клавиши — в body; at — узел места (окно или host): правая кнопка, «занят», фокус после меню.
+  function build(body, at, sig, opts) {
+    box = at;
     // Правая кнопка по окну — то же меню у точки, якорь — окно (D.menu.context, зона 12); Shift или Option — меню Chrome.
     sig.addEventListener('abort', D.menu.context.add({
       id: 'ext-calc', prio: 4120, cls: 'eo-cols-ctx eo-xw-ctx', checkSpace: true,
-      match: (e) => !!win?.el.contains(e.target) && { anchor: win.el },
+      match: (e) => !!box?.contains(e.target) && { anchor: box },
       items: (ctx) => (ctx.p = menuParts()).items,
       build: (m, ctx) => { m.setAttribute('aria-label', T.menu); ctx.p.build(m); },
       onClose: (why, ctx) => ctx.p?.onClose(why),
     }), { once: true });
-    openList(true);
-    extSync();
     const root = el('div', 'eo-calc');
     histEl = el('div', 'eo-calc-hist', { role: 'list' });
     const screen = el('div', 'eo-calc-screen');
@@ -239,17 +273,14 @@
     root.append(histEl, screen, keysEl);
     // Нажатие по окну мимо строки (фон, история, правая кнопка) — фокус остаётся в строке: набор не уходит в чат.
     root.addEventListener('pointerdown', (e) => { if (e.target !== inp && document.activeElement === inp) e.preventDefault(); }, { signal: sig });
-    win.body.append(root);
+    body.append(root);
     look();
-    if (migrate) { putSet({}); fit(); }
     inp.addEventListener('input', () => { fresh = false; histAt = -1; normalize(); live(); }, { signal: sig });
     inp.addEventListener('keydown', onKey, { signal: sig });
-    // Клавиши окна — только окну: claude.ai и наши общие сочетания их не видят (кроме Esc — им и закрываем).
-    win.el.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }, { signal: sig });
     addEventListener('storage', (e) => {
-      if (e.key === SET_KEY) {
+      if (e.key === SET_KEY || e.key === null) {
         const [ws, wk] = [sizeOf(), set.keys];
-        set = { ...DEF, ...readJson(SET_KEY, {}) }; look(); live();
+        set = readSet(); look(); live();
         if (ws !== sizeOf()) fit(); else if (wk !== set.keys) fit(win?.rect?.().w); // сменили в другой вкладке — окно под них
       }
       if (e.key === HIST_KEY) { hist = readJson(HIST_KEY, []); if (!Array.isArray(hist)) hist = []; drawHist(); }
@@ -259,7 +290,7 @@
     // человек мог начать печатать в чат — тогда фокус не забираем.
     setTimeout(() => {
       const a = document.activeElement;
-      if (!opts.restore || !a || a === document.body || a === document.documentElement) inp?.focus({ preventScroll: true });
+      if (!opts.nofocus && (!opts.restore || !a || a === document.body || a === document.documentElement)) inp?.focus({ preventScroll: true });
     }, 30);
   }
 
@@ -386,7 +417,7 @@
       if (askAc) { askAc.abort(); return; }
       if (rec) { rec.stop(); return; }
       if (inp.value && !fresh) { inp.value = ''; fresh = false; live(); return; } // набранное — стереть; ответ или пусто — закрыть, как окна HTML
-      win?.close();
+      if (win) win.close(); else inp.blur(); // в левой панели — фокус из калькулятора, как у заметок там
       return;
     }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -415,10 +446,15 @@
     }
     if (e.key === 'Backspace') flash('⌫');
   }
+  function copyValue() {
+    // Ошибка или часть ответа на экране — не подставляем прошлое число из истории.
+    if (res?.dataset.st === 'err' || res?.dataset.st === 'part') return null;
+    return lastShown ?? (hist.length ? +hist.at(-1).r : null);
+  }
   function copyRes() {
-    const v = lastShown ?? (hist.length ? +hist.at(-1).r : null);
+    const v = copyValue();
     if (v === null) return;
-    navigator.clipboard.writeText(plain(v)).then(() => X.toast(`${T.copied}: ${plain(v)}`, 1400), () => {});
+    X.copyText(plain(v), `${T.copied}: ${plain(v)}`, 1400);
   }
 
   // ── 6. Правая кнопка (и «…» в шапке окна) — настройки: знаки, размер, шрифт, пробелы; копировать; очистить историю. ──
@@ -466,7 +502,7 @@
       // фокус после меню — в строку выражения; кроме «…» шапки: на неё его вернул движок (Esc, выбор), как в заметках (r21-hvosty2)
       onClose: () => setTimeout(() => {
         const a = document.activeElement;
-        if (inp?.isConnected && (!a || a === document.body || a === document.documentElement || (a !== inp && !a.closest('[data-eo-win-btn]') && win?.el.contains(a)))) inp.focus({ preventScroll: true });
+        if (inp?.isConnected && (!a || a === document.body || a === document.documentElement || (a !== inp && !a.closest('[data-eo-win-btn]') && box?.contains(a)))) inp.focus({ preventScroll: true });
       }, 0),
       items: [
         { id: 'calc-keys', icon: ic('calc'), label: set.keys ? T.keysOff : T.keysOn, run: () => setKeys(!set.keys) },
@@ -478,7 +514,7 @@
         micBtn && { id: 'calc-mic', icon: ic('mic'), label: T.micSrc, value: () => mics.find((m) => m.mic === set.mic)?.label || T.micDef,
           sub: () => [{ label: T.micDef, check: () => !set.mic, run: () => putSet({ mic: '' }) }, ...mics.map((m) => ({ label: m.label, check: () => set.mic === m.mic, run: () => putSet({ mic: m.mic }) }))] },
         { sep: true },
-        { id: 'calc-copy', icon: ic('copy'), label: T.copy, run: copyRes, disabled: lastShown === null && !hist.length },
+        { id: 'calc-copy', icon: ic('copy'), label: T.copy, run: copyRes, disabled: copyValue() === null },
         { id: 'calc-clear', icon: ic('trash'), label: T.clear, run: () => { hist = []; putHist(); }, disabled: !hist.length },
         pin && { sep: true },
         pin && { id: 'calc-pin', icon: ic(pin.icon), label: pin.label, check: pin.checked, run: pin.fn },
@@ -499,10 +535,16 @@
     const ac = askAc;
     show('part', '');
     note.textContent = T.asking;
-    win?.el.setAttribute('data-busy', '');
+    box?.setAttribute('data-busy', '');
     try {
       const r = await X.ask(`<q>${src.replace(/[<>]/g, ' ')}</q>`, { system: ASK_SYS, owner: ID, signal: ac.signal });
-      if (ac !== askAc || !win) return;
+      if (ac !== askAc || !box) return;
+      // Даже «42» может быть началом «420 + …». Показываем фрагмент без вычисления и записи в историю.
+      if (r.partial) {
+        show('part', r.text, r.text);
+        note.textContent = X.t('Достигнут предел длины', 'Length limit reached');
+        return;
+      }
       const e = r.text.split('\n').map((l) => l.trim().replace(/^`+|`+$/g, '')).find(Boolean) || '';
       if (/^no\.?$/i.test(e)) throw Object.assign(new Error(T.noTask), { why: T.noTask });
       let v;
@@ -512,13 +554,13 @@
     } catch (err) {
       if (ac !== askAc) return;
       askAc = null;
-      if (!win) return;
+      if (!box) return;
       if (ac.signal.aborted) { live(); return; }
       show('err', err.why || T.bad);
       note.textContent = '';
     } finally {
       if (ac === askAc) askAc = null;
-      win?.el.removeAttribute('data-busy');
+      box?.removeAttribute('data-busy');
     }
   }
   // Голосом: распознавание Chrome (звук уходит на серверы Google); слова — прямо в строку, конец фразы — сразу ответ.
@@ -558,7 +600,7 @@
         if (why === 'denied' || why === 'unsupported') note.textContent = T.micNo;
         else if (why === 'nospeech') note.textContent = T.voiceNo;
         else if (why !== 'stop' && why !== 'end') note.textContent = info?.why || `${T.voiceNo} (${info?.error || why})`;
-        if (heard && win) { if (note.textContent === T.listen) note.textContent = ''; commit(); }
+        if (heard && box) { if (note.textContent === T.listen) note.textContent = ''; commit(); }
         else if (note.textContent === T.listen) note.textContent = '';
       },
     });
@@ -566,5 +608,5 @@
   }
 
   // Проверка разбора без окна (node: tools — сценарий проверки калькулятора; на странице не используется).
-  X.register(ID, { open, close: () => win?.close(), test: { evaluate, words, calc: (s) => calc(s).v, fmt, setDp: (d) => { set = { ...set, dp: d }; } } });
+  X.register(ID, { open, dock, close: () => win?.close(), test: { evaluate, words, calc: (s) => calc(s).v, fmt, setDp: (d) => { set = { ...set, dp: d }; } } });
 })();

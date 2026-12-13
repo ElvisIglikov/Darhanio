@@ -7,19 +7,21 @@ html.eo-dock[data-eo-pf] .epitaxy-chat-panel .epitaxy-titlebar { --cds-font-sans
 html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo-title-text] { font-weight: 400 !important; letter-spacing: -0.004em; }
 /* Меню шапки: «Шрифт ›» и «Размер − 18 +» (прототип shrifty.html, снимки shrifty-3, -5). */
 .eo-ctx-mark { visibility: hidden; }
-.eo-ctx-item[aria-checked="true"] > .eo-ctx-mark { visibility: visible; }
-.eo-ctx-val { margin-left: auto; padding-left: 18px; font-size: 13px; opacity: 0.55; white-space: nowrap; }
+.eo-ctx-item[aria-checked="true"] > .eo-ctx-mark { visibility: inherit; } /* скрыта вместе с окном «Мои модули» за шторкой */
+.eo-ctx-val { margin-left: auto; padding-left: 18px; font-size: 13px; color: var(--eo-text-muted); white-space: nowrap; }
 /* Имя шрифта в строке «Шрифт» — в поле постоянной ширины: меню не меняет ширину при смене шрифта (min-width .ctx в прототипе).
    120px = 18px отступа + самое длинное имя 13px («Моноширинный» моноширинным, «Source Serif 4» своим): при 100px
    «Source Serif 4» обрезалось до «Source Ser…». */
 .eo-pf-row .eo-ctx-val { flex: none; width: 120px; overflow: hidden; text-overflow: ellipsis; text-align: right; }
-.eo-ctx-item svg.eo-ctx-go { margin: 0 -3px 0 -4px; opacity: 0.45; }
-.eo-ctx-item.eo-open { background: rgba(255, 255, 255, 0.08); }
-.eo-pf-row, .eo-pf-sub .eo-ctx-item { white-space: nowrap; }
-.eo-pf-size { padding-right: 6px; cursor: default; }
+.eo-ctx-item.eo-open { background: var(--eo-focus-fill); }
+.eo-pf-row { white-space: nowrap; }
+/* В тесном «Оформлении чата» делим остаток между названием и значением. */
+.eo-pf-sub .eo-pf-row > span { flex-basis: auto; flex-shrink: 1; }
+.eo-pf-sub .eo-ctx-item:not(.eo-pf-row) { white-space: normal; overflow-wrap: anywhere; }
+.eo-pf-size { cursor: default; } /* r30: поле справа — как у всех строк (было 6 px: ступени на 4 px ближе к краю, чем подпись слева) */
 .eo-pf-size:hover { background: transparent !important; } /* строка не кнопка — подсвечиваются только «−», число, «+» */
 /* «Отступы» в «Панели» (feat/themes-cveta.js): строка «Слева» / «Справа» — тоже не кнопка, справа «−», число, «+». */
-.eo-theme-item.eo-pad-row { padding-right: 6px; cursor: default; }
+.eo-theme-item.eo-pad-row { cursor: default; }
 .eo-theme-item.eo-pad-row:hover { background: transparent; }
 .eo-pf-step { margin-left: auto; display: flex; align-items: center; height: 23px; border-radius: 7px; background: rgba(255, 255, 255, 0.065); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.055); }
 .eo-pf-step button { display: grid; place-items: center; width: 27px; height: 23px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -31,16 +33,17 @@ html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo
 .eo-pf-step button:active { background: rgba(255, 255, 255, 0.18); }
 .eo-pf-step button[aria-disabled="true"] { opacity: 0.28; cursor: default; background: transparent !important; } /* граница 12 / 28 */
 .eo-pf-step button svg { opacity: 1; stroke-width: 2; }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-pf-step, .eo-ctx-item.eo-open) { background: rgba(0, 0, 0, 0.05); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step { background: rgba(0, 0, 0, 0.05); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step button:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); }
-/* Список шрифтов — внутри узла меню (content.js: общие закрывалки берут первый .eo-ctx), слева от него; не помещается — справа. */
-.eo-pf-sub { position: absolute; right: calc(100% + 4px); min-width: 197px; }
-.eo-pf-sub.eo-pf-sub-right { right: auto; left: calc(100% + 4px); }
+/* Подменю — внутри узла меню (общие закрывалки берут первый .eo-ctx). Место (left/top) ставит D.menu.placeSub
+   (kit/menu.js): справа, если помещается, иначе слева; подменю едет за родителем, из прокручиваемого списка — fixed.
+   r30-menu-hvosty: ширина по содержимому (min-width 0) — у коротких строк нет пустого столбца справа. */
+.eo-pf-sub { position: absolute; width: max-content; min-width: 0; }
+[data-eo-scroll] > .eo-pf-sub { position: fixed; }
 .eo-pf-sub[hidden] { display: none; }
-.eo-pf-sub .eo-ctx-item { gap: 9px; }
 .eo-pf-sub .eo-pf-name { line-height: 17px; }
-.eo-pf-sub .eo-pf-lost .eo-pf-name { opacity: 0.45; } /* файл шрифта не загрузился — показан запасной */
+.eo-pf-sub .eo-pf-lost .eo-pf-name { color: var(--eo-text-muted); } /* файл шрифта не загрузился — показан запасной */
 /* строка «Свой текст» в меню надписи — поле и ✓. */
 .eo-wm-own-row { cursor: text; }
 .eo-wm-input {

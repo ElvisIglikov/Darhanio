@@ -42,10 +42,9 @@
      • EXT_LIST — реестр: новое расширение — одна строка здесь и файл ext/<id>.js (стили — ext/<id>.css, его — в
        web_accessible_resources манифеста). Файл грузит фон по требованию (background.js, darhanio:ext) в мир этого
        скрипта (ISOLATED): странице claude.ai globalThis.DarhanioExt не виден.
-     • extMenuItems() — пункты в начале меню «…» правой полосы шапки (кнопка с меню в .epitaxy-titlebar-end; нет её —
-       в меню ⌄ сессии, под нашими пунктами ⌄): расширения, затем «Моё расширение» (пазл, feat/ext-api.js), под чертой — родные.
-       Сверху — по правилу Darhanio о системных меню (решение 08.12; раньше были внизу, по слову выше). Пункт — копия родного (вид, высота,
-       подсветка), как в chevMenuItems; свой атрибут data-eo-ext-item — чужие правки меню не задевает.
+     • вход человека — левая панель (feat/nav-own.js): «Калькулятор», «Календарь» — в карточке на месте заметок
+       (feat/nav-vidzhet.js), «Мои модули», «Моё расширение», «Расширения» (весь реестр). Пунктов в меню «…» правой полосы
+       больше нет.
      • DarhanioExt — что модулю дано: register, float (плавающее окно той же механикой, что окна HTML: шапка с кружками,
        перетаскивание, края, слой, Esc, место помнится), menu (наше меню правой кнопкой с подменю), ask (самая быстрая
        модель через claude.ai: временный служебный чат, живой чат не трогаем), fonts, toast, signal (новая копия
@@ -122,12 +121,12 @@
   let nameSeq = 0;
   D.on('lang', () => {
     for (const w of D.hvw.extWins.values()) {
-      for (const b of w.lights.children) { const t = XW_LIGHT[b.dataset.eoHvw]?.(); if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); } }
+      for (const b of w.lights.children) { const t = !b.disabled && XW_LIGHT[b.dataset.eoHvw]?.(); if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); } }
       if (!w.maxBtn.disabled) D.hvw.hvwMaxSync(w);
     }
   });
   // titleData — заголовок не наша подпись, а данные (имя своего модуля): translate="no", смена языка его не переводит.
-  function extFloat({ id, title, titleData = false, rect, lim, onClose, onMenu, buttons = [], noMax = false }) {
+  function extFloat({ id, title, titleData = false, rect, lim, onClose, onMenu, buttons = [], noMax = false, noMin = false }) {
     const old = D.hvw.extWins.get(id);
     if (old) { D.hvw.hvwRaise(old); return old.api; }
     const box = document.createElement('div');
@@ -167,10 +166,14 @@
       return b;
     };
     light('close', XW_LIGHT.close(), '×', () => w.close());
-    light('min', XW_LIGHT.min(), '−', () => extMin(w, true));
+    const minBtn = light('min', XW_LIGHT.min(), '−', () => extMin(w, true));
     w.maxBtn = light('max', '', '+', () => extMax(w));
     /* noMax — окно не разворачивается (калькулятор): зелёный кружок серый и не нажимается — как у окон macOS без «развернуть»; двойной щелчок по шапке — тоже. */
-    if (noMax) { w.maxBtn.disabled = true; w.maxBtn.dataset.off = ''; delete w.maxBtn.dataset.eoTip; w.maxBtn.setAttribute('aria-hidden', 'true'); } else D.hvw.hvwMaxSync(w);
+    // noMin — у вопроса перед первым разбором нет пункта в «Расширениях», чтобы вернуть его после сворачивания.
+    for (const b of [noMin && minBtn, noMax && w.maxBtn]) if (b) {
+      b.disabled = true; b.dataset.off = ''; delete b.dataset.eoTip; b.setAttribute('aria-hidden', 'true');
+    }
+    if (!noMax) D.hvw.hvwMaxSync(w);
     for (const bt of buttons) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -220,7 +223,7 @@
       ac2.abort();
       if (why !== 'stop') extOpenList(id, false);
       const gone = () => box.remove();
-      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(gone, gone);
+      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration }).finished.then(gone, gone);
       try { onClose?.(why || 'user'); } catch {}
       if (why !== 'stop') D.navOrder.extWinsChanged();
     };
@@ -256,6 +259,8 @@
   const ic = (name) => D.hv.hvIcon(name, 16); // значки — узлами hvIcon: в реестре D.icon их нет; '' — пустое место 16 px
   function extMenu(x, y, items, anchor) {
     D.menu.shut();
+    // Пустой пункт (X.pinItem у модуля со своей строкой — null) — пропуск; черта в начале, в конце и вторая подряд — тоже.
+    items = items.filter(Boolean).filter((it, i, a) => !it.sep || (i > 0 && i < a.length - 1 && !a[i - 1].sep));
     const m = document.createElement('div');
     m.className = 'eo-ctx eo-cols-ctx eo-xw-ctx';
     m.setAttribute('role', 'menu');
@@ -324,11 +329,11 @@
       }, 0);
     });
     mo.observe(document.body, { childList: true });
-    const r = m.getBoundingClientRect();
+    const r = D.menu.rect(m);
     m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
     m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
     D.popIn(m);
-    { const l = [...m.children].filter((x) => x.classList.contains('eo-ctx-item') && !x.disabled && x.checkVisibility()); (l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0])?.focus({ preventScroll: true }); } // как у движка: пункты своего уровня (не закрытых подменю) — выбранный, иначе первый
+    { const l = [...m.children].filter((x) => x.classList.contains('eo-ctx-item') && !x.disabled && x.checkVisibility()); D.menu.focusOpen(m, l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0]); } // как у движка: мышью — само меню, с клавиатуры — пункт своего уровня (не закрытых подменю): выбранный, иначе первый
     return m;
   }
 

@@ -6,11 +6,13 @@
 // Опоры: D.KEYS, feat/dock.js (D.dock.KEY, D.dock.SIDE_KEY, D.dock.DROP_KEY +1),
 //   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/viewer.js (D.viewer.MODE_KEY),
 //   core/loop.js (D.loop.schedule).
-// Зовут: feat/themes-first.js ×3, kit/text.js ×2, kit/win.js ×2, feat/improve.js ×2, feat/file-nums.js ×2,
-//   feat/fonts.js ×2, feat/uizoom-2.js ×2, feat/modes-2.js ×2, feat/fullview.js ×2, feat/sync.js ×2,
-//   feat/pole-menu.js ×2, feat/feed-align.js ×2, feat/ext-2.js ×2, feat/nav-notes.js ×2, feat/annot-mark.js ×1,
-//   feat/themes.js ×1, core/store-2.js ×1, feat/watchdog.js ×1, feat/ext-api.js ×1, feat/mods.js ×1.
-// Отдаёт D.store: LOOK_PANELS, get, set, del, lookBase, fail, failedKeys.
+// Зовут: feat/themes-first.js ×3, kit/text.js ×2, kit/win.js ×2, feat/uizoom.js ×2, feat/annot.js ×2,
+//   feat/improve.js ×2, feat/file-nums.js ×2, core/store-2.js ×2, kit/cols.js ×2, feat/fonts.js ×2,
+//   feat/uizoom-2.js ×2, feat/modes-2.js ×2, feat/fullview.js ×2, feat/sync.js ×2, feat/pole-menu.js ×2,
+//   feat/feed-align.js ×2, feat/feed-polya.js ×2, feat/select-3.js ×2, feat/ext-2.js ×2, feat/mods.js ×2,
+//   feat/nav-notes.js ×2, feat/nav-vidzhet.js ×2, feat/annot-mark.js ×1, feat/themes.js ×1, feat/themes-2.js ×1,
+//   feat/watchdog.js ×1, feat/ext-api.js ×1.
+// Отдаёт D.store: LOOK_PANELS, get, set, del, lookBase, restoreCopy, fail, failedKeys.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - опись (Р2.2): где живёт каждый ключ и входит ли он в тему — одним списком, а не строками по тридцати
@@ -63,7 +65,7 @@
     'darhanio.dock': S,
     // feat/viewer.js, feat/viewer-2.js, feat/annot.js — просмотр картинок, редактор
     'darhanio.viewMode': TAB, 'darhanio.vwGal': TAB, 'darhanio.vwLayout': SHARED, 'darhanio.vwStars': XL,
-    'darhanio.reloaded': S, 'darhanio.annBar': L, 'darhanio.annGhost': L, 'darhanio.annTool': L,
+    'darhanio.reloaded': S, 'darhanio.annBar': L, 'darhanio.annGhost': L, 'darhanio.annTool': L, 'darhanio.annShapes': L,
     // feat/html.js, feat/html-2.js, feat/html-win.js — HTML рядом с чатом, окна HTML
     'darhanio.hv.mode': TAB, 'darhanio.hv.w': TAB, 'darhanio.hv.zoom': TAB, 'darhanio.hv.tiles': L,
     'darhanio.hv.tiles.off': L, 'darhanio.hv.cols': L, 'darhanio.hv.pvmode': L, 'darhanio.hv.wins': S,
@@ -127,16 +129,23 @@
   const read = (st, k, out) => { try { return out(st.getItem(k)); } catch { return null; } };
   // хранилище закрыто или полно — false, вызывающий решает, что сказать
   const put = (st, k, v) => { try { if (v == null) st.removeItem(k); else st.setItem(k, str(v)); return true; } catch { return false; } };
+  const moving = new Map(); // только ключи в пути из localStorage: чтение и запись этого ключа ждут переноса
+  const unmoved = new Map(); // при отказе по квоте прежняя копия остаётся источником до успешной записи
   // Чтение: строка (или null) сразу; ключ 'ext' — Promise. { json: true } — строку разобрать как JSON (битое — null).
-  const get = (k, { json = false } = {}) => {
+  // strict для истории: после сбоя чтения нельзя записывать поверх неизвестного списка.
+  const get = (k, { json = false, strict = false } = {}) => {
     const d = descOf(k);
     const out = (s) => (json && typeof s === 'string' ? parse(s) : s ?? null);
     if (d.look) return out(D.store.lookGet(k));
     if (d.where === 'ext') {
+      if (moving.has(k)) return moving.get(k).then(() => get(k, { json, strict }));
       const fromLocal = () => read(localStorage, k, (s) => out(unstr(s)));
-      const p = extCall((st) => st.get(k).then((o) => o?.[k] ?? null, () => null));
-      if (!p) return Promise.resolve(fromLocal());
-      return p.then((v) => (v == null && d.copy === 'local' ? fromLocal() : out(v)));
+      const p = extCall((st) => st.get(k));
+      if (!p) return strict ? Promise.reject(new Error('chrome.storage.local unavailable')) : Promise.resolve(fromLocal());
+      return (strict ? p : p.catch(() => null)).then((o) => {
+        const v = o?.[k];
+        return v == null && (d.copy === 'local' || unmoved.has(k)) ? fromLocal() : out(v);
+      });
     }
     return read(area(d), k, out);
   };
@@ -144,10 +153,17 @@
   // 'ext' с copy: 'local' — ещё и копия в localStorage (её читают синхронно при загрузке, feat/themes-2.js, feat/viewer.js).
   const set = (k, v) => {
     const d = descOf(k);
-    if (d.look) { D.store.lookSet(k, v == null ? null : str(v)); return true; }
+    if (d.look) return D.store.lookSet(k, v == null ? null : str(v));
     if (d.where === 'ext') {
+      if (moving.has(k)) return moving.get(k).then(() => set(k, v));
       const copied = d.copy === 'local' ? put(localStorage, k, v) : null;
-      const p = extCall((st) => (v == null ? st.remove(k) : st.set({ [k]: v })).then(() => fail(k, null), (e) => fail(k, e)));
+      const p = extCall((st) => (v == null ? st.remove(k) : st.set({ [k]: v })).then(() => {
+        if (unmoved.has(k)) {
+          if (raw(k) === unmoved.get(k)) put(localStorage, k, null);
+          unmoved.delete(k);
+        }
+        return fail(k, null);
+      }, (e) => fail(k, e)));
       if (p) return p;
       return Promise.resolve(copied ?? put(localStorage, k, v)); // без chrome.storage — как прежние места
     }
@@ -166,22 +182,23 @@
     if (!failed.has(k)) { console.error(`Darhanio: не сохранилось — в chrome.storage.local нет места (${k})`, e); failed.add(k); D.loop?.schedule(); }
     return false;
   };
-  /* r7-laba: новые умолчания — «Разбирать мои сообщения» вкл, «Лаборатория»
-     (два окна, имя по дате) выкл. Прежним людям — как было: разбор выкл (пустой ключ раньше и значил «выкл»), два окна
+  /* r7-laba: «Разбирать мои сообщения» у новых вкл, остальное — NEW_LOOK ниже.
+     Прежним людям — как было: разбор выкл (пустой ключ раньше и значил «выкл»), два окна
      вкл. Прежний — тот, у кого уже есть наши ключи (кроме ранних zoom.js и wco.js, и тех, что файлы выше пишут при
      загрузке). Решаем один раз — метка darhanio.mig. */
   D.KEYS.add('yadro', { 'darhanio.mig': { where: 'local' } });
   D.KEYS.add('temy', { 'darhanio.lab.sync': { where: 'local' } }); // feat/sync.js
   D.KEYS.add('temy', { 'darhanio.temy.first': { where: 'local' } }); // feat/themes-first.js: 'ask' — предложить тему, 'done' — показали
   D.KEYS.add('rasshireniya', { 'darhanio.lab.calc': { where: 'local' }, 'darhanio.lab.calendar': { where: 'local' } }); // feat/ext-2.js
-  /* r12: новый человек получает вид автора — тема по умолчанию «Синяя» (feat/themes.js), папка проекта сверху, название
-     чата скрыто, вид просмотрщика и места его кнопок, две колонки плиток HTML, «Лаборатория»: калькулятор, календарь,
+  /* r12: новый человек получает вид автора — тема по умолчанию (DEFAULT_THEME, feat/themes.js), папка проекта сверху, название
+     чата скрыто, вид просмотрщика, две колонки плиток HTML, «Лаборатория»: калькулятор, календарь,
      окна вместе. Только ключи, где вид автора не совпадает с умолчанием кода; размеры окон и панелей — свои у каждого
      экрана, их нет. Ключи вида (папка, название, просмотрщик) — общий слой: localStorage как есть (core/store-2.js). */
   const NEW_LOOK = {
     'darhanio.folder.pos': 'top', 'darhanio.title.off': '1', 'darhanio.hv.cols': '2',
     'darhanio.viewer-look': '{"tone":"dark","dim":59,"blur":24,"shadow":100}',
-    'darhanio.vwLayout': '{"draw":"top","ctrl":"tr","zoom":"bl","nav":"br"}',
+    // Раскладки просмотра (darhanio.vwLayout) нет: панель рисования справа — умолчание кода (VW_DEF, feat/viewer.js),
+    // а «сверху» из снимка 12.12 новые получали как свой выбор.
     'darhanio.lab.calc': '1', 'darhanio.lab.calendar': '1', 'darhanio.lab.sync': '1',
   };
   const raw = (k) => read(localStorage, k, (x) => x); // get() при загрузке нельзя: его ветка вида — core/store-2.js
@@ -196,12 +213,28 @@
       for (const [k, v] of Object.entries(NEW_LOOK)) put(localStorage, k, v);
     }
   }
+  /* с 12.12 NEW_LOOK
+     писал новому раскладку просмотра «панель сверху» — не его выбор. Снимаем — будет умолчание, справа: новый (метка
+     darhanio.temy.first), ровно та строка и нет копии в chrome.storage (выбор из меню её пишет, vwSave в feat/viewer.js). */
+  const VW_NEW_TOP = '{"draw":"top","ctrl":"tr","zoom":"bl","nav":"br"}';
+  if (raw('darhanio.temy.first') != null && raw('darhanio.vwLayout') === VW_NEW_TOP) {
+    extCall((st) => st.get('darhanio.vwLayout').then((o) => o?.['darhanio.vwLayout'] == null && raw('darhanio.vwLayout') === VW_NEW_TOP
+      && put(localStorage, 'darhanio.vwLayout', null), () => false));
+  }
   /* r7-magazin2 (решение 5, 11.12): «Калькулятор» и «Календарь» — в «Лабораторию»: у новых выкл, у прежних (есть метка
      '1' или наши ключи) — вкл, как было. Метка '2' — решено. */
   if (mig !== '2') {
     for (const k of ['darhanio.lab.calc', 'darhanio.lab.calendar']) if (old && raw(k) == null) put(localStorage, k, '1');
     put(localStorage, 'darhanio.mig', '2');
   }
+  // После очистки данных сайта NEW_LOOK уже занял место вида просмотрщика. Копия из расширения важнее
+  // стартового значения, но не прежнего выбора и не правки, сделанной за время чтения chrome.storage.
+  const restoreCopy = (k, copy) => {
+    const value = typeof copy === 'string' && parse(copy);
+    if (!value || typeof value !== 'object') return false;
+    const initial = old ? null : NEW_LOOK[k] ?? null;
+    return raw(k) === initial && put(localStorage, k, copy);
+  };
   /* r6-fony: живые фоны убраны. Зачем
      миграция: у кого был выбран живой фон (darhanio.fon), тот после обновления видел бы тему, лежавшую под фоном (часто
      «Чёрную»), — молча, без подсказки, ставим тему по умолчанию, как «По умолчанию» (ключ темы пуст → DEFAULT_THEME), и
@@ -231,13 +264,21 @@
      и др.) без права жили только в памяти, переносить нечего; 'ext' с copy: 'local' и так читает localStorage (get). */
   for (const [k, d] of Object.entries(SEED)) {
     const s = d === X && !k.endsWith('.') ? read(localStorage, k, (x) => x) : null;
-    if (s != null) extCall((st) => st.get(k).then((o) => (o?.[k] == null ? st.set({ [k]: unstr(s) }) : null))
-      .then(() => put(localStorage, k, null), () => false));
+    if (s == null) continue;
+    unmoved.set(k, s);
+    const p = extCall((st) => st.get(k).then(async (o) => {
+      // Если в Chrome уже есть часть истории, feat/improve.js объединит записи по id и времени правки.
+      if (k === 'darhanio.improved' && o?.[k] != null) return;
+      if (o?.[k] == null) await st.set({ [k]: unstr(s) });
+      if (raw(k) === s) put(localStorage, k, null);
+      unmoved.delete(k);
+    }).catch((e) => fail(k, e)));
+    if (p) moving.set(k, p.finally(() => moving.delete(k)));
   }
   // Общий слой вида (core/store-2.js) — вид новой вкладки: ключ как есть в localStorage. Пишет выбор первого открытия
   // (feat/themes-first.js); выбор в меню идёт снимком вкладки (lookPut).
   const lookBase = (k, v) => put(localStorage, k, v);
   D.store = {
-    LOOK_PANELS, get, set, del, lookBase, fail, failedKeys: () => failed,
+    LOOK_PANELS, get, set, del, lookBase, restoreCopy, fail, failedKeys: () => failed,
   };
 })();

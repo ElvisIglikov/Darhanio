@@ -26,12 +26,15 @@
 //     помнит это: следующий click по ней же меню с тем же id не открывает (как hvMenuAt); другое меню у того же
 //     якоря (правая кнопка по строке, потом левая — её список) открывается с первого раза. Правая кнопка по якорю — новое
 //     меню, а не закрытие: меню правой кнопки открываются на каждое нажатие.
-//   - подменю — вплотную к родителю (4 px, как ctxSub), слева; у края окна — справа; ниже края — сдвиг вверх. Его
+//   - подменю — вплотную к родителю (4 px, как ctxSub), справа; справа не помещается — слева; ниже края — сдвиг вверх. Его
 //     пункты собираются один раз на каждое открытие: галочки и значения — свежие. Стрелка ← → на строке сперва
 //     узнаёт сторону закрытого подменю (собрать невидимым и поставить) — эта сборка и идёт в открытие того же нажатия.
 //   - Esc и выбор пункта возвращают фокус на якорь, если он был в меню: клавиатура не теряет место. У меню у точки без
 //     якоря — туда, где фокус был до открытия (плитка, поле), если он жив и ушёл на body (как было у меню вложений до движка);
 //     так же у точки с якорем, который фокус не берёт (колонка чата у «Шрифт ленты ›», «Масштаб ›», r21-hvosty2).
+//   - подсвечен один пункт — текущий, он же фокус (как у меню claude.ai и macOS): открыто мышью — фокус на само
+//     меню (focusOpen; пункт под мышью станет текущим), с клавиатуры — на выбранный, иначе первый; наведение и уход мыши
+//     с пунктов — kit/menu-keys.js, для всех меню (и собранных зонами руками — им focusOpen и hold отданы).
 //   - build(el) у меню и build(sub) у строки подменю — для построителей зон, наполняющих узел сами:
 //     узел наполняется до посадки у края и фокуса, меню не нужно пересаживать и перезапускать появление.
 //     Закрытие снаружи с причиной (close(why), D.menu.close(id, why), el.eoClose) — чтобы выбор старым кодом шёл как
@@ -70,13 +73,17 @@
 //   D.menu.open({ id: 'look', anchor: nativeMenuEl, place: 'in-native', items: [{ sep: true, edge: true }, { id: 'look',
 //     icon: ic('palette'), label: 'Оформление', head: 'Шапка', headTip: 'Подсказка шапки', sub: [], build: (sub) => … }] });
 //   D.menu.open({ id: 'cols', anchor: btn, items: [], build: (m) => m.append(…) });   // построитель зоны
+//   D.menu.open({ id: 'font', anchor: row, place: 'side', focus: false, items });   // подменю у пункта меню claude.ai:
+//     к краю его меню, выезжает сбоку, фокус не берёт (r25-shrift, kit/menu-inject.js more)
 //   D.menu.close('tile');                          // без id — любое открытое
+//   D.menu.focusOpen(m, first);                    // меню зоны, собранное руками: мышью — фокус на меню, с клавиатуры — на first
 //   D.menu.close(null, 'pick');                    // с причиной: фокус и onClose — как у выбора пункта; так же m.close('pick'), el.eoClose('pick')
 //   D.menu.open({ id: 'calc', at, items, checkSpace: true });   // место под галочку и у пунктов без check
 //   const o = D.menu.sub(m, { id: 'font', icon: 'fontA', label: 'Шрифт', value: () => cur, sub: [...] },
 //     { close: () => D.menu.shut(), once: true, onOpen: () => m.eoSub?.close?.() });  // строка подменю на чужом узле
 //   D.menu.subRow(m, { id: 'font', icon: ic('fontA'), label: 'Шрифт', value: () => cur, sub: [...] });  // то же у меню
 //     зоны, собранного руками: once, выбор — D.menu.shut, хуки m.eoEsc и m.eoPlaceSub
+//   D.menu.rect(m);                                 // размер отдельного меню зоны после вставки, с учётом прокрутки
 //   D.menu.join(m, nativeMenuEl, { inside: true });  // посадка старого меню под / в меню claude.ai → true | false
 // Пункт: { id, icon (узел или имя из D.icon.add), label, value, check, tip, sub: [] | () => [], run(e), sep, danger,
 //   disabled }; value и check — значение или функция; null и false в списке пропускаются. У строки подменю ещё head и
@@ -128,19 +135,33 @@
     : [...x.getElementsByTagName('*')].find((y) => y.tagName === 'INPUT' || y.tagName === 'BUTTON') || x);
   const firstOf = (box) => { const l = own(box).filter((x) => !x.classList.contains('eo-ctx-opt')); return focusable(l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0]); };
   const deepest = (box) => { const s = (box.eoSubs || []).find((x) => x.isOpen()); return s ? deepest(s.sub) || s : null; };
+  // фокус на само меню (уровень подменю) — ни один пункт не подсвечен, стрелки пойдут с края списка
+  const hold = (box) => { if (!box.hasAttribute('tabindex')) box.tabIndex = -1; box.focus({ preventScroll: true }); };
+  // открыто мышью: текущее событие — от мыши; Enter и пробел по кнопке дают click с detail 0, клавиша меню — contextmenu
+  // без точки (как в kit/menu-context.js); без события (открытие в кадре, по таймеру) — как с клавиатуры, как было
+  const byMouse = () => {
+    const e = globalThis.event;
+    if (!(e instanceof MouseEvent)) return false;
+    if (e.type === 'click') return e.detail > 0;
+    return e.type !== 'contextmenu' || !!(e.clientX || e.clientY);
+  };
+  // фокус при открытии — как у меню claude.ai и macOS: мышью — на само меню (текущим станет пункт под мышью,
+  // kit/menu-keys.js), с клавиатуры — на el (выбранный, иначе первый пункт)
+  const focusOpen = (m, el) => { if (el && !byMouse()) el.focus({ preventScroll: true }); else hold(m); };
 
   let cur = null; // открытое меню: { id, anchor, el, close }
   let shut = null; // { anchor, id, t } — меню id закрыто нажатием на свой якорь
 
-  // Место под галочку — у всех пунктов списка, если в нём есть пункт с check или строка подменю (у неё место всегда):
-  // значки одним столбцом, как у меню macOS и Chrome (glaza-E). checkSpace у меню — то же и без них.
+  // Место под галочку — у всех пунктов уровня (и у строк подменю), если на нём есть пункт с check: значки одним
+  // столбцом, как у меню macOS и Chrome (glaza-E). Галочек на уровне нет — нет и пустого столбца: отступы
+  // слева и справа равны (r24-revizor2, решение 13.12; было 42 против 20 в меню поля). checkSpace у меню — место и без них.
   function fill(box, list, ctx) {
     const l = val(list) || [];
-    const space = !!ctx.checkSpace || l.some((it) => it && !it.sep && (it.check !== undefined || it.sub || it.build));
+    const space = !!ctx.checkSpace || l.some((it) => it && !it.sep && it.check !== undefined);
     for (const it of l) {
       if (!it) continue;
       if (it.sep) box.append(D.el('div', { class: it.edge ? 'eo-ctx-sep eo-look-sep' : 'eo-ctx-sep' }));
-      else if (it.sub || it.build) subRow(box, it, ctx);
+      else if (it.sub || it.build) subRow(box, it, ctx, { space });
       else box.append(item(it, ctx, space));
     }
   }
@@ -156,15 +177,64 @@
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (b.disabled) return; ctx.close('pick'); it.run?.(e); });
     return b;
   }
+  // Полосу учитываем до замера ширины (css/22-feed.css). В меню со своей прокруткой
+  // стрелки должны доводить список до пункта с фокусом.
+  function menuRect(m) {
+    // Абсолютное подменю тоже попадает в scrollHeight. Проверяем, что сам список достиг предела CSS.
+    m.toggleAttribute('data-eo-scroll', m.offsetHeight >= innerHeight - 2 * EDGE && m.scrollHeight > m.clientHeight);
+    return m.getBoundingClientRect();
+  }
+  // При прокрутке родителя подменю следует за своей строкой, пока та видна.
+  function scrollSubs({ currentTarget: box }) {
+    const br = box.getBoundingClientRect();
+    for (const s of [box.eoSub, ...(box.eoSubs || [])]) {
+      if (!s?.isOpen()) continue;
+      const r = s.row.getBoundingClientRect();
+      if (r.bottom <= br.top || r.top >= br.bottom) s.close();
+      else if (s.place) s.place();
+      else box.eoPlaceSub(); // шрифты
+    }
+  }
+  // Справа, если помещается, иначе слева. Если тесно с обеих сторон, выбираем более просторную и сдвигаем
+  // подменю внутрь окна. Список шрифтов (feat/fonts.js) ставим по тем же правилам.
+  function placeSub(box, row, sub) {
+    if (sub.hidden) return;
+    const fixed = box.hasAttribute('data-eo-scroll');
+    if (fixed) {
+      // Пока идёт D.popIn, transform родителя привязывает fixed к нему и список обрезается.
+      for (const a of box.getAnimations()) if (a.effect.getKeyframes().some((f) => f.transform)) a.finish();
+      box.addEventListener('scroll', scrollSubs); // один и тот же слушатель на весь уровень
+    }
+    const br = box.getBoundingClientRect();
+    const left = br.left - EDGE, right = innerWidth - EDGE - br.right;
+    // Переносим длинные подписи до замера высоты. Минимальную ширину сохраняет CSS.
+    const limit = `${Math.max(0, Math.max(left, right) - GAP)}px`;
+    if (sub.style.maxWidth !== limit) sub.style.maxWidth = limit;
+    const { width: w, height: h } = menuRect(sub);
+    const toRight = right >= w + GAP || (left < w + GAP && right > left); // справа, если помещается (как macOS и claude.ai, main)
+    const x = toRight ? Math.min(br.right + GAP, innerWidth - EDGE - w) : Math.max(EDGE, br.left - GAP - w);
+    sub.classList.toggle('eo-pf-sub-right', toRight);
+    // Для absolute начало координат — внутренний край рамки родителя.
+    const top = row.getBoundingClientRect().top - SUB_UP;
+    let y = Math.max(EDGE, Math.min(top, innerHeight - EDGE - h));
+    // Не помещается даже минимальная ширина — используем свободное место над меню или под ним.
+    if (Math.max(left, right) < w + GAP) {
+      const above = br.top - GAP - h, below = br.bottom + GAP;
+      if (above >= EDGE && (below + h > innerHeight - EDGE || top < (br.top + br.bottom) / 2)) y = above;
+      else if (below + h <= innerHeight - EDGE) y = below;
+    }
+    sub.style.left = `${x - (fixed ? 0 : br.left + box.clientLeft)}px`;
+    sub.style.top = `${y - (fixed ? 0 : br.top + box.clientTop)}px`;
+  }
   // Строка с подменю — как была у ctxSub: «✓ значок Имя  значение ›», подменю — .eo-pf-sub внутри меню.
   // opt (D.menu.sub): once — собрать подменю сразу и один раз, onOpen(o) — перед каждым открытием (зона закрывает
-  // свои списки, например m.eoSub шрифтов).
+  // свои списки, например m.eoSub шрифтов); space: false — без места под галочку (fill: на уровне нет галочек).
   function subRow(box, it, ctx, opt = {}) {
     const v = it.value != null ? val(it.value) : null;
     const row = D.el('button', {
       type: 'button', class: 'eo-ctx-item eo-pf-row eo-sub-row', 'data-eo-sub': it.id ?? null, role: 'menuitem',
       'aria-haspopup': 'true', 'aria-expanded': 'false', title: it.tip || null, disabled: !!it.disabled, 'aria-disabled': it.disabled ? 'true' : null,
-    }, svg(MARK, 16, 'eo-ctx-mark'), iconOf(it.icon, null, ctx.blank), D.el('span', null, it.label ?? ''), v != null ? D.el('span', { class: 'eo-ctx-val' }, v) : null,
+    }, opt.space === false ? null : svg(MARK, 16, 'eo-ctx-mark'), iconOf(it.icon, null, ctx.blank), D.el('span', null, it.label ?? ''), v != null ? D.el('span', { class: 'eo-ctx-val' }, v) : null,
     svg(GO, 14, 'eo-ctx-go'));
     const sub = D.el('div', { class: 'eo-pf-sub', role: 'menu', 'aria-label': typeof it.label === 'string' ? it.label : null, hidden: true });
     box.append(row, sub);
@@ -179,14 +249,7 @@
     };
     const place = () => {
       if (sub.hidden) return;
-      sub.classList.remove('eo-pf-sub-right');
-      const top = row.offsetTop - SUB_UP;
-      const br = box.getBoundingClientRect();
-      if (br.left - sub.offsetWidth - GAP < EDGE) sub.classList.add('eo-pf-sub-right');
-      sub.style.top = `${top}px`;
-      // ниже края — вверх; по рамке, а не offsetHeight: высоты дробные (строка 16,8 px), округление давало +1 px за край
-      const over = Math.ceil(sub.getBoundingClientRect().bottom - (innerHeight - EDGE));
-      if (over > 0) sub.style.top = `${Math.max(EDGE - br.top, top - over)}px`;
+      placeSub(box, row, sub);
       if (sub.eoPlaceSub) sub.eoPlaceSub(); else for (const x of sub.eoSubs || []) x.place(); // свой посадчик (зоны, список шрифтов) — он и ставит вложенные
     };
     // Сторона подменю, пока оно закрыто: собрать и поставить невидимым — стрелка «внутрь» зависит от неё.
@@ -205,13 +268,15 @@
     const isOpen = () => !sub.hidden;
     const close = () => {
       if (sub.hidden) return;
+      // фокус в подменю — до hidden: фокус на самом подменю (мышь ушла с пунктов) Chrome снимает сразу с hidden
+      const had = sub.contains(document.activeElement);
       for (const x of sub.eoSubs || []) x.close();
       sub.eoSub?.close?.(); // список шрифтов внутри подменю (как ctxSub)
       sub.hidden = true;
       if (!opt.once) built = false;
       row.setAttribute('aria-expanded', 'false');
       row.classList.remove('eo-open');
-      if (sub.contains(document.activeElement)) row.focus({ preventScroll: true });
+      if (had) row.focus({ preventScroll: true });
     };
     const open = (focus) => {
       if (row.disabled) return;
@@ -225,18 +290,21 @@
         place();
         D.popIn(sub, 'sub', side() === 'left' ? 1 : -1);
       }
-      if (focus) firstOf(sub)?.focus({ preventScroll: true });
+      if (focus) firstOf(sub)?.focus({ preventScroll: !sub.hasAttribute('data-eo-scroll') });
     };
     row.addEventListener('mouseenter', () => open(false));
     row.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (isOpen() && e.detail) close(); else open(!e.detail); });
     // наведение на другой пункт уровня закрывает его подменю; один слушатель на уровень, а не на строку: уровень
-    // .eo-pf-sub пересобирается на каждое открытие, слушатели строк копились бы на нём
+    // .eo-pf-sub пересобирается на каждое открытие, слушатели строк копились бы на нём. Так же фокус с клавиатуры на
+    // другой пункт (↓ после наведения на строку с подменю): иначе подсвечены открытая строка и текущий пункт
     if (!box.eoHover) {
       box.eoHover = true;
-      box.addEventListener('mouseover', (e) => {
+      const other = (e) => {
         const x = e.target.closest?.('.eo-ctx-item');
         if (x) for (const s of box.eoSubs || []) if (x !== s.row && !s.sub.contains(x)) s.close();
-      });
+      };
+      box.addEventListener('mouseover', other);
+      box.addEventListener('focusin', other);
     }
     const o = { open, close, isOpen, place, side, row, sub };
     sub.eoRec = o;
@@ -323,7 +391,7 @@
     return true;
   }
   function openMenu(o = {}) {
-    const { id = 'menu', at, anchor = null, head, items, place = 'below', onClose, label, cls, build, checkSpace } = o;
+    const { id = 'menu', at, anchor = null, head, items, place = 'below', onClose, label, cls, build, checkSpace, focus = true } = o;
     if (!at && !anchor) throw new TypeError('D.menu.open({ at | anchor, items })');
     // нажатие на якорь закрыло меню — тот же вид ответа, что у открытого (п. 3.1): .el и .close() не падают
     const toggled = { el: null, close() {}, toggled: true };
@@ -332,7 +400,8 @@
     shut = null;
     // у точки без якоря фокус после Esc и выбора — туда, где был до меню (плитка, поле); до закрытия прежнего меню.
     // r21-hvosty2: и с якорем, который фокус не берёт (колонка чата у «Шрифт ленты ›», «Масштаб ›» из меню сообщения).
-    const prev = at ? document.activeElement : null;
+    // При замене меню из его пункта сам пункт исчезнет. Сохраняем исходную кнопку.
+    const prev = cur?.el.contains(document.activeElement) ? cur.prev : document.activeElement;
     cur?.close('other');
     for (const x of document.querySelectorAll('.eo-ctx')) x.remove(); // старые меню (hvMenuAt, сборки зон)
     const native = !at && (place === 'under-native' || place === 'in-native') ? anchor : null;
@@ -341,7 +410,7 @@
     const ac = new AbortController();
     let done = false, raf = 0, offOv = null;
     const js = {}; // посадка у меню claude.ai: прежние стили родного (joinTo)
-    const rec = { id, anchor, el: m, close: null, checkSpace: !!checkSpace };
+    const rec = { id, anchor, prev, el: m, close: null, checkSpace: !!checkSpace };
     const close = (why = 'api') => {
       if (done) return;
       done = true;
@@ -356,8 +425,8 @@
         if (js.nativePad != null) native.style.paddingTop = js.nativePad;
       }
       Element.prototype.remove.call(m);
-      const back = why === 'esc' || why === 'pick';
-      if (had && back && anchor?.isConnected && !native) anchor.focus({ preventScroll: true });
+      const back = had && !native && (why === 'esc' || why === 'pick');
+      if (back && anchor?.isConnected) anchor.focus({ preventScroll: true });
       if (back && prev && prev !== document.body && prev.isConnected
         && (!document.activeElement || document.activeElement === document.body)) prev.focus({ preventScroll: true });
       try { onClose?.(why); } catch (err) { reportError(err); }
@@ -385,7 +454,8 @@
     document.body.append(m);
 
     const join = () => joinTo(m, native, inside, js);
-    const mr = m.getBoundingClientRect();
+    const mr = native ? m.getBoundingClientRect() : menuRect(m);
+    let sideDir = 0;
     if (at) {
       m.style.left = `${Math.round(Math.max(EDGE, Math.min(at.x, innerWidth - mr.width - EDGE)))}px`;
       let y = at.y + mr.height > innerHeight - EDGE ? Math.min(at.y, innerHeight - EDGE) - mr.height : at.y; // у нижнего края — над точкой
@@ -398,16 +468,22 @@
     else {
       const r = anchor.getBoundingClientRect();
       if (place === 'side') {
-        const right = r.right + GAP;
-        m.style.left = `${Math.round(Math.max(EDGE, right + mr.width > innerWidth - EDGE ? r.left - mr.width - GAP : right))}px`;
+        // r25-shrift: якорь — пункт меню (наш «Шрифт ›» в меню claude.ai) — встаём вплотную к краю этого меню, как
+        // подменю (subRow), а не к краю строки: поля меню не закрываем
+        const b = anchor.closest(SEL.nativeMenu)?.getBoundingClientRect() || r;
+        const right = b.right + GAP;
+        sideDir = right + mr.width > innerWidth - EDGE ? 1 : -1; // popIn 'sub': 1 — слева от меню, −1 — справа
+        m.style.left = `${Math.round(Math.max(EDGE, sideDir > 0 ? b.left - mr.width - GAP : right))}px`;
         m.style.top = `${Math.round(Math.max(EDGE, Math.min(r.top - SUB_UP, innerHeight - mr.height - EDGE)))}px`;
       } else {
         m.style.left = `${Math.round(Math.max(EDGE, Math.min(r.left, innerWidth - mr.width - EDGE)))}px`;
         m.style.top = `${Math.round(r.bottom + GAP + mr.height > innerHeight - EDGE ? Math.max(EDGE, r.top - mr.height - GAP) : r.bottom + GAP)}px`;
       }
     }
-    D.popIn(m);
-    if (!native) firstOf(m)?.focus({ preventScroll: true }); // под меню claude.ai фокус — его
+    if (sideDir) D.popIn(m, 'sub', sideDir); else D.popIn(m); // сбоку — выезжает от якоря, как подменю (r25-shrift)
+    // под меню claude.ai фокус — его; focus: false — тоже его (подменю у пункта меню claude.ai, открытое мышью: фокус
+    // из его пункта наружу закрывает его меню, замер r7-chev, kit/menu-inject.js)
+    if (!native && focus) focusOpen(m, firstOf(m));
 
     const so = { signal: ac.signal };
     // остановка расширения — с открытием, не при загрузке: без меню журнал шпиона без разницы с main
@@ -416,6 +492,7 @@
       if (!m.isConnected) { close('removed'); return; }
       const t = e.target;
       if (m.contains(t) || native?.contains(t)) return;
+      if (anchor?.contains(t) && place === 'side') return; // строка подменю сбоку: нажатие по ней меню держит (как «Ещё ›»)
       if (anchor?.contains(t) && !native && e.button === 0) { shut = { anchor, id, t: performance.now() }; close('toggle'); return; }
       close('outside');
     }, 3000, so);
@@ -441,7 +518,7 @@
       else if (e.key === 'End') i = list.length - 1;
       else if (e.key === 'ArrowDown') i = (i + 1) % list.length;
       else i = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
-      list[i].focus({ preventScroll: true });
+      list[i].focus({ preventScroll: !box.hasAttribute('data-eo-scroll') });
       stop(e);
     }, 3000, so);
     // Прокрутка закрывает меню, только если двигает его якорь (лента сама подкручивается при ответе); внутри меню — нет.
@@ -455,7 +532,8 @@
       id: 'menu', prio: 3000, el: () => m, isOpen: () => m.isConnected,
       close: (why) => { if (why === 'esc' && m.eoEsc()) return; close(why); },
     });
-    if (native) {
+    if (!native) addEventListener('resize', () => { menuRect(m); placeSubs(m, js); }, so);
+    else {
       const follow = () => {
         if (done) return;
         if (!native.isConnected || !native.checkVisibility()) { close('native'); return; }
@@ -495,5 +573,5 @@
      (уборка, D.overlay, onClose; причина 'removed'). D.menu.close закрывает только меню движка. Камень: закрывает первое .eo-ctx — одно меню на экране держат движок и зоны. */
   function shutAny() { document.querySelector('.eo-ctx')?.remove(); }
   // D.menu.context и D.menu.inject дописывают kit/menu-context.js и kit/menu-inject.js (ниже по манифесту): не целиком.
-  Object.assign((D.menu ??= {}), { open: openMenu, close: closeMenu, sub: subMenu, subRow: subOld, join: joinMenu, shut: shutAny, svg: svg20, SVG });
+  Object.assign((D.menu ??= {}), { open: openMenu, close: closeMenu, sub: subMenu, subRow: subOld, rect: menuRect, placeSub, join: joinMenu, shut: shutAny, svg: svg20, SVG, focusOpen, hold });
 })();

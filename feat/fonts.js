@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
+// Опоры: D.KEYS, D.html, D.menu, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon).
 // Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×5, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
 //   feat/ext-api.js ×2, feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
@@ -327,16 +327,7 @@
       done(!!id);
     };
     const subOpen = () => !sub.hidden;
-    // Слева от меню на уровне строки «Шрифт»; слева не помещается (узкое окно) — справа.
-    m.eoPlaceSub = () => {
-      if (sub.hidden) return;
-      sub.classList.remove('eo-pf-sub-right');
-      sub.style.top = `${row.offsetTop - 5}px`;
-      const mr = m.getBoundingClientRect();
-      if (mr.left - sub.offsetWidth - 4 < 8) sub.classList.add('eo-pf-sub-right');
-      const over = mr.top + row.offsetTop - 5 + sub.offsetHeight - (innerHeight - 8);
-      if (over > 0) sub.style.top = `${row.offsetTop - 5 - over}px`;
-    };
+    m.eoPlaceSub = () => D.menu.placeSub(m, row, sub);
     m.eoSubSide = () => (sub.classList.contains('eo-pf-sub-right') ? 'right' : 'left');
     const openSub = (focus) => {
       if (sub.hidden) {
@@ -346,27 +337,31 @@
         m.eoPlaceSub();
         D.popIn(sub, 'sub', m.eoSubSide() === 'left' ? 1 : -1);
       }
-      if (focus) (sub.querySelector('[aria-checked="true"]') || fonts[0]).focus({ preventScroll: true });
+      if (focus) (sub.querySelector('[aria-checked="true"]') || fonts[0]).focus({ preventScroll: !sub.hasAttribute('data-eo-scroll') });
     };
     const closeSub = () => {
       if (sub.hidden) return;
+      const had = sub.contains(document.activeElement); // до hidden: фокус на самом списке Chrome снимает сразу
       sub.hidden = true;
       row.setAttribute('aria-expanded', 'false');
       row.classList.remove('eo-open');
-      if (sub.contains(document.activeElement)) row.focus({ preventScroll: true });
+      if (had) row.focus({ preventScroll: true });
       peekSet(null);
     };
     row.addEventListener('mouseenter', () => openSub(false));
     row.addEventListener('click', (e) => { stop(e); if (subOpen() && e.detail) closeSub(); else openSub(!e.detail); }); // e.detail 0 — Enter/пробел
-    m.addEventListener('mouseover', (e) => { // наведение на другую строку меню закрывает список
+    const other = (e) => { // наведение или фокус с клавиатуры на другую строку меню закрывает список
       const it = e.target.closest?.('.eo-ctx-item');
       if (it && it !== row && !sub.contains(it)) closeSub();
-    });
+    };
+    m.addEventListener('mouseover', other);
+    m.addEventListener('focusin', other);
     sub.addEventListener('mouseover', (e) => { const b = e.target.closest?.('[data-eo-pf-id]'); peekSet(b ? b.dataset.eoPfId : null); });
     sub.addEventListener('mouseleave', () => peekSet(null));
     sub.addEventListener('focusin', (e) => { const b = e.target.closest?.('[data-eo-pf-id]'); if (b) peekSet(b.dataset.eoPfId); });
     // Esc (общий обработчик раздела 16): открыт список — закрыть только его.
-    m.eoEsc = () => { if (!subOpen()) return false; closeSub(); return true; };
+    const escOthers = m.eoEsc; // «Папка проекта» и «Название чата» уже поставили свой Esc
+    m.eoEsc = () => { if (!subOpen()) return escOthers?.() || false; closeSub(); return true; };
     m.eoSub = { open: openSub, close: closeSub, isOpen: subOpen, row, sub };
     m.eoRefresh = refresh;
     refresh();

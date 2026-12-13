@@ -3,15 +3,15 @@
 //
 // Разделы: 57. Окна вместе: один чат в нескольких окнах.
 // Стили: css/55-sync.css.
-// Опоры: D.SEL, D.html, D.qsAll, D.signal,
-//   feat/sync-prompt.js (D.syncPrompt.draftBridge, D.syncPrompt.draftSend, D.syncPrompt.draftRecv +11),
+// Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.html, D.qsAll, D.signal,
+//   feat/sync-prompt.js (D.syncPrompt.sentRecv, D.syncPrompt.draftBridge, D.syncPrompt.draftSend +11),
 //   core/store.js (D.store.get, D.store.set), feat/sync-scroll.js (D.syncScroll.anchorGet, D.syncScroll.scrollRecv),
-//   feat/context.js (D.context.sessionId).
-// Зовут: feat/sync-scroll.js ×13, feat/sync-prompt.js ×9, feat/bookmarks.js ×4, feat/bookmarks-5.js ×4,
-//   feat/bookmarks-send.js ×3, feat/select.js ×3, feat/tiles.js ×2, feat/viewer-7.js ×2, feat/themes-more.js ×2,
-//   feat/html-2.js ×2, feat/bookmarks-2.js ×2, feat/bookmarks-3.js ×2, feat/bookmarks-4.js ×2, feat/bm-manager.js ×2,
+//   feat/tiles.js (D.tiles.domSid), feat/context.js (D.context.sessionId).
+// Зовут: feat/sync-scroll.js ×13, feat/sync-prompt.js ×10, feat/bookmarks.js ×4, feat/bookmarks-5.js ×4,
+//   feat/bookmarks-send.js ×4, feat/bookmarks-3.js ×3, feat/select.js ×3, feat/tiles.js ×2, feat/viewer-7.js ×2,
+//   feat/themes-more.js ×2, feat/html-2.js ×2, feat/bookmarks-2.js ×2, feat/bookmarks-4.js ×2, feat/bm-manager.js ×2,
 //   feat/select-2.js ×2, feat/viewer-6.js ×1, core/loop.js ×1, feat/pdf.js ×1, feat/ovf.js ×1.
-// Отдаёт D.sync: SYNC_SCROLLER, SYNC_ROW, SYNC_ATT, SYNC_WIN, syncOn, syncNewer, syncDbg, syncPost, syncEd,
+// Отдаёт D.sync: SYNC_SCROLLER, SYNC_ROW, SYNC_ATT, SYNC_WIN, syncOn, syncHere, syncNewer, syncDbg, syncPost, syncEd,
 //   syncScroller, syncLink, rowIdx, rowId, syncMenu, setSync, syncSt, syncBc, lastHuman, scrollHumanAt, scrollGestAt,
 //   syncDraft, syncTiles, syncWantN, syncName.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -86,11 +86,11 @@
   let scrollHumanAt = 0; // жест, который крутит ленту здесь (Date.now(): часы у окон общие — сравниваем между окнами)
   const syncFresh = () => ({
     dr: { rev: 0, from: '', doc: '' }, seenRev: 0, lastDoc: '', offDoc: '', edSig: null, edSeen: false, quietUntil: Infinity,
-    sendT: 0, needApply: false, join: null, joinAtts: null,
+    sendT: 0, sentT: 0, sentRev: 0, applyT: 0, pendingDoc: null, needApply: false, join: null, joinT: 0, joinAtts: null,
     scrollAt: 0, tok: 0, sendRaf: 0, tailT: 0, srcs: new WeakMap(), glA: null, glAt: 0, glRaf: 0,
     lead: '', leadG: 0, ids: new Map(), shift: null, rho: 1, glDir: 0, hidT: 0, sTop: null, sT: 0, sDir: 0, wrTop: null, vRow: null, vTop: 0, mvAcc: 0, jmpAt: -1e9,
-    attsRev: 0, attsFrom: '', attsSeen: 0, known: [], expect: [], files: new Map(), removing: new Set(), seen: new WeakSet(), injectQ: [],
-    joinWant: new Map(), joinUntil: 0,
+    attsRev: 0, attsFrom: '', attsSeen: 0, known: [], expect: [], files: new Map(), removing: new Set(), seen: new WeakSet(), injectQ: new Map(),
+    joinWant: new Map(), joinUntil: 0, attWait: null,
   });
   for (const t of ['keydown', 'pointerdown', 'paste', 'drop', 'beforeinput']) {
     addEventListener(t, (e) => { if (e.isTrusted) lastHuman = performance.now(); }, { capture: true, passive: true, signal });
@@ -145,12 +145,33 @@
   // Строка ленты: номер (data-index) и id — общие для прокрутки (feat/sync-scroll.js) и чужих зон (выделение, просмотр, HTML).
   const rowKey = (r) => r.querySelector('[data-turn-key]')?.getAttribute('data-turn-key') || '';
   const rowIdx = (r) => +r.getAttribute('data-index');
-  const rowId = (r) => r.querySelector('[data-item-key]')?.getAttribute('data-item-key') || `t:${rowKey(r)}`;
+  // Ведомое окно и закладки ищут те же ключи при каждом кадре прокрутки. Метку перемены строки ставит ядро.
+  // Сменился список — старые ключи не годятся: снятый узел могли переделать вне документа и вернуть в ленту.
+  const idsByList = new WeakMap();
+  function rowId(r) {
+    const rows = D.feedRows();
+    let rowIds = idsByList.get(rows);
+    if (!rowIds) idsByList.set(rows, (rowIds = new WeakMap()));
+    const e = rowIds.get(r);
+    if (D.feedFresh(r, e)) return e.id;
+    const id = r.querySelector('[data-item-key]')?.getAttribute('data-item-key') || `t:${rowKey(r)}`;
+    rowIds.set(r, { n: D.feedN, id });
+    return id;
+  }
 
-  // Канал — по номеру сессии из адреса; сменился чат — старый закрыть, всё сбросить. Нет номера (/code) — канала нет.
+  // Адрес опережает поле. До совпадения сессий не читать и не менять черновик прежнего чата.
+  const syncHere = () => !!syncSess && D.tiles.domSid() === syncSess && D.context.sessionId() === syncSess;
   function syncLink() {
     const s = D.context.sessionId() || null;
-    if (s === syncSess) return;
+    if (s === syncSess) {
+      if (syncSt?.waiting && syncHere()) {
+        syncSt.waiting = false;
+        if (syncSt.needClear && syncOn()) D.syncPrompt.sentRecv(syncSt.needClear);
+        syncSt.needClear = false;
+        if (syncBc && syncOn()) syncJoin('new');
+      }
+      return;
+    }
     syncClose();
     syncSess = s;
     syncSt = syncFresh();
@@ -158,11 +179,19 @@
     if (!s) return;
     // v2 — якорь нового вида (07.12): вкладки со старым content.js до перезагрузки не мешают
     try { syncBc = new BroadcastChannel(`darhanio.sync.v2.${s}`); } catch { return; }
-    syncBc.onmessage = (e) => syncRecv(e.data);
-    if (syncOn()) syncJoin('new');
+    const bc = syncBc;
+    bc.onmessage = (e) => { if (bc === syncBc) return syncRecv(e.data); };
+    syncSt.waiting = !syncHere();
+    if (!syncSt.waiting && syncOn()) syncJoin('new');
   }
   function syncClose() {
-    if (syncSt) { clearTimeout(syncSt.sendT); clearTimeout(syncSt.tailT); clearTimeout(syncSt.hidT); cancelAnimationFrame(syncSt.sendRaf); cancelAnimationFrame(syncSt.glRaf); syncSt.tok++; }
+    if (syncSt) {
+      clearTimeout(syncSt.sendT); clearTimeout(syncSt.sentT); clearTimeout(syncSt.applyT); clearTimeout(syncSt.joinT);
+      clearTimeout(syncSt.tailT); clearTimeout(syncSt.hidT);
+      cancelAnimationFrame(syncSt.sendRaf); cancelAnimationFrame(syncSt.glRaf);
+      syncSt.tok++;
+      syncSt = null; // отложенные действия старой копии сверяют st с D.sync.syncSt
+    }
     try { syncBc?.close(); } catch {}
     syncBc = null;
   }
@@ -170,15 +199,17 @@
   // «hello» — окно пришло, проснулось или включило синхрон: остальные отвечают своим состоянием (state).
   function syncJoin(kind) {
     const st = syncSt;
-    st.join = { kind, best: null };
+    clearTimeout(st.joinT); // прежний таймер не должен закончить новый сбор раньше срока
+    const join = { kind, best: null };
+    st.join = join;
     syncPost({ t: 'hello' });
-    setTimeout(() => syncJoinEnd(st), 600);
+    st.joinT = setTimeout(() => { if (st.join === join) syncJoinEnd(st); }, 600); // и сверка сбора (r-d-settings)
   }
   function syncJoinEnd(st) {
     const j = st.join;
     if (st !== syncSt || !j) return;
     st.join = null;
-    if (j.kind !== 'enable' || !syncOn()) return;
+    if (j.kind !== 'enable' || !syncOn() || !syncHere()) return;
     // Включили: текст, набранный здесь, пока было выкл, — всем; иначе — текст остальных окон.
     const ed = syncEd();
     const r = ed && D.syncPrompt.draftBridge(ed);
@@ -190,6 +221,11 @@
   function syncRecv(m) {
     const st = syncSt;
     if (!st || !m || m.from === SYNC_WIN || signal.aborted || !syncOn()) return;
+    if (!syncHere() || st.waiting) {
+      st.waiting = true;
+      if (m.t === 'sent' && (!st.needClear || m.rev > (st.needClear.rev || 0))) st.needClear = m;
+      return; // при появлении своего поля запросим свежее состояние
+    }
     const j = st.join;
     switch (m.t) {
       case 'hello': {
@@ -205,7 +241,7 @@
       }
       case 'state':
         if (m.to !== SYNC_WIN) return;
-        if (m.draft) {
+        if (m.draft && m.draft.rev > st.sentRev) {
           if (j?.kind === 'enable') { st.seenRev = Math.max(st.seenRev, m.draft.rev); if (syncNewer(m.draft, j.best)) j.best = m.draft; }
           else D.syncPrompt.draftRecv(m.draft);
         }
@@ -219,7 +255,7 @@
       case 'att?': return D.syncPrompt.attAsk(m.h);
       case 'edit': return D.syncPrompt.editRecv(m);
       case 'atts': return D.syncPrompt.attsRecv(m);
-      case 'sent': return D.syncPrompt.sentRecv();
+      case 'sent': return D.syncPrompt.sentRecv(m);
     }
   }
   document.addEventListener('visibilitychange', () => {
@@ -231,26 +267,54 @@
     for (const x of document.querySelectorAll('.eo-sync')) x.setAttribute('aria-checked', String(syncOn()));
   }
   function setSync(on) {
-    D.store.set(LAB_SYNC, on ? '1' : null);
+    if (D.store.set(LAB_SYNC, on ? '1' : null)) syncChanged(on);
+    else syncMenu();
+  }
+  // Соседнее окно меняет тот же выключатель. Отложенные действия отменяем во всех окнах,
+  // а свой черновик при включении предлагает только окно, где нажали переключатель.
+  addEventListener('storage', (e) => {
+    // При быстром выкл → вкл ключ уже может быть '1', но прежние таймеры всё равно нужно погасить.
+    if (e.key === LAB_SYNC || e.key === null) syncChanged(e.newValue === '1' && syncOn(), true);
+  }, { signal });
+  function syncChanged(on, remote = false) {
     syncMenu();
     const st = syncSt;
     if (!st) return;
     if (!on) {
+      st.needClear = false;
+      st.needApply = false;
+      // После выключения одноимённый скрин уже не относится к прежней вставке или её отмене.
+      for (const h of st.injectQ.keys()) st.files.delete(h);
+      st.injectQ.clear();
+      for (const x of st.expect.splice(0)) if (x.h && !x.mine) st.files.delete(x.h);
+      st.joinAtts = null;
+      st.joinWant.clear();
       clearTimeout(st.sendT);
+      clearTimeout(st.sentT);
+      clearTimeout(st.applyT);
+      clearTimeout(st.joinT);
       clearTimeout(st.tailT);
-      st.sendT = 0;
+      clearTimeout(st.hidT);
+      cancelAnimationFrame(st.sendRaf);
+      cancelAnimationFrame(st.glRaf);
+      st.sendRaf = st.glRaf = 0;
+      st.sendT = st.applyT = 0;
+      st.pendingDoc = null;
+      st.needApply = false;
       st.tok++;
       st.join = null;
+      st.joinAtts = null;
+      st.attWait = null;
       st.offDoc = st.lastDoc;
       return;
     }
     st.edSig = null; // поле перечитать
-    if (syncBc) syncJoin('enable');
+    if (syncBc) syncJoin(remote ? 'wake' : 'enable');
   }
   // syncDraft, syncTiles (шаги core/loop.js), syncWantN, syncName (feat/tiles.js) живут в feat/sync-prompt.js —
   // здесь пересылка: чужие файлы зовут их по-прежнему как D.sync.*.
   D.sync = {
-    SYNC_SCROLLER, SYNC_ROW, SYNC_ATT, SYNC_WIN, syncOn, syncNewer, syncDbg, syncPost, syncEd, syncScroller, syncLink,
+    SYNC_SCROLLER, SYNC_ROW, SYNC_ATT, SYNC_WIN, syncOn, syncHere, syncNewer, syncDbg, syncPost, syncEd, syncScroller, syncLink,
     rowIdx, rowId, syncMenu, setSync, get syncSt() { return syncSt; }, get syncBc() { return syncBc; },
     get lastHuman() { return lastHuman; }, get scrollHumanAt() { return scrollHumanAt; },
     get scrollGestAt() { return scrollGestAt; },

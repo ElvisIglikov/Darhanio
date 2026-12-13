@@ -1,59 +1,71 @@
-/* Darhanio — расширение «Заметки». Устроено по образцу ext/calc.js (там — как
-   сделать своё расширение).
-
-
-   Отсюда: плавающее окно (X.float), открылось — курсор сразу в тексте последней заметки, пиши. Сохраняется само
-   (через 300 мс после ввода, и при закрытии). Слева — список заметок (имя — заголовок, нет его — первая строка; ниже — когда) с поиском,
-   справа — текст. Пустая заметка не копится: ушли с неё — удалена.
-
-   Хранилище: chrome.storage.local расширения, по ключу на заметку
-   dnote:<id> = { id, text, at, title? } (at — время правки, мс; title — заголовок, пустой не хранится; вкладки не затирают друг друга), dnotes.cur — id открытой.
-   Ни аккаунт claude.ai, ни чат, ни язык в ключ не входят. Копия каждой заметки — в localStorage claude.ai
-   (darhanio.note.<id>, тот же вид): её не стирает удаление расширения и не задевает переполнение chrome.storage; при
-   загрузке три места (chrome.storage, копия, прежний darhanio.notes) сводятся по id, свежее at, недостающее дописывается
-   обратно — ничего не удаляется. Удаляют заметку только «Удалить» (с отменой) и уход с пустой заметки, и то если в
-   хранилище не лежит текст свежее. Копию на диск (Загрузки/Darhanio/notes.md) пишет фон (bg/disk.js, «Заметки на
-   диске»). Другая вкладка поменяла — список и текст подхватываем (chrome.storage.onChanged); текст, который сейчас
-   набирают здесь, не трогаем, а при записи пустым поверх её свежего текста не пишем.
-   Клавиши (только окну, кроме Esc): ⌥N — новая заметка (⌘N Chrome не отдаёт странице); ⌘F — поиск; ↑↓ в поиске — по
-   списку, Enter — открыть; ⌘C без выделения — копировать всю заметку; Esc в поиске с текстом — очистить, иначе Esc
-   закрывает окно (сами, как калькулятор: общий обработчик content.js Esc в полях ввода не берёт). Удалить — кнопка корзины или меню, 5 секунд на «Отменить».
-   Меню (правая кнопка и «…» в шапке окна): новая, копировать, удалить, размер шрифта, шрифт, список слева. */
+// ext/notes.js — виджет заметок в левой панели. Список, редактор и напоминания занимают одно место.
+// Опоры: DarhanioExt, ext/notes-files.js, chrome.storage.local, localStorage (резервная копия текста).
+// Зовут: feat/nav-notes.js через extLoad('notes').
+// Отдаёт: side(host, signal, opts), open() для прежних вызовов, test для юнит-тестов.
+// Почему так: dnote:<id> остаётся общим для всех чатов. at — правка, created — создание новой заметки.
+//   Пустой title не хранится. У старой заметки без created имя в списке по-прежнему из первой строки.
+//   Расписание drem: ведёт фон, у пунктов чек-листа есть устойчивые itemIds. Фон не переписывает текст.
+// Камни: копия darhanio.note.<id> переживает переустановку и отказ chrome.storage. Перед уходом с карточки
+//   дописываем последние 300 мс. Одновременные правки двух вкладок сохраняем обе.
+// Проверка: node tools/test/unit/run.js zametki, tools/test/zones/rasshireniya/zametki.js.
 (() => {
   const X = globalThis.DarhanioExt;
   if (!X) return;
+  const Files = globalThis.DarhanioNoteFiles;
+  const uploads = new Map(); // Пока байты пишутся, пустой пункт тоже нужно сохранить при уходе.
   const ID = 'notes';
   // r20-hvosty: язык — в момент показа, а не при загрузке: claude.ai меняет его без перезагрузки страницы.
   const ru = () => X.ru();
   const LOC = () => (ru() ? 'ru-RU' : 'en-US');
-  const RU = { title: 'Заметки', menu: 'Настройки', add: 'Новая заметка', addK: 'Новая заметка (⌥N)', search: 'Поиск', del: 'Удалить заметку', deleted: 'Заметка удалена', copy: 'Копировать заметку',
-      copied: 'Скопировано', empty: 'Пустая заметка', ph: 'Пишите — сохранится само', none: 'Ничего не нашлось', fs: 'Размер шрифта', font: 'Шрифт', list: 'Список слева',
-      text: 'Текст заметки', notes: 'Заметки', now: 'сейчас', listBtn: 'Список заметок', close: 'Закрыть', closeK: 'Закрыть (Esc)', copy1: 'Копировать',
-      file: 'Файл заметок…', restore: 'Восстановить из файла…', fileAt: 'Файл заметок', restored: 'Восстановлено заметок', fail: 'Не вышло',
-      toSide: 'В левую панель', check: 'Чек-лист', asText: 'Текст', asList: 'Список', item: 'Пункт', mark: 'Отметить', view: 'Вид заметки',
-      vw: 'Вид', size: 'Размер', dim: 'Яркость', szS: 'Малый', szM: 'Обычный', szL: 'Крупный', all: 'Все заметки', ttl: 'Заголовок' };
-  const EN = { title: 'Notes', menu: 'Settings', add: 'New note', addK: 'New note (⌥N)', search: 'Search', del: 'Delete note', deleted: 'Note deleted', copy: 'Copy note',
-      copied: 'Copied', empty: 'Empty note', ph: 'Type — it saves itself', none: 'Nothing found', fs: 'Font size', font: 'Font', list: 'List on the left',
-      text: 'Note text', notes: 'Notes', now: 'now', listBtn: 'Notes list', close: 'Close', closeK: 'Close (Esc)', copy1: 'Copy',
-      file: 'Notes file…', restore: 'Restore from file…', fileAt: 'Notes file', restored: 'Notes restored', fail: 'Failed',
-      toSide: 'To sidebar', check: 'Checklist', asText: 'Text', asList: 'List', item: 'Item', mark: 'Check off', view: 'Note view',
-      vw: 'View', size: 'Size', dim: 'Brightness', szS: 'Small', szM: 'Default', szL: 'Large', all: 'All notes', ttl: 'Title' };
-  // Слово — на языке claude.ai в момент чтения, пара — в общий перевод подписей (X.t = D.t, kit/text.js relabel): уже
-  // стоящие подписи окна (подсказка пустой заметки, «Заголовок», aria-label, шапка) меняют язык вместе с claude.ai.
+  const RU = {
+    title: 'Заметки', add: 'Новая заметка', addK: 'Новая заметка (⌥N)', search: 'Поиск', del: 'Удалить заметку',
+    deleted: 'Заметка удалена', copy: 'Копировать заметку', copied: 'Скопировано', empty: 'Пустая заметка', ph: 'Пишите — сохранится само',
+    none: 'Ничего не нашлось', clear: 'Очистить поиск', noNotes: 'Пока нет заметок', font: 'Шрифт', text: 'Текст заметки',
+    listBtn: 'Список заметок', copy1: 'Копировать', back: 'Назад', file: 'Файл заметок…', restore: 'Восстановить из файла…',
+    fileAt: 'Файл заметок', restored: 'Восстановлено заметок', fail: 'Не вышло', check: 'Чек-лист', asText: 'Текст', asList: 'Список',
+    item: 'Пункт', mark: 'Отметить', vw: 'Вид', size: 'Размер', dim: 'Яркость', szS: 'Малый', szM: 'Обычный', szL: 'Крупный',
+    rename: 'Изменить имя', name: 'Имя заметки', done: 'Сделано', remind: 'Напомнить о заметке',
+    remindItem: 'Напомнить о пункте', edit: 'Изменить напоминание', upcoming: 'Напоминания', noReminders: 'Ближайших напоминаний нет',
+    reminder: 'Напоминание', date: 'Дата', time: 'Время', repeat: 'Повтор', once: 'Один раз', daily: 'Каждый день',
+    weekdays: 'По будням', weekly: 'Раз в неделю', remove: 'Снять напоминание', save: 'Сохранить', read: 'Прочитано',
+    future: 'Выберите будущее время', monday: 'Первый раз в понедельник', due: 'Пора', next: 'Ближайшие',
+    noAlerts: 'Уведомления Chrome недоступны. Напоминания видны только здесь.', noAlarm: 'Фоновые напоминания недоступны в этой сборке.',
+    error: 'Напоминание не сохранено. Попробуйте ещё раз.', needText: 'Сначала напишите заметку', needItem: 'Сначала заполните пункт',
+  };
+  const EN = {
+    title: 'Notes', add: 'New note', addK: 'New note (⌥N)', search: 'Search', del: 'Delete note', deleted: 'Note deleted',
+    copy: 'Copy note', copied: 'Copied', empty: 'Empty note', ph: 'Type — it saves itself', none: 'Nothing found', clear: 'Clear search',
+    noNotes: 'No notes yet', font: 'Font', text: 'Note text', listBtn: 'Notes list', copy1: 'Copy', back: 'Back', file: 'Notes file…',
+    restore: 'Restore from file…', fileAt: 'Notes file', restored: 'Notes restored', fail: 'Failed', check: 'Checklist',
+    asText: 'Text', asList: 'List', item: 'Item', mark: 'Check off', vw: 'View', size: 'Size', dim: 'Brightness',
+    szS: 'Small', szM: 'Default', szL: 'Large', rename: 'Rename', name: 'Note name', done: 'Done',
+    remind: 'Remind me', remindItem: 'Remind about item', edit: 'Edit reminder', upcoming: 'Reminders',
+    noReminders: 'No upcoming reminders', reminder: 'Reminder', date: 'Date', time: 'Time', repeat: 'Repeat', once: 'Once',
+    daily: 'Every day', weekdays: 'Weekdays', weekly: 'Weekly', remove: 'Remove reminder', save: 'Save', read: 'Mark as read',
+    future: 'Choose a future time', monday: 'First reminder on Monday', due: 'Due', next: 'Upcoming',
+    noAlerts: 'Chrome notifications are unavailable. Reminders only appear here.', noAlarm: 'Background reminders are unavailable in this build.',
+    error: 'Reminder not saved. Try again.', needText: 'Write a note first', needItem: 'Fill in the item first',
+  };
   const T = new Proxy(RU, { get: (o, k) => X.t(RU[k], EN[k]) });
 
   // ── 1. Хранилище ──
   const KEY = 'darhanio.notes';
   const CUR_KEY = 'darhanio.notes.cur';
   const SET_KEY = 'darhanio.notes.set';
-  const SIZES = [12, 13, 14, 15, 16, 18, 20];
-  const DEF = { fs: 14, font: 'system', list: true, dockList: false };
+  const SIDE = 'dnotes.side', REM = 'drem:';
+  const reminders = new Map();
+  const DEF = { font: 'system', doneOpen: false };
   const LS = (f, d) => { try { return f(localStorage); } catch { return d; } }; // хранилище страницы: отказало — d
   const readJson = (k, d) => LS((s) => JSON.parse(s.getItem(k) || 'null') ?? d, d);
   const okNote = (n) => !!n && typeof n.id === 'string' && !!n.id && typeof n.text === 'string';
-  /* Заголовок — поле title, отдельно от текста; пустой — поля нет вовсе. У старых заметок
-     его нет — заголовок пустой, первая строка им не становится; текст не трогаем (переносить нечего). */
-  const norm = (n) => { const o = { id: n.id, text: n.text, at: +n.at || 0 }; if (typeof n.title === 'string' && n.title) o.title = n.title; return o; };
+  const norm = (n) => {
+    const o = { id: n.id, text: n.text, at: +n.at || 0 };
+    if (typeof n.title === 'string' && n.title.trim()) o.title = n.title;
+    if (Number.isFinite(n.created) && n.created > 0) o.created = n.created;
+    if (Array.isArray(n.itemIds) && n.itemIds.every((x) => typeof x === 'string')) o.itemIds = n.itemIds.slice();
+    if (Array.isArray(n.files) && n.files.length) o.files = Files.normalize(n.files);
+    return o;
+  };
   const readNotes = () => { const v = readJson(KEY, []); return Array.isArray(v) ? v.filter(okNote).map(norm) : []; };
   /* chrome.storage.local: notes — копия в памяти, ready — загрузка (build ждёт её). Пишем по заметке; после
      автообновления старая копия модуля chrome.storage теряет (бросает) — тихо мимо, как core/store.js extStore. */
@@ -72,21 +84,25 @@
     return out;
   }, []);
   const copyPut = (n) => LS((s) => { const v = JSON.stringify(norm(n)); if (v.length > 1e6) return false; s.setItem(CP + n.id, v); return true; }, false);
-  const putNote = (n) => {
+  const putNote = (n, extra = {}) => {
     const copied = copyPut(n), bad = () => { if (!copied) failed(); };
     // r17-hranenie: отказ по квоте — ещё и сторожу (точка «что-то слетело»), даже если копия в localStorage легла.
     const k = NK(n.id), say = (e) => X.storeFail?.(k, e);
-    try { const st = cs(); if (!st) bad(); else st.set({ [k]: norm(n) }).then(() => say(null), (e) => { say(e); bad(); }); } catch { bad(); }
+    try {
+      const st = cs();
+      if (st) return st.set({ [k]: norm(n), ...extra }).then(() => { say(null); return true; }, (e) => { say(e); bad(); return false; });
+    } catch (e) { say(e); }
+    bad();
+    return Promise.resolve(false);
   };
   const csDo = (f) => { try { const st = cs(); return st ? f(st).catch(() => null) : null; } catch { return null; } };
   // Удаляем из обоих мест, только если там не лежит текст свежее нашего: пустая заметка в памяти этой вкладки не сотрёт
   // текст, который другая вкладка записала мгновением раньше (он придёт сюда событием и вернётся в список).
-  const fresher = (h, n) => okNote(h) && !!h.text.trim() && (+h.at || 0) > n.at;
+  const fresher = (h, n) => okNote(h) && !!(h.text.trim() || h.title?.trim() || h.files?.length) && (+h.at || 0) > n.at;
   const dropNote = (n) => {
     LS((s) => { if (!fresher(readJson(CP + n.id, null), n)) s.removeItem(CP + n.id); });
     csDo(async (st) => { const k = NK(n.id); if (!fresher((await st.get(k))[k], n)) await st.remove(k); });
   };
-  const putCur = (id) => csDo((st) => st.set({ 'dnotes.cur': id }));
   /* Три места — chrome.storage, копия, прежний darhanio.notes (до chrome.storage) — сводим по id, свежее at; чего в
      месте нет или там старее — дописываем. Отказ любого места не роняет остальные: раньше переполненный chrome.storage
      бросал на переносе, и окно открывалось пустым («Пустая заметка»), хотя текст лежал на месте. Прежний ключ убираем,
@@ -94,13 +110,17 @@
   async function load() {
     const map = new Map(), take = (n) => { const h = map.get(n.id); if (!h || h.at < n.at) map.set(n.id, n); };
     const st = cs(), prim = new Map();
-    let stOk = false;
+    let stOk = false, sideId = '';
     if (st) {
       try {
-        const keys = (await (st.getKeys ? st.getKeys() : st.get(null).then(Object.keys))).filter((k) => k.startsWith('dnote:'));
-        const got = await st.get([...keys, 'dnotes.cur']);
-        for (const k of keys) if (okNote(got[k])) prim.set(got[k].id, norm(got[k]));
-        if (typeof got['dnotes.cur'] === 'string') lastCur = got['dnotes.cur'];
+        const keys = (await (st.getKeys ? st.getKeys() : st.get(null).then(Object.keys))).filter((k) => k.startsWith('dnote:') || k.startsWith(REM));
+        const got = await st.get([...keys, 'dnotes.cur', SIDE]);
+        for (const k of keys) {
+          if (k.startsWith(REM) && got[k]) reminders.set(k, got[k]);
+          else if (okNote(got[k])) prim.set(got[k].id, norm(got[k]));
+        }
+        sideId = got[SIDE];
+        lastCur = got['dnotes.cur'] || '';
         stOk = true;
       } catch { stOk = false; }
     }
@@ -109,7 +129,8 @@
     copy.forEach(take);
     old.forEach(take);
     const oldCur = readJson(CUR_KEY, '');
-    if (!lastCur && typeof oldCur === 'string') lastCur = oldCur;
+    if (map.has(sideId)) lastCur = sideId;
+    else if (!map.has(lastCur) && typeof oldCur === 'string') lastCur = oldCur;
     notes = [...map.values()];
     let copied = true;
     for (const n of notes) if (!((copy.get(n.id)?.at ?? -1) >= n.at)) copied = copyPut(n) && copied;
@@ -117,6 +138,9 @@
     if (!stOk) return;
     const put = {};
     for (const n of notes) if (!((prim.get(n.id)?.at ?? -1) >= n.at)) put[NK(n.id)] = n;
+    // Хранилище расширения было пустым (переустановка), заметки вернулись из копии — фону не звать «Восстановить из
+    // файла…» (bg/disk.js dnotes.back; paket4 §1.3, хвост 2).
+    if (!prim.size && Object.keys(put).length) put['dnotes.back'] = Date.now();
     if (lastCur && lastCur === oldCur) put['dnotes.cur'] = lastCur;
     if (Object.keys(put).length && !(await st.set(put).then(() => true, () => false))) return;
     if (oldCur !== '') LS((s) => s.removeItem(CUR_KEY));
@@ -130,34 +154,44 @@
     if (area !== 'local') return;
     if (pend) { pend.push(ch); return; }
     let hit = false;
-    for (const [k, { newValue: v }] of Object.entries(ch)) {
+    for (const [k, { newValue: v, oldValue: old }] of Object.entries(ch)) {
+      if (k === SIDE) { lastCur = v || ''; continue; }
+      if (k === 'dnotes.file' && v?.restore && !old?.restore) fileHint(v);
+      if (k.startsWith(REM)) {
+        if (v) reminders.set(k, v); else reminders.delete(k);
+        hit = true;
+        continue;
+      }
       if (!k.startsWith('dnote:')) continue;
       const id = k.slice(6), i = notes.findIndex((n) => n.id === id);
-      if (!okNote(v)) { if (i >= 0) { notes.splice(i, 1); hit = true; } continue; }
+      if (!okNote(v)) {
+        // Эхо записи до удаления могло заново создать копию. Бережём более свежий текст другой вкладки.
+        if (okNote(old)) {
+          if (i >= 0 && notes[i].at > old.at) continue;
+          LS((s) => { if (!fresher(readJson(CP + id, null), old)) s.removeItem(CP + id); });
+        }
+        if (i >= 0) { notes.splice(i, 1); hit = true; }
+        continue;
+      }
       if (i >= 0 && notes[i].at > (+v.at || 0)) continue;
       const n = norm(v);
       if (i >= 0) notes[i] = n; else notes.push(n);
-      copyPut(n);
+      if (!fresher(readJson(CP + id, null), n)) copyPut(n);
       hit = true;
     }
-    if (hit) fromOtherTab();
+    if (hit) view?.refresh();
   };
   const sub = (on) => { try { chrome.storage.onChanged[on ? 'addListener' : 'removeListener'](onStore); return true; } catch { return false; } };
   if (sub(true)) X.signal?.addEventListener('abort', () => sub(false));
-  // Копия скрипта уходит (автообновление): набранное за последние 300 мс — хотя бы в копию на странице.
-  X.signal?.addEventListener('abort', () => flush());
-  let set = { ...DEF, ...readJson(SET_KEY, {}) };
-  if (!SIZES.includes(set.fs)) set.fs = DEF.fs;
-  // Размер и яркость (меню заметок, раздел 6): окно и панель — size, dim; карточка слева — sideFs, sideDim.
-  const SZ_PX = { s: 13, m: 14, l: 16 };
+  const readSet = () => ({ ...DEF, ...readJson(SET_KEY, {}) });
+  let view = null, set = readSet();
   const szOf = (v) => (v === 's' || v === 'l' ? v : 'm');
   const dimOf = (v) => (v === 70 || v === 40 ? v : 100);
-  const winSz = () => (set.size ? szOf(set.size) : set.fs <= 13 ? 's' : set.fs >= 16 ? 'l' : 'm');
-  const putSet = (v) => { set = { ...set, ...v }; LS((s) => s.setItem(SET_KEY, JSON.stringify(set))); look(); sideLook(); };
+  const putSet = (v) => { set = { ...set, ...v }; LS((s) => s.setItem(SET_KEY, JSON.stringify(set))); view?.look(); };
   const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const sorted = () => [...notes].sort((a, b) => b.at - a.at);
+  const sorted = () => [...notes].sort((a, b) => b.at - a.at || (b.created || 0) - (a.created || 0));
   /* Чек-лист: в тексте заметки — простая
-     разметка «- [ ] пункт» / «- [x] пункт», её же читают окно, панель слева и файл notes.md. Заметка — чек-лист, если все
+     разметка «- [ ] пункт» / «- [x] пункт», её же читают панель слева и файл notes.md. Заметка — чек-лист, если все
      её непустые строки — пункты; пустые строки в списке не хранятся. «Текст» снимает разметку (отметки теряются),
      «Список» делает пунктом каждую непустую строку. */
   const CL = /^\s*[-*] \[( |x|X)\](?: (.*))?$/;
@@ -168,35 +202,78 @@
   const toList = (t) => buildList(t.trim() ? parseList(t) : [{ done: false, text: '' }]);
   const unList = (t) => parseList(t).map((i) => i.text).join('\n');
   const markItem = (t, i) => { const items = parseList(t); if (items[i]) items[i].done = !items[i].done; return buildList(items); };
+  // При переключении на текст напоминание остаётся у строки. При вставке или удалении в середине
+  // сохраняем обе неизменные части. Пустые строки при обратном переходе в чек-лист не считаются.
+  function textIds(n, text) {
+    if (!n?.itemIds) return undefined;
+    if (text === n.text) return n.itemIds;
+    const old = parseList(n.text).map(({ text }, i) => ({ text, id: n.itemIds[i] })).filter((v) => v.text.trim());
+    const lines = parseList(text);
+    let a = 0, b = old.length, c = lines.length;
+    while (a < b && a < c && old[a].text === lines[a].text) a++;
+    while (b > a && c > a && old[b - 1].text === lines[c - 1].text) { b--; c--; }
+    return lines.map((_, i) => (i >= c ? old[i - c + b]?.id : i < b ? old[i]?.id : null) || newId());
+  }
   const blank = (t) => !t.split('\n').map(plain).join('').trim(); // пустая — и чек-лист из одних пустых пунктов
-  // Имя в списках (окно, «Все заметки», панель над полем): заголовок, нет его — первая строка, чтобы список читался.
-  const nameOf = (n) => ((n.title || '').trim() || (n.text.split('\n').map(plain).find((l) => l.trim()) || '').trim()).slice(0, 80);
-  const bare = (n) => blank(n.text) && !(n.title || '').trim(); // пустая заметка: ни текста, ни заголовка
-  const when = (at) => {
-    const d = new Date(at), now = new Date();
-    if (Date.now() - at < 60e3) return T.now;
-    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
-    return d.toLocaleDateString(LOC(), d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  const firstLine = (n) => (n.text.split('\n').map(plain).find((l) => l.trim()) || '').trim() || n.files?.[0]?.name || '';
+  let formats;
+  const stamp = (at) => {
+    const loc = LOC();
+    if (formats?.loc !== loc) formats = {
+      loc, date: new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long' }),
+      time: new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+    };
+    const d = new Date(at);
+    // EN — «December 13, 05:38»: без запятой дата и время в английском сливаются (r29); RU — «13 декабря 05:38».
+    return Number.isFinite(+d) ? formats.date.format(d) + (loc === 'ru-RU' ? ' ' : ', ') + formats.time.format(d) : '';
   };
+  const nameOf = (n) => (n.title || '').trim() || (n.created ? stamp(n.created) : firstLine(n));
+  const bare = (n) => !n.files?.length && blank(n.text) && !(n.title || '').trim();
+  const find = (id) => notes.find((n) => n.id === id);
+  const forNote = (id) => [...reminders.values()].filter((r) => r.note === id);
+  const reminder = (note, item = '') => forNote(note).find((r) => r.item === item);
 
-  // ── 2. Окно ──
-  let win = null, wac = null, root = null, list = null, q = null, ta = null, tt = null, curId = '', saveT = 0, dirty = false, lv = null;
-  let taAt = 0; // at версии заметки, которая сейчас в поле: свежее в хранилище — её записала другая вкладка
+  // ── 2. Чек-лист ──
   const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  /* Вид чек-листа над полем (окно и панель слева): поле остаётся хранилищем текста вида — пункты пишут в него
+  /* Вид чек-листа над полем: поле остаётся хранилищем текста вида — пункты пишут в него
      и зовут onInput, как набор с клавиатуры. Пункт — квадратик и текст (contenteditable plaintext-only: длинный пункт
      переносится); щелчок по квадратику — отметить (зачёркнуто, бледно); Enter — новый пункт с места курсора; Backspace
-     в пустом — удалить пункт, в начале непустого — склеить с прежним; ↑↓ на краю пункта — соседний. Esc — у вида:
-     окно закрывается, панель слева отпускает фокус. */
+     в пустом — удалить пункт, в начале непустого — склеить с прежним; ↑↓ на краю пункта — соседний. Идентификатор пункта остаётся с его строкой,
+     когда выше добавили или удалили другой пункт. */
   function listView(main, field, onInput, sig) {
-    const box = el('div', 'eo-notes-ck', { role: 'list', 'aria-label': T.check });
+    const box = el('div', 'eo-notes-ck', { role: 'list', 'aria-label': T.check, 'data-eo-shots': '' });
     main.append(box);
-    const rows = () => [...box.children];
+    // В DOM и в тексте всегда исходный порядок. CSS уводит выполненное за кнопку, поэтому при возврате
+    // даже после перезагрузки не приходится угадывать прежнее место, переставлять itemIds и вложения.
+    const done = el('button', 'eo-notes-done', { type: 'button' });
+    const count = el('span');
+    done.append(X.icon('left', 12), count);
+    done.addEventListener('click', () => putSet({ doneOpen: !set.doneOpen }), { signal: sig });
+    const rows = () => [...box.children].filter((r) => r !== done);
+    const checked = (r) => r.hasAttribute('data-done');
+    const active = () => rows().filter((r) => !checked(r));
+    const visible = () => [...active(), ...rows().filter((r) => checked(r) && !r.hidden)];
+    const merged = new Map();
+    function fold() {
+      const finished = rows().filter(checked);
+      done.hidden = !finished.length;
+      done.setAttribute('aria-expanded', String(!!set.doneOpen));
+      count.textContent = `${T.done} (${finished.length})`;
+      for (const r of finished) r.hidden = !set.doneOpen;
+    }
     const put = (t) => { field.value = t; onInput(); };
     const domText = () => buildList(rows().map((r) => ({ done: r.hasAttribute('data-done'), text: r.lastChild.textContent.replace(/\n/g, ' ') })));
     const save = () => put(domText());
-    const row = (it) => {
+    function join(from, into) {
+      // Между склеиваемыми строками могут быть скрытые пункты со своими файлами.
+      merged.set(from.dataset.item, into.dataset.item);
+      from.remove();
+      save();
+      fold();
+    }
+    const row = (it, id = newId()) => {
       const r = el('div', 'eo-notes-ci', { role: 'listitem' });
+      r.dataset.item = id;
       if (it.done) r.dataset.done = '';
       const cb = el('button', 'eo-notes-cb', { type: 'button', role: 'checkbox', 'aria-checked': String(it.done), 'aria-label': T.mark, tabindex: '-1' });
       cb.append(X.icon('check', 12));
@@ -229,55 +306,86 @@
       const b = tx.getBoundingClientRect(), lh = parseFloat(getComputedStyle(tx).lineHeight) || 18;
       return up ? rr.top - b.top < lh * 0.8 : b.bottom - rr.bottom < lh * 0.8;
     };
-    const render = () => {
+    const render = (ids) => {
+      merged.clear();
       const items = parseList(field.value);
       if (!items.length) items.push({ done: false, text: '' });
-      box.replaceChildren(...items.map(row));
+      box.replaceChildren(done, ...items.map((it, i) => row(it, ids?.[i])));
+      fold();
     };
+    // Все пункты выполнены. Создаём новую строку только по нажатию на свободное место или при вставке файла.
+    function target() {
+      const r = active().at(-1);
+      if (r) return r;
+      const n = row({ done: false, text: '' });
+      box.append(n);
+      save();
+      return n;
+    }
     let on = false;
     const v = {
       get on() { return on; },
       /* Заметка — чек-лист? Пункты перерисовываем, когда текст поля разошёлся с ними (правка в другом виде или вкладке —
          поле меняют, только пока здесь не набирают), курсор — в тот же пункт; force — выбрали другую заметку. */
-      sync(force) {
+      rows, visible, target, fold, merged,
+      ids: () => rows().map((r) => r.dataset.item),
+      sync(force, ids) {
         on = isList(field.value);
         main.toggleAttribute('data-list', on);
-        if (!on || (!force && domText() === buildList(parseList(field.value)))) return;
+        if (!on) return;
+        if (!force && domText() === buildList(parseList(field.value))) {
+          // Другая вкладка привязала напоминание к старому чек-листу, текст мог не измениться.
+          if (ids) rows().forEach((r, i) => { if (ids[i]) r.dataset.item = ids[i]; });
+          return;
+        }
         const tx = force ? null : document.activeElement?.closest?.('.eo-notes-ct');
         const ri = tx && box.contains(tx) ? rows().indexOf(tx.parentElement) : -1, at = ri >= 0 ? caret(tx) : -1;
-        render();
+        render(ids);
         const r = ri >= 0 ? rows()[Math.min(ri, rows().length - 1)] : null;
-        if (r) place(r.lastChild, Math.max(0, at));
+        if (r && !r.hidden) place(r.lastChild, Math.max(0, at));
       },
-      toggle(want) {
-        if (want !== on) { put(want ? toList(field.value) : unList(field.value)); v.sync(true); }
+      toggle(want, ids) {
+        if (want !== on) { put(want ? toList(field.value) : unList(field.value)); v.sync(true, ids); }
         v.focus();
       },
       focus() {
-        if (on) { const tx = rows().at(-1)?.lastChild; if (tx) place(tx, tx.textContent.length); return; }
+        if (on) { const tx = active().at(-1)?.lastChild; if (tx) place(tx, tx.textContent.length); else done.focus(); return; }
         field.focus({ preventScroll: true });
         field.setSelectionRange(field.value.length, field.value.length);
       },
-      top() { // в начало текста (Enter и ↓ из заголовка)
-        if (on) { const tx = rows()[0]?.lastChild; if (tx) place(tx, 0); return; }
+      top() {
+        if (on) { const tx = active()[0]?.lastChild; if (tx) place(tx, 0); else done.focus(); return; }
         field.focus({ preventScroll: true });
         field.setSelectionRange(0, 0);
         field.scrollTop = 0;
       },
-      onTop: null,
+      reveal(id) {
+        const r = rows().find((x) => x.dataset.item === id);
+        if (r?.hidden) putSet({ doneOpen: true });
+        r?.lastChild.focus();
+      },
     };
     box.addEventListener('pointerdown', (e) => { if (e.target.closest('.eo-notes-cb')) e.preventDefault(); }, { signal: sig }); // фокус остаётся в пункте
     box.addEventListener('click', (e) => {
       const cb = e.target.closest('.eo-notes-cb');
-      if (!cb) { if (e.target === box) v.focus(); return; } // мимо пунктов (ниже последнего) — в конец последнего
+      if (!cb) { if (e.target === box) { target(); v.focus(); } return; }
       e.preventDefault();
       const r = cb.parentElement, d = !r.hasAttribute('data-done');
+      const focused = r.contains(document.activeElement);
       r.toggleAttribute('data-done', d);
+      r.hidden = false;
       cb.setAttribute('aria-checked', String(d));
       put(markItem(field.value, rows().indexOf(r)));
+      fold();
+      if (focused && r.hidden) {
+        const all = rows(), i = all.indexOf(r);
+        const near = all.slice(i + 1).find((x) => !x.hidden) || active().at(-1);
+        (near?.lastChild || done).focus({ preventScroll: true });
+      }
     }, { signal: sig });
     box.addEventListener('input', save, { signal: sig });
     box.addEventListener('paste', (e) => {
+      if (e.defaultPrevented) return; // файлы уже забрал обработчик снимков
       const tx = e.target.closest?.('.eo-notes-ct'), t = e.clipboardData?.getData('text/plain') || '';
       if (!tx || !t.includes('\n')) return;
       e.preventDefault(); // несколько строк — несколько пунктов (их разметка «- [ ]» — тоже)
@@ -290,16 +398,23 @@
       const lt = last.lastChild, k = lt.textContent.length;
       lt.textContent += tail;
       save();
-      place(lt, k);
+      fold();
+      if (!last.hidden) place(lt, k);
     }, { signal: sig });
     box.addEventListener('keydown', (e) => {
       const tx = e.target.closest?.('.eo-notes-ct');
-      if (!tx || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
-      const r = tx.parentElement, prev = r.previousElementSibling, next = r.nextElementSibling;
+      if (!tx || e.isComposing || e.metaKey || e.ctrlKey || e.altKey
+        || !['Enter', 'Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      const r = tx.parentElement;
+      // Склейка не переходит через раздел «Сделано», даже если он раскрыт.
+      const group = rows().filter((x) => checked(x) === checked(r)), i = group.indexOf(r);
+      const prev = group[i - 1], next = group[i + 1];
       const at = caret(tx), len = tx.textContent.length, flat = getSelection().isCollapsed;
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         const t = tx.textContent, p = at < 0 ? t.length : at;
+        // В начале пункта вставляем пустой перед ним. У текста остаются его отметка и напоминание.
+        if (p === 0 && len) { r.before(row({ done: false, text: '' })); save(); place(tx, 0); return; }
         tx.textContent = t.slice(0, p);
         const n = row({ done: false, text: t.slice(p) });
         r.after(n);
@@ -307,363 +422,41 @@
         place(n.lastChild, 0);
       } else if (e.key === 'Backspace' && flat && at === 0 && (prev || (!len && next))) {
         e.preventDefault();
-        if (!len) { r.remove(); save(); if (prev) place(prev.lastChild, prev.lastChild.textContent.length); else place(next.lastChild, 0); return; }
+        if (!len) { join(r, prev || next); if (prev) place(prev.lastChild, prev.lastChild.textContent.length); else place(next.lastChild, 0); return; }
         const pt = prev.lastChild, k = pt.textContent.length;
+        if (!k) { join(prev, r); place(tx, 0); return; }
         pt.textContent += tx.textContent;
-        r.remove();
-        save();
+        join(r, prev);
         place(pt, k);
       } else if (e.key === 'Delete' && flat && at === len && next) {
         e.preventDefault();
+        if (!len) { join(r, next); place(next.lastChild, 0); return; }
         tx.textContent += next.lastChild.textContent;
-        next.remove();
-        save();
+        join(next, r);
         place(tx, len);
-      } else if (e.key === 'ArrowUp' && !prev && !e.shiftKey && flat && at === 0 && v.onTop) {
+      } else if (!e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        const sequence = visible(), up = e.key === 'ArrowUp';
+        const adjacent = sequence[sequence.indexOf(r) + (up ? -1 : 1)];
+        if (!adjacent || !edge(tx, up, at)) return;
         e.preventDefault();
-        v.onTop(); // ↑ в начале первого пункта — в заголовок
-      } else if (e.key === 'ArrowUp' && prev && !e.shiftKey && edge(tx, true, at)) {
-        e.preventDefault();
-        place(prev.lastChild, Math.min(at, prev.lastChild.textContent.length));
-      } else if (e.key === 'ArrowDown' && next && !e.shiftKey && edge(tx, false, at)) {
-        e.preventDefault();
-        place(next.lastChild, Math.min(at, next.lastChild.textContent.length));
+        place(adjacent.lastChild, Math.min(at, adjacent.lastChild.textContent.length));
       }
     }, { signal: sig });
     return v;
   }
-  /* Поле заголовка — над текстом в окне и в карточке слева: пустое — в покое не видно ничего, при наведении и в
-     фокусе серая подсказка «Заголовок» (место под него есть всегда — текст не прыгает). Enter и ↓ — в начало текста, ↑ в
-     начале текста — сюда; Esc — как в тексте (окно закрывается, карточка слева отпускает фокус). */
-  function titleField(lv, field, onInput, sig, cls) {
-    const tt = el('input', `eo-notes-tt${cls ? ` ${cls}` : ''}`, { type: 'text', placeholder: T.ttl, 'aria-label': T.ttl, spellcheck: 'true', autocomplete: 'off', maxlength: '200' });
-    tt.addEventListener('input', onInput, { signal: sig });
-    tt.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); lv.top(); }
-    }, { signal: sig });
-    const up = () => { tt.focus({ preventScroll: true }); tt.setSelectionRange(tt.value.length, tt.value.length); };
-    lv.onTop = up;
-    field.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowUp' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (field.selectionStart === 0 && field.selectionEnd === 0) { e.preventDefault(); up(); }
-    }, { signal: sig });
-    return tt;
-  }
-  function look() {
-    if (!root) return;
-    const f = X.fonts().find((x) => x.id === set.font) || X.fonts()[0];
-    if (set.font === 'source') X.fontLoad();
-    root.style.setProperty('--notes-fs', `${SZ_PX[winSz()]}px`);
-    root.dataset.dim = String(dimOf(set.dim)); // яркость текста — ext/notes.css
-    root.style.setProperty('--notes-font', f.css);
-    root.toggleAttribute('data-nolist', mode === 'dock' ? !set.dockList : !set.list);
-    // В панели список виден ровно тогда, когда включён (узко — вместо текста, ext/notes.css), поэтому aria-pressed = dockList.
-    burger?.setAttribute('aria-pressed', String(!!set.dockList));
-    resLater();
-  }
-  /* Окно и панель над полем ввода. Одно
-     содержимое (build): в окне список слева — как было; в панели — строка сверху: ☰ (список), заголовок, +, …, ×.
-     Заголовок в панели — поле titleField в этой строке, как в карточке слева, а не над текстом: одно место; пустой —
-     не выводится (подсказка при наведении и в фокусе), первая строка текста сюда больше не попадает (раньше — дубль).
-     Заметки в одном месте: открыли окно — панель закрылась, и наоборот. Хранилище общее (localStorage claude.ai) —
-     заметки одни во всех чатах и вкладках. */
-  let dockApi = null, mode = 'win', burger = null;
-  /* WF1 09.12, п. 5.1 (уточнение): в узкой панели над полем (330 px и уже — тот же порог, что @container в
-     ext/notes.css) включённый список стоит вместо текста. Раньше узость прятала список всегда — бургер и «Список
-     заметок» в «…» меняли data-nolist, а на экране ничего не менялось. Выбрали заметку, Enter в поиске, «+» — список
-     выключаем, на месте текст: иначе писать некуда. Широкая панель и окно — как были.
-     Ширина — дробная (getBoundingClientRect), как её видит @container: clientWidth округляет, и на 330,0–330,5 px CSS
-     сказал бы «широко» (список рядом), а здесь — «узко» (выбор заметки выключил бы видимый список). У .eo-notes нет
-     полей и рамки — рамка элемента и есть ширина контейнера.
-     dockList — общая настройка (darhanio.notes.set, все вкладки): выключили список здесь — он выключен и в широкой
-     панели другой вкладки, бургер там честно не нажат. Так задумано: «список в панели» — одна настройка, не по ширине. */
-  const NARROW = 330;
-  const toText = () => { if (mode === 'dock' && set.dockList && root && root.getBoundingClientRect().width <= NARROW) putSet({ dockList: false }); };
-  const SAVE_MS = 300; // запись не чаще раза в 300 мс (окно и панель слева)
-  const onTa = () => { dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, SAVE_MS); resLater(); };
-  function build(host, sig, how) {
-    flush(); // несохранённое из прежнего поля — до того, как ta станет новым пустым полем
-    mode = how;
-    root = el('div', 'eo-notes');
-    if (how === 'dock') root.dataset.dock = '';
-    const side = el('div', 'eo-notes-side');
-    const sb = el('div', 'eo-notes-q');
-    sb.append(X.icon('search', 13));
-    q = el('input', 'eo-notes-qi', { type: 'search', placeholder: T.search, 'aria-label': T.search, spellcheck: 'false', autocomplete: 'off' });
-    sb.append(q);
-    list = el('div', 'eo-notes-list', { role: 'listbox', 'aria-label': T.notes });
-    side.append(sb, list);
-    const main = el('div', 'eo-notes-main');
-    ta = el('textarea', 'eo-notes-ta', { 'aria-label': T.text, placeholder: T.ph, spellcheck: 'true' });
-    const del = el('button', 'eo-notes-del', { type: 'button', title: T.del, 'aria-label': T.del });
-    del.append(X.icon('trash', 15));
-    del.addEventListener('click', (e) => { e.preventDefault(); remove(curId); }, { signal: sig });
-    resEl = el('div', 'eo-notes-res', { 'aria-hidden': 'true' });
-    mir = el('div', 'eo-notes-mir', { 'aria-hidden': 'true', translate: 'no' }); // строки текста заметки — данные
-    main.append(mir, ta, resEl, del);
-    lv = listView(main, ta, onTa, sig);
-    tt = titleField(lv, ta, onTa, sig);
-    tt.addEventListener('blur', flush, { signal: sig });
-    const col = el('div', 'eo-notes-col');
-    if (how !== 'dock') col.append(tt); // в панели заголовок — в строке сверху (ниже)
-    col.append(main);
-    const row = el('div', 'eo-notes-row');
-    row.append(side, col);
-    if (how === 'dock') {
-      const bar = el('div', 'eo-notes-bar');
-      const ib = (icon, label, fn, extra = {}) => {
-        const b = el('button', 'eo-notes-ib', { type: 'button', title: label, 'aria-label': label, ...extra });
-        b.append(X.icon(icon, 15));
-        b.addEventListener('pointerdown', (e) => e.preventDefault(), { signal: sig });
-        // stopPropagation — как у кнопок шапки окна (feat/ext.js, extFloat): щелчок не уходит обработчикам claude.ai
-        // вокруг поля ввода.
-        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(b); }, { signal: sig });
-        return b;
-      };
-      burger = ib('burger', T.listBtn, () => putSet({ dockList: !set.dockList }), { 'aria-pressed': 'false' });
-      bar.append(burger, tt,
-        ib('plus', T.addK, () => add()),
-        /* «…» — как кнопка меню шапки окна (feat/ext.js, extFloat): повторное нажатие закрывает меню, aria-expanded —
-           открыто ли. m.eoToggle — общий «щелчок мимо» (feat/viewer-2.js) щелчок по этой кнопке не трогает, закрывает она.
-           Закрываем remove(), а не D.menu.shut, как окно: модулю отдан только DarhanioExt (X), а
-           D.menu.shut сейчас — тот же remove() меню .eo-ctx (kit/menu.js). Станет он делать больше — править и здесь. */
-        ib('more', T.menu, (b) => {
-          const open = document.querySelector('.eo-xw-ctx');
-          if (open?.eoToggle === b) { open.remove(); return; }
-          fromBtn(b);
-          const r = b.getBoundingClientRect();
-          const m = menu(r.left, r.bottom + 4);
-          // Снизу места нет — X.menu поднимает меню на его высоту, и оно ложится на саму «…» (второй щелчок попал бы в пункт):
-          // ставим над кнопкой.
-          const mr = m?.getBoundingClientRect();
-          if (mr && mr.top < r.bottom && mr.bottom > r.top) m.style.top = `${Math.max(8, r.top - 4 - mr.height)}px`;
-          if (m) { m.eoToggle = b; b.setAttribute('aria-expanded', 'true'); m.eoOnClose = () => b.setAttribute('aria-expanded', 'false'); }
-        }, { 'aria-haspopup': 'menu', 'aria-expanded': 'false' }),
-        ib('close', T.closeK, () => dockApi?.close()));
-      root.append(bar);
-      root.addEventListener('contextmenu', (e) => { if (e.shiftKey || e.altKey || e.target.closest('[data-id]')) return; e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY); }, { signal: sig });
-      root.addEventListener('keydown', onKey, { signal: sig });
-    }
-    root.append(row);
-    host.append(root);
-    look();
-    // Открываем последнюю открытую (или самую свежую); заметок нет — новая. Хранилище асинхронное — ждём загрузку,
-    // до неё поле только для чтения (набранное не потеряется при выборе заметки).
-    ta.readOnly = tt.readOnly = true;
-    ready.then(() => { if (sig.aborted || !ta) return; ta.readOnly = tt.readOnly = false; pick(notes.some((n) => n.id === lastCur) ? lastCur : sorted()[0]?.id || '', { keepFocus: true }); });
-    ta.addEventListener('input', onTa, { signal: sig });
-    ta.addEventListener('blur', flush, { signal: sig });
-    ta.addEventListener('scroll', () => { resEl.firstElementChild?.style.setProperty('translate', `0 ${-ta.scrollTop}px`); }, { signal: sig });
-    q.addEventListener('input', () => drawList(), { signal: sig });
-    q.addEventListener('keydown', onSearchKey, { signal: sig });
-    list.addEventListener('click', (e) => { const it = e.target.closest('[data-id]'); if (it) { toText(); pick(it.dataset.id); } }, { signal: sig });
-    list.addEventListener('contextmenu', (e) => {
-      const it = e.target.closest('[data-id]');
-      if (!it || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      pick(it.dataset.id, { keepFocus: true });
-      menu(e.clientX, e.clientY);
-    }, { signal: sig });
-    addEventListener('storage', (e) => {
-      if (e.key === SET_KEY) { set = { ...DEF, ...readJson(SET_KEY, {}) }; look(); }
-    }, { signal: sig });
-    addEventListener('pagehide', flush, { signal: sig });
-    const ro = new ResizeObserver(() => resLater());
-    ro.observe(ta);
-    sig.addEventListener('abort', () => { ro.disconnect(); cancelAnimationFrame(resRaf); });
-    // Строки-выражения считает калькулятор (его разбор, без окна): «3 + 5» → «= 8» справа в строке.
-    X.need?.('calc').then((m) => { calcT = m?.test || null; resLater(); });
-  }
-  function open(opts = {}) {
-    if (win) { win.raise(); ta?.focus({ preventScroll: true }); return; }
-    if (dockApi) X.undock(ID);
-    X.style('ext/notes.css');
-    wac = new AbortController();
-    const sig = AbortSignal.any([X.signal, wac.signal]);
-    win = X.float({
-      id: ID, title: T.title, lim: { w: 240, h: 200 },
-      rect: { l: innerWidth - 340 - 24, t: Math.max(56, innerHeight - 260 - 96), w: 340, h: 260 }, // по умолчанию маленькое
-      onClose: () => { flush(); dropEmpty(); wac?.abort(); win = null; root = null; lv = null; },
-      onMenu: (e) => menu(e.clientX, e.clientY),
-      buttons: [
-        { id: 'notes-side', icon: 'panelL', label: T.toSide, fn: () => toSide() }, // эту заметку — в левую панель, окно закрыть
-        { id: 'notes-add', icon: 'plus', label: T.addK, fn: () => add() },
-        { id: 'notes-menu', icon: 'more', label: T.menu, menu: true, fn: (b) => { fromBtn(b); const r = b.getBoundingClientRect(); menu(r.left, r.bottom + 4); } },
-      ],
-    });
-    build(win.body, sig, 'win');
-    // Клавиши окна — только окну: claude.ai и наши общие сочетания их не видят (кроме Esc — им закрываем окно).
-    win.box.addEventListener('keydown', onKey, { signal: sig });
-    // Курсор в заметку, как при открытии кнопкой. Подняли сами после F5 (opts.restore) — только если фокус ничей (body):
-    // человек мог начать печатать в чат — тогда фокус не забираем (как ext/calc.js).
-    setTimeout(() => {
-      const a = document.activeElement;
-      if (opts.restore && a && a !== document.body && a !== document.documentElement) return;
-      ta?.focus({ preventScroll: true });
-      ta?.setSelectionRange(ta.value.length, ta.value.length);
-    }, 30);
-  }
-  function dock(host, api) {
-    if (win) win.close();
-    X.style('ext/notes.css');
-    wac = new AbortController();
-    dockApi = api;
-    const ac = wac;
-    build(host, AbortSignal.any([X.signal, wac.signal, api.signal]), 'dock');
-    return { close: () => { flush(); dropEmpty(); ac.abort(); if (wac === ac) { root = null; dockApi = null; burger = null; lv = null; } } };
-  }
 
-  /* ── Счёт в строках («могу им как калькулятором пользоваться… Три плюс пять — и он сразу даёт ответ… восемь»):
-     строка — выражение (цифры и знаки или слова: «три плюс пять») — справа в ней бледно «= 8», как в Numi; щелчок —
-     копировать. Не считаем: просто число, время 13:50, дату, телефон. Перенос длинной строки — по зеркалу (mir): та
-     же ширина и шрифт, по блоку на строку — где строка начинается. ── */
-  let calcT = null, resEl = null, mir = null, resRaf = 0;
-  const resLater = () => { cancelAnimationFrame(resRaf); resRaf = requestAnimationFrame(drawRes); };
-  function lineVal(line) {
-    if (!calcT) return null;
-    const s = line.trim().replace(/\s*=\s*$/, '');
-    if (!s || s.length > 160 || /\d\s*:\s*\d/.test(s) || /^\+\d/.test(s) || /^\d{1,4}[.\-/]\d{1,2}[.\-/]\d{1,4}$/.test(s)) return null;
-    let e = s.replace(/([\d)%])\s*[xх]\s*(?=[\d(√])/gi, '$1×');
-    if (/[a-zа-яё]/i.test(e.replace(/sqrt|pi/gi, ''))) { e = calcT.words(e); if (!e) return null; }
-    if (!/[\d)%π]\s*[+\-−–×*·÷/^]\s*[\d(√π]|\d\s*%|√/.test(e)) return null; // нет действия — не задача
-    try { const v = calcT.evaluate(e); return Number.isFinite(v) ? v : null; } catch { return null; }
-  }
-  function drawRes() {
-    if (!resEl || !ta || !mir) return;
-    const lines = ta.value.split('\n');
-    const vals = lines.map(lineVal);
-    const has = vals.some((v) => v !== null);
-    root?.toggleAttribute('data-res', has);
-    if (!has) { resEl.replaceChildren(); return; }
-    const cs = getComputedStyle(ta);
-    mir.style.width = `${ta.clientWidth}px`;
-    mir.style.font = cs.font;
-    mir.style.padding = cs.padding;
-    mir.replaceChildren(...lines.map((l) => { const d = el('div'); d.textContent = l || '​'; return d; }));
-    const inner = el('div', 'eo-notes-resin');
-    inner.style.translate = `0 ${-ta.scrollTop}px`;
-    vals.forEach((v, i) => {
-      if (v === null) return;
-      const d = el('button', 'eo-notes-rv', { type: 'button', title: T.copy1, tabindex: '-1' });
-      const t = calcT.fmt(v);
-      d.textContent = `= ${t}`;
-      d.style.top = `${mir.children[i].offsetTop}px`;
-      d.addEventListener('pointerdown', (e) => e.preventDefault());
-      d.addEventListener('click', (e) => { e.preventDefault(); const p = t.replace(/[\s ]/g, ''); navigator.clipboard.writeText(p).then(() => X.toast(`${T.copied}: ${p}`, 1200), () => {}); });
-      inner.append(d);
-    });
-    resEl.replaceChildren(inner);
-  }
-
-  // ── 3. Правка: текст пишем в заметку не чаще раза в 300 мс; заметки ещё нет (пусто) — появится с первой буквой. ──
-  function flush() {
-    clearTimeout(saveT);
-    if (!dirty || !ta) return;
-    dirty = false;
-    if (!curId) curId = newId();
-    const r = commit(curId, ta.value, taAt, tt?.value || '');
-    taAt = r.at;
-    if (r.back != null) { ta.value = r.back; if (tt) tt.value = r.backT; lv?.sync(); drawList(); return; }
-    if (!r.wrote) return;
-    putCur(curId);
-    drawList();
-    sideFresh(); // та же заметка в панели слева — сразу
-  }
-  /* Записать текст поля (окна или панели слева) в заметку id; base — at версии, что лежала в поле. Другая вкладка или
-     другой вид записали эту заметку позже: пустым поверх её текста не пишем — back вернёт его в поле; оба не пустые —
-     её версия остаётся отдельной заметкой, наша ложится сюда. */
-  function commit(id, text, base, title) {
-    let n = notes.find((x) => x.id === id);
-    const mine = { text, title };
-    if (!n) {
-      if (bare(mine)) return { at: base };
-      n = { id, text: '', at: 0 };
-      notes.push(n);
-    }
-    if (n.text === text && (n.title || '') === title) return { at: n.at };
-    if (n.at > base && !bare(n)) {
-      if (bare(mine)) return { at: n.at, back: n.text, backT: n.title || '' };
-      const twin = norm({ ...n, id: newId() });
-      notes.push(twin);
-      putNote(twin);
-    }
-    n.text = text;
-    if (title) n.title = title; else delete n.title;
-    n.at = Date.now();
-    putNote(n);
-    return { at: n.at, wrote: true };
-  }
-  // Пустую заметку, с которой ушли, не храним.
-  function dropEmpty(except) {
-    const gone = notes.filter((n) => n.id !== except && n.id !== sv?.cur && bare(n)); // открытую в панели слева не трогаем
-    if (!gone.length) return;
-    notes = notes.filter((n) => !gone.includes(n));
-    gone.forEach(dropNote);
-  }
-  function pick(id, { keepFocus = false } = {}) {
-    flush();
-    if (id !== curId) dropEmpty(id);
-    curId = id || newId();
-    const n = notes.find((x) => x.id === curId);
-    if (ta) ta.value = n ? n.text : '';
-    if (tt) tt.value = n?.title || '';
-    taAt = n ? n.at : 0;
-    dirty = false;
-    lv?.sync(true);
-    resLater();
-    if (curId !== lastCur) { lastCur = curId; putCur(curId); }
-    drawList();
-    if (!keepFocus && ta) lv?.focus();
-  }
-  function add() {
-    toText();
-    if (q?.value) q.value = '';
-    pick(newId());
-  }
-  function remove(id) {
-    flush();
-    const i = notes.findIndex((n) => n.id === id);
-    if (i < 0) { if (ta) { ta.value = ''; if (tt) tt.value = ''; ta.focus(); } return; } // пустая несохранённая — просто чистый лист
-    const [gone] = notes.splice(i, 1);
-    dropNote(gone);
-    pick(sorted()[0]?.id || '');
-    const back = () => {
-      if (notes.some((n) => n.id === gone.id)) return;
-      notes.push(gone);
-      putNote(gone);
-      if (win) pick(gone.id);
-    };
-    if (X.undo) X.undo(T.deleted, back); else X.toast(T.deleted, 1600);
-  }
-  function copyNote() {
-    const n = notes.find((x) => x.id === curId), h = (tt ? tt.value : n?.title || '').trim();
-    const b = ta?.value ?? n?.text ?? '', t = h && b.trim() ? `${h}\n${b}` : h || b; // заголовок — первой строкой
-    if (!t.trim()) return;
-    navigator.clipboard.writeText(t).then(() => X.toast(T.copied, 1200), () => {});
-  }
-  function fromOtherTab() {
-    const n = notes.find((x) => x.id === curId);
-    // Набирают здесь (ещё не сохранено) — своё важнее; иначе — текст другой вкладки, курсор на прежнем месте.
-    if (ta && !dirty && n && ta.value !== n.text) {
-      const a = ta.selectionStart, b = ta.selectionEnd;
-      ta.value = n.text;
-      ta.setSelectionRange(Math.min(a, n.text.length), Math.min(b, n.text.length));
-    }
-    if (tt && !dirty && n && tt.value !== (n.title || '')) tt.value = n.title || '';
-    if (ta && !dirty && n) taAt = n.at;
-    lv?.sync();
-    drawList();
-    sideFresh();
-  }
-
-  /* Файл на диске (фон, background.js «Заметки на диске»): «Файл заметок…» — показать его в Finder; нет права «Загрузки» —
+  /* Файл на диске (фон, bg/disk.js «Заметки на диске»): «Файл заметок…» — показать его в Finder; нет права «Загрузки» —
      фон откроет окошко notesfile.html с кнопкой «Разрешить». «Восстановить из файла…» — выбрать notes.md, фон разберёт
      и сольёт по id (свежее at); новые заметки придут сюда через chrome.storage.onChanged. Фон не ответил — тихо мимо. */
   const ask = async (msg) => { try { return await chrome.runtime.sendMessage(msg); } catch { return null; } };
+  function fileHint(f) {
+    const name = f.path.split(/[\\/]/).pop();
+    X.toast(ru() ? `Новая копия — ${name}. Чтобы вернуть старые заметки, выберите «${T.restore}» и откройте ${f.restore}.`
+      : `New copy saved as ${name}. To recover older notes, choose “${T.restore}” and open ${f.restore}.`, 8000);
+  }
   async function fileShow() {
-    const r = await ask({ type: 'darhanio:notes-file', lang: ru() ? 'ru' : 'en', theme: document.documentElement.dataset.eoTheme === 'light' ? 'light' : 'dark' });
+    const r = await ask({ type: 'darhanio:notes-file', lang: ru() ? 'ru' : 'en', theme: (document.documentElement.dataset.eoTheme || document.documentElement.dataset.mode) === 'light' ? 'light' : 'dark' });
+    if (r?.restore) return fileHint(r);
     if (r?.path) X.toast(`${T.fileAt}: ${r.path}`, 2600); else if (!r?.win) X.toast(T.fail, 1600);
   }
   function fileRestore() {
@@ -677,229 +470,631 @@
     inp.click();
   }
 
-  // ── 4. Список: по времени правки, свежие сверху; поиск — по всему тексту, без учёта регистра. ──
-  const itemOf = (n, sel) => {
-    const it = el('div', 'eo-notes-it', { role: 'option', 'data-id': n.id, 'aria-selected': String(sel) });
-    const h = el('span', 'eo-notes-ih');
-    h.textContent = nameOf(n) || T.empty;
-    if (!nameOf(n)) h.dataset.empty = ''; else h.translate = false; // имя заметки — данные: смена языка его не переводит
-    const w = el('span', 'eo-notes-iw');
-    w.textContent = when(n.at); // и у новой пустой — «сейчас»: строка той же высоты, без пустой полосы под именем
-    it.append(h, w);
-    return it;
+  function lineVal(line, calcT) {
+    if (!calcT) return null;
+    const s = line.trim().replace(/\s*=\s*$/, '');
+    if (!s || s.length > 160 || /\d\s*:\s*\d/.test(s) || /^\+\d/.test(s) || /^\d{1,4}[.\-/]\d{1,2}[.\-/]\d{1,4}$/.test(s)) return null;
+    let e = s.replace(/([\d)%])\s*[xх]\s*(?=[\d(√])/gi, '$1×');
+    if (/[a-zа-яё]/i.test(e.replace(/sqrt|pi/gi, ''))) { e = calcT.words(e); if (!e) return null; }
+    if (!/[\d)%π]\s*[+\-−–×*·÷/^]\s*[\d(√π]|\d\s*%|√/.test(e)) return null; // нет действия — не задача
+    try { const v = calcT.evaluate(e); return Number.isFinite(v) ? v : null; } catch { return null; }
+  }
+
+  const SAVE_MS = 300;
+  const send = (op, fields = {}) => ask({ type: 'darhanio:notes-reminder', op, ...fields });
+  const textEl = (tag, cls, text) => { const e = el(tag, cls); e.textContent = text; return e; };
+  const button = (cls, icon, label, fn) => {
+    const b = el('button', cls, { type: 'button', 'aria-label': label, 'data-eo-tip': label });
+    if (icon) b.append(X.icon(icon, 16)); else b.textContent = label;
+    // Кнопки списка живут до перерисовки списка, постоянные — до удаления карточки.
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+    return b;
   };
-  function drawList() {
-    if (!list) return;
-    const s = (q?.value || '').trim().toLowerCase();
-    const all = sorted();
-    // Открытая, но ещё пустая (новая) заметка — первой строкой, чтобы было видно, где пишешь.
-    if (!notes.some((n) => n.id === curId)) all.unshift({ id: curId, text: '', at: Date.now(), fresh: true });
-    const shown = s ? all.filter((n) => `${n.title || ''}\n${n.text}`.toLowerCase().includes(s)) : all;
-    list.replaceChildren(...shown.map((n) => itemOf(n, n.id === curId)));
-    if (!shown.length) { const e = el('div', 'eo-notes-none'); e.textContent = T.none; list.append(e); }
-    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-  }
+  const hint = (b, label) => { b.setAttribute('aria-label', label); b.dataset.eoTip = label; };
+  const itemText = (n, id) => parseList(n.text)[n.itemIds?.indexOf(id)]?.text.trim() || n.files?.find((f) => f.item === id)?.name || '';
+  const subject = (n, r) => (r.item ? itemText(n, r.item) : n.title?.trim() || firstLine(n)) || nameOf(n) || T.empty;
+  const timeOf = (r) => `${stamp(r.at || r.fired)} · ${T[r.repeat]}`;
+  const dataText = (cls, s) => { const node = textEl('span', cls, s); node.translate = false; node.title = s; return node; };
 
-  // ── 5. Клавиши ──
-  function onKey(e) {
-    // Esc — закрыть окно (текст уже сохранён). Общий обработчик content.js в полях ввода Esc не трогает — закрываем сами,
-    // как калькулятор. Esc в поиске с текстом сюда не доходит: его чистит onSearchKey.
-    if (e.key === 'Escape') { if (e.isComposing || mode === 'dock') return; e.preventDefault(); e.stopPropagation(); win?.close(); return; } // панель закрывает content.js
-    e.stopPropagation();
-    const mod = e.metaKey || e.ctrlKey;
-    if (e.altKey && !mod && e.code === 'KeyN') { e.preventDefault(); add(); return; }
-    if (mod && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); if (mode === 'dock' ? !set.dockList : !set.list) putSet(mode === 'dock' ? { dockList: true } : { list: true }); q?.focus(); q?.select(); return; }
-    if (mod && !e.shiftKey && (e.key.toLowerCase() === 'c' || e.code === 'KeyC') && e.target === ta && ta.selectionStart === ta.selectionEnd) { e.preventDefault(); copyNote(); }
-  }
-  function onSearchKey(e) {
-    const items = [...list.querySelectorAll('[data-id]')];
-    const i = items.findIndex((x) => x.dataset.id === curId);
-    if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = ''; drawList(); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-      if (n) pick(n.dataset.id, { keepFocus: true });
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      toText();
-      if (items[0] && i < 0) pick(items[0].dataset.id); else { ta.focus(); }
-    }
-  }
-
-  // ── 6. Меню: правая кнопка, «…» в шапке окна и правая кнопка по заметке в списке. ──
-  /* Верх меню заметок — один во всех трёх местах (карточка слева, окно, панель над полем): ряды «Вид: Текст | Список», «Размер: S | M | L»,
-     «Яркость: 100 | 70 | 40» — как в карточке, где их сделали первыми (09:10, снимок 78). Шкала одна; выбор — свой у
-     карточки (sideFs, sideDim: шрифт от строк левой панели) и общий у окна и панели (size, dim: это одно содержимое, открыто
-     одно из двух). Окно и панель: «Обычный» — прежние 14 px, шаги — как у карточки (−1, +2); прежний «Размер шрифта» 12–20
-     (fs) — в ближайший шаг. Ниже рядов — пункты своего места. */
-  function looks(view, sz, dim, keys) {
-    const pct = (v) => (ru() ? `${v} %` : `${v}%`);
-    return [
-      { label: T.vw, row: [[false, T.asText, T.asText], [true, T.asList, T.asList]], on: (v) => !!view()?.on === v, pick: (v) => view()?.toggle(v) },
-      { label: T.size, row: [['s', 'S', T.szS], ['m', 'M', T.szM], ['l', 'L', T.szL]], on: (v) => sz() === v, pick: (v) => putSet({ [keys[0]]: v }) },
-      { label: T.dim, row: [100, 70, 40].map((v) => [v, `${v}`, pct(v)]), on: (v) => dim() === v, pick: (v) => putSet({ [keys[1]]: v }) },
-      { sep: true },
-    ];
-  }
-  /* «…» (окно, панель, карточка) не берёт фокус щелчком (pointerdown — preventDefault: курсор остаётся в поле), поэтому
-     меню вернуло бы его не туда, откуда открыли. Фокус — на «…» до меню: Esc и выбор пункта возвращают его на кнопку, как
-     движок меню (kit/menu.js, якорь) и меню «Оформление». */
-  const fromBtn = (b) => b.focus({ preventScroll: true });
-  function menu(x, y) {
-    const fonts = X.fonts();
-    X.fontLoad();
-    const has = !bare({ text: ta?.value || '', title: tt?.value });
-    return X.menu(x, y, [
-      ...looks(() => lv, winSz, () => dimOf(set.dim), ['size', 'dim']),
-      { label: T.add, icon: 'plus', fn: add },
-      { label: T.copy, icon: 'copy', fn: copyNote, disabled: !has },
-      { label: T.del, icon: 'trash', fn: () => remove(curId), disabled: !has && !notes.some((n) => n.id === curId) },
-      { sep: true },
-      { id: 'notes-font', icon: 'fontA', label: T.font, value: () => (fonts.find((f) => f.id === set.font) || fonts[0]).name,
-        items: fonts.map((f) => ({ label: f.name, font: f.css, on: () => set.font === f.id, pick: () => putSet({ font: f.id }) })) },
-      mode === 'dock' ? { label: T.listBtn, icon: 'burger', checked: !!set.dockList, fn: () => putSet({ dockList: !set.dockList }) }
-        : { label: T.list, icon: 'panelL', checked: !!set.list, fn: () => putSet({ list: !set.list }) },
-      { sep: true },
-      { label: T.file, icon: 'folder', fn: fileShow },
-      { label: T.restore, icon: 'download', fn: fileRestore },
-      ...(X.pinItem ? [{ sep: true }, X.pinItem(ID)] : []),
-    ], win?.box || root);
-  }
-
-  /* ── 7. Панель слева: на месте списка «Недавние» (место и режим — feat/nav-notes.js). Второй вид того же хранилища, что окно:
-     своя открытая заметка (dnotes.side в chrome.storage.local — одна во всех чатах и вкладках), запись — тем же commit,
-     правка здесь сразу видна в окне и наоборот (sideFresh / fromOtherTab), другая вкладка — через onStore. Esc — уйти из
-     поля (панель остаётся).
-     (снимок 66): ☰ убран, с ним и «+» (и ⌥N здесь): без списка новая заметка уводила бы прежнюю туда,
-     куда из панели не вернуться. Панель — одно постоянное поле («всегда с тем же самым содержимым»); другая заметка — в
-     окне (список, «+», ⌥N; «Все заметки» в меню панели), его «В левую панель» кладёт её сюда.
-     (снимок 78): сверху — серый заголовок, «Текст | Список» ушёл в своё меню панели (правая
-     кнопка или «…» справа от заголовка; раньше правая кнопка давала меню claude.ai «Новая сессия…»): вид, размер и яркость
-     текста — ряды кнопок, как «Размер» и «Яркость» в меню номера скрина. Шрифт — как у строк «Создать», «Поиск»
-     (семейство и толщина — от левой панели, размер — --df-row-font, «Обычный»); выбор — в darhanio.notes.set (sideFs,
-     sideDim), окно его не трогает.
-     ~09:45: заголовок — своё поле (titleField), а не первая строка; не указан — не выводится. */
-  const SIDE = 'dnotes.side';
-  let sv = null;
-  function sideFresh() {
-    if (!sv) return;
-    const n = notes.find((x) => x.id === sv.cur);
-    if (!n && sv.at && !sv.dirty) { sidePick(sorted()[0]?.id || '', { keepFocus: true }); return; } // удалили в окне или другой вкладке
-    if (n && !sv.dirty && sv.ta.value !== n.text) {
-      const a = sv.ta.selectionStart, b = sv.ta.selectionEnd;
-      sv.ta.value = n.text;
-      sv.ta.setSelectionRange(Math.min(a, n.text.length), Math.min(b, n.text.length));
-    }
-    if (n && !sv.dirty && sv.tt.value !== (n.title || '')) sv.tt.value = n.title || '';
-    if (n && !sv.dirty) sv.at = n.at;
-    sv.lv.sync();
-  }
-  function sideFlush() {
-    if (!sv) return;
-    clearTimeout(sv.t);
-    if (!sv.dirty) return;
-    sv.dirty = false;
-    const r = commit(sv.cur, sv.ta.value, sv.at, sv.tt.value);
-    sv.at = r.at;
-    if (r.back != null) { sv.ta.value = r.back; sv.tt.value = r.backT; sv.lv.sync(true); }
-    if (r.wrote) fromOtherTab(); // окно с той же заметкой — сразу
-  }
-  function sidePick(id, { keepFocus = false } = {}) {
-    if (!sv) return;
-    sideFlush();
-    const old = notes.find((x) => x.id === sv.cur);
-    sv.cur = id || newId();
-    // Ушли с пустой — не храним (как в окне), если её не держит окно.
-    if (old && old.id !== sv.cur && !(win && old.id === curId) && bare(old)) { notes = notes.filter((x) => x !== old); dropNote(old); drawList(); }
-    const n = notes.find((x) => x.id === sv.cur);
-    sv.ta.value = n ? n.text : '';
-    sv.tt.value = n?.title || '';
-    sv.at = n ? n.at : 0;
-    sv.dirty = false;
-    sv.lv.sync(true);
-    csDo((st) => st.set({ [SIDE]: sv.cur }));
-    if (!keepFocus) sv.lv.focus();
-  }
-  function sideLook() {
-    if (!sv) return;
-    sv.root.dataset.fs = ['s', 'l'].includes(set.sideFs) ? set.sideFs : 'm';
-    sv.root.dataset.dim = String([70, 40].includes(set.sideDim) ? set.sideDim : 100);
-  }
-  function sideMenu(x, y) {
-    if (!sv) return null;
-    return X.menu(x, y, [
-      ...looks(() => sv?.lv, () => szOf(set.sideFs), () => dimOf(set.sideDim), ['sideFs', 'sideDim']),
-      ...(sv.items?.() || []), // пункты места панели (feat/nav-notes.js: «Показывать автоматически»)
-      { label: T.all, icon: 'burger', fn: () => open() },
-    ], sv.root);
-  }
-  function side(host, sig, opts = {}) {
+  // ── 3. Одна карточка на месте свёрнутых «Недавних». Шапка у всех экранов одной высоты. ──
+  function side(host, signal, opts = {}) {
+    view?.close();
+    set = readSet(); // пока карточка закрыта, слушателя storage у модуля нет (r-d-settings)
     X.style('ext/notes.css');
-    sv?.ac.abort();
-    const ac = new AbortController(), s2 = AbortSignal.any([X.signal, sig, ac.signal]);
-    const root = el('div', 'eo-notes');
-    root.dataset.side = '';
+    const ac = new AbortController(), sig = AbortSignal.any([signal, X.signal, ac.signal]);
+    const on = (element, event, fn) => element.addEventListener(event, fn, { signal: sig });
+    let cur = '', base = 0, created = 0, dirty = false, timer = 0, saving = Promise.resolve(true);
+    let screen = 'editor', previous = 'editor', scroll = 0, selected = '', editing = false;
+    let calcT = null, resRaf = 0, menu = null;
+    const root = el('div', 'eo-notes', { 'data-side': '', role: 'region', 'aria-label': T.title });
     const bar = el('div', 'eo-notes-bar');
-    /* «…» — как в панели над полем (build, dock): повторное нажатие закрывает меню, aria-expanded — открыто ли; снизу места
-       нет — меню над кнопкой. */
-    const more = el('button', 'eo-notes-ib', { type: 'button', title: T.menu, 'aria-label': T.menu, 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
-    more.append(X.icon('more', 15));
-    more.addEventListener('pointerdown', (e) => e.preventDefault(), { signal: s2 });
-    more.addEventListener('click', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const was = document.querySelector('.eo-xw-ctx');
-      if (was?.eoToggle === more) { was.remove(); return; }
-      fromBtn(more);
-      const r = more.getBoundingClientRect();
-      const m = sideMenu(r.left, r.bottom + 4);
-      const mr = m?.getBoundingClientRect();
-      if (mr && mr.top < r.bottom && mr.bottom > r.top) m.style.top = `${Math.max(8, r.top - 4 - mr.height)}px`;
-      if (m) { m.eoToggle = more; more.setAttribute('aria-expanded', 'true'); m.eoOnClose = () => more.setAttribute('aria-expanded', 'false'); }
-    }, { signal: s2 });
-    const main = el('div', 'eo-notes-main');
-    const ta = el('textarea', 'eo-notes-ta', { 'aria-label': T.text, placeholder: T.ph, spellcheck: 'true' });
-    main.append(ta);
-    const onIn = () => { if (!sv) return; sv.dirty = true; clearTimeout(sv.t); sv.t = setTimeout(sideFlush, SAVE_MS); };
-    const lv2 = listView(main, ta, onIn, s2);
-    const tt = titleField(lv2, ta, onIn, s2);
-    bar.append(tt, more);
-    root.append(bar, main);
-    host.append(root);
-    sv = { root, ta, tt, lv: lv2, cur: '', at: 0, dirty: false, t: 0, ac, items: opts.items };
-    sideLook();
-    ta.readOnly = tt.readOnly = true;
-    ready.then(async () => {
-      if (s2.aborted) return;
-      let want = opts.id || '';
-      if (!want) want = (await csDo((st) => st.get(SIDE)))?.[SIDE] || '';
-      if (s2.aborted || sv?.ac !== ac) return;
-      ta.readOnly = tt.readOnly = false;
-      const has = (x) => !!x && notes.some((n) => n.id === x);
-      sidePick(opts.id || (has(want) ? want : has(lastCur) ? lastCur : sorted()[0]?.id || ''), { keepFocus: !opts.focus });
+    const rename = button('eo-notes-ib eo-notes-rename', 'burger', T.rename, editName);
+    const back = button('eo-notes-ib eo-notes-back', 'left', T.listBtn, goBack);
+    const caption = el('span', 'eo-notes-caption');
+    caption.translate = false;
+    const tt = el('input', 'eo-notes-tt', { type: 'text', 'aria-label': T.name, autocomplete: 'off', maxlength: '200' });
+    const search = el('div', 'eo-notes-q');
+    const q = el('input', 'eo-notes-qi', { type: 'search', 'aria-label': T.search, placeholder: T.search, autocomplete: 'off' });
+    search.append(X.icon('search', 14), q);
+    const bell = button('eo-notes-ib eo-notes-bell', 'noteBell', T.remind, () => {
+      if (screen === 'list') show('agenda');
+      else editReminder(cur);
     });
-    ta.addEventListener('input', onIn, { signal: s2 });
-    root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) sideFlush(); }, { signal: s2 });
-    // Правая кнопка — своё меню, не меню левой панели claude.ai; с Shift или Option — меню Chrome (правило 13 docs/STANDART.md).
-    root.addEventListener('contextmenu', (e) => { if (e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); sideMenu(e.clientX, e.clientY); }, { signal: s2 });
-    root.addEventListener('keydown', (e) => {
-      if (e.isComposing) return;
-      e.stopPropagation(); // клавиши панели — ей: claude.ai и наши общие сочетания их не видят
-      if (e.key === 'Escape') { e.preventDefault(); document.activeElement?.blur(); }
-    }, { signal: s2 });
-    addEventListener('pagehide', sideFlush, { signal: s2 });
-    addEventListener('storage', (e) => { if (e.key === SET_KEY) { set = { ...DEF, ...readJson(SET_KEY, {}) }; sideLook(); } }, { signal: s2 });
-    s2.addEventListener('abort', () => { sideFlush(); if (sv?.ac === ac) sv = null; });
-    return { pick: (id) => sidePick(id), focus: () => { if (sv?.ac === ac) sv.lv.focus(); }, close: () => ac.abort() };
-  }
-  // «В левую панель» в шапке окна: эта заметка — в панель слева (feat/nav-notes.js включит её на месте «Недавних»), окно закрыть.
-  function toSide() {
-    flush();
-    const id = notes.some((n) => n.id === curId) ? curId : '';
-    if (id) csDo((st) => st.set({ [SIDE]: id }));
-    win?.close();
-    if (sv) { if (id) sidePick(id); else sv.lv.focus(); }
-    document.dispatchEvent(new CustomEvent('darhanio:notes-side', { detail: { id } }));
-  }
+    const add = button('eo-notes-ib eo-notes-add', 'plus', T.addK, newNote);
+    bar.append(rename, caption, tt, back, search, bell, add);
+    const main = el('div', 'eo-notes-main');
+    const ta = el('textarea', 'eo-notes-ta', { 'aria-label': T.text, placeholder: T.ph, spellcheck: 'true', 'data-eo-shots': '' });
+    const resEl = el('div', 'eo-notes-res', { 'aria-hidden': 'true' });
+    const mir = el('div', 'eo-notes-mir', { 'aria-hidden': 'true', translate: 'no' });
+    main.append(mir, ta, resEl);
+    const lv = listView(main, ta, input, sig);
+    const alert = el('div', 'eo-notes-alert', { role: 'status' });
+    const list = el('div', 'eo-notes-list', { role: 'listbox', 'aria-label': T.listBtn });
+    const agenda = el('div', 'eo-notes-agenda');
+    const form = el('div', 'eo-notes-form');
+    root.append(bar, alert, main, list, agenda, form);
+    root.hidden = true;
+    host.append(root);
+    const attachments = Files.bind({
+      root, main, ta, lv, signal: sig, viewer: opts.viewer, early: opts.early, editor: opts.editor, reserve, change: changeFiles,
+      current: () => cur, inEditor: () => screen === 'editor',
+    });
+    // Оба вида редактора принимают файлы сами (kit/paste.js). У снимка Dictatorik в буфере одновременно
+    // PNG и путь для Терминала. Забираем байты до очереди чата (ovfTake, 1003), даже при полном поле.
+    function pasteFiles(e) {
+      if (screen !== 'editor' || !main.contains(e.target) || !e.target.closest?.('[data-eo-shots]')) return;
+      const shots = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      // Смешанную пачку сохраняем в исходном порядке, включая файлы других типов.
+      const files = shots.length && shots.length === e.clipboardData.files.length ? shots : attachments.filesOf(e.clipboardData);
+      if (!files.length) return; // обычный текст и путь без файла остаются текстом
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      attachments.attach(files, e.target.closest('.eo-notes-ci'));
+    }
+    if (opts.early) opts.early('paste', pasteFiles, 1002, { signal: sig });
+    else main.addEventListener('paste', pasteFiles, { signal: sig, capture: true });
 
-  X.register(ID, { open, dock, side, close: () => win?.close(), test: { notes: () => sorted(), flush, cl: { isList, parseList, buildList, toList, unList, markItem, blank, nameOf } } });
+    function look() {
+      root.dataset.fs = szOf(set.sideFs);
+      root.dataset.dim = String(dimOf(set.sideDim));
+      const font = X.fonts().find((f) => f.id === set.font);
+      if (set.font === 'source') X.fontLoad();
+      if (font && set.font !== 'system') root.style.setProperty('--notes-font', font.css);
+      else root.style.removeProperty('--notes-font');
+      if (lv.on) lv.fold();
+      resLater();
+    }
+    function header() {
+      const editor = screen === 'editor', inList = screen === 'list';
+      rename.hidden = !editor;
+      hint(rename, T.rename);
+      back.hidden = inList;
+      search.hidden = !inList;
+      hint(back, editor ? T.listBtn : T.back);
+      tt.hidden = !editor || !editing;
+      caption.hidden = !tt.hidden || inList;
+      tt.placeholder = stamp(created || base);
+      caption.textContent = editor ? tt.value.trim() || tt.placeholder : screen === 'agenda' ? T.upcoming : T.reminder;
+      caption.title = caption.textContent;
+      bell.hidden = !(editor || inList);
+      add.hidden = !(editor || inList);
+      const r = editor && reminder(cur);
+      bell.toggleAttribute('data-active', !!r);
+      bell.toggleAttribute('data-due', inList && [...reminders.values()].some((x) => x.fired));
+      hint(bell, inList ? T.upcoming : r ? timeOf(r) : T.remind);
+    }
+    function show(mode, focus = true) {
+      if (screen === 'list') scroll = list.scrollTop;
+      if (mode !== 'editor' && screen === 'editor') {
+        finishName();
+        flush();
+        dropEmpty();
+      }
+      screen = root.dataset.screen = mode;
+      list.hidden = mode !== 'list';
+      main.hidden = mode !== 'editor';
+      agenda.hidden = mode !== 'agenda';
+      form.hidden = mode !== 'form';
+      header();
+      drawDue();
+      if (mode === 'list') {
+        selected = cur;
+        drawList();
+        list.scrollTop = scroll;
+        reveal();
+        if (focus) q.focus({ preventScroll: true });
+      } else if (mode === 'agenda') {
+        drawAgenda();
+        if (focus) back.focus({ preventScroll: true });
+      } else if (mode === 'editor') {
+        if (focus) lv.focus();
+        resLater();
+      }
+    }
+    function goBack() {
+      if (screen === 'form') { if (!form.hasAttribute('aria-busy')) show(previous); }
+      else if (screen === 'list') pick(find(cur) ? cur : sorted()[0]?.id);
+      else show('list');
+    }
+    function editName() {
+      flush();
+      editing = true;
+      header();
+      tt.focus({ preventScroll: true });
+      tt.select();
+    }
+    function finishName(cancel = false) {
+      if (!editing) return;
+      editing = false;
+      const old = find(cur)?.title || '';
+      tt.value = cancel ? old : tt.value.trim();
+      if (old !== tt.value) { input(); flush(); }
+      header();
+    }
+
+    // ── 4. Пишем только текущую заметку. При конфликте сохраняем оба текста. ──
+    function input() {
+      dirty = true;
+      clearTimeout(timer);
+      timer = setTimeout(flush, SAVE_MS);
+      resLater();
+    }
+    function flush(allowEmpty) {
+      clearTimeout(timer);
+      if (!dirty || !cur) return saving;
+      dirty = false;
+      const n = find(cur), text = ta.value, value = tt.value.trim() ? tt.value : '';
+      if (allowEmpty !== true && !n && bare({ text, title: value })) return saving;
+      const ids = lv.on ? lv.ids() : textIds(n, text);
+      if (n && n.text === text && (n.title || '') === value && JSON.stringify(ids) === JSON.stringify(n.itemIds)) return saving;
+      if (n && n.at > base && !bare(n)) {
+        if (bare({ text, title: value })) { refresh(); return saving; }
+        const twin = norm({ ...n, id: newId() });
+        notes.push(twin);
+        putNote(twin);
+      }
+      const files = Files.align(n, ids, lv.on, lv.merged);
+      lv.merged.clear();
+      const mine = norm({ id: cur, text, title: value, created, itemIds: ids, files, at: Math.max(Date.now(), (n?.at || 0) + 1) });
+      if (n) notes[notes.indexOf(n)] = mine; else notes.push(mine);
+      base = mine.at;
+      saving = putNote(mine);
+      if (files?.length) attachments.draw(files);
+      if (screen === 'list') drawList();
+      return saving;
+    }
+    function dropEmpty() {
+      const n = find(cur);
+      if (!n || !bare(n) || forNote(cur).length || uploads.has(cur)) return;
+      notes.splice(notes.indexOf(n), 1);
+      dropNote(n);
+      base = 0;
+    }
+    // Сначала фиксируем идентификаторы строк. Даже если пользователь уже открыл другую заметку,
+    // загрузка допишется в исходную. Удалённую карточку не воскрешаем.
+    function reserve(row) {
+      if (!lv.on && !ta.value) lv.toggle(true);
+      const id = cur, item = lv.on ? (row || lv.target()).dataset.item : '';
+      uploads.set(id, (uploads.get(id) || 0) + 1);
+      dirty = true;
+      flush(true);
+      return { id, item, finish() {
+        const left = uploads.get(id) - 1;
+        if (left) uploads.set(id, left); else uploads.delete(id);
+      } };
+    }
+    async function changeFiles(id, change) {
+      if (view !== api) view?.flush();
+      else if (id === cur) flush();
+      const n = find(id);
+      if (!n) return false;
+      const files = change([...(n.files || [])], n);
+      if (!files) return false;
+      const next = norm({ ...n, files, at: Math.max(Date.now(), n.at + 1) });
+      notes[notes.indexOf(n)] = next;
+      if (view === api && cur === id) base = next.at;
+      view?.refresh();
+      const ok = await putNote(next);
+      if (!ok && find(id) === next) {
+        notes[notes.indexOf(next)] = n;
+        copyPut(n);
+        view?.refresh();
+      }
+      return ok;
+    }
+    function pick(id, focus = true) {
+      finishName();
+      flush();
+      if (cur !== id) dropEmpty();
+      const n = find(id);
+      cur = lastCur = n?.id || newId();
+      base = n?.at || 0;
+      created = n ? n.created : Date.now();
+      editing = dirty = false;
+      tt.value = n?.title || '';
+      ta.value = n?.text || '';
+      ta.scrollTop = tt.scrollLeft = 0;
+      lv.sync(true, n?.itemIds);
+      drawItems();
+      csDo((st) => st.set({ [SIDE]: cur }));
+      show('editor', focus);
+    }
+    function newNote() {
+      q.value = '';
+      scroll = 0;
+      pick();
+    }
+    function refresh() {
+      if (!cur) return;
+      const n = find(cur);
+      if (!dirty && !n && base) {
+        if (screen === 'editor') { pick(sorted()[0]?.id, false); return; }
+        base = 0;
+      }
+      if (!dirty && n && (n.at !== base || ta.value !== n.text || (!editing && tt.value !== (n.title || '')))) {
+        const a = ta.selectionStart, b = ta.selectionEnd;
+        if (ta.value !== n.text) {
+          ta.value = n.text;
+          ta.setSelectionRange(Math.min(a, n.text.length), Math.min(b, n.text.length));
+        }
+        if (!editing && tt.value !== (n.title || '')) tt.value = n.title || '';
+        created = n.created;
+        base = n.at;
+        lv.sync(false, n.itemIds);
+        resLater();
+      }
+      header();
+      drawDue();
+      drawItems();
+      if (screen === 'list') drawList();
+      if (screen === 'agenda') drawAgenda();
+    }
+    function remove(id) {
+      flush();
+      const n = find(id);
+      if (!n) return;
+      const linked = Object.fromEntries([...reminders].filter(([, r]) => r.note === id));
+      notes.splice(notes.indexOf(n), 1);
+      dropNote(n);
+      if (cur === id) base = 0;
+      show('list');
+      const undo = () => {
+        if (find(id)) return;
+        notes.push(n);
+        putNote(n, linked);
+        if (!sig.aborted) pick(id);
+      };
+      if (X.undo) X.undo(T.deleted, undo); else X.toast(T.deleted, 1600);
+    }
+    function copyNote(id) {
+      const n = find(id);
+      const h = (id === cur ? tt.value : n?.title || '').trim();
+      const b = id === cur ? ta.value : n?.text || '', t = h && b.trim() ? `${h}\n${b}` : h || b;
+      if (t.trim()) X.copyText(t, T.copied, 1200);
+    }
+
+    // ── 5. Поиск и возврат в ту же часть списка. Длинные строки обрезает CSS, данные не обрезаем. ──
+    const rows = () => [...list.querySelectorAll('.eo-notes-it')];
+    function reveal() {
+      const it = rows().find((x) => x.dataset.id === selected);
+      if (!it) return;
+      const box = list.getBoundingClientRect(), r = it.getBoundingClientRect();
+      if (r.top < box.top) list.scrollTop -= box.top - r.top;
+      else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
+    }
+    function drawList() {
+      const query = q.value.trim().toLowerCase();
+      const all = sorted().filter((n) => !bare(n) || forNote(n.id).length);
+      const shown = query ? all.filter((n) => `${nameOf(n)}\n${n.text}\n${n.files?.map((f) => f.name).join('\n') || ''}`.toLowerCase().includes(query)) : all;
+      if (!shown.some((n) => n.id === selected)) selected = shown[0]?.id || '';
+      const top = list.scrollTop;
+      list.replaceChildren(...shown.map((n) => {
+        const name = nameOf(n) || T.empty;
+        const b = button('eo-notes-it', '', name, () => pick(n.id));
+        b.dataset.id = n.id;
+        b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', String(n.id === selected));
+        b.removeAttribute('data-eo-tip');
+        const h = dataText('eo-notes-ih', name);
+        const second = (n.title || n.created) && firstLine(n);
+        const w = dataText('eo-notes-iw', second || (n.title || !n.created ? stamp(n.created || n.at) : T.empty));
+        b.replaceChildren(h, w);
+        const linked = forNote(n.id);
+        if (linked.length) {
+          const icon = X.icon('noteBell', 14);
+          icon.classList.add('eo-notes-linked');
+          b.append(icon);
+          b.toggleAttribute('data-due', linked.some((x) => x.fired));
+        }
+        return b;
+      }));
+      if (!shown.length) {
+        list.append(textEl('div', 'eo-notes-none', query ? T.none : T.noNotes));
+        // Пустой виджет — одна строка (Д15; r29): «Новая заметка» — это «+» в шапке.
+        if (query) list.append(button('eo-notes-link', '', T.clear, clearSearch));
+      }
+      list.scrollTop = top;
+    }
+    function clearSearch() {
+      q.value = '';
+      selected = cur;
+      drawList();
+      reveal();
+      q.focus();
+    }
+    function searchKey(e) {
+      const items = rows(), i = items.findIndex((x) => x.dataset.id === selected);
+      if (e.key === 'Enter' && e.target === q) { e.preventDefault(); if (i >= 0) pick(selected); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (!next) return;
+      selected = next.dataset.id;
+      items.forEach((x) => x.setAttribute('aria-selected', String(x === next)));
+      if (e.target !== q) next.focus({ preventScroll: true });
+      reveal();
+    }
+
+    // ── 6. Напоминания. Срок и повтор записывает фон. Сработавшее видно и после закрытия вкладки. ──
+    function drawItems() {
+      attachments.draw(find(cur)?.files || []);
+      if (!lv.on) return;
+      lv.fold();
+      for (const row of lv.rows()) {
+        const r = reminder(cur, row.dataset.item);
+        const old = row.querySelector('.eo-notes-item-bell');
+        if (!r) { old?.remove(); continue; }
+        const b = old || button('eo-notes-ib eo-notes-item-bell', 'noteBell', T.edit, () => editReminder(cur, row.dataset.item));
+        hint(b, timeOf(r));
+        b.toggleAttribute('data-due', !!r.fired);
+        if (!old) row.insertBefore(b, row.lastChild); // текст — последний ребёнок для каретки чек-листа
+      }
+    }
+    function drawDue() {
+      const due = [...reminders.values()].filter((r) => r.fired && find(r.note)).sort((a, b) => b.fired - a.fired);
+      alert.hidden = screen !== 'editor' || !due.length;
+      if (alert.hidden) return;
+      const r = due[0];
+      const open = button('eo-notes-alert-open', 'noteBell', T.upcoming, () => { show('list', false); show('agenda'); });
+      open.append(dataText('eo-notes-ih', `${T.due} · ${subject(find(r.note), r)}`));
+      alert.replaceChildren(open, button('eo-notes-ib', 'check', T.read, () => markRead(r)));
+    }
+    async function markRead(r) {
+      if (!(await send('read', r))?.ok) X.toast(T.fail, 1800);
+    }
+    function drawAgenda() {
+      const rows = [...reminders.values()].filter((r) => find(r.note));
+      const due = rows.filter((r) => r.fired).sort((a, b) => b.fired - a.fired);
+      const next = rows.filter((r) => r.at).sort((a, b) => a.at - b.at);
+      const entry = (r, fired) => {
+        const row = el('div', 'eo-notes-entry');
+        const b = button('eo-notes-it', '', subject(find(r.note), r), () => {
+          pick(r.note);
+          if (r.item && lv.on) lv.reveal(r.item);
+        });
+        b.removeAttribute('data-eo-tip');
+        b.replaceChildren(dataText('eo-notes-ih', subject(find(r.note), r)), textEl('span', 'eo-notes-iw', fired ? stamp(r.fired) : timeOf(r)));
+        row.append(b, fired ? button('eo-notes-ib', 'check', T.read, () => markRead(r))
+          : button('eo-notes-ib', 'edit', T.edit, () => editReminder(r.note, r.item)));
+        return row;
+      };
+      agenda.replaceChildren();
+      if (due.length) agenda.append(textEl('div', 'eo-notes-group', T.due), ...due.map((r) => entry(r, true)));
+      if (next.length) agenda.append(textEl('div', 'eo-notes-group', T.next), ...next.map((r) => entry(r, false)));
+      if (!rows.length) agenda.append(textEl('div', 'eo-notes-none', T.noReminders));
+      if (rows.length && (capability?.notifications === false || due.some((r) => !r.delivered)))
+        agenda.append(textEl('div', 'eo-notes-warning', T.noAlerts));
+    }
+    let capability;
+    async function editReminder(id, item = '') {
+      if (screen === 'form') return;
+      const row = item && lv.rows().find((x) => x.dataset.item === item);
+      // У старого чек-листа ещё нет идентификаторов. Сначала фиксируем связь со строкой.
+      if (id === cur && row && !find(id)?.itemIds?.includes(item)) dirty = true;
+      const saved = flush(), n = find(id);
+      const r = reminder(id, item);
+      if (!n || (!r && bare(n))) { X.toast(T.needText, 1600); return; }
+      if (item && !r && !itemText(n, item).trim()) { X.toast(T.needItem, 1600); return; }
+      previous = screen;
+      const init = new Date(r?.at || Date.now() + 3600000);
+      const pad = (v) => String(v).padStart(2, '0');
+      const date = el('input', 'eo-notes-date', { type: 'date', 'aria-label': T.date });
+      const time = el('input', 'eo-notes-time', { type: 'time', 'aria-label': T.time, step: '60' });
+      const repeat = el('select', 'eo-notes-repeat', { 'aria-label': T.repeat });
+      date.value = `${init.getFullYear()}-${pad(init.getMonth() + 1)}-${pad(init.getDate())}`;
+      time.value = `${pad(init.getHours())}:${pad(init.getMinutes())}`;
+      for (const k of ['once', 'daily', 'weekdays', 'weekly']) {
+        const opt = textEl('option', '', T[k]);
+        opt.value = k;
+        repeat.append(opt);
+      }
+      repeat.value = r?.repeat || 'once';
+      const at = () => new Date(`${date.value}T${time.value}`);
+      const fields = el('div', 'eo-notes-fields');
+      fields.append(date, time);
+      const warning = el('div', 'eo-notes-warning', { role: 'status' });
+      const message = el('div', 'eo-notes-message', { role: 'status' });
+      const actions = el('div', 'eo-notes-actions');
+      const save = button('eo-notes-save', '', T.save, () => submit('save'));
+      const del = button('eo-notes-ib', 'trash', T.remove, () => submit('remove'));
+      if (r) actions.append(del);
+      actions.append(save);
+      form.replaceChildren(dataText('eo-notes-ih', subject(n, { item })), fields, repeat, message, actions, warning);
+      show('form');
+      date.focus({ preventScroll: true });
+      let loaded = false;
+      const validate = () => {
+        const d = at();
+        const valid = +d > Date.now() && time.value === `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        save.disabled = !valid || !loaded || !capability?.alarms;
+        message.textContent = !valid ? T.future : repeat.value === 'weekdays' && [0, 6].includes(d.getDay()) ? T.monday : '';
+      };
+      for (const field of [date, time, repeat]) field.addEventListener('input', validate);
+      validate();
+      async function submit(op) {
+        if (form.hasAttribute('aria-busy') || sig.aborted) return;
+        validate();
+        if (op === 'save' && save.disabled) return;
+        form.setAttribute('aria-busy', 'true');
+        save.disabled = del.disabled = true;
+        const result = await send(op, { note: id, item, id: r?.id, at: +at(), repeat: repeat.value, lang: ru() ? 'ru' : 'en' });
+        form.removeAttribute('aria-busy');
+        if (sig.aborted) return;
+        if (result?.ok) { show(previous); return; }
+        del.disabled = false;
+        validate();
+        message.textContent = T.error;
+      }
+      const [ok, status] = await Promise.all([saved, send('status')]);
+      if (sig.aborted || !form.contains(date)) return;
+      capability = status;
+      loaded = ok;
+      warning.textContent = !ok ? T.error : !status?.alarms ? T.noAlarm : !status.notifications ? T.noAlerts : '';
+      validate();
+    }
+
+    // ── 7. Настройки только по правой кнопке. На строке списка команды относятся к этой строке. ──
+    function context(e) {
+      if (e.shiftKey || e.altKey || screen === 'form') return;
+      if (attachments.context(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      flush();
+      const it = e.target.closest('.eo-notes-it');
+      const id = screen === 'editor' ? cur : it?.dataset.id;
+      const n = find(id);
+      const item = e.target.closest('.eo-notes-ci')?.dataset.item;
+      const select = () => { if (screen !== 'editor' || id !== cur) pick(id); };
+      const fonts = X.fonts();
+      const items = [];
+      if (id) {
+        if (item) items.push({ label: T.remindItem, icon: 'noteBell', fn: () => editReminder(id, item) });
+        if (screen === 'editor') items.push(attachments.addItem(e.target.closest('.eo-notes-ci')));
+        items.push(
+          { label: T.remind, icon: 'noteBell', fn: () => editReminder(id) },
+          { label: T.copy, icon: 'copy', fn: () => copyNote(id), disabled: !n || bare(n) },
+          { label: T.del, icon: 'trash', fn: () => remove(id), disabled: !n },
+          { sep: true },
+          { label: T.vw, row: [[false, T.asText, T.asText], [true, T.asList, T.asList]],
+            on: (v) => (id === cur ? lv.on : isList(n.text)) === v, pick: (v) => { select(); lv.toggle(v, find(id)?.itemIds); flush(); drawItems(); } },
+        );
+      }
+      items.push(
+        { label: T.size, row: [['s', 'S', T.szS], ['m', 'M', T.szM], ['l', 'L', T.szL]], on: (v) => szOf(set.sideFs) === v, pick: (v) => putSet({ sideFs: v }) },
+        { label: T.dim, row: [100, 70, 40].map((v) => [v, String(v), ru() ? `${v} %` : `${v}%`]), on: (v) => dimOf(set.sideDim) === v, pick: (v) => putSet({ sideDim: v }) },
+        { id: 'notes-font', icon: 'fontA', label: T.font, value: () => (fonts.find((f) => f.id === set.font) || fonts[0]).name,
+          items: fonts.map((f) => ({ label: f.name, font: f.css, on: () => set.font === f.id, pick: () => putSet({ font: f.id }) })) },
+        ...(opts.items?.() || []),
+        { sep: true },
+        { label: T.file, icon: 'folder', fn: fileShow },
+        { label: T.restore, icon: 'download', fn: fileRestore },
+      );
+      X.fontLoad();
+      menu = X.menu(e.clientX, e.clientY, items, root);
+    }
+
+    // ── 8. Результаты вычислений напротив строк, с учётом переносов и прокрутки. ──
+    function resLater() {
+      cancelAnimationFrame(resRaf);
+      if (!sig.aborted && screen === 'editor') resRaf = requestAnimationFrame(drawRes);
+    }
+    function drawRes() {
+      if (sig.aborted || main.hidden || lv.on) return;
+      const lines = ta.value.split('\n');
+      const vals = lines.map((l) => lineVal(l, calcT));
+      const has = vals.some((v) => v !== null);
+      root.toggleAttribute('data-res', has);
+      if (!has) { resEl.replaceChildren(); return; }
+      const cs = getComputedStyle(ta);
+      mir.style.width = `${ta.clientWidth}px`;
+      mir.style.font = cs.font;
+      mir.style.padding = cs.padding;
+      mir.replaceChildren(...lines.map((l) => { const d = el('div'); d.textContent = l || '​'; return d; }));
+      const inner = el('div', 'eo-notes-resin');
+      inner.style.translate = `0 ${-ta.scrollTop}px`;
+      vals.forEach((v, i) => {
+        if (v === null) return;
+        const d = el('button', 'eo-notes-rv', { type: 'button', title: T.copy1, tabindex: '-1' });
+        const t = calcT.fmt(v);
+        d.textContent = `= ${t}`;
+        d.style.top = `${mir.children[i].offsetTop}px`;
+        d.addEventListener('pointerdown', (e) => e.preventDefault());
+        d.addEventListener('click', (e) => { e.preventDefault(); const p = t.replace(/[\s ]/g, ''); X.copyText(p, `${T.copied}: ${p}`, 1200); });
+        inner.append(d);
+      });
+      resEl.replaceChildren(inner);
+    }
+
+    // ── 9. Клавиши и срок жизни карточки ──
+    on(ta, 'input', input);
+    on(ta, 'scroll', () => resEl.firstElementChild?.style.setProperty('translate', `0 ${-ta.scrollTop}px`));
+    on(tt, 'blur', () => finishName());
+    on(tt, 'keydown', (e) => {
+      if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (!['Enter', 'ArrowDown', 'Escape'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      finishName(e.key === 'Escape');
+      lv.top();
+    });
+    on(q, 'input', () => { selected = ''; list.scrollTop = 0; drawList(); });
+    on(root, 'focusout', (e) => { if (!root.contains(e.relatedTarget)) flush(); });
+    on(root, 'contextmenu', context);
+    on(root, 'keydown', (e) => {
+      if (e.isComposing) return;
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (screen === 'list' && q.value) clearSearch();
+        else if (screen === 'editor') document.activeElement?.blur();
+        else goBack();
+        return;
+      }
+      if (screen === 'form') {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); form.querySelector('.eo-notes-save')?.click(); }
+        return;
+      }
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.altKey && !mod && e.code === 'KeyN') { e.preventDefault(); newNote(); }
+      else if (mod && !e.shiftKey && e.code === 'KeyF') { e.preventDefault(); show('list'); q.select(); }
+      else if (mod && !e.shiftKey && e.code === 'KeyC' && e.target === ta && ta.selectionStart === ta.selectionEnd) { e.preventDefault(); copyNote(cur); }
+      else if (screen === 'list') searchKey(e);
+    });
+    addEventListener('pagehide', () => { finishName(); flush(); }, { signal: sig });
+    addEventListener('storage', (e) => { if (e.key === SET_KEY || e.key === null) { set = readSet(); look(); } }, { signal: sig });
+    const ro = new ResizeObserver(resLater);
+    ro.observe(ta);
+    const offLang = X.onLang?.(refresh);
+    const api = view = {
+      pick: (id) => { if (cur) pick(id); else opts.id = id; },
+      focus: () => { if (!cur) opts.focus = true; else if (screen === 'editor') lv.focus(); else q.focus(); },
+      close: () => ac.abort(), refresh, look, flush,
+    };
+    sig.addEventListener('abort', () => {
+      finishName();
+      flush();
+      dropEmpty();
+      ro.disconnect();
+      cancelAnimationFrame(resRaf);
+      offLang?.();
+      menu?.remove();
+      root.remove();
+      if (view === api) view = null;
+    }, { once: true });
+    ready.then(() => {
+      if (sig.aborted) return;
+      root.hidden = false;
+      look();
+      pick(find(opts.id)?.id || find(lastCur)?.id || sorted()[0]?.id, !!opts.focus);
+      if (reminders.size) send('status').then((v) => { capability = v; if (!sig.aborted && screen === 'agenda') drawAgenda(); });
+      X.need?.('calc').then((m) => { calcT = m?.test || null; resLater(); });
+    });
+    return api;
+  }
+  function open(opts = {}) {
+    if (!opts.restore) document.dispatchEvent(new CustomEvent('darhanio:notes-side', { detail: { id: opts.id || '' } }));
+  }
+  X.register(ID, { open, side, close: () => view?.close(), test: {
+    notes: sorted, flush: () => view?.flush(), cl: { isList, parseList, buildList, toList, unList, markItem, blank, nameOf },
+  } });
 })();

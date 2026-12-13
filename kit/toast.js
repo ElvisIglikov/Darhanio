@@ -3,16 +3,16 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/38-toast.css.
-// Опоры: D.signal, D.t.
-// Зовут: feat/bookmarks.js ×2, feat/ext-api.js ×2, feat/mods.js ×2, feat/nav-edit.js ×2, kit/win.js ×1,
-//   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
+// Опоры: D.motion, D.signal, D.t.
+// Зовут: feat/html-tiles-view.js ×2, feat/bookmarks.js ×2, feat/ext-api.js ×2, feat/mods.js ×2, feat/nav-edit.js ×2,
+//   kit/win.js ×1, feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
 //   feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/viewer-7.js ×1, feat/viewer-8.js ×1,
 //   feat/theme-menu.js ×1, feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/html-panel.js ×1,
-//   feat/html-tiles-view.js ×1, feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1,
-//   feat/modes.js ×1, feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1,
-//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/bookmarks-2.js ×1,
-//   feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1,
-//   feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
+//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1, feat/modes.js ×1,
+//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1, feat/files.js ×1,
+//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/feed-polya.js ×1,
+//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1,
+//   feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/folds-ans.js ×1.
 // Отдаёт D.ui: toast, undoToast.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -38,22 +38,22 @@
     t.className = 'eo-toast';
     t.textContent = text;
     document.body.append(t);
-    t.animate([{ opacity: 0, translate: '-50% 6px' }, { opacity: 1, translate: '-50% 0' }], { duration: 160, easing: 'ease-out' });
-    setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).finished.then(() => t.remove(), () => t.remove()), ms);
+    t.animate([{ opacity: 0, translate: '-50% 6px' }, { opacity: 1, translate: '-50% 0' }], { duration: D.motion(160).duration, easing: 'ease-out' });
+    setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion(250).duration, fill: 'forwards' }).finished.then(() => t.remove(), () => t.remove()), ms);
     return t;
   }
   /* плашка «Удалено · Отменить» с отсчётом секунд и тающей полоской; «Отменить» — вернуть. Новая
      плашка сменяет прежнюю — прежнее удаление остаётся.
      near — место удалённого (DOMRect, снять до удаления): плашка рядом, слева на его уровне (места нет — справа), не за
      краем окна. */
-  function undoToast(text, undo, sec = 5, near = null) {
+  function undoToast(text, undo, sec = 5, near = null, btn = '') { // btn — своя подпись кнопки («Вернуть»), иначе «Отменить»
     const t = toast(text, sec * 1000);
     t.classList.add('eo-toast-undo');
     t.style.setProperty('--eo-undo-s', `${sec}s`);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'eo-undo-btn';
-    b.textContent = D.t('Отменить', 'Undo');
+    b.textContent = btn || D.t('Отменить', 'Undo');
     const n = document.createElement('span');
     n.className = 'eo-undo-n';
     n.textContent = sec;
@@ -68,7 +68,7 @@
       const y = Math.max(M, Math.min(near.top + near.height / 2 - h / 2, innerHeight - M - h));
       t.style.left = `${Math.round(x)}px`;
       t.style.top = `${Math.round(y)}px`;
-      t.animate([{ opacity: 0, translate: '6px 0' }, { opacity: 1, translate: '0 0' }], { duration: 160, easing: 'ease-out' });
+      t.animate([{ opacity: 0, translate: '6px 0' }, { opacity: 1, translate: '0 0' }], { duration: D.motion(160).duration, easing: 'ease-out' });
     }
     let left = sec;
     const iv = setInterval(() => { left -= 1; if (!t.isConnected || left <= 0) clearInterval(iv); else n.textContent = left; }, 1000);
@@ -111,12 +111,19 @@
       .filter((e) => pop?.contains(e) || e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
       .map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
     // у края окна — сдвиг вдоль края, как у родной
-    const free = ([x, y]) => x >= 4 && y >= 4 && x + w <= innerWidth - 4 && y + h <= innerHeight - 4
-      && !els.some((q) => q.left < x + w && q.right > x && q.top < y + h && q.bottom > y);
+    const fits = ([x, y]) => x >= 4 && y >= 4 && x + w <= innerWidth - 4 && y + h <= innerHeight - 4;
+    const free = ([x, y]) => !els.some((q) => q.left < x + w && q.right > x && q.top < y + h && q.bottom > y);
     const cl = (x) => Math.max(4, Math.min(x, innerWidth - w - 4));
-    const spots = [[cl(cx - w / 2), a.bottom + 5], [cl(cx - w / 2), a.top - 5 - h], [a.left - 5 - w, a.top + (a.height - h) / 2],
-      [a.right + 5, a.top + (a.height - h) / 2]];
-    const [x, y] = spots.find(free) || spots[0];
+    const mid = cl(cx - w / 2), cy = a.top + (a.height - h) / 2;
+    // Булавка внутри строки «Расширений» — сначала за краем меню, чтобы не закрыть название.
+    const row = own.parentElement?.closest('.eo-ctx-item');
+    const menu = row?.closest('.eo-ctx, .eo-pf-sub')?.getBoundingClientRect();
+    const outside = menu ? [[menu.right + 5, cy], [menu.left - 5 - w, cy], [mid, menu.bottom + 5], [mid, menu.top - 5 - h]].filter(fits) : [];
+    const r = row?.getBoundingClientRect() || a;
+    const spots = [[mid, r.bottom + 5], [mid, r.top - 5 - h], [r.left - 5 - w, cy], [r.right + 5, cy]];
+    // В плотном меню все места могут быть заняты. У нижнего края не отправляем подсказку за окно.
+    const visible = spots.filter(fits);
+    const [x, y] = outside.find(free) || outside[0] || visible.find(free) || visible[0] || [mid, Math.max(4, innerHeight - h - 4)];
     tipEl.style.left = `${Math.round(x)}px`;
     tipEl.style.top = `${Math.round(y)}px`;
   }

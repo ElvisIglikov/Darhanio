@@ -12,6 +12,8 @@ button:is([aria-label="Скрыть боковую панель"], [aria-label="
 /* меню свёрнуто —
    значок боковой панели (с числом недели внутри) — бледный, как лупы (0.4, раздел 60);
    навёл или фокус с клавиатуры — ярко. */
-button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) { opacity: 0.4; transition: opacity 0.2s ease; }
+button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) { opacity: calc(0.4 + 0.6 * var(--eo-near, 0)); transition: opacity 0.2s ease; }
+/* r23-bystro: «23%» в кнопке панели — ярче по близости мыши, как лупы (--eo-near, feat/uizoom.js); без перехода при «Уменьшить движение». */
+@media (prefers-reduced-motion: reduce) { button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]) { transition: none; } }
 button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"]):is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
 

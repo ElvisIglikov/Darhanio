@@ -125,13 +125,17 @@
   /* Белая страница: у файла 1207 в <head> не был
      закрыт <script> — весь текст страницы попал в скрипт, Chrome и отдельной вкладкой показывал белое. Через 1,5 с после
      загрузки на странице нет ни видимого текста, ни картинок — говорим просмотру (viewer.js пишет причину вместо белого):
-     broken — в скрипте лежит разметка страницы (</head>, <body>, закрывающие теги блоков). Только файл (file://). */
-  if (location.protocol === 'file:') addEventListener('load', () => setTimeout(() => {
+     broken — в скрипте лежит разметка страницы (</head>, <body>, закрывающие теги блоков). Файл (file://) и сайт, ответивший
+     ошибкой (r23-ssylki: короткая ссылка с 404 и пустым ответом — просмотр был просто белым, «не открывается ссылка»): status. */
+  const httpStatus = () => { try { return performance.getEntriesByType('navigation')[0]?.responseStatus || 0; } catch { return 0; } };
+  if (location.protocol === 'file:' || /^https?:$/.test(location.protocol)) addEventListener('load', () => setTimeout(() => {
+    const status = location.protocol === 'file:' ? 0 : httpStatus();
+    if (location.protocol !== 'file:' && status < 400) return; // пустой сайт без ошибки — его скрипты, может, ещё рисуют
     const b = document.body;
     const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4; };
     if (b && (b.innerText.trim() || [...b.querySelectorAll('img, svg, canvas, video, iframe, object, embed, input, button, textarea, select')].some(seen))) return;
     const broken = [...document.scripts].some((s) => /<\/head\s*>|<body[\s>]|<\/(?:div|p|h[1-6]|figure|section|table)>/i.test(s.text));
-    try { parent.postMessage({ darhanio: 'hv-blank', broken }, ext); } catch {}
+    try { parent.postMessage({ darhanio: 'hv-blank', broken: !status && broken, status }, ext); } catch {}
   }, 1500), { once: true });
   /* Esc, когда фокус в самом файле (нажали внутрь окна или панели): viewer.js его не слышит — передаём ему 'hv-esc',
      он скажет 'esc' (плавающее окно закроется, панель — как по своему Esc). Файл сам занял Esc (preventDefault) — не трогаем. */
@@ -281,7 +285,7 @@ h1, h2, h3, h4 { break-after: avoid !important; } }`;
     e.preventDefault();
   });
   addEventListener('message', (e) => {
-    if (e.source !== parent) return;
+    if (!e.isTrusted || e.source !== parent || e.origin !== ext) return;
     const d = e.data;
     if (d?.darhanio === 'hv-print') { window.print(); return; }
     if (d?.darhanio === 'hv-pv') { pvStart(); return; }

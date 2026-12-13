@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.t, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +32),
+// Опоры: D.t, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +34),
 //   feat/folds-whole.js (D.folds.barPlace, D.folds.longRoot, D.folds.wholeKey +2),
 //   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet).
 // Зовут: feat/folds-start.js ×6.
@@ -27,7 +27,7 @@
   const D = globalThis.Darhanio;
   const { // folds.js
     signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL_MIN, WHOLE, LONG_SCREENS, LONG_KEEP,
-    WAIT_RE, ANS_ITEM, ANS_OPT, ANSWER, LINE, load, save, remember, known, chosen, own, set, rawOf, edgesOf, within,
+    WAIT_RE, ANS_ITEM, ANS_OPT, ANSWER, NOT_ANSWER, LINE, load, save, remember, known, chosen, own, set, rawOf, bareOf, edgesOf, within,
     answers, liveOf, find, makeHead, place,
   } = D.folds;
   const { barPlace, longRoot, wholeKey, makeWhole, sumPlace } = D.folds; // feat/folds-whole.js
@@ -98,8 +98,12 @@
         const head = st.heads.get(f.open) ?? makeHead();
         // Вложенные с тем же местом (строки хвоста): внешняя встаёт перед уже поставленными головами своих.
         const kinHeads = new Set(folds.filter((o) => within(o, f)).map((o) => heads.get(o.open)).filter(Boolean));
+        /* соседние с тем же местом («❓ Ждёт тебя — 0⏎💬 Отвечаю — 6» строками хвоста одного абзаца) —
+           ранняя встаёт перед уже стоящими головами поздних. Без этого головы менялись местами на каждом проходе, а
+           пока ответ пишется, перестановка снова звала проход — вкладка зависала. */
+        const later = new Set(folds.filter((o) => o !== f && o.parent === f.parent && o.at > f.at).map((o) => st.heads.get(o.open)).filter(Boolean));
         let before = f.before ?? (st.ends.get(answer)?.parentNode === f.parent ? st.ends.get(answer) : null); // нижняя строка — последней
-        for (let prev = before ? before.previousElementSibling : f.parent.lastElementChild; prev && kinHeads.has(prev); prev = prev.previousElementSibling) before = prev;
+        for (let prev = before ? before.previousElementSibling : f.parent.lastElementChild; prev && (kinHeads.has(prev) || later.has(prev)); prev = prev.previousElementSibling) before = prev;
         if (!place(head, f.parent, before)) continue;
         heads.set(f.open, head);
         set(head, HEAD, open ? 'open' : 'closed');
@@ -207,7 +211,7 @@
   // месте по прошлому замеру, пока не придёт новый.
   const longLimit = (answer) => LONG_SCREENS * innerHeight * (st.wholes.has(answer) ? LONG_KEEP : 1);
   let longFrame = 0;
-  const longWake = () => { if (!longFrame) longFrame = requestAnimationFrame(() => { longFrame = 0; safePaint(); }); };
+  const longWake = () => { if (!longFrame) longFrame = requestAnimationFrame(() => { longFrame = 0; if (!signal.aborted) safePaint(); }); };
   const ro = new ResizeObserver((list) => {
     try {
       let wake = false;
@@ -222,14 +226,20 @@
   });
   const watching = new Set();
   const watchTall = (answer) => { if (!watching.has(answer)) { watching.add(answer); ro.observe(answer); } };
-  // Новый ответ без сырых тегов проход не будит — на замер его подписываем сразу.
+  // Ответы без тегов не будят paint. Подписываем только новые внешние ответы (как answers),
+  // снятые виртуальной лентой сразу отпускаем, даже если следующего paint не будет.
   const watchNew = (records) => {
     for (const r of records) {
       if (r.type !== 'childList') continue;
+      for (const n of r.removedNodes) {
+        if (n.nodeType !== 1 || n.isConnected) continue;
+        for (const a of watching.has(n) ? [n] : n.querySelectorAll(ANSWER)) if (watching.delete(a)) ro.unobserve(a);
+      }
       for (const n of r.addedNodes) {
-        if (n.nodeType !== 1 || own(n) || !(n.matches(ANSWER) || n.querySelector(ANSWER))) continue;
-        for (const a of answers()) watchTall(a);
-        return;
+        if (n.nodeType !== 1 || own(n) || !n.isConnected) continue;
+        for (const a of n.matches(ANSWER) ? [n] : n.querySelectorAll(ANSWER)) {
+          if (!a.closest(NOT_ANSWER) && !a.parentElement?.closest(ANSWER)) watchTall(a);
+        }
       }
     }
   };
@@ -238,6 +248,7 @@
   // Нужен ли проход: сырой тег (новый абзац, текст абзаца стал тегом), новый сосед у размеченных узлов (тело
   // дописывается), ответ дописан (метка снялась / кнопка «Стоп» ушла — свёртка без пары раскрывается обратно).
   // Свои заголовки в отбор не входят — повторного прохода от своей же вставки нет.
+  const HEAD_SEL = `[${HEAD}]`;
   const needs = (records) => {
     for (const r of records) {
       if (r.type === 'attributes') { if (st.pending || st.ansWait) return true; continue; }
@@ -245,18 +256,22 @@
       if (!target) continue;
       const para = target.closest(LINE);
       if (r.type === 'characterData') {
-        if (para && (para.hasAttribute(RAW) || rawOf(para) || edgesOf(para))) return true;
+        if (para && (para.hasAttribute(RAW) || rawOf(para) || bareOf(para) || edgesOf(para, true))) return true;
         continue;
       }
       if (st.pending && r.removedNodes.length) return true;
+      // После перехода в чат без тегов в heads/marked иначе остаются узлы всей прежней ленты.
+      if (st.heads.size || st.wholes.size) for (const n of r.removedNodes) {
+        if (n.nodeType === 1 && !n.isConnected && !own(n) && n.querySelector(HEAD_SEL)) return true;
+      }
       const added = [...r.addedNodes].filter((n) => !own(n));
       if (!added.length) continue;
-      if (para && (rawOf(para) || edgesOf(para))) return true;
+      if (para && (rawOf(para) || bareOf(para) || edgesOf(para, true))) return true;
       for (const k of target.children) if (k.hasAttribute(HEAD) || st.marked.has(k)) return true;
       for (const n of added) {
         if (n.nodeType !== 1) continue;
         const paras = n.matches(LINE) ? [n, ...n.querySelectorAll(LINE)] : [...n.querySelectorAll(LINE)];
-        if (paras.some((p) => rawOf(p) || edgesOf(p))) return true;
+        if (paras.some((p) => rawOf(p) || bareOf(p) || edgesOf(p, true))) return true;
       }
     }
     return false;

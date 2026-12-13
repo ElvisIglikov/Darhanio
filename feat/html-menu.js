@@ -4,12 +4,12 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
 // Опоры: D.el, D.menu, D.signal, D.t, feat/html.js (D.hv.HV_MODE_KEY, D.hv.HV_MODES, D.hv.HV_MD +11),
-//   feat/html-panel.js (D.hv.hvForeign, D.hv.hvCopyTab, D.hv.hvOpen +7),
+//   feat/html-panel.js (D.hv.hvForeign, D.hv.hvCopyTab, D.hv.hvOpen +8),
 //   feat/html-win.js (D.hvw.hvToFloat, D.hvw.hvOpenWin, D.hvw.hvwLayItems +1),
 //   feat/html-2.js (D.hv.HV_PV_MODE_KEY, D.hv.hvIsHtml), feat/html-monitor.js (D.hvMon.show, D.hvMon.items),
 //   feat/viewer-8.js (D.viewer.ATT_TILE, D.viewer.attShare), core/store-2.js (D.store.lookSet),
 //   kit/toast.js (D.ui.toast), feat/select-3.js (D.select.selShare), feat/mods-chat.js (D.modsChat.menuItems),
-//   feat/uizoom.js (D.uizoom.uiZoomAsk).
+//   feat/files.js (D.files.fileDlGo), feat/uizoom.js (D.uizoom.uiZoomAsk).
 // Зовут: feat/html-panel.js ×4, feat/html-tiles-view.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/feed-2.js ×1,
 //   feat/files.js ×1.
 // Отдаёт D.hv: hvNewTab, hvPlaceMenu, hvPrint, hvShare, hvMenu.
@@ -96,10 +96,11 @@
   async function hvShare(found) {
     if (!found) return;
     if (found.kind === 'file' && D.hv.hv?.state === 'ok') {
-      const blob = await new Promise((res) => { D.hv.hv.fileWait = res; hvPost({ cmd: 'file' }); setTimeout(() => res(null), 3000); });
-      D.hv.hv && (D.hv.hv.fileWait = null);
+      const { frame, src, id } = D.hv.hv;
+      const blob = await D.hv.hvRead(frame, src, { darhanio: 'hv-cmd', cmd: 'file', id }, 3000);
+      if (D.hv.hv?.id !== id) return;
       const name = hvBase(found.path || found.url) || found.dlName || found.name;
-      if (blob && name) return D.select.selShare([{ data: URL.createObjectURL(blob), name, gname: name.replace(/\.[^.]+$/, '') }]);
+      if (blob instanceof Blob && name) return D.select.selShare([{ data: blob, name, gname: name.replace(/\.[^.]+$/, '') }]);
     }
     if (found.kind === 'web' && navigator.share && document.featurePolicy?.allowsFeature?.('web-share') !== false) {
       try { await navigator.share({ url: found.url, title: found.name }); return; } catch (err) { if (err?.name === 'AbortError') return; }
@@ -162,13 +163,15 @@
       found.kind === 'web' ? item('copy', () => hvCopy(found)) : found.path && item('copyPath', () => hvCopy(found)),
       // файл, присланный чатом, — его копия на claude.ai (то же, что ⌥-клик по родной иконке «Download»).
       // у файла из среды сессии адреса нет — нажимаем родную кнопку «Download» карточки (клик не isTrusted — просмотр его не берёт).
-      found.dl ? item('download', () => { const t = document.createElement('a'); t.href = found.dl; t.download = found.dlName; t.click(); })
+      found.dl ? item('download', () => D.files.fileDlGo(found.dl, found.dlName))
         : found.dlBtn && item('download', () => found.dlBtn.isConnected && found.dlBtn.click()),
       found.att && found.dl && { id: 'share', icon: svgOf(D.menu.SVG.share), label: D.t('Поделиться…', 'Share…'), run: () => D.viewer.attShare({ kind: 'file', src: found.dl, name: found.dlName }) },
       // Плитка колонки «Файлы чата» (feat/html-tiles-view.js): «Просмотрено» — галочка руками, «Убрать из списка» —
       // только из списка (файл и чат на месте), сбор ленты его не вернёт.
       found.lib && { sep: true },
       found.lib && { id: 'seen', icon: hvIcon('seen', 16), label: D.t('Просмотрено', 'Viewed'), check: found.lib.seen, run: found.lib.toggle },
+      // r27-fajly: у плитки несколько редакций файла — прежние подменю (новая — сама плитка)
+      found.lib?.vers?.length > 0 && { id: 'vers', icon: hvIcon('tab', 16), label: D.t('Редакции', 'Versions'), value: String(found.lib.vers.length + 1), sub: found.lib.vers },
       found.lib && { id: 'untile', icon: hvIcon('close', 16), label: D.t('Убрать из списка', 'Remove from list'), run: found.lib.del },
       del && { sep: true },
       del && { id: 'del', icon: svgOf(D.menu.SVG.del), label: D.t('Удалить', 'Delete'), danger: true, run: () => del.isConnected && del.click() },

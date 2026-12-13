@@ -1,13 +1,15 @@
-// feat/pole-menu.js — правая кнопка в поле ввода: наше меню «Вырезать, Копировать, Вставить» и «Шрифт ›» (размер, отступ, яркость и шрифт поля); «Шрифт ленты» в меню правой кнопки ленты.
+// feat/pole-menu.js — правая кнопка в поле ввода: наше меню «Вырезать, Копировать, Вставить» и «Шрифт ›» (размер, отступ, яркость и шрифт поля); «Шрифт ›» в меню правой кнопки ленты.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.menu, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
 //   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +2),
-//   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set), kit/toast.js (D.ui.toast),
-//   core/loop.js (D.loop.schedule).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+//   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set),
+//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows), kit/toast.js (D.ui.toast), feat/tiles.js (D.tiles.domSid),
+//   core/loop.js (D.loop.schedule), kit/cols.js (D.cols.pads).
+// Зовут: feat/uizoom.js ×1, feat/attach-menu.js ×1.
+// Отдаёт D.pole: stepRow.
+// Отдаёт D.pole: stepRow.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - родное меню Chrome в поле — полтора десятка строк, нужны из них три; наше — «Вырезать», «Копировать», «Вставить»,
@@ -35,6 +37,7 @@
     'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2']);
   const MAC = /Mac/.test(navigator.platform);
   const pasteKey = MAC ? '⌘V' : 'Ctrl+V';
+  const clipboardTip = (key) => D.t(`Нет доступа к буферу — ${key}`, `No clipboard access — ${key}`);
 
   // Выделение внутри поля (не пустое) — копия диапазона; нет — null.
   function selIn(ed) {
@@ -44,44 +47,76 @@
   }
   // Фокус и выделение — как при открытии меню.
   function back(ctx) {
-    if (!ctx.ed.isConnected) return false;
+    if (!ctx.ed.isConnected || (ctx.range && !ctx.ed.contains(ctx.range.commonAncestorContainer))) return false;
     ctx.ed.focus({ preventScroll: true });
     if (ctx.range) { const s = getSelection(); s.removeAllRanges(); s.addRange(ctx.range); }
     return true;
   }
-  function cutCopy(ctx, kind) {
-    if (!back(ctx)) return;
-    const text = ctx.range?.toString() || '';
-    if (document.execCommand(kind)) return;
+  const command = (kind) => { try { return document.execCommand(kind); } catch { return false; } };
+  async function cutCopy(ctx, kind) {
+    if (!ctx.range || ctx.range.collapsed || !back(ctx)) return D.ui.toast(D.t('Выделите текст заново', 'Select the text again'));
+    const text = ctx.range.toString();
+    if (command(kind)) return;
+    if (!text) return D.ui.toast(D.t('Выделите текст заново', 'Select the text again'));
     // execCommand не вышел (редко: нет активации) — текстом через буфер; вырезать — ещё удалить выделенное
-    navigator.clipboard.writeText(text).then(() => { if (kind === 'cut' && back(ctx)) document.execCommand('delete'); },
-      () => D.ui.toast(D.t(`Нет доступа к буферу — ${MAC ? '⌘' : 'Ctrl+'}${kind === 'cut' ? 'X' : 'C'}`, `No clipboard access: ${MAC ? '⌘' : 'Ctrl+'}${kind === 'cut' ? 'X' : 'C'}`), 3000));
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      if (signal.aborted) return;
+      const key = (MAC ? '⌘' : 'Ctrl+') + (kind === 'cut' ? 'X' : 'C');
+      return D.ui.toast(clipboardTip(key), 3000);
+    }
+    if (!signal.aborted && kind === 'cut' && (ctx.range.toString() !== text || !back(ctx) || !command('delete'))) {
+      D.ui.toast(D.t('Текст скопирован, но удалить его не удалось', 'Text copied, but it couldn’t be deleted'), 3500);
+    }
   }
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
   async function paste(ctx) {
+    const sid = D.tiles.domSid();
     let list;
     try { list = await navigator.clipboard.read(); }
-    catch { D.ui.toast(D.t(`Нет доступа к буферу — ${pasteKey}`, `No clipboard access: ${pasteKey}`), 3000); return; }
-    const dt = new DataTransfer();
+    catch { if (!signal.aborted) D.ui.toast(clipboardTip(pasteKey), 3000); return; }
+    const failed = () => D.ui.toast(D.t(`Не удалось вставить. Попробуйте ${pasteKey}`, `Couldn’t paste. Try ${pasteKey}`), 3500);
+    let dt;
+    try { dt = new DataTransfer(); } catch { return failed(); }
     for (const it of list) {
+      // В одном ClipboardItem несколько форматов одного снимка. Вложение нужно одно.
+      let image = false;
       for (const type of it.types) {
+        if (image && type.startsWith('image/')) continue;
         try {
           const b = await it.getType(type);
-          if (type === 'text/plain' || type === 'text/html') { if (!dt.getData(type)) dt.setData(type, await b.text()); }
-          else if (type.startsWith('image/')) dt.items.add(new File([b], `image.${EXT[type] || 'png'}`, { type }));
+          if (type === 'text/plain' || type === 'text/html') {
+            const text = await b.text();
+            if (text && !dt.getData(type)) dt.setData(type, text);
+          } else if (type.startsWith('image/') && b.size) {
+            dt.items.add(new File([b], `image.${EXT[type] || 'png'}`, { type }));
+            image = true;
+          }
         } catch (err) { reportError(err); } // один вид не прочёлся — остальные вставим
       }
     }
-    if (!dt.types.length || !back(ctx)) return;
-    ctx.ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    if (signal.aborted || sid !== D.tiles.domSid()) return;
+    if (!dt.types.length) return failed();
+    if (!back(ctx)) return D.ui.toast(D.t('Поле ввода изменилось. Повторите вставку', 'The message box changed. Paste again'), 3500);
+    try {
+      const was = ctx.ed.textContent;
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      ctx.ed.dispatchEvent(ev);
+      // У синтетического paste нет штатной вставки Chrome. Текст не взяли ни редактор, ни обработчик страницы.
+      if (!ev.defaultPrevented && !dt.files.length && dt.getData('text/plain') && ctx.ed.textContent === was) {
+        await new Promise((done) => setTimeout(done, 80)); // редактор может отработать позже, как в D.prompt.insert
+        if (!signal.aborted && ctx.ed.textContent === was) failed();
+      }
+    } catch { failed(); }
   }
   // Пункт «Вставить» серый: запрет сайта на буфер, а при разрешении — пустой буфер. «Спросить» — оставляем живым.
   async function pasteState(btn) {
     let st = 'prompt';
     try { st = (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch { st = 'prompt'; } // не узнать — пункт живой
-    let off = st === 'denied', tip = off ? D.t(`Нет доступа к буферу — ${pasteKey}`, `No clipboard access: ${pasteKey}`) : '';
+    let off = st === 'denied', tip = off ? clipboardTip(pasteKey) : '';
     if (st === 'granted') {
       try { const l = await navigator.clipboard.read(); off = !l.some((x) => x.types.length); } catch { off = false; } // не прочёлся — пусть решит нажатие
+      if (off) tip = D.t('Буфер обмена пуст', 'Clipboard is empty');
     }
     if (!off || !btn.isConnected) return;
     const had = document.activeElement === btn;
@@ -137,7 +172,7 @@
     }
     const name = D.el('span', null, label);
     const row = D.el('div', { class: 'eo-ctx-item eo-pf-size', role: 'group', 'aria-label': label, title },
-      mark(), ic(icon), name, step1);
+      mark(), icon instanceof Node ? icon : ic(icon), name, step1); // узел — значок из D.icon («Масштаб», feat/uizoom.js)
     row.eoLang = refresh;
     refresh();
     return row;
@@ -145,17 +180,19 @@
   // r21-yazyk4: число с единицей («100 %», «0 пкс») и «Вернуть …» собраны из слова и числа — у строки нет пары D.t,
   // relabel (kit/text.js) их не переводит; открытое меню пересобирает их по смене языка тем же refresh.
   D.on('lang', () => { for (const r of document.querySelectorAll('.eo-pf-size')) r.eoLang?.(); });
+  D.pole = { stepRow }; // та же строка «Масштаб − 100 % +» в меню масштаба (feat/uizoom.js zoomBuild, r25-shrift)
   /* r21-lenta-menu: «Отступ»
-     ленты — как у поля, от краёв в пкс: поля ленты слева и справа вместе, та же настройка, что «Оформление → Панели →
+     ленты — как у поля, от краёв в пкс: поля ленты слева и справа вместе, та же настройка, что «Оформление →
      Отступы» (feat/uizoom-2.js feedGet / feedSet, шаг FEED_STEP; разные стороны — сдвигаются обе, разница остаётся).
      Не уже колонки луп (FEED_MIN.left); тексту некуда сужаться — «+» гаснет (feedRoom). Колонки скрыты (масштаб от 140 %
-     или выбор человека) — поля COLS_PAD, ступени погашены. Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
+     или выбор человека) — ступени те же: поля от узкого COLS_PAD, добавка сверх обычных (r24-otstupy, feedSide).
+     Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
   function feedPadRow(tips) {
     const U = D.uizoom;
     const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedGet(s) + d * U.FEED_STEP : U.FEED_DEF[s]); };
     return stepRow({ label: D.t('Отступ', 'Padding'), icon: 'fontPad', title: D.t('Поля ленты слева и справа', 'Feed margins, left and right'),
-      tips, get: () => (U.colsOff() ? U.COLS_PAD : U.feedGet('left')), step: both,
-      min: () => (U.colsOff() ? U.COLS_PAD : U.FEED_MIN.left), max: () => (U.colsOff() ? U.COLS_PAD : U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
+      tips, get: () => U.feedGet('left'), step: both,
+      min: () => U.FEED_MIN.left, max: () => (U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
       def: U.FEED_DEF.left, fmt: (n) => `${n}${D.t(' пкс', ' px')}` });
   }
   const lookRows = (area) => (sub) => {
@@ -193,6 +230,7 @@
   const ALIGN_KEY = 'darhanio.align.pole';
   const justifyOn = () => D.store.get(ALIGN_KEY) !== 'left';
   const setJustify = (on) => { D.store.set(ALIGN_KEY, on ? null : 'left'); D.loop.schedule(); };
+  addEventListener('storage', (e) => { if (e.key === ALIGN_KEY || e.key === null) D.loop.schedule(); }, { signal });
   const alignName = (on) => (on ? D.t('По ширине', 'Justify') : D.t('Слева', 'Left'));
   function poleAlign() {
     const on = justifyOn();
@@ -226,6 +264,13 @@
         { id: 'align', icon: ic(justifyOn() ? 'alignJustify' : 'alignLeft'), label: D.t('Выравнивание', 'Align'), value: () => alignName(justifyOn()),
           sub: () => [true, false].map((on) => ({ id: on ? 'align-justify' : 'align-left', icon: ic(on ? 'alignJustify' : 'alignLeft'),
             label: alignName(on), check: justifyOn() === on, run: () => setJustify(on) })) },
+        // r26-pole-otstupy: вид — как «Оформление → Отступы ›» (D.uizoom.padRows).
+        // r28-pole-otstupy: двигает само поле (D.cols.pads, kit/cols.js), не поля ленты. Значение у строки — оба числа, после нажатия свежее.
+        { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(D.cols.pads),
+          build: (sub) => sub.append(...D.uizoom.padRows(ic, () => {
+            const v = sub.parentElement?.querySelector(':scope > [data-eo-sub="pads"] > .eo-ctx-val');
+            if (v) v.textContent = D.uizoom.padsVal(D.cols.pads);
+          }, D.cols.pads)) },
         { id: 'font', icon: ic('fontA'), label: D.t('Шрифт', 'Font'), value: () => face(D.fonts.fontOf('input')), sub: () => fontItems('input'), build: lookRows('input') },
       ];
     },
@@ -233,32 +278,22 @@
   }));
 
   /* Лента (r20-pole, ~): правая кнопка
-     по сообщению — родное меню claude.ai, сверху наш пункт «Шрифт ленты» (kit/menu-inject.js: сверху, со значком, под
-     ним полоса, стрелка «›» — more; подменю в родное меню механизм не ставит). Выбор — наше меню на месте родного: те же
+     по сообщению — родное меню claude.ai, сверху наш пункт «Шрифт ›» (до r25-shrift — «Шрифт ленты»; kit/menu-inject.js:
+     сверху, со значком, под ним полоса, стрелка «›» — more). Подменю — наше меню сбоку от строки (r25-shrift): те же
      строки, что «Шрифт ›» поля, для области «Лента чата» (Размер, Отступ — поля ленты, Межстрочный, Яркость, шрифт
      darhanio.font.chat; r21-lenta-menu). */
   signal.addEventListener('abort', D.menu.inject.add({
     id: 'feed-font', menu: 'any', prio: 5,
     // цель правой кнопки у родного меню сообщения — не сам текст, а служебный узел claude.ai в теле колонки чата (рядом с
     // лентой, не в ней): поэтому колонка чата, а не лента; кнопки «⋯» (trig), карточки файлов и поле — мимо
-    match: (c) => (!c.trig && c.src?.closest?.(SEL.chatPanelSel) && !c.src.closest(SEL.fileCard) && !c.src.closest(SEL.promptEdAny)
-      ? { menu: c.menu, col: c.src.closest(SEL.chatPanelSel) } : null),
-    items: ({ menu, col }) => {
-      let r = menu.getBoundingClientRect(); // место родного меню — до его закрытия (выбор сперва закрывает родное)
-      const at = () => { const n = menu.getBoundingClientRect(); if (n.width) r = n; return { x: r.left, y: r.top }; };
-      return [{ id: 'feed-font', icon: ic('fontA'), label: D.t('Шрифт ленты', 'Feed font'), tip: D.t('Размер, отступ, яркость', 'Size, padding, brightness'), more: true,
-        run: () => {
-          // родное меню закрывается по Esc и, уходя, отдаёт фокус сообщению — наше открываем после его ухода, иначе
-          // фокус уезжал из нашего меню и стрелки не шли (живой стенд r20-pole)
-          const p = at();
-          let n = 0;
-          const go = () => (menu.isConnected && ++n < 30 ? requestAnimationFrame(go)
-            // r21-lenta-menu: якорь — колонка чата. Без якоря меню закрывала любая прокрутка (kit/menu.js, feat/viewer-8.js), а
-            // «−» у размера, межстрочного и полей ужимает ленту — внизу она подкручивается сама, меню закрывалось на каждый
-            // щелчок; у «Шрифт ›» поля якорь — поле, ленту оно не держит. Прокрутка ленты (в колонке) меню не закрывает.
-            : requestAnimationFrame(() => D.menu.open({ id: 'feed-font', at: p, anchor: col, label: D.t('Шрифт ленты', 'Feed font'), items: fontItems('chat'), build: lookRows('chat') })));
-          go();
-        } }];
-    },
+    match: (c) => !c.trig && !!c.src?.closest?.(SEL.chatPanelSel) && !c.src.closest(SEL.fileCard) && !c.src.closest(SEL.promptEdAny),
+    // r25-shrift: «Шрифт ленты» → «Шрифт» (рядом «Масштаб» — лупа, тут — «Aa»: крупнее и мельче
+    // буквы ленты, отдельно от масштаба страницы); подменю — сбоку от строки, родное меню остаётся (kit/menu-inject.js,
+    // more). Якорь — строка: прокрутка ленты меню не закрывает (feat/viewer-8.js — закрывает только то, что двигает якорь).
+    items: () => [{ id: 'feed-font', icon: ic('fontA'), label: D.t('Шрифт', 'Font'), tip: D.t('Размер, отступ, яркость', 'Size, padding, brightness'), more: true,
+      run: (e, c, o) => D.menu.open({ id: 'feed-font', anchor: o.anchor, place: 'side', focus: o.kb, onClose: o.onClose,
+        label: D.t('Шрифт', 'Font'), items: fontItems('chat'), build: lookRows('chat') }) }],
   }));
+  // Строка «− N +» — и у «Размер скриншотов ›» правой кнопкой по скрину ленты (feat/attach-menu.js, r25-skriny): тот же вид.
+  D.pole = { stepRow };
 })();

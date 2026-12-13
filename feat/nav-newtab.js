@@ -16,6 +16,7 @@
     menuTrigger: 'button[aria-haspopup="menu"]', // кнопка родного меню («⋯» строки чата)
     navTopRow: '[data-eo-navtopw] :is(li, button)', // «New» и «Search» над блоком строк (feat/nav-order.js, navTopRows)
     menuByClick: '[data-instant="click"]', // родное меню открыто кнопкой или клавиатурой, не наведением (feat/nav-2.js)
+    menuItemSub: '[role^="menuitem"][aria-haspopup]', // строка родного меню с подменю («Еще ›»)
   });
 
   /* ───────────── 20. «Открыть в новой вкладке» у чата в левом меню ─────────────
@@ -25,7 +26,7 @@
   const sessionRow = (el) => el?.closest?.('[data-row-key^="code:session_"]');
   const rowUrl = (row) => {
     const a = row?.querySelector('a[href*="/code/session_"]');
-    return a ? new URL(a.getAttribute('href'), location.origin).href : null;
+    return a?.origin === location.origin && /^\/code\/session_[\w-]+(?:\/|$)/.test(a.pathname) ? a.href : null;
   };
   const rowMenuButton = (row) => row?.querySelector('button[aria-haspopup="menu"]');
   // «⋯» строки чата, открытое с клавиатуры (Enter, пробел, ↓ на кнопке): первым подсвечен наш верхний пункт. Метка — сама
@@ -102,7 +103,7 @@
     const go = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url }); } catch { open(url, '_blank'); }
+      try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url }); } catch { open(url, '_blank', 'noopener'); }
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
     };
     item.addEventListener('click', go);
@@ -212,7 +213,11 @@
      (Отметить как непрочитанное, Создать форк, Продолжить как новый проект, Отправить отзыв) спрятаны (data-eo-rare,
      CSS у .eo-rare-sub), на месте последнего — наш пункт «Ещё ›» (копия родного пункта с подменю); в его подменю —
      копии спрятанных, нажатие жмёт оригинал. Подменю — свой блок у края меню (.eo-rare-sub); фокус остаётся в меню
-     claude.ai: ↑↓ Home End по видимым строкам (kit/menu-inject.js), → Enter пробел — открыть, в подменю ↑↓ Enter, ← и Esc — закрыть только его. */
+     claude.ai: ↑↓ Home End по видимым строкам (kit/menu-inject.js), → Enter пробел — открыть, в подменю ↑↓ Enter, ← и Esc — закрыть только его.
+     r30-eshche: у claude.ai появилось своё «Еще ›» (Копировать ID сессии, Отправить отзыв…) — наше «Ещё ›» стояло
+     вторым таким же. Есть родное — нашего нет: копии редких строк встают в родное подменю сверху, под ними полоса (rareInto);
+     вид — как у его строк (это пункты claude.ai, не наши), ↑↓ Enter — kit/menu-inject.js (метка data-eo-rare-copy в MINE).
+     Родного нет (другое меню, старый claude.ai) — наше «Ещё ›», как было. */
   const RARE_RE = /(Отметить как непрочитанн|Создать форк|Продолжить как нов|Отправить отзыв|Mark as unread|\bFork\b|Continue (as|in) (a )?new|(Send|Give|Share) feedback)/i;
   let rareSub = null; // открытое подменю: { menu, more, sub, items: [{ orig, label, b }], hi }
   const rareLabel = (x) => {
@@ -230,6 +235,67 @@
     s.more.setAttribute('aria-expanded', 'false');
     if (document.activeElement !== s.more) s.more.removeAttribute('data-highlighted');
     return true;
+  }
+  // Родное «Еще ›» / «More ›» меню (не наше, не спрятанное): есть — редкие строки идут в его подменю.
+  const MORE_RE = /^(Ещё|Еще|More)$/i;
+  const nativeMore = (menu) => [...menu.querySelectorAll(D.SEL.menuItemSub)].find((x) => x.closest(D.SEL.nativeMenu) === menu
+    && !x.matches('[data-eo-rare-more], [data-eo-rare], [data-eo-chev-item], [data-eo-ext-item], [data-eo-mi-top]') && MORE_RE.test(rareText(x)));
+  // Копии редких строк меню menu — сверху в родное подменю sub «Еще ›», под ними полоса; нажатие жмёт оригинал.
+  function rareInto(sub, menu) {
+    if (sub.hasAttribute('data-closed')) return;
+    const rare = [...menu.querySelectorAll(`${D.SEL.menuItem}[data-eo-rare]`)];
+    const have = [...sub.querySelectorAll('[data-eo-rare-copy]')];
+    const rows = have.filter((x) => x.getAttribute('role') === 'menuitem');
+    if (rows.length === rare.length && rows.every((b, k) => b.eoLabel === rareText(rare[k]))) return;
+    have.forEach((x) => x.remove());
+    const nat = [...sub.querySelectorAll(D.SEL.menuItem)].filter((x) => x.closest(D.SEL.nativeMenu) === sub);
+    const tpl = nat.find((x) => !x.hasAttribute('aria-haspopup')) || nat[0];
+    if (!tpl || !rare.length) return;
+    const items = rare.map((orig) => {
+      const b = tpl.cloneNode(true);
+      for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-keyshortcuts', 'data-cds-shortcut', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'data-state', 'aria-checked', 'data-popup-open', 'data-open']) b.removeAttribute(a);
+      b.setAttribute('role', 'menuitem');
+      b.setAttribute('data-eo-rare-copy', '');
+      b.tabIndex = -1;
+      b.querySelectorAll(tpl.hasAttribute('aria-haspopup') ? `${D.SEL.menuShortcut}, ${D.SEL.menuIcon}` : D.SEL.menuShortcut).forEach((k) => k.remove()); // у образца-подменю — и стрелка «›»
+      const label = b.eoLabel = rareText(orig);
+      const texts = rareLabel(b);
+      if (texts.length) { texts[0].nodeValue = label; texts.slice(1).forEach((t) => (t.nodeValue = '')); } else b.append(label);
+      b.addEventListener('pointerenter', () => {
+        sub.querySelectorAll(D.SEL.menuHighlighted).forEach((x) => x !== b && x.removeAttribute('data-highlighted'));
+        b.setAttribute('data-highlighted', '');
+        b.focus({ preventScroll: true });
+      });
+      b.addEventListener('pointerleave', () => b.removeAttribute('data-highlighted'));
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // React мог пересоздать строку — тогда ищем её по тексту.
+        const o = orig.isConnected ? orig : [...menu.querySelectorAll('[data-eo-rare]')].find((x) => rareText(x) === label);
+        o?.click();
+      });
+      for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) b.addEventListener(t, (e) => e.stopPropagation());
+      return b;
+    });
+    nat[0].before(...items);
+    const d = D.menu.inject.sep(sub);
+    d.setAttribute('data-eo-rare-copy', '');
+    items.at(-1).after(d);
+    /* С клавиатуры (→, Enter на «Еще») claude.ai ставит фокус на свою первую строку, а первая теперь — копия: переводим на
+       неё (как у подменю claude.ai — подсвечена первая строка). Наведением фокус остаётся на «Еще» — не трогаем. */
+    const toFirst = () => {
+      if (document.activeElement !== nat[0] || nat[0].matches(':hover') || !items[0].isConnected) return;
+      nat[0].removeAttribute('data-highlighted');
+      items[0].setAttribute('data-highlighted', '');
+      items[0].focus({ preventScroll: true });
+    };
+    const t0 = performance.now();
+    const onIn = (e) => {
+      if (performance.now() - t0 > 600) { sub.removeEventListener('focusin', onIn, true); return; }
+      if (e.target === nat[0]) { sub.removeEventListener('focusin', onIn, true); requestAnimationFrame(toFirst); }
+    };
+    sub.addEventListener('focusin', onIn, true);
+    toFirst(); // фокус пришёл до вставки
   }
   function rareHi(i) {
     const s = rareSub;
@@ -289,6 +355,8 @@
       if (menu.closest('.eo-ctx, .eo-rare-sub')) continue;
       const by = menu.getAttribute('aria-labelledby');
       const trig = by && document.getElementById(by);
+      const up = trig?.matches(D.SEL.menuItemSub) ? trig.closest(D.SEL.nativeMenu) : null;
+      if (up?.querySelector('[data-eo-rare]')) { if (nativeMore(up) === trig) rareInto(menu, up); continue; } // подменю родного «Еще ›»
       // «⋯» шапки и «⋯» (правая кнопка — та же «⋯») строки чата слева — одно меню чата: редкие пункты в «Ещё ›» у обоих.
       if (!D.menu.inject.isChev(trig) && !(trig?.matches(D.SEL.menuTrigger) && sessionRow(trig))) continue;
       const fresh = [...menu.querySelectorAll('[role="menuitem"]:not([data-eo-rare], [data-eo-chev-item], [data-eo-ext-item], [data-eo-rare-more])')].filter((x) => RARE_RE.test(rareText(x)));
@@ -297,7 +365,10 @@
       const rare = [...menu.querySelectorAll('[role="menuitem"][data-eo-rare]')];
       if (!rare.length) continue;
       let more = menu.querySelector('[data-eo-rare-more]');
-      if (!more) {
+      if (nativeMore(menu)) { // есть родное «Еще ›» — наше не ставим (редкие — в его подменю, rareInto)
+        if (more) { if (rareSub?.more === more) rareClose(); more.remove(); }
+        more = null;
+      } else if (!more) {
         const natives = [...menu.querySelectorAll('[role="menuitem"]')].filter((x) => !x.matches('[data-eo-chev-item], [data-eo-ext-item], [data-eo-rare]'));
         const tpl = natives.find((x) => x.hasAttribute('aria-haspopup')) || natives[0];
         if (!tpl) continue;
@@ -326,7 +397,7 @@
       }
       // Место «Ещё ›» — под «Move to section» (в шапке и у строки слева редкие пункты стоят по-разному — «Ещё» на одном месте).
       const at = [...menu.querySelectorAll(D.SEL.menuItem)].find((x) => !x.hasAttribute('data-eo-rare') && /^(Move to section|Переместить в раздел)/i.test(rareText(x))) || rare.at(-1);
-      if (more.previousElementSibling !== at) at.after(more);
+      if (more && more.previousElementSibling !== at) at.after(more);
       // Полоса, у которой после пряток не осталось строк (группа из одних редких), — тоже прячем.
       for (const sep of menu.querySelectorAll('[role="separator"]')) {
         if (sep.hasAttribute('data-eo-chev-item') || sep.hasAttribute('data-eo-ext-item')) continue;
@@ -368,7 +439,7 @@
   }, { capture: true, signal });
   signal.addEventListener('abort', () => {
     rareClose();
-    document.querySelectorAll('[data-eo-rare-more]').forEach((x) => x.remove());
+    document.querySelectorAll('[data-eo-rare-more], [data-eo-rare-copy]').forEach((x) => x.remove());
     document.querySelectorAll('[data-eo-rare]').forEach((x) => x.removeAttribute('data-eo-rare'));
   });
   D.newtab = {

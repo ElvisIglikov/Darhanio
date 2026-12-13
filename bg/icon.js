@@ -44,7 +44,7 @@ const ICON_MENU = 'darhanio-icon';
 const ICON_VER = 'darhanio-ver';
 // Язык меню значка — как у claude.ai: вкладка пишет darhanio.lang (kit/text.js); пока не писала — язык Chrome.
 let bgLang = '';
-const bgRu = () => /^ru/i.test(bgLang || chrome.i18n.getUILanguage());
+const bgRu = () => /^ru(?:[-_]|$)/i.test(bgLang || chrome.i18n.getUILanguage());
 const bgLangRead = chrome.storage.local.get('darhanio.lang').then((r) => { bgLang = r['darhanio.lang'] || ''; }, () => {});
 const iconRu = bgRu;
 const iconId = (v) => (ICON_VARS.some(([id]) => id === v) ? v : ICON_DEF);
@@ -100,6 +100,7 @@ const iconSrc = {};
 const iconB64 = (id) => iconSrc[id] || (iconSrc[id] = fetch(chrome.runtime.getURL(`icons/var/${id}/icon32.png`))
   .then((r) => r.arrayBuffer()).then((b) => `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(b)))}`));
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type === 'darhanio:icon-set') { iconSet(msg.id); reply({ ok: true }); return; }
   if (msg?.type !== 'darhanio:icon-list') return;
   const en = msg.lang === 'en';

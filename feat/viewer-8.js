@@ -2,19 +2,19 @@
 // Распил-2 из feat/viewer-2.js: часть зоны D.viewer (что в какой части — шапка feat/viewer-2.js).
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/25-menu.css, css/30-viewer.css, css/38-toast.css, css/44-viewer.css.
-// Опоры: D.el, D.html, D.menu, D.pct, D.signal, D.t,
+// Стили: css/30-viewer.css, css/38-toast.css, css/44-viewer.css.
+// Опоры: D.SEL, D.el, D.html, D.menu, D.pct, D.signal, D.t,
 //   feat/file-nums.js (D.cn.TILE_SIZES, D.cn.numCfg, D.cn.cfCards +3),
 //   feat/viewer-2.js (D.viewer.tiles, D.viewer.sess, D.viewer.startSession +2),
 //   feat/viewer.js (D.viewer.TILE, D.viewer.vwLayoutAt, D.viewer.vwMenu +1),
 //   feat/video.js (D.video.VID_NAME, D.video.videoSrcOf, D.video.vidOpen +1),
-//   feat/html.js (D.hv.HV_MODES, D.hv.hvIcon, D.hv.HV_TEXT +1), feat/html-panel.js (D.hv.hvOpen, D.hv.hvCopyTab),
+//   feat/html.js (D.hv.hvIcon, D.hv.HV_MODES, D.hv.HV_TEXT +1), feat/html-panel.js (D.hv.hvOpen, D.hv.hvCopyTab),
 //   feat/nav-newtab.js (D.newtab.rareSub, D.newtab.rareClose), feat/limits.js (D.limits.orgId),
 //   feat/select-3.js (D.select.selShare), kit/toast.js (D.ui.toast), feat/rec.js (D.rec.fmtMB),
 //   feat/tiles.js (D.tiles.shotUndoArm), feat/viewer-3.js (D.viewer.vwBarEl), feat/viewer-6.js (D.viewer.lbIndex),
 //   feat/viewer-7.js (D.viewer.lbz).
-// Зовут: feat/viewer-7.js ×3, feat/viewer-3.js ×2, feat/html-menu.js ×2, feat/video.js ×2, feat/attach-menu.js ×2,
-//   feat/viewer.js ×1, feat/viewer-2.js ×1, feat/viewer-4.js ×1, feat/bookmarks-3.js ×1.
+// Зовут: feat/viewer-7.js ×3, feat/attach-menu.js ×3, feat/viewer-3.js ×2, feat/html-menu.js ×2, feat/video.js ×2,
+//   feat/viewer.js ×1, feat/viewer-2.js ×1, feat/viewer-4.js ×1, feat/themes-more.js ×1, feat/bookmarks-3.js ×1.
 // Отдаёт D.viewer: ATT_TILE, attShare, numBadge, numPlace, numSet, numMenu, numVw, numLbPick, numPick, numLb,
 //   numClick.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -30,7 +30,8 @@
 //     (рисовать под ним можно), попадание — по координатам (numAt).
 // Камни:
 //   - наше меню вплотную под меню claude.ai (.eo-ctx-joined): щелчок по меню claude.ai его не закрывает, Esc
-//     сперва закрывает наш открытый список, потом оба.
+//     сперва закрывает наш открытый список, потом оба; открыто подменю claude.ai («Еще ›») — Esc закрывает только его,
+//     наше меню остаётся (r30-shapka-esc).
 //   - Esc при открытом подменю «Ещё ›» меню сессии закрывает только его — D.newtab.rareSub.
 //   - с Shift или Option правая кнопка — обычное меню Chrome.
 // Проверка: tools/test/zones/fajly/ (r3-media-menu.js — меню вложения), prosmotr/.
@@ -90,7 +91,7 @@
       const ext = a.kind === 'video' && !/\.\w{2,5}$/.test(a.name || '') ? `.${((blob.type || 'video/mp4').split('/')[1] || 'mp4').split(/[;+]/)[0].replace('quicktime', 'mov')}` : '';
       const file = new File([blob], (a.name || (a.kind === 'video' ? D.t('видео', 'video') : 'file')) + ext, { type: blob.type || 'application/octet-stream' });
       // Меню Мака со страницы claude.ai не открывается (web-share, 08c4113) — окно «Поделиться» расширения (share.html).
-      await D.select.selShare([{ data: URL.createObjectURL(file), name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
+      await D.select.selShare([{ data: file, name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
     } catch { D.ui.toast(D.t('Не вышло открыть «Поделиться…»', 'Couldn’t open “Share…”')); }
   }
   async function attDownload(a, base) {
@@ -111,6 +112,7 @@
   function tileMenu(tile, x, y) {
     D.menu.shut();
     const n = tile.getAttribute('data-eo-n') || '';
+    const inNote = tile.matches(D.SEL.noteFileTile); // снимок в пункте заметки (ext/notes-files.js)
     const a = attOf(tile);
     const src = a.src;
     if (a.kind === 'image' && !src) return false; // картинка ещё не догрузилась — пусть будет меню Chrome
@@ -152,8 +154,12 @@
       a.kind === 'image' ? item('share', C.share, D.t('Поделиться…', 'Share…'), () => D.viewer.shareImage(src, document.createElement('button'), a.name))
         : item('share', C.share, D.t('Поделиться…', 'Share…'), () => attShare(a), noSrc),
       item('save', C.save, D.t('Скачать', 'Download'), () => attDownload(a, n ? D.t(`скрин-${n}`, `screenshot-${n}`) : a.kind === 'image' ? D.t('картинка', 'image') : D.t('файл', 'file')), noSrc),
-      // Скрыл кругляш — вернуть здесь. Номера — у скринов и роликов.
-      item('num', C.num, D.t('Номер скрина…', 'Screenshot number…'), () => numMenu({ n, where: 'list' }, x, y), n || a.kind !== 'file' ? '' : D.t('Номера — у скринов', 'Screenshots only')),
+      // Скрыл кругляш — вернуть здесь. Номера — у скринов и роликов; у снимка в заметке номера нет.
+      !inNote && item('num', C.num, D.t('Номер скрина…', 'Screenshot number…'), () => numMenu({ n, where: 'list' }, x, y), n || a.kind !== 'file' ? '' : D.t('Номера — у скринов', 'Screenshots only')),
+      // r29: снимок в заметке — «Размер ›» подменю (как «Размер скриншотов ›», feat/attach-menu.js), в нём тот же
+      // ряд S–XL, что у поля: размер один на поле и заметки.
+      ...(inNote ? [{ sep: true }, { id: 'size', icon: D.hv.hvIcon('shotSize', 16), label: D.t('Размер', 'Size'), sub: [],
+        build: (sub) => sub.append(sizeRow(D.t('Заметки и поле', 'Notes & field'))) }] : []),
       // Своё по виду: HTML — положения просмотра и вкладка (как hvMenu, раздел 50).
       ...(found ? [{ sep: true }, ...D.hv.HV_MODES.map((mode) => item(mode, D.hv.hvIcon(mode, 16), D.hv.HV_TEXT[mode], () => D.hv.hvOpen(found, mode))),
         D.hv.HV_COPY.test(found.dl) && item('tab', D.hv.hvIcon('tab', 16), D.hv.HV_TEXT.tab, () => D.hv.hvCopyTab(found))] : []),
@@ -161,21 +167,24 @@
       // Кнопка «Удалить» — внутри своей плитки (искали по ряду — удалялась первая плитка, а не эта).
       item('del', C.del, D.t('Удалить', 'Delete'), () => { D.tiles.shotUndoArm(tile); tile.querySelector('[data-cds-attachment-remove]')?.click(); },
         tile.querySelector('[data-cds-attachment-remove]') ? '' : D.t('Здесь не удалить', 'Can’t delete here'), true),
-    ];
+    ].filter(Boolean);
     D.menu.open({ id: 'att-tile', at: { x, y }, head, cls: 'eo-att-ctx', items, build: (m) => {
       m.dataset.kind = a.kind;
       if (a.name) m.firstElementChild.title = a.name;
-      // размер миниатюр — ряд кнопок, как «Размер» в меню номера: меняет сразу, меню не закрывается. Встаёт
-      // между пунктами и «Удалить».
-      const opts = D.cn.TILE_SIZES.map(([v, txt, ru, en]) => D.el('button', { type: 'button', class: 'eo-ctx-opt', role: 'menuitemradio', 'aria-label': D.t(ru, en), title: D.t(ru, en),
-        'aria-checked': String(D.cn.numCfg.tile === v), onclick: (e) => {
-          e.preventDefault(); e.stopPropagation();
-          numSet({ tile: v });
-          opts.forEach((o, i) => o.setAttribute('aria-checked', String(D.cn.TILE_SIZES[i][0] === v)));
-        } }, txt));
-      m.querySelector('[data-eo-item="del"]').before(D.el('div', { class: 'eo-ctx-row' }, D.el('span', null, D.t('Размер', 'Size')), opts), D.el('div', { class: 'eo-ctx-sep' }));
+      // Ряд «Размер» встаёт между пунктами и «Удалить»; у снимка в заметке он в «Размер ›».
+      if (!inNote) m.querySelector('[data-eo-item="del"]').before(sizeRow(D.t('Размер', 'Size')), D.el('div', { class: 'eo-ctx-sep' }));
     } });
     return true;
+  }
+  // размер миниатюр — ряд кнопок, как «Размер» в меню номера: меняет сразу, меню не закрывается.
+  function sizeRow(label) {
+    const opts = D.cn.TILE_SIZES.map(([v, txt, ru, en]) => D.el('button', { type: 'button', class: 'eo-ctx-opt', role: 'menuitemradio', 'aria-label': D.t(ru, en), title: D.t(ru, en),
+      'aria-checked': String(D.cn.numCfg.tile === v), onclick: (e) => {
+        e.preventDefault(); e.stopPropagation();
+        numSet({ tile: v });
+        opts.forEach((o, i) => o.setAttribute('aria-checked', String(D.cn.TILE_SIZES[i][0] === v)));
+      } }, txt));
+    return D.el('div', { class: 'eo-ctx-row' }, D.el('span', null, label), opts);
   }
   addEventListener('contextmenu', (e) => {
     if (e.shiftKey || e.altKey) return; // с Shift/Option — обычное меню Chrome
@@ -201,15 +210,39 @@
     if (j && e.target.closest?.('[role="menu"]')) return;
     D.menu.shut();
   }, { capture: true, signal });
+  // Открытое подменю claude.ai у родного меню n: его кнопка (aria-labelledby) — строка в n, как в feat/nav-newtab.js.
+  const nativeSubOpen = (n) => [...document.querySelectorAll(D.SEL.nativeMenu)].some((x) => x !== n && !x.closest('.eo-ctx')
+    && !x.matches(D.SEL.menuClosed) && n.contains(document.getElementById(x.getAttribute('aria-labelledby') || '')));
   addEventListener('keydown', (e) => {
+    if (!e.isTrusted || e.isComposing || e.defaultPrevented) return;
     // открыто подменю «Ещё ›» меню сессии — Esc закрывает только его.
     if (e.key === 'Escape' && D.newtab.rareSub) { const mo = D.newtab.rareSub.more; D.newtab.rareClose(); mo.focus({ preventScroll: true }); e.preventDefault(); e.stopImmediatePropagation(); return; }
     const m = e.key === 'Escape' && document.querySelector('.eo-ctx');
     if (!m) return;
+    if (!m.contains(e.target) && (e.target.isContentEditable || e.target.closest?.(D.SEL.escField) || e.target.closest?.(D.SEL.nativeDialog))) return;
+    const popup = document.querySelector(D.SEL.nativePopup);
+    if (popup && popup !== m.eoNative && !popup.contains(m.eoAnchor)) return; // боковое подменю открыто от строки сайта
     // под меню claude.ai — Esc закрывает наш открытый список, иначе оба меню (Esc идёт дальше, к claude.ai).
-    if (m.eoNative) { if (m.eoEsc?.()) e.stopImmediatePropagation(); else D.menu.shut(); return; }
+    const subClosed = m.eoEsc?.();
+    // r30-shapka-esc: открыто подменю claude.ai («Еще ›») — Esc его: claude.ai закрывает только подменю, наше
+    // меню («Оформление чата ›») остаётся; закрыл claude.ai и само меню — закрываем и наше.
+    if (m.eoNative && !subClosed) {
+      const n = m.eoNative;
+      if (!nativeSubOpen(n)) { D.menu.shut(); return; }
+      setTimeout(() => { if (!n.isConnected || !n.hasAttribute('data-open') || n.matches(D.SEL.menuClosed)) D.menu.shut(); }, 0);
+      return;
+    }
+    e.preventDefault();
     e.stopImmediatePropagation();
-    if (!m.eoEsc?.()) D.menu.shut(); // открыт вложенный список (шрифты) — Esc закрывает только его
+    if (subClosed) return;
+    // меню движка — с причиной 'esc': фокус назад к якорю или туда, где был до меню (в просмотр, не в body).
+    if (m.eoClose) { m.eoClose('esc'); return; }
+    const hadFocus = m.contains(document.activeElement);
+    m.remove();
+    if (hadFocus) {
+      if (m.eoPrev?.isConnected && m.eoPrev !== document.body) m.eoPrev.focus({ preventScroll: true });
+      if (document.activeElement === document.body) (m.eoToggle || m.eoAnchor)?.focus({ preventScroll: true });
+    }
   }, { capture: true, signal });
   addEventListener('blur', D.menu.shut, { signal });
   // Прокрутка закрывает меню, только если двигает то, у чего оно открыто (m.eoAnchor); без якоря — любая, как раньше.

@@ -124,11 +124,12 @@
     const calm = anCalm.matches;
     // Перерисовка, а не дописали: React удаляет и вставляет разными записями одной пачки — смотрим всю пачку.
     // В родителе что-то удалено, узел просто переставлен или тот же текст вернулся новым узлом — не проявляем.
-    const gone = new Set(), goneIn = new Set(), goneText = new Set();
+    const gone = new Set(), goneIn = new Set();
+    let goneText;
     for (const m of list) {
       if (!m.removedNodes.length) continue;
       goneIn.add(m.target);
-      for (const n of m.removedNodes) { gone.add(n); const t = n.textContent?.trim(); if (t) goneText.add(t); }
+      for (const n of m.removedNodes) gone.add(n);
     }
     const born = new Map(); // лента → новые строки этой пачки (строка → ключ)
     for (const m of list) {
@@ -149,7 +150,11 @@
         }
         if (calm || gone.has(n) || goneIn.has(m.target) || !anLive(row) || !n.matches(AN_PART)) continue;
         const t = n.textContent?.trim();
-        if (t && goneText.has(t)) continue;
+        // При выгрузке истории или смене чата не собираем текст тысяч снятых узлов ради анимации.
+        if (t && gone.size) {
+          goneText ||= new Set([...gone].map((el) => el.textContent?.trim()));
+          if (goneText.has(t)) continue;
+        }
         n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_PART_MS, easing: 'ease-out' });
         if (n.tagName === 'IMG') anImg(n); else n.querySelectorAll('img').forEach(anImg);
       }

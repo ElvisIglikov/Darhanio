@@ -2,12 +2,13 @@
 // r11-temy: после установки, пока тема не выбрана, — предложить тему один раз.
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/31-themes.css, css/61-themes.css.
-// Опоры: D.SEL, D.T, D.el, D.icon, D.menu, D.onStart, D.signal, D.t,
-//   feat/themes.js (D.themes.THEME_KEY, D.themes.CUSTOM_ACTIVE, D.themes.theme +3),
+// Стили: css/61-themes.css.
+// Опоры: D.SEL, D.T, D.el, D.icon, D.menu, D.motion, D.onStart, D.signal, D.t,
+//   feat/themes.js (D.themes.THEME_KEY, D.themes.theme, D.themes.themeSwatch +4),
 //   core/store.js (D.store.get, D.store.set, D.store.lookBase), core/store-2.js (D.store.lookGet, D.store.lookPut),
-//   feat/themes-2.js (D.themes.activeCustom, D.themes.applyTheme), feat/html.js (D.hv.hvIcon),
-//   core/loop.js (D.loop.schedule), kit/overlay.js (D.overlay.add).
+//   feat/themes-2.js (D.themes.activeCustom, D.themes.applyTheme), kit/overlay.js (D.overlay.ESC_BUSY, D.overlay.add),
+//   feat/improve.js (D.improve.consentPending), feat/html.js (D.hv.hvIcon), core/loop.js (D.loop.schedule),
+//   feat/dock-4.js (D.dock.promptHasContent).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт D.themesFirst: firstOpen, firstClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -30,22 +31,24 @@
   const ask = () => D.store.get(FIRST_KEY) === 'ask';
   const done = () => D.store.set(FIRST_KEY, 'done');
   const chosen = () => !!(D.store.lookGet(D.themes.THEME_KEY) || D.themes.activeCustom());
-  const otherDialog = () => [...document.querySelectorAll(D.SEL.nativeDialog)].some((d) => d.getClientRects().length); // свои окна (закладки…) — тоже ждём
+  // Согласие на разбор — плавающее окно (role=region). Учитываем и паузу до его появления.
+  D.SEL.add('temy', { firstBusy: `${D.overlay.ESC_BUSY}, [role="alertdialog"]` });
+  const busy = () => D.improve.consentPending || [...document.querySelectorAll(D.SEL.firstBusy)].some((d) => d.getClientRects().length);
   D.icon.add('temy-x', ['M6 6l12 12', 'M18 6L6 18']);
 
   function firstClose(keep) {
     if (!veil) return;
     const v = veil;
     veil = null;
-    done();
     v.eoClose?.(keep);
-    v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.then(() => v.remove(), () => v.remove());
+    done(); // другие вкладки должны увидеть уже сохранённую тему
+    v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.then(() => v.remove(), () => v.remove());
   }
 
   function firstOpen() {
     if (veil) return;
     D.menu?.shut?.();
-    const was = { t: D.store.lookGet(D.themes.THEME_KEY), c: D.store.lookGet(D.themes.CUSTOM_ACTIVE) };
+    const back = document.activeElement;
     let cur = D.themes.theme();
     const v = D.el('div', { class: 'eo-first-veil' });
     const m = D.el('div', { class: 'eo-first', role: 'dialog', 'aria-modal': 'true', 'aria-label': D.t('Выберите тему', 'Choose a theme') });
@@ -61,7 +64,7 @@
     const grad = D.themes.THEMES.filter((t) => D.themes.isGrad(t.id));
     grid.append(...group(D.t('Градиенты', 'Gradients'), grad), ...group(D.t('Однотонные', 'Solid'), D.themes.THEMES.filter((t) => !D.themes.isGrad(t.id))));
     const ok = D.el('button', { type: 'button', class: 'eo-first-ok', text: D.t('Готово', 'Done') });
-    const foot = D.el('div', { class: 'eo-first-foot' }, D.el('span', { class: 'eo-first-note', text: D.t('Сменить тему можно когда угодно: «Оформление» слева', 'You can change it any time: Appearance on the left') }), ok);
+    const foot = D.el('div', { class: 'eo-first-foot' }, D.el('span', { class: 'eo-first-note', text: D.t('Сменить тему — «Оформление» слева → «Цвета»', 'Change it later in Appearance → Colors on the left') }), ok);
     // Сразу сказать, что это такое (в меню «Оформление» строки-шапки больше нет, поэтому — здесь, в окне первого
     // открытия). Без «скин».
     const lead = D.el('div', { class: 'eo-first-lead', text: D.t('Darhanio — цвета чатов и удобства для Claude Code', 'Darhanio adds chat colors and handy extras to Claude Code') });
@@ -70,8 +73,8 @@
     const tiles = () => [...grid.querySelectorAll('.eo-first-tile')];
     const mark = () => { for (const b of tiles()) { const on = b.dataset.eoThemeId === cur; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; } };
     function pick(id) {
-      cur = id;
-      D.store.lookPut({ [D.themes.THEME_KEY]: id, [D.themes.CUSTOM_ACTIVE]: null });
+      if (veil !== v) return;
+      cur = D.themes.preview = id;
       D.themes.applyTheme();
       D.loop.schedule();
       mark();
@@ -79,22 +82,38 @@
     v.eoClose = (keep) => {
       off();
       removeEventListener('storage', onStore);
-      if (keep) { D.store.lookBase(D.themes.THEME_KEY, cur); return; } // общий слой — новые вкладки в этой теме
-      if (D.store.lookGet(D.themes.THEME_KEY) !== was.t) { // перебирал плитки — вернуть тему, что была до окна
-        D.store.lookPut({ [D.themes.THEME_KEY]: was.t, [D.themes.CUSTOM_ACTIVE]: was.c });
+      if (keep) {
+        if (D.themes.preview) D.store.lookPut({ [D.themes.THEME_KEY]: cur, [D.themes.CUSTOM_ACTIVE]: null });
+        D.store.lookBase(D.themes.THEME_KEY, cur);
+      }
+      D.themes.preview = null;
+      if (!keep && !signal.aborted) { // в другой вкладке уже могли выбрать тему — читаем заново
         D.themes.applyTheme();
         D.loop.schedule();
       }
+      if (v.contains(document.activeElement) && back?.isConnected) back.focus({ preventScroll: true });
+      v.inert = true;
     };
     x.addEventListener('click', () => firstClose(false));
     ok.addEventListener('click', () => firstClose(true));
-    v.addEventListener('pointerdown', (e) => { if (e.target === v) firstClose(false); });
+    v.addEventListener('pointerdown', (e) => { if (e.target === v) { e.preventDefault(); firstClose(false); } });
+    m.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || e.target !== (e.shiftKey ? x : ok)) return;
+      e.preventDefault();
+      (e.shiftKey ? ok : x).focus();
+    });
     // ←→↑↓ — по плиткам (вверх/вниз — на ряд), пробел — выбрать (кнопка), Enter — выбрать и «Готово», Tab — к «Готово».
     grid.addEventListener('keydown', (e) => {
       const all = tiles(), i = all.indexOf(document.activeElement);
       if (i < 0 || e.metaKey || e.ctrlKey || e.altKey) return;
-      const cols = Math.max(1, Math.round(grid.clientWidth / all[0].offsetWidth));
-      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Home: 0, End: all.length - 1 }[e.key];
+      let j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // Группы начинаются с новой строки. В последнем ряду градиентов одна плитка, а не четыре.
+        const y = all[i].offsetTop;
+        const next = e.key === 'ArrowUp' ? all.findLast((b) => b.offsetTop < y) : all.find((b) => b.offsetTop > y);
+        const row = all.filter((b) => b.offsetTop === (next || all[i]).offsetTop);
+        j = all.indexOf(row.find((b) => b.offsetLeft === all[i].offsetLeft) || row.at(-1));
+      }
       if (e.key === 'Enter') { e.preventDefault(); pick(all[i].dataset.eoThemeId); firstClose(true); return; } // Enter — выбрать и «Готово»
       if (j == null) return;
       e.preventDefault();
@@ -108,9 +127,9 @@
     veil = v;
     mark();
     document.body.append(v);
-    v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
-    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
-    (tiles().find((b) => b.dataset.eoThemeId === cur) || ok).focus({ preventScroll: true });
+    v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' });
+    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
+    (tiles().find((b) => b.dataset.eoThemeId === cur) || ok).focus(); // на низком экране докрутить сетку до выбранной
   }
 
   // Ждём страницу claude.ai (левая панель с нашими строками) и паузу без чужих окон; тема выбрана раньше — молча 'done'.
@@ -121,14 +140,14 @@
     const tick = () => {
       if (signal.aborted || veil || !ask()) return;
       if (chosen()) { done(); return; }
-      const ready = document.querySelector('[data-eo-looknav]') && !otherDialog() && !document.querySelector('.eo-theme-menu');
+      const ready = !document.hidden && document.querySelector('[data-eo-looknav]') && !busy() && !D.dock.promptHasContent();
       n = ready ? n + 1 : 0;
       if (n >= 2) firstOpen(); else setTimeout(tick, TICK);
     };
     setTimeout(tick, TICK);
   });
   // Копию сменило автообновление — окно убрать, не помечая 'done': без её слушателей Esc и «щелчок мимо» не работали, а новая
-  // копия ждала, пока это окно уйдёт (otherDialog), и не открывала своё.
+  // копия ждала, пока это окно уйдёт (busy), и не открывала своё.
   signal.addEventListener('abort', () => { const v = veil; veil = null; if (!v) return; try { v.eoClose(false); } catch (err) { console.debug('Darhanio: окно темы при смене копии', err); } v.remove(); });
   D.themesFirst = { firstOpen, firstClose };
 })();

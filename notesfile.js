@@ -21,6 +21,9 @@ if (!ru) {
 const say = (t, err) => { st.textContent = t; st.toggleAttribute('data-err', !!err); };
 async function written() {
   const r = await chrome.runtime.sendMessage({ type: 'darhanio:notes-write' }).catch(() => null);
+  if (r?.restore) $('t').textContent = ru
+    ? `Старая копия сохранена. Чтобы вернуть заметки, выберите «Восстановить из файла…» в меню заметок и откройте ${r.restore}.`
+    : `Your old copy is safe. To recover your notes, choose “Restore from file…” in the notes menu and open ${r.restore}.`;
   if (r?.path) say(`${ru ? 'Готово' : 'Done'}: ${r.path}`);
   else say(ru ? 'Право есть, файл пока не записан — запишется при следующей правке' : 'Allowed; the file will be written on the next edit');
 }

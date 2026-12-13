@@ -120,6 +120,7 @@
     return s;
   }
   function build(host, sig, mode) {
+    set = clean(readJson(SET_KEY, {})); // пока окно было закрыто, выбор мог измениться в другой вкладке
     root = el('div', 'eo-cal', { tabindex: '0', role: 'application', 'aria-label': T.title });
     if (mode === 'dock') root.dataset.dock = '';
     const bar = el('div', 'eo-cal-bar');
@@ -179,7 +180,7 @@
       if (sel && set.view === 'month' && sel.getMonth() !== cur.getMonth()) cur = sel; // день соседнего месяца — туда
       draw();
     }, { signal: sig });
-    addEventListener('storage', (e) => { if (e.key === SET_KEY) { set = clean(readJson(SET_KEY, {})); look(); draw(); } }, { signal: sig });
+    addEventListener('storage', (e) => { if (e.key === SET_KEY || e.key === null) { set = clean(readJson(SET_KEY, {})); look(); draw(); } }, { signal: sig });
     // Сменился язык claude.ai: подписи уже перевёл kit/text.js; месяцы, дни недели и низ — заново, вид (Нед/Мес/Год —
     // у «Год» две пары: «Y» и «Year») — своими словами.
     const offLang = X.onLang?.(() => {
@@ -242,7 +243,10 @@
     const i = VIEWS.indexOf(set.view) + d;
     if (i < 0 || i >= VIEWS.length) return;
     // В неделю — неделя выбранного дня, сегодняшняя (если месяц этот) или первая неделя месяца.
-    if (VIEWS[i] === 'week' && set.view === 'month') cur = sel && sel.getMonth() === cur.getMonth() ? sel : today.getMonth() === cur.getMonth() && today.getFullYear() === cur.getFullYear() ? today : new Date(cur.getFullYear(), cur.getMonth(), 1);
+    if (VIEWS[i] === 'week' && set.view === 'month') {
+      const inMonth = (d) => d && d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth();
+      cur = inMonth(sel) ? sel : inMonth(today) ? today : new Date(cur.getFullYear(), cur.getMonth(), 1);
+    }
     putSet({ view: VIEWS[i] });
   }
   function onKey(e) {
@@ -363,7 +367,7 @@
   // ── 6. Меню: правая кнопка и «…» в шапке окна — вид, номера недель, первый день, размер, шрифт; сегодня, копировать. ──
   function copyDate() {
     const t = F.full.format(sel || today);
-    navigator.clipboard.writeText(t).then(() => X.toast(`${T.copied}: ${t}`, 1400), () => {});
+    X.copyText(t, `${T.copied}: ${t}`, 1400);
   }
   function menu(x, y) {
     const fonts = X.fonts();

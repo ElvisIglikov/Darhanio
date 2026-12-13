@@ -26,14 +26,12 @@ html.eo-full:has(.eo-wbar:hover, .eo-wbar :focus-visible) .epitaxy-chat-panel .e
 /* щелчок
    по лупе оставлял фокус в колонке — :focus-within держал все три кнопки ярко, пока не щёлкнешь в другом месте. Ярко —
    только наведение и фокус с клавиатуры (:focus-visible); покой — 0.3. Так же номера HTML и колонка закладок. */
-.eo-uz:not(:hover, :has(:focus-visible)) > * { opacity: 0.3; }
-/* r21-nomera:
-   знак состояния на кнопке «Файлы чата» (точка, оранжевая галочка) тускнел вместе с кнопкой до 0.3 — на тёмной теме
-   мутное пятно на углу значка. Тусклый — только значок, знак читается — как отметка открытого номера ниже (
-   «тусклим номера, а не всю колонку»). Колонки скрыты (eo-cols-off) — как было, не видно ничего. */
-html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[data-st] { opacity: 1; }
-html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[data-st] > svg { opacity: 0.3; }
-.eo-uz > .eo-hvt-dd[data-st] > svg { transition: opacity var(--eo-dur-fade) ease; }
+.eo-uz:not(:hover, :has(:focus-visible)) > * { opacity: calc(0.3 + 0.7 * var(--eo-near, 0)); }
+/* r23-bystro: покой — по близости мыши (--eo-near ставит feat/uizoom.js,
+   у кнопок угла и кнопки панели «23%», CSS 32). */
+/* Знака состояния на кнопке «Файлы чата» нет (r27-fajly) — она тускнеет, как соседние. */
+/* r23-bystro: «Уменьшить движение» — яркость по близости без перехода. */
+@media (prefers-reduced-motion: reduce) { .eo-uz > * { transition: none; } }
 .eo-hvt:not(:hover, :has(:focus-visible)) { opacity: 1; }
 .eo-hvt > * { transition: opacity 0.2s ease; }
 .eo-hvt:not(:hover, :has(:focus-visible)) > * { opacity: 0.25; }
@@ -55,7 +53,6 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-u
 /* один приглушённый цвет --eo-dim — значки и подписи строк левой панели (Создать…Ещё), шапка
    панели (число недели в значке, «N% week», кнопки режима) и кнопки справа в шапке чата; наведение, фокус, открытая
    строка и нажатая кнопка — как были, ярко. Доля от основного цвета текста — так в любой теме. */
-:root { --eo-dim: color-mix(in srgb, var(--cds-text-primary, #ececea) 55%, transparent); }
 /* r17-hvosty2: строка ярка от фокуса с клавиатуры, не :focus-within — щелчок по «Ещё» и закрытие меню щелчком мимо
    оставляли фокус на кнопке, и строка горела (тот же класс, что у кнопок виджетов, 0.8.340). */
 :is(aside.dframe-sidebar :is([data-eo-navtopw], [data-eo-navbox]) > *):not(:hover, :focus-visible, :has(:focus-visible), [data-eo-on], :has([aria-current="page"], [data-active])),

@@ -7,7 +7,7 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditable="true"] > 
   content: "Ask Claude";
   position: absolute;
   inset: 0 auto auto 0;
-  color: color-mix(in srgb, currentColor 40%, transparent);
+  color: var(--eo-text-muted);
   pointer-events: none;
   user-select: none;
   white-space: nowrap;
@@ -16,5 +16,8 @@ html[lang^="ru"].eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditabl
 /* в пустом поле claude.ai показывает серое предложение следующего сообщения (Tab — вставить) слоем
    ChatComposerOverlay рядом с редактором; поле пустое, и «Спросить Claude» ложилась поверх предложения. Есть предложение —
    своей подсказки нет. :has — у ближнего родителя поля (>), не у html; вес выше правил выше — без пометки важности. */
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
+/* r29-ves-ekran: у claude.ai в слое теперь всегда невидимый замерщик подсказки (span[data-placeholder-fit-probe],
+   aria-hidden) — его правило выше принимало за предложение, и в правой панели подсказки не было вовсе (ни в раскрытом
+   поле, ни в свёрнутой строке). Замерщик — не предложение. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [data-placeholder-fit-probe], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
 

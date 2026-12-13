@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.html, D.menu, D.shown, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.menu, D.motion, D.shown, D.signal, D.t,
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvSend, D.hv.hvIsHtml +7),
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvBase, D.hv.hvIcon +3), feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose),
 //   feat/uizoom.js (D.uizoom.hvZoomNext, D.uizoom.hvZoom, D.uizoom.uz), kit/win.js (D.win.open, D.win.layer),
@@ -49,8 +49,7 @@
 //     окон адресами файлов, darhanio.hv.allmin — что свернула кнопка «Свернуть окна HTML». У D.win remember: false:
 //     иначе у окна было бы две памяти места и после F5 они спорили бы.
 //   - слой — общий счётчик D.win.layer: окно HTML, окно расширения и калькулятор поднимаются друг над другом щелчком.
-//   - вид прежний: класс .eo-win с окна снят — поля шапки 12 и 6 и фон рамки от .eo-hvw (css/39-html.css), не от
-//     css/69-win.css (10 и 10, прозрачный фон).
+//   - класс .eo-win с окна снят ради белого фона рамки (.eo-hvw-body, css/39-html.css). Поля шапки общие.
 // Камни:
 //   - Esc — свой E13 (docs/STANDART.md, п. 3.1): верхнее по слою из окон HTML и расширений, молчит при панели HTML, меню,
 //     диалоге claude.ai, в поле. D.overlay (раньше по манифесту) этих условий и окон extFloat не знает — его win:<id> окна
@@ -130,7 +129,7 @@
     const box = w.win.el;
     w.box = box;
     hvwEscMute(w);
-    // Вид прежний: поля шапки 12 и 6 и фон рамки — .eo-hvw (css/39-html.css), без отличий .eo-win (css/69-win.css).
+    // У .eo-win тело прозрачное, у HTML под документом нужен белый фон.
     box.classList.remove('eo-win');
     box.setAttribute('aria-label', D.t(`Окно HTML: ${nm}`, `HTML window: ${nm}`));
     w.win.head.querySelector('.eo-hvw-name').title = found.path || found.url;
@@ -410,7 +409,7 @@
     // Окна расширений (раздел 68) — наравне с окнами файлов: закрывается верхнее из всех.
     let w = hvwTop();
     for (const x of extWins.values()) if (!x.box.hidden && !x.min && (!w || (+x.box.style.zIndex || 0) > (+w.box.style.zIndex || 0))) w = x;
-    if (!w) return;
+    if (!w?.box.checkVisibility({ visibilityProperty: true })) return; // окно за телефонной шторкой
     e.preventDefault();
     e.stopImmediatePropagation();
     if (w.ext) w.close(); else hvwClose(w);
@@ -427,7 +426,7 @@
   function hvDisplays(fresh, ask) {
     if (!fresh && hvDispAsk && performance.now() - hvDispAt < 10000) return hvDispAsk;
     hvDispAt = performance.now();
-    const msg = { type: 'darhanio:displays', ask: !!ask, lang: D.t('ru', 'en'), theme: html.dataset.eoTheme === 'light' ? 'light' : 'dark' };
+    const msg = { type: 'darhanio:displays', ask: !!ask, lang: D.t('ru', 'en'), theme: (html.dataset.eoTheme || html.dataset.mode) === 'light' ? 'light' : 'dark' };
     hvDispAsk = new Promise((res) => {
       try {
         chrome.runtime.sendMessage(msg, (r) => {
@@ -469,7 +468,7 @@
     D.select.selCool(); // плашка группы не висит поверх открытого файла
     const old = [...hvWins.values()].find((x) => x.found.url === found.url);
     if (old) {
-      if (old.min) hvwMin(old, false); else { hvwRaise(old); old.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 200 }); }
+      if (old.min) hvwMin(old, false); else { hvwRaise(old); old.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: D.motion(200).duration }); }
       return old;
     }
     /* открыли из превью — окно ровно на месте превью, шапка сверху над ним, масштаб превью
@@ -672,15 +671,17 @@
   // Сообщения рамок превью (id p…) и окон (w…); у панели просмотра — свой обработчик выше.
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!D.hv.hvExt || e.origin !== D.hv.hvExt || d?.darhanio !== 'hv' || typeof d.id !== 'string') return;
+    if (!e.isTrusted || !D.hv.hvExt || e.origin !== D.hv.hvExt || d?.darhanio !== 'hv' || typeof d.id !== 'string') return;
+    const live = D.hv.hvpLives.get(d.id);
+    const o = D.hv.hv?.id === d.id ? D.hv.hv : hvWins.get(d.id);
+    // У уже закрытого превью остаётся только запоздалая ошибка (hvpIdUrl ниже).
+    if ((o || live) && (!e.source || e.source !== (o || live).frame.contentWindow)) return;
     // Колонки: сколько влезает и сколько показано — у панели и у окна.
     if (d.state === 'fit') {
-      const o = D.hv.hv?.id === d.id ? D.hv.hv : hvWins.get(d.id);
       if (o) D.hv.hvColsFit(o, Number(d.fit) || 1, Number(d.cols) || 1, o === D.hv.hv ? D.hv.hvColsN() : o.cols);
       return;
     }
     if (d.state === 'error' && D.hv.hv?.id === d.id && D.hv.hv.found?.kind === 'file') { D.hv.hvpMarkBad(D.hv.hv.found.url, d.code); return; }
-    const live = D.hv.hvpLives.get(d.id);
     if (!live && d.state === 'error' && D.hv.hvpIdUrl.has(d.id)) { D.hv.hvpMarkBad(D.hv.hvpIdUrl.get(d.id), d.code); D.hv.hvpIdUrl.delete(d.id); return; }
     if (live) {
       if (d.state !== 'ok' && d.state !== 'error') return;
@@ -701,7 +702,7 @@
     }
     if (d.state === 'blocked') return hvwState(w, 'error', D.t('Сайт не даёт показать себя в окне — открой его новой вкладкой.', 'This site can’t be shown in a window — open it in a new tab.'));
     if (d.state === 'error') {
-      hvwState(w, 'error', d.code === 'missing' ? D.hv.HV_ERR.missing(w.found.path || '') : D.hv.HV_ERR[d.code] || D.hv.HV_ERR.bad);
+      hvwState(w, 'error', d.code === 'missing' ? D.hv.HV_ERR.missing(w.found.path || '') : d.code === 'http' ? D.hv.HV_ERR.http(Number(d.text) || 0) : D.hv.HV_ERR[d.code] || D.hv.HV_ERR.bad); // http — r23-ssylki
       // Пустой или сломанный файл (broken, empty) — не «нет файла»: его превью и следующее открытие пробуем снова.
       if (w.found.kind === 'file' && d.code !== 'broken' && d.code !== 'empty') D.hv.hvpMarkBad(w.found.url, d.code);
     }

@@ -46,14 +46,16 @@
     } catch { res({ error: 'noext' }); }
   });
   try {
-    chrome.storage.local.get(KEY, (r) => { void chrome.runtime.lastError; on = !!r?.[KEY]; sync(); });
-    chrome.storage.onChanged.addListener((ch, area) => {
+    chrome.storage.local.get(KEY, (r) => { if (chrome.runtime.lastError || D.signal.aborted) return; on = !!r?.[KEY]; sync(); });
+    const onMonitor = (ch, area) => {
       if (area !== 'local' || !ch[KEY] || D.signal.aborted) return;
       const was = on;
       on = !!ch[KEY].newValue;
       sync();
       if (was && !on && document.visibilityState === 'visible') D.ui.toast(D.t('Второй экран выключен', 'Second display off'));
-    });
+    };
+    chrome.storage.onChanged.addListener(onMonitor);
+    D.signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.storage.onChanged.removeListener(onMonitor); });
   } catch { on = false; } // копия расширения устарела — кнопка просто не горит
 
   // Включить: фон открывает окно и ставит его; файл, открытый сейчас у чата, сразу уходит на монитор (done — закрыть его у чата).
@@ -65,7 +67,7 @@
       return;
     }
     const r = await send({
-      cmd: 'on', theme: html.dataset.eoTheme === 'light' ? 'light' : 'dark', ext: screen.isExtended === true,
+      cmd: 'on', theme: (html.dataset.eoTheme || html.dataset.mode) === 'light' ? 'light' : 'dark', ext: screen.isExtended === true,
       area: { left: screen.availLeft, top: screen.availTop, width: screen.availWidth, height: screen.availHeight },
     });
     if (!r?.ok) { D.ui.toast(r?.error === 'noext' ? D.hv.HV_TEXT.noext : D.t('Не вышло открыть второй экран', 'Couldn’t open Second display')); return; }

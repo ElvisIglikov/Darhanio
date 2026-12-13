@@ -6,8 +6,8 @@
 //   css/32-dock.css, css/34-dock.css, css/48-dock.css, css/53-dock.css, css/68-dock.css.
 // Опоры: D.SEL, D.html, D.qsAll, D.sidePane, D.signal,
 //   feat/dock.js (D.dock.predock, D.dock.lastSide, D.dock.sideButton), feat/dock-3.js (D.dock.navPath).
-// Зовут: feat/sync-prompt.js ×2, feat/bookmarks-send.js ×2, core/ns.js ×1, feat/viewer-2.js ×1, feat/ovf.js ×1,
-//   feat/chatday.js ×1.
+// Зовут: feat/sync-prompt.js ×2, feat/bookmarks-send.js ×2, core/ns.js ×1, feat/viewer-2.js ×1,
+//   feat/themes-first.js ×1, feat/ovf.js ×1, feat/chatday.js ×1.
 // Отдаёт D.dock: SEND_BTN, promptHasContent, navWatch.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -28,8 +28,10 @@
      из блока чтений navRecord). Слот чата — closest от первой колонки чата, а не «.tiles-slot:has(…)» по документу;
      «:side» — из памяти D.qsAll(SEL.panel) (ключ уже есть), «:chat» — первая колонка внутри соседа (getElementsByClassName
      [0] останавливается на первой: в слоте чата она сверху); число узлов — живым getElementsByTagName('*').length,
-     без списка на 80 тыс. узлов. Поля и их вид — прежние. */
-  function tilesRowFind() {
+     без списка на 80 тыс. узлов. Поля и их вид — прежние.
+     WF3 13.12: «:k» (число узлов плитки) — только в последнем замере записи: живой .length обходит всю плитку
+     (80 тыс. узлов на lenta-4000; с поисками плитки — 42 мс на смену чата). */
+  function tilesRowFind(withK) {
     const chat = document.getElementsByClassName(SEL.chatPanel)[0];
     const slot = chat?.closest(SEL.tileSlot) || document.querySelector(SEL.tileSlot);
     const row = slot?.parentElement;
@@ -38,7 +40,7 @@
     return [...row.children].map((c) => {
       const host = c.querySelector('[data-tile-host]')?.getAttribute('data-tile-host');
       return { c, head: c.className.split(' ')[0] || c.tagName.toLowerCase(),
-        tail: `${panes.some((p) => c.contains(p)) ? ':side' : ''}${host ? `:${host}` : ''}${c.getElementsByClassName(SEL.chatPanel)[0] ? ':chat' : ''}:k${c.getElementsByTagName('*').length}` };
+        tail: `${panes.some((p) => c.contains(p)) ? ':side' : ''}${host ? `:${host}` : ''}${c.getElementsByClassName(SEL.chatPanel)[0] ? ':chat' : ''}${withK ? `:k${c.getElementsByTagName('*').length}` : ''}` };
     });
   }
   function tilesRowText(kids) {
@@ -79,6 +81,7 @@
     const rec = { from, to, at: new Date().toISOString(), frames: [] };
     const t0 = performance.now();
     let done = false;
+    let hitGeo = '', hitWas = null; // WF3: прошлая раскладка замера и что было в середине панели
     /* WF2 09.12: замер — сперва поиски (без геометрии), потом все чтения геометрии одним блоком: видимость панели
        (checkVisibility в sidePane — это стили), её прямоугольник, elementFromPoint, соседи. И сам замер — после
        отрисовки кадра (rAF → setTimeout 0), когда стили и раскладка уже посчитаны: раньше тик таймера попадал между
@@ -90,12 +93,24 @@
       const live = (sel) => D.qsAll(sel).some((e) => e.isConnected && e.matches(sel));
       const title = live(SEL.title), prompt = live(SEL.prompt);
       const side = D.dock.sideButton()?.getAttribute('aria-expanded') ?? null;
-      const kids = tilesRowFind();
+      const last = signal.aborted || rec.frames.length >= 79;
+      const kids = tilesRowFind(last); // :k — в последнем замере (WF3)
       // ── чтения геометрии
       const pane = sidePane();
       const pr = pane?.getBoundingClientRect();
-      const hit = pr && pr.width > 0 ? document.elementFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2) : null;
       const row = tilesRowText(kids);
+      /* WF3 13.12: elementFromPoint — проверка попадания по всему документу, на lenta-4000 ~6 мс; 80 замеров
+         давали 525 из 583 мс записи на смену чата. Спрашиваем, только когда раскладка замера сменилась (класс, панель,
+         строка плиток, адрес), и в первом и последнем замере; иначе — прежний ответ. Ревью WF3, п. 4: прежний ответ
+         отсоединён или уже не в панели (слой поверх, React перерисовал её содержимое) — спрашиваем заново; и каждый 10-й
+         замер — слой поверх панели запись ловит не позже 10 замеров. */
+      const geo = `${html.className}|${pr ? `${pr.left},${pr.top},${pr.width},${pr.height}` : ''}|${row}|${location.pathname}`;
+      const stale = hitWas && (!hitWas.isConnected || !pane?.contains(hitWas));
+      if (geo !== hitGeo || last || stale || rec.frames.length % 10 === 0) {
+        hitGeo = geo;
+        hitWas = pr && pr.width > 0 ? document.elementFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2) : null;
+      }
+      const hit = hitWas;
       rec.frames.push({
         t: Math.round(performance.now() - t0),
         dock: html.classList.contains('eo-dock'), tall: html.classList.contains('eo-tall'),

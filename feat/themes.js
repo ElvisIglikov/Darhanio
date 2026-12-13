@@ -7,9 +7,9 @@
 // Опоры: D.SEL, D.html, D.sidePane, D.signal, D.t, feat/dock.js (D.dock.paneBox, D.dock.drop, D.dock.DROP_KEY +2),
 //   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
 //   core/store-2.js (D.store.lookGet), feat/context.js (D.context.sessionId), core/store.js (D.store.LOOK_PANELS).
-// Зовут: feat/themes-2.js ×15, feat/themes-svoy.js ×8, feat/themes-cveta.js ×8, feat/themes-menu.js ×7,
-//   feat/themes-first.js ×6, feat/glass.js ×5, core/store-2.js ×3, feat/limits.js ×1, feat/viewer-5.js ×1.
-// Отдаёт D.themes: THEME_KEY, THEMES, isGrad, themeSwatch, MATCH_KEY, DEFAULT_THEME, themeId, theme, AREAS,
+// Зовут: feat/themes-2.js ×15, feat/themes-svoy.js ×8, feat/themes-cveta.js ×8, feat/themes-menu.js ×8,
+//   feat/themes-first.js ×7, feat/glass.js ×5, core/store-2.js ×3, feat/limits.js ×1, feat/viewer-5.js ×1.
+// Отдаёт D.themes: THEME_KEY, THEMES, isGrad, themeSwatch, MATCH_KEY, DEFAULT_THEME, themeId, theme, preview, AREAS,
 //   AREA_COLORS, DEFAULT_AREAS, areaKey, areaColor, areaShown, tunnelSync, CUSTOM_KEY, CUSTOM_ACTIVE, VIEWER_LOOK_KEY,
 //   LOOK_THEME, LOOK_KEYS, lookDrop.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -30,66 +30,70 @@
   const { html, sidePane, signal } = D;
 
   /* ───────────── 18. Темы ─────────────
-     Темы: Claude (как есть у claude.ai, по умолчанию), Чёрная, Графит, Кофейная (убрана WF1 09.12),
+     Темы: Исходная (как есть у claude.ai), Чёрная, Графит, Кофейная (убрана WF1 09.12),
      цветные (Зелёная, Синяя, Фиолетовая, Красная — со скриншотов прошлого проекта человека; Графит, Кофейная, Пурпурная,
      Ягодная — человек выбрал из тестовых 03.12.2026), Светлая. Цвет левого меню — «Панели ›» (html[data-eo-left], CSS 28).
      Цветные только подменяют переменные цветов
      claude.ai (CSS, раздел 34) и включают его тёмный режим, светлая — его светлый (data-mode, applyTheme). */
   const THEME_KEY = 'darhanio.theme';
-  // color — цвет кружка в меню: светлее и насыщеннее фона темы, чтобы темы различались.
+  // Цвета кружков --eo-sw-<id> в css/00-tokens.css светлее и насыщеннее фона, чтобы темы различались.
   const THEMES = [
     // имя — «Исходная» (вид самого claude.ai), не «Claude»: чужой знак в именах своих тем не пишем. id прежний.
-    { id: 'claude', get name() { return D.t('Исходная', 'Original'); }, color: '#4a4a4a' },
+    { id: 'claude', get name() { return D.t('Исходная', 'Original'); } },
     // «Океан» — сразу после Claude, «Тёмный графит» — сразу после «Чёрной» (с r6-fony — в самом низу),
     // «Графит» назван «Какао». id прежние: выбор лежит в localStorage и своих темах. Туннели (CSS раздел 34) —
     // Океан, Тёмный графит, Полночь; их id не переименовывать.
     // WF1 09.12 (п. 6 человека): «Полночь» — третьей, сразу за «Океаном»; «Кофейная» (coffee) и «Стекло» (glass) убраны —
     // их id читает THEME_OLD ниже.
-    { id: 't-ocean', get name() { return D.t('Океан', 'Ocean'); }, color: '#1d6f8a' },
-    { id: 't-midnight', get name() { return D.t('Полночь', 'Midnight'); }, color: '#27376b' },
-    { id: 'black', get name() { return D.t('Чёрная', 'Black'); }, color: '#1c1f24' },
-    { id: 'graphite', get name() { return D.t('Какао', 'Cocoa'); }, color: '#58524b' },
-    { id: 'green', get name() { return D.t('Зелёная', 'Green'); }, color: '#2e6b50' },
-    { id: 'blue', get name() { return D.t('Синяя', 'Blue'); }, color: '#2c4c96' },
-    { id: 'violet', get name() { return D.t('Фиолетовая', 'Violet'); }, color: '#4e3597' },
-    { id: 'purple', get name() { return D.t('Пурпурная', 'Purple'); }, color: '#6f3582' },
-    { id: 'berry', get name() { return D.t('Ягодная', 'Berry'); }, color: '#7b3265' },
-    { id: 'red', get name() { return D.t('Красная', 'Red'); }, color: '#822b45' },
-    { id: 'light', get name() { return D.t('Светлая', 'Light'); }, color: '#ffffff' },
+    { id: 't-ocean', get name() { return D.t('Океан', 'Ocean'); } },
+    { id: 't-midnight', get name() { return D.t('Полночь', 'Midnight'); } },
+    { id: 'black', get name() { return D.t('Чёрная', 'Black'); } },
+    { id: 'graphite', get name() { return D.t('Какао', 'Cocoa'); } },
+    { id: 'green', get name() { return D.t('Зелёная', 'Green'); } },
+    { id: 'blue', get name() { return D.t('Синяя', 'Blue'); } },
+    { id: 'violet', get name() { return D.t('Фиолетовая', 'Violet'); } },
+    { id: 'purple', get name() { return D.t('Пурпурная', 'Purple'); } },
+    { id: 'berry', get name() { return D.t('Ягодная', 'Berry'); } },
+    { id: 'red', get name() { return D.t('Красная', 'Red'); } },
+    { id: 'light', get name() { return D.t('Светлая', 'Light'); } },
     /* десять градиентных — туннель, как у Океана и Полночи (CSS раздел 34,
        html[data-eo-theme^="t-"]): тёмные края, светлый центр со свечением сверху. id — «t-…» (по префиксу туннель и
        правила Океана), не переименовывать: выбор лежит в хранилище и своих темах. */
-    { id: 't-sunset', get name() { return D.t('Закат', 'Sunset'); }, color: '#a8553f' },
-    { id: 't-dusk', get name() { return D.t('Сумерки', 'Dusk'); }, color: '#5b4a9e' },
-    { id: 't-amethyst', get name() { return D.t('Аметист', 'Amethyst'); }, color: '#6c3fb0' },
-    { id: 't-sakura', get name() { return D.t('Сакура', 'Sakura'); }, color: '#a54a80' },
-    { id: 't-amber', get name() { return D.t('Янтарь', 'Amber'); }, color: '#9c7224' },
-    { id: 't-emerald', get name() { return D.t('Изумруд', 'Emerald'); }, color: '#17805e' },
-    { id: 't-aurora', get name() { return D.t('Аврора', 'Aurora'); }, color: '#2a7d78' },
-    { id: 't-arctic', get name() { return D.t('Арктика', 'Arctic'); }, color: '#4d7894' },
-    { id: 't-neon', get name() { return D.t('Неон', 'Neon'); }, color: '#8a2f9e' },
-    { id: 't-copper', get name() { return D.t('Медь', 'Copper'); }, color: '#9a5d36' },
+    { id: 't-sunset', get name() { return D.t('Закат', 'Sunset'); } },
+    { id: 't-dusk', get name() { return D.t('Сумерки', 'Dusk'); } },
+    { id: 't-amethyst', get name() { return D.t('Аметист', 'Amethyst'); } },
+    { id: 't-sakura', get name() { return D.t('Сакура', 'Sakura'); } },
+    { id: 't-amber', get name() { return D.t('Янтарь', 'Amber'); } },
+    { id: 't-emerald', get name() { return D.t('Изумруд', 'Emerald'); } },
+    { id: 't-aurora', get name() { return D.t('Аврора', 'Aurora'); } },
+    { id: 't-arctic', get name() { return D.t('Арктика', 'Arctic'); } },
+    { id: 't-neon', get name() { return D.t('Неон', 'Neon'); } },
+    { id: 't-copper', get name() { return D.t('Медь', 'Copper'); } },
     // r6-fony — последним в «Градиентах».
-    { id: 't-graphite', get name() { return D.t('Тёмный графит', 'Dark graphite'); }, color: '#3d4047' },
+    { id: 't-graphite', get name() { return D.t('Тёмный графит', 'Dark graphite'); } },
   ];
   /* «Цвета» — подменю «Градиенты» и «Однотонные» (r6-fony 10.12: «Живые фоны» выпилены, «Градиентные» →
      «Градиенты»). Градиенты — темы-туннели (id «t-…»), однотонные — остальные; порядок в подменю — порядок THEMES
      (Океан, Полночь первыми — п. 6 WF1 09.12; «Тёмный графит» последним — r6-fony). Кружок
-     градиентной — её свечение над основой (themeSwatch), однотонной — цвет color. */
+     градиентной — её свечение над основой, однотонной — сплошной цвет. */
   const isGrad = (id) => String(id || '').startsWith('t-');
-  const themeSwatch = (t) => (isGrad(t?.id) ? `var(--eo-sw-${t.id})` : t?.color || '#888'); // кружки — css/00-tokens.css
+  const themeSwatch = (t) => t ? `var(--eo-sw-${t.id}, var(--eo-sw-default))` : 'var(--eo-sw-default)';
   const MATCH_KEY = 'darhanio.match';
   if (localStorage.getItem(THEME_KEY) === 'gray') { localStorage.setItem(THEME_KEY, 'claude'); localStorage.setItem(MATCH_KEY, '1'); }
   /* 0.6.92: тема по умолчанию — Синяя, а у областей по
      умолчанию — его вид со снимка 00:12: панели слева и справа и поле ввода — самый тёмный тон, чат — средний. Только
-     тема Claude (выбрана в «Цвета») оставляет области как у claude.ai. */
-  const DEFAULT_THEME = 'blue';
+     тема Claude (выбрана в «Цвета») оставляет области как у claude.ai.
+     r27-umolchaniya: тема по умолчанию — Чёрная, области те же. Выбранная тема (ключ есть,
+     и Синяя тоже) не меняется; ключ пуст — Чёрная, туда же «По умолчанию» в меню. */
+  const DEFAULT_THEME = 'black';
   /* WF1 09.12 (п. 6 человека): убранные темы — заменой при каждом чтении id (выбор вкладки, база «Моих тем», тема из блока
      кода), хранилище не переписываем: старая копия скрипта в соседней вкладке ещё знает эти id. «Кофейная» → «Какао»
-     (ближайший тон); «Стекло» → тема по умолчанию. Без замены theme() отдал бы DEFAULT_THEME и «Кофейной» — Синяя. */
+     (ближайший тон); «Стекло» → тема по умолчанию. Без замены theme() отдал бы DEFAULT_THEME и «Кофейной». */
   const THEME_OLD = { coffee: 'graphite', glass: DEFAULT_THEME };
   const themeId = (t) => (Object.hasOwn(THEME_OLD, t) ? THEME_OLD[t] : t);
-  const theme = () => { const t = themeId(D.store.lookGet(THEME_KEY)); return THEMES.some((x) => x.id === t) ? t : DEFAULT_THEME; };
+  // Примерка в «Выберите тему» видна и при следующем кадре applyTheme, но в снимок вкладки и чата не входит.
+  let preview = null;
+  const theme = () => { const t = themeId(preview ?? D.store.lookGet(THEME_KEY)); return THEMES.some((x) => x.id === t) ? t : DEFAULT_THEME; };
   /* 0.6.85: вместо переключателей «Тёмное слева / справа» и списка «Поле ввода» — четыре области
      (левая панель, чат, правая панель, поле ввода), у каждой один и тот же выбор: «По умолчанию» и четыре тона
      активной темы. В меню (0.6.86): «Панели» → «Левая / Чат / Правая / Ввод» → цвета. Ключи darhanio.color.<область>, на странице —
@@ -211,7 +215,8 @@
   const lookDrop = () => { D.dock.drop = Math.max(0, parseFloat(D.store.lookGet(D.dock.DROP_KEY)) || 0); D.dock.lowH = Math.max(0, parseFloat(D.store.lookGet(D.dock.LOW_KEY)) || 0); }; // высота поля держится в памяти (раздел 1)
   D.themes = {
     THEME_KEY, THEMES, isGrad, themeSwatch, MATCH_KEY,
-    DEFAULT_THEME, themeId, theme, AREAS, AREA_COLORS, DEFAULT_AREAS, areaKey, areaColor, areaShown, tunnelSync, CUSTOM_KEY,
+    DEFAULT_THEME, themeId, theme, get preview() { return preview; }, set preview(id) { preview = id; },
+    AREAS, AREA_COLORS, DEFAULT_AREAS, areaKey, areaColor, areaShown, tunnelSync, CUSTOM_KEY,
     CUSTOM_ACTIVE, VIEWER_LOOK_KEY, LOOK_THEME, LOOK_KEYS, lookDrop,
   };
 })();

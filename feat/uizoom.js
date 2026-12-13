@@ -3,19 +3,21 @@
 //
 // Разделы: 46. ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто.
 // Стили: css/45-nav.css.
-// Опоры: D.SEL, D.html, D.icon, D.menu, D.pct, D.qsAll, D.signal, D.t,
+// Опоры: D.KEYS, D.SEL, D.el, D.html, D.icon, D.menu, D.pct, D.qsAll, D.signal, D.t,
 //   feat/uizoom-2.js (D.uizoom.colsOff, D.uizoom.colsSet, D.uizoom.zoomMenuItems +3),
 //   feat/html-tiles-view.js (D.hv.uzShift, D.hv.hvtDdMake, D.hv.hvtDdShow +1),
 //   feat/html-win.js (D.hvw.hvWins, D.hvw.hvwLast, D.hvw.hvwZoom), core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   feat/html-panel.js (D.hv.hv, D.hv.hvPost), feat/bookmarks-3.js (D.bm.headEnd, D.bm.bmHeadBtns),
-//   core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY), kit/toast.js (D.ui.toast),
-//   feat/viewer-2.js (D.viewer.updOrphan), feat/limits-days.js (D.limits.ancestorShiftX),
-//   feat/dock.js (D.dock.onCode), feat/html-tiles.js (D.hv.hvTileList).
-// Зовут: feat/html-tiles-view.js ×4, feat/uizoom-2.js ×4, feat/bookmarks-3.js ×4, feat/html-panel.js ×3,
-//   feat/html-win.js ×3, feat/bookmarks-2.js ×2, feat/limits.js ×1, feat/nav.js ×1, feat/html-menu.js ×1,
-//   feat/html-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1, feat/select-3.js ×1.
+//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY),
+//   kit/toast.js (D.ui.toast), feat/viewer-2.js (D.viewer.updOrphan), feat/pole-menu.js (D.pole.stepRow),
+//   feat/limits-days.js (D.limits.ancestorShiftX), feat/dock.js (D.dock.onCode), feat/html-tiles.js (D.hv.hvTileList).
+// Зовут: feat/html-tiles-view.js ×5, feat/uizoom-2.js ×4, feat/bookmarks-3.js ×4, feat/html-panel.js ×3,
+//   feat/html-win.js ×3, feat/bookmarks-2.js ×3, feat/limits.js ×1, feat/themes-more.js ×1, feat/nav.js ×1,
+//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/feed-polya.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1,
+//   feat/select-3.js ×1.
 // Отдаёт D.uizoom: stripK, asideW, SHOW_SB, uz, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons, peekSbFit,
-//   uzHeadSize, uzSbDx, zoomItems, colsItem, zoomTab.
+//   uzHeadSize, uzSbDx, nearAsk, zoomBuild, colsItem, zoomTab, NEAR_DEF, NEAR_MIN, NEAR_MAX, NEAR_STEP, nearR,
+//   setNearR.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто; при открытом — «+» справа от ряда шапки меню,
@@ -63,9 +65,24 @@
   // (135 ↔ 140 % на стенде: кадр с полями 54 при новом масштабе, через 220 мс — 26). Ответ фона сверяет.
   let stripIw = innerWidth, stripOw = outerWidth;
   addEventListener('resize', () => {
-    if (devicePixelRatio !== stripDpr) {
-      if (outerWidth === stripOw && innerWidth !== stripIw) { stripZ = Math.round(stripZ * devicePixelRatio / stripDpr * 1e4) / 1e4; D.loop.schedule(); }
-      stripDpr = devicePixelRatio; stripAsk();
+    const dpr = devicePixelRatio;
+    if (dpr !== stripDpr) {
+      if (outerWidth === stripOw && innerWidth !== stripIw) {
+        stripZ = Math.round(stripZ * dpr / stripDpr * 1e4) / 1e4;
+        D.loop.schedule();
+        // При ⌘+/⌘− неподвижная мышь остаётся на том же пикселе экрана, но clientX/Y уже другие.
+        // Считаем от последнего движения, даже если оно было между шагами или уже в новом масштабе.
+        if (nearPt) {
+          nearPt.x = nearPt.px / dpr;
+          nearPt.y = nearPt.py / dpr;
+          nearAsk(true);
+        }
+      } else if (nearPt) {
+        // Другая плотность экрана без смены масштаба вкладки — сохраняем координаты страницы.
+        nearPt.px = nearPt.x * dpr;
+        nearPt.py = nearPt.y * dpr;
+      }
+      stripDpr = dpr; stripAsk();
     }
     stripIw = innerWidth; stripOw = outerWidth;
   }, { signal });
@@ -113,11 +130,11 @@
     const next = (step > 0 ? Math.floor(k + 1e-3) + 1 : Math.ceil(k - 1e-3) - 1) / 20;
     return Math.round(Math.max(lo, Math.min(hi, next)) * 100) / 100;
   }
-  function uiZoomAsk(step, fine) {
+  function uiZoomAsk(step, fine, tab) { // tab — только масштаб вкладки, мимо HTML (⌘0 страницы, ниже)
     // Плавающее окно HTML: просмотра рядом нет, а последнее тронутое окно живо — ⌘+/⌘− ему.
-    const win = D.hv.hv?.state !== 'ok' && D.hvw.hvWins.get(D.hvw.hvwLast);
+    const win = !tab && D.hv.hv?.state !== 'ok' && D.hvw.hvWins.get(D.hvw.hvwLast);
     if (win) { D.hvw.hvwZoom(win, step, fine); return; }
-    if ((D.hv.hv?.found?.kind === 'file' || D.hv.hv?.found?.kind === 'web') && D.hv.hv.state === 'ok') {
+    if (!tab && (D.hv.hv?.found?.kind === 'file' || D.hv.hv?.found?.kind === 'web') && D.hv.hv.state === 'ok') {
       const z = hvZoom();
       const next = hvZoomNext(z, step, fine);
       if (next !== z) { D.store.lookSet(D.hv.HV_Z_KEY, String(next)); D.hv.hvPost({ cmd: 'zoom', z: next }); }
@@ -142,33 +159,56 @@
     const wait = setTimeout(fail, 3000);
     let ask;
     try { ask = chrome.runtime.sendMessage({ type: 'darhanio:zoom', step, fine: !!fine }); } catch { ask = Promise.reject(); }
-    ask.then((r) => {
+    // ответ фона — и вызывающему (строка «Масштаб − 100 % +» меню, r25-shrift): { zoom, min, max } или undefined
+    return ask.then((r) => {
       clearTimeout(wait);
       if (!r?.zoom) { fail(); return; }
       done = true;
-      if (!uz) return;
+      if (!uz) return r;
       const pct = D.pct(Math.round(r.zoom * 100));
       uz.in.dataset.eoTip = D.t(`Увеличить (${pct})`, `Zoom in (${pct})`);
       uz.out.dataset.eoTip = D.t(`Уменьшить (${pct})`, `Zoom out (${pct})`);
       uz.in.disabled = !!r.max;
       uz.out.disabled = !!r.min;
+      return r;
     }, () => { clearTimeout(wait); fail(); });
   }
   /* r20-masshtab: пункты масштаба — то же, что лупы (шаг
      5 %; клавиши Chrome — серым справа), и «Скрыть / Показать колонки» (feat/uizoom-2.js, colsSet). У луп правой кнопкой
      масштаб сверху, черта, колонки — везде одним списком (r21-lenta-menu: меню луп, «Масштаб» ленты в uizoom-2.js). */
   const MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl ';
+  const ZOOM_DEF = globalThis.DarhanioConsts.ZOOM_DEF; // масштаб вкладки по умолчанию и сброса — 130 % (r27-umolchaniya)
   // значки пунктов — по имени (D.icon.add, без innerHTML): лупы те же, что у кнопок, 16 px; 'uz-in' — и у «Масштаб» в меню ленты
   D.icon.add('uz-in', UZ_ICON(true, 16));
   D.icon.add('uz-out', UZ_ICON(false, 16));
   D.icon.add('uz-100', UZ_ICON(false, 16).replace('M8 11h6', ''));
   D.icon.add('uz-cols', '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z M8.5 4v16M15.5 4v16"/></svg>');
-  const zoomItems = () => [
-    { id: 'zin', icon: 'uz-in', label: D.t('Увеличить', 'Zoom in'), value: `${MOD}+`, run: () => uiZoomAsk(1, true) },
-    { id: 'zout', icon: 'uz-out', label: D.t('Уменьшить', 'Zoom out'), value: `${MOD}−`, run: () => uiZoomAsk(-1, true) },
-    { id: 'z100', icon: 'uz-100', label: D.pct(100), value: `${MOD}0`, run: () => uiZoomAsk('reset') },
-  ];
+  /* r25-shrift: масштаб — одной строкой «Масштаб − 100 % +», как «Размер» у «Шрифт ›» (stepRow, feat/pole-menu.js):
+     «−» и «+» — шаг 5 %, как лупы; число — вернуть умолчание (ZOOM_DEF, 130 %, r27-umolchaniya); щелчки меню не закрывают. Было — три пункта «Увеличить ⌘+»,
+     «Уменьшить ⌘−», «100 % ⌘0». Значок — лупа (у «Шрифт ›» — «Aa»): масштаб страницы и шрифт ленты различимы. Масштаб
+     Chrome — у фона (uiZoomAsk(0) при сборке строки), до ответа — последний известный. */
+  let zNow = Math.round(ZOOM_DEF * 100), zLo = false, zHi = false;
+  function zoomRow() {
+    let row = null;
+    const take = (r) => { if (r?.zoom) { zNow = Math.round(r.zoom * 100); zLo = !!r.min; zHi = !!r.max; } if (row?.isConnected) row.eoLang?.(); };
+    const ask = (step, fine) => Promise.resolve(uiZoomAsk(step, fine)).then(take, () => {});
+    row = D.pole.stepRow({ label: D.t('Масштаб', 'Zoom'), icon: D.icon('uz-in'), title: D.t('Масштаб страницы', 'Page zoom'),
+      tips: [`${D.t('Уменьшить', 'Zoom out')} ${MOD}−`, `${D.t('Увеличить', 'Zoom in')} ${MOD}+`], get: () => zNow,
+      step: (d) => ask(d || 'reset', !!d), min: () => (zLo ? zNow : 0), max: () => (zHi ? zNow : Infinity), def: Math.round(ZOOM_DEF * 100), fmt: (n) => D.pct(n) });
+    ask(0);
+    return row;
+  }
+  // build меню масштаба (лупы, «Масштаб ›» ленты и закладок): строка сверху, под ней черта, ниже — пункты (колонки)
+  const zoomBuild = (m) => m.prepend(zoomRow(), D.el('div', { class: 'eo-ctx-sep' }));
+  /* r27-umolchaniya: сброс масштаба вкладки —
+     к умолчанию 130 % (shared/consts.js ZOOM_DEF): пункт «130 %» меню и ⌘0. ⌘0 Chrome вёл бы к 100 % —
+     на странице перехватываем и шлём сброс фону; в файле HTML ⌘0 — масштаб файла (feat/html-menu.js), как прежде. */
+  addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.code !== 'Digit0' && e.code !== 'Numpad0')) return;
+    e.preventDefault();
+    uiZoomAsk('reset', false, true);
+  }, { capture: true, signal });
   const colsItem = () => {
     const off = D.uizoom.colsOff();
     return { id: 'cols', icon: 'uz-cols', label: off ? D.t('Показать колонки', 'Show columns') : D.t('Скрыть колонки', 'Hide columns'),
@@ -176,7 +216,7 @@
   };
   function zoomMenu(e, b) {
     // r21-lenta-menu: тот же список, что «Масштаб» в меню ленты (feat/uizoom-2.js zoomMenuItems): масштаб, черта, колонки
-    D.menu.open({ id: 'uz', at: { x: e.clientX, y: e.clientY }, anchor: b, head: D.t('Масштаб', 'Zoom'), items: D.uizoom.zoomMenuItems() });
+    D.menu.open({ id: 'uz', at: { x: e.clientX, y: e.clientY }, anchor: b, head: D.t('Масштаб', 'Zoom'), items: D.uizoom.zoomMenuItems(), build: zoomBuild });
   }
   function hvZoomShow(z) {
     if (!D.hv.hv?.pct) return;
@@ -201,6 +241,13 @@
   let uzLostAt = 0; // когда пропал якорь при видимой колонке; 0 — якорь есть
   function uiZoomButtons() {
     let sb = D.qsAll(SB_ANY).find((e) => e.isConnected && e.matches(SHOW_SB)) || null;
+    // claude.ai может заменить «23%» без сдвига луп. Новому узлу нужна яркость и при неподвижной мыши.
+    // Для nearPaint берём эту же кнопку до подмены якоря при открытом меню, без поиска по странице на каждом движении.
+    if (sb !== nearSb) {
+      nearSb?.style.removeProperty('--eo-near');
+      nearSb = sb;
+      nearAsk(true);
+    }
     let r = sbNoPeek(sb, sb?.getBoundingClientRect()); // «подглядывание» кнопку увеличивает — колонке луп место прежнее
     // меню открыто (кнопки «Показать…» нет) — «+» справа от ряда его шапки
     // (кнопка панели · «45% week» · переключатель), по центру ряда; вид и размер — от кнопки панели в этой шапке.
@@ -270,7 +317,7 @@
       };
       // число недели — в самом значке панели (раздел 12, weekCorner), в колонке его больше нет.
       uz = { box, in: mk(true), out: mk(false), dd: D.hv.hvtDdMake() };
-      box.append(uz.in, uz.out, uz.dd);
+      for (const b of [uz.in, uz.out, uz.dd]) { b.setAttribute('data-eo-near', ''); box.append(b); }
       D.hv.hvtDdShow(D.dock.onCode() && D.hv.hvTileList().length > 0); // номера HTML — подменю под лупами
       document.body.append(box);
       signal.addEventListener('abort', () => { box.remove(); uz = null; D.uizoom.uiZoomPad(0); uzRim(null); uzSbZ(1); });
@@ -347,8 +394,16 @@
     v['--eo-uz-g'] = hs ? `${Math.round((g / k) * 10) / 10}px` : '';
     v['--eo-uz-i'] = hs ? `${Math.round((hs.i / k) * 10) / 10}px` : '';
     if (uzCol != null) v['--eo-uz-c'] = uzCol; // цвет значка панели — прочитан выше, до записей
-    for (const [k, x] of Object.entries(v)) if (st.getPropertyValue(k) !== x) { if (x) st.setProperty(k, x); else st.removeProperty(k); }
+    let moved = uz.box.hidden;
+    for (const [k, x] of Object.entries(v)) {
+      const old = st.getPropertyValue(k);
+      if (old === x) continue;
+      if (x) st.setProperty(k, x); else st.removeProperty(k);
+      if (k !== '--eo-uz-c' && st.getPropertyValue(k) !== old) moved = true;
+    }
     if (uz.box.hidden) uz.box.hidden = false;
+    // После переезда колонки старая рамка до секунды гасила подсветку у нового места. Перемеряем и при неподвижной мыши.
+    if (moved) nearAsk(true);
     uzRim(side ? null : r); // меню открыто — лупа не над колонкой, поле колонки не трогаем
   }
   /* обычный чат (/new, /chat), меню скрыто — лупа стоит над колонкой у её левого края. При узкой колонке (правая
@@ -431,8 +486,65 @@
     if (html.style.getPropertyValue('--eo-sb-dx') !== v) { if (v) html.style.setProperty('--eo-sb-dx', v); else html.style.removeProperty('--eo-sb-dx'); }
     if (html.classList.contains('eo-sb-dx') !== on) html.classList.toggle('eo-sb-dx', on);
   }
+  /* r23-bystro: кнопки угла ленты — «23%» (кнопка панели),
+     лупы, «Файлы чата» — проявляются по близости мыши. Одна функция на все: --eo-near (0…1) у каждой кнопки — от
+     расстояния мыши до её рамки (вплотную — 1, от радиуса nearR() — 0); яркость считает CSS (32-dock, 45-nav, 57-themes): покой +
+     (1 − покой) × --eo-near; наведение и фокус с клавиатуры — полная, как было; мышь ушла из окна — покой. Плавно —
+     переходом opacity у кнопок; «Уменьшить движение» — без перехода, яркость та же. Мышь далеко, кнопки в покое — рамки
+     не читаем (угол перемеряем раз в секунду).
+     r24-ugol: радиус вдвое меньше — 120 px вместо 240 (в 150 px от кнопки —
+     покой, было 0.56), и ползунок «Проявление кнопок» (Оформление → Ещё → Дополнительно, feat/themes-more.js): 40…400 px,
+     ключ darhanio.near. */
+  D.KEYS.add('levaya', { 'darhanio.near': { where: 'local' } });
+  const NEAR_KEY = 'darhanio.near', NEAR_DEF = 120, NEAR_MIN = 40, NEAR_MAX = 400, NEAR_STEP = 20; // px страницы
+  let nearRc = 0; // радиус из хранилища — один раз, не на каждом движении мыши; ползунок и другая вкладка сбрасывают
+  const nearR = () => nearRc || (nearRc = Math.min(NEAR_MAX, Math.max(NEAR_MIN, Number(D.store.get(NEAR_KEY)) || NEAR_DEF)));
+  let nearSb = null, nearPt = null, nearRaf = 0, nearBox = null, nearAt = 0, nearOn = false;
+  const nearD = (p, r) => Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom));
+  function nearPaint() {
+    nearRaf = 0;
+    if (signal.aborted) return;
+    const now = performance.now();
+    const R = nearR();
+    if (!nearOn && nearBox && now - nearAt < 1000 && (!nearPt || nearD(nearPt, nearBox) >= R)) return;
+    let on = false, box = null;
+    const buttons = uz && !uz.box.hidden ? [nearSb, uz.in, uz.out, uz.dd] : [nearSb];
+    const rects = buttons.map((b) => b?.getBoundingClientRect()); // все замеры до первой записи в style
+    for (let i = 0; i < buttons.length; i++) {
+      const b = buttons[i], r = rects[i];
+      if (!b) continue;
+      let v = 0;
+      if (r.width) {
+        box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : r;
+        if (nearPt) v = Math.round(Math.max(0, 1 - nearD(nearPt, r) / R) * 100) / 100;
+      }
+      const s = v > 0 ? String(v) : '';
+      if (b.style.getPropertyValue('--eo-near') !== s) { if (s) b.style.setProperty('--eo-near', s); else b.style.removeProperty('--eo-near'); }
+      if (v > 0) on = true;
+    }
+    nearBox = box; nearAt = now; nearOn = on;
+  }
+  const nearAsk = (moved = false) => {
+    if (moved) nearBox = null;
+    if (!nearRaf) nearRaf = requestAnimationFrame(nearPaint);
+  };
+  const nearAway = () => { if (nearPt) { nearPt = null; nearAsk(); } };
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const x = e.clientX, y = e.clientY, dpr = devicePixelRatio;
+    nearPt = { x, y, px: x * dpr, py: y * dpr };
+    nearAsk();
+  }, { capture: true, passive: true, signal });
+  addEventListener('mouseout', (e) => { if (!e.relatedTarget) nearAway(); }, { capture: true, passive: true, signal });
+  // При смене окна или вкладки с клавиатуры mouseout может не прийти. Потеря фокуса отдельной кнопкой не мешает мыши.
+  addEventListener('blur', nearAway, { signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) nearAway(); }, { signal });
+  signal.addEventListener('abort', () => { nearSb?.style.removeProperty('--eo-near'); nearSb = null; });
+  const setNearR = (n) => { D.store.set(NEAR_KEY, n === NEAR_DEF ? null : String(n)); nearRc = 0; nearBox = null; nearAsk(); };
+  addEventListener('storage', (e) => { if (e.key === NEAR_KEY) { nearRc = 0; nearBox = null; } }, { signal });
   D.uizoom = {
     stripK, asideW, SHOW_SB, get uz() { return uz; }, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons,
-    peekSbFit, uzHeadSize, uzSbDx, zoomItems, colsItem, get zoomTab() { return stripZ; },
+    peekSbFit, uzHeadSize, uzSbDx, nearAsk, zoomBuild, colsItem, get zoomTab() { return stripZ; },
+    NEAR_DEF, NEAR_MIN, NEAR_MAX, NEAR_STEP, nearR, setNearR,
   };
 })();

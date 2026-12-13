@@ -10,9 +10,9 @@
 //   feat/annot.js (D.annot.outer), feat/dock-2.js (D.dock.railShown), core/loop.js (D.loop.schedule),
 //   feat/nav.js (D.nav.toggleRail), kit/toast.js (D.ui.toast), feat/glass.js (D.glass.promptInsert).
 // Зовут: feat/context-2.js ×7, feat/limits-sys.js ×3, feat/watchdog.js ×2, feat/limits.js ×1, feat/limits-pop.js ×1,
-//   feat/dock-2.js ×1, feat/header.js ×1, feat/theme-menu.js ×1, feat/themes.js ×1, core/store-2.js ×1,
-//   feat/themes-menu.js ×1, feat/nav.js ×1, feat/header-2.js ×1, feat/modes.js ×1, feat/sync.js ×1,
-//   feat/nav-own.js ×1.
+//   feat/dock-2.js ×1, feat/header.js ×1, feat/tiles.js ×1, feat/theme-menu.js ×1, feat/themes.js ×1,
+//   core/store-2.js ×1, feat/themes-menu.js ×1, feat/nav.js ×1, feat/header-2.js ×1, feat/modes.js ×1,
+//   feat/fullview.js ×1, feat/ovf.js ×1, feat/sync.js ×1, feat/nav-own.js ×1.
 // Отдаёт D.context: sessionId, activityButton, readContext, tokenButton, ringButton, numRu, ctxPop, CTX_HIT, ctxSync,
 //   ctxClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -34,14 +34,15 @@
     const el = document.querySelector('[data-rail-context-summary]');
     const id = sessionId();
     if (!el || !id) return;
-    const used = el.textContent.split('/')[0].trim(); // «237,2 тыс.» или «950»
-    const n = parseFloat(used.replace(/\s/g, '').replace(',', '.'));
-    if (Number.isNaN(n)) return;
-    const thousands = /тыс|k/i.test(used) ? Math.floor(n) : Math.floor(n / 1000);
     const text = el.textContent.trim();
-    const old = JSON.parse(localStorage.getItem(ctxKey()) || 'null');
-    if (old && old.text === text) return;
-    localStorage.setItem(ctxKey(), JSON.stringify({ k: thousands, text, pct: el.getAttribute('data-rail-context-pct'), at: Date.now() }));
+    const n = tokenCount(text, NaN); // «1,2 млн» и «1.2M» — 1200 тысяч, пустая строка не затирает прежнее число
+    if (!Number.isFinite(n)) return;
+    const old = ctxSaved(), same = old?.text === text;
+    // Для «1.2M» у API есть точное число тысяч. Сохраняем его, но исправляем ноль старой версии.
+    const k = same && old.k > 0 ? old.k : Math.floor(n / 1000);
+    const pct = el.getAttribute('data-rail-context-pct') ?? (same ? old.pct : null);
+    if (same && old.k === k && old.pct === pct) return;
+    localStorage.setItem(ctxKey(), JSON.stringify({ k, text, pct, at: Date.now() }));
   }
 
   // число токенов у русского
@@ -66,10 +67,10 @@
   }
 
   // «274 тыс. / 400 тыс.» → 274000; «1,2 млн» → 1200000; «950» → 950.
-  function tokenCount(text) {
+  function tokenCount(text, fallback = 0) {
     const used = text.split('/')[0].trim();
     const n = parseFloat(used.replace(/\s/g, '').replace(',', '.'));
-    if (Number.isNaN(n)) return 0;
+    if (Number.isNaN(n)) return fallback;
     return n * (/млн|m/i.test(used) ? 1e6 : /тыс|k/i.test(used) ? 1e3 : 1);
   }
 
@@ -92,15 +93,16 @@
     if (anchor) { if (btn.nextElementSibling !== anchor) anchor.before(btn); }
     else if (btn.previousElementSibling !== model) model.after(btn);
 
-    const saved = JSON.parse(localStorage.getItem(ctxKey()) || 'null');
+    const saved = ctxSaved();
     // Числа нет или оно 0 (сессия только началась) — кнопку не показываем совсем.
     const empty = !saved || tokenCount(saved.text) === 0;
     if (btn.hasAttribute('data-eo-empty') !== empty) btn.toggleAttribute('data-eo-empty', empty);
     const label = saved ? shortLabel(saved.text) : '';
     const num = btn.querySelector('.eo-tokens-num');
     if (num.textContent !== label) num.textContent = label;
+    const pct = saved?.pct;
     const title = saved
-      ? `${D.t('Контекст', 'Context')}: ${unitsRu(saved.text)} (${D.pct(saved.pct)})`
+      ? `${D.t('Контекст', 'Context')}: ${unitsRu(saved.text)}${pct != null && pct !== '' ? ` (${D.pct(pct)})` : ''}`
       : D.t('Открыть контекст', 'Open context');
     if (btn.dataset.eoTip !== title) btn.dataset.eoTip = title; // подсказка как у родных (kit/toast.js)
     const aria = `${D.t('Токены контекста', 'Context tokens')}: ${saved ? label : D.t('неизвестно', 'unknown')}`;
@@ -173,7 +175,12 @@
      Класс — eo-cw, не eo-ctx: eo-ctx у меню плиток (раздел 16), их общие закрывалки снимали бы и виджет. */
   let ctxPop = null;
   const CTX_HIT = '.epitaxy-prompt :is(.eo-tokens, button:has(> .eo-ring))';
-  const ctxSaved = () => { try { return JSON.parse(localStorage.getItem(ctxKey()) || 'null'); } catch { return null; } };
+  const ctxSaved = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(ctxKey()) || 'null');
+      return typeof s?.text === 'string' ? s : null;
+    } catch { return null; }
+  };
   /* Порог автосжатия. Страница порога не знает (он в ~/.claude/settings.json, autoCompactWindow) —
      свой выбор в Darhanio, по умолчанию 300 тыс.; полоса, кольцо и «свободно» считают до него (не больше окна модели).
      Строка «Автосжатие» в виджете раскрывает, где порог меняется по-настоящему, и выбор порога здесь. */
@@ -301,14 +308,13 @@
   // Так же — просьба про автосжатие (ctxInsert): черновик не трогаем, вставляем только в пустое поле.
   const ctxCompact = () => ctxInsert('/compact');
   async function ctxInsert(text) {
-    const ru = D.ru();
     ctxClose();
     const ed = document.querySelector(`${SEL.prompt} [contenteditable="true"]`);
-    if (!ed) { D.ui.toast(ru ? 'Поле ввода не найдено' : 'Input not found'); return; }
+    if (!ed) { D.ui.toast(D.t('Поле ввода не найдено', 'Message box not found')); return; }
     const cur = ed.textContent.trim();
     if (cur === text) { ed.focus(); return; }
-    if (cur) { ed.focus(); D.ui.toast(ru ? 'В поле уже есть текст — вставлю в пустое поле' : 'The input is not empty — this goes into an empty one', 3200); return; }
-    if (!(await D.glass.promptInsert(text))) D.ui.toast(ru ? 'Не получилось вставить в поле ввода' : 'Could not insert into the input');
+    if (cur) { ed.focus(); D.ui.toast(D.t('В поле уже есть текст — вставлю в пустое поле', 'The message box must be empty to insert this'), 3200); return; }
+    if (!(await D.glass.promptInsert(text))) D.ui.toast(D.t('Не получилось вставить в поле ввода', 'Couldn’t paste into the message box'));
   }
   function ctxToggle() { if (ctxPop) ctxClose(); else ctxOpen(); }
   D.context = {

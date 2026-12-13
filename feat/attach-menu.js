@@ -3,13 +3,15 @@
 //
 // Разделы: 58б. Правая кнопка по картинке и видео — «Скачать», «Скачать все».
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.menu, D.signal, D.t, feat/files.js (D.files.DL_IMG, D.files.fileDlOf, D.files.fileShared +4),
-//   feat/video.js (D.video.VID_FILE, D.video.videoSrcOf, D.video.VID_NAME +2),
+// Опоры: D.SEL, D.menu, D.pct, D.signal, D.t, feat/files.js (D.files.DL_IMG, D.files.fileDlOf, D.files.fileShared +4),
+//   feat/video.js (D.video.mediaSrc, D.video.videoSrcOf, D.video.VID_FILE +3),
+//   feat/viewer-8.js (D.viewer.attShare, D.viewer.numMenu, D.viewer.numSet),
 //   feat/viewer-6.js (D.viewer.startChatSession, D.viewer.isLightbox, D.viewer.lbThumbNow),
-//   feat/viewer-2.js (D.viewer.shareImage, D.viewer.sess), feat/viewer-8.js (D.viewer.attShare, D.viewer.numMenu),
-//   feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmFeed), feat/select.js (D.select.selEnter, D.select.selSet),
+//   feat/file-nums.js (D.cn.numCfg, D.cn.FEED_IMG, D.cn.feedImg),
+//   feat/viewer-2.js (D.viewer.shareImage, D.viewer.sess), feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmFeed),
+//   feat/select.js (D.select.selEnter, D.select.selSet), feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon),
 //   feat/imgf.js (D.imgf.imgfAt), kit/toast.js (D.ui.toast), feat/html-monitor.js (D.hvMon.items),
-//   feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/file-nums.js (D.cn.numCfg).
+//   feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/pole-menu.js (D.pole.stepRow).
 // Зовут: feat/files.js ×4, feat/video-feed.js ×4.
 // Отдаёт D.attach: mediaAllIcon, mediaFile, mediaAt, mediaSaveAll.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -41,7 +43,6 @@
     t.innerHTML = D.menu.svg('<path d="M10 2.5v8M7 8l3 3 3-3M4 13.5V15a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1.5M6.5 18h7"/>');
     return t.content.firstElementChild;
   };
-  const toContents = (u) => new URL(u.replace(D.video.VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href;
   // Файл плитки сообщения или карточки ответа: { href, name, n, kind: 'I' | 'V', native? } или null (не картинка и не ролик).
   function mediaFile(el) {
     if (el.matches(MEDIA_ATT)) {
@@ -49,19 +50,20 @@
       const v = el.querySelector('video');
       const vs = v && (v.getAttribute('src') || v.querySelector('source[src]')?.getAttribute('src'));
       if (el.matches('[data-cds="MessageAttachmentsVideo"]') || vs) {
-        const it = vs ? { src: toContents(vs), name: '' } : D.video.videoSrcOf(el.querySelector('img, a[href], button, [role="button"]') || el);
+        const it = vs ? { src: D.video.mediaSrc(vs), name: '' } : D.video.videoSrcOf(el.querySelector('img, a[href], button, [role="button"]') || el);
         const pv = !it && [...el.querySelectorAll('img')].map((x) => x.getAttribute('data-image-original-src') || x.getAttribute('src')).find((x) => x && D.video.VID_FILE.test(x));
         // Имя ролика — с самой плитки (download, title, alt превью), иначе «видео-N».
         const nm = [...el.querySelectorAll('[download], [title], img[alt]')].flatMap((x) => [x.getAttribute('download'), x.getAttribute('title'), x.getAttribute('alt')])
           .find((x) => x && D.video.VID_NAME.test(x)) || (it?.name && it.name !== 'video' ? it.name : '');
-        if (pv) return { href: toContents(pv), name: nm, n, kind: 'V' }; // превью ролика claude.ai: /files/<id>/thumbnail → /contents
-        return it ? { href: it.src, name: nm, n, kind: 'V' } : null;
+        if (pv) return { href: D.video.mediaSrc(pv), name: nm, n, kind: 'V' }; // превью ролика claude.ai: /files/<id>/thumbnail → /contents
+        return it?.src ? { href: it.src, name: nm, n, kind: 'V' } : null;
       }
       const im = el.querySelector('img');
       const u = im && [im.getAttribute('data-image-original-src'), im.getAttribute('src')].find(Boolean);
-      if (!u) return null;
+      const href = D.video.mediaSrc(u, true);
+      if (!href) return null;
       const alt = im.getAttribute('alt') || '';
-      return { href: toContents(u), name: im.getAttribute('data-image-file-name') || (D.files.DL_IMG.test(alt) ? alt : ''), n, kind: 'I' };
+      return { href, name: im.getAttribute('data-image-file-name') || (D.files.DL_IMG.test(alt) ? alt : ''), n, kind: 'I' };
     }
     const f = D.files.fileDlOf(el, D.files.fileShared(el, D.files.fileCards()));
     if (!f || !D.files.isMediaCard(el, f)) return null;
@@ -88,7 +90,7 @@
   async function mediaSave(f) {
     if (f.native) { D.files.fileDlRun(f); return true; }
     try {
-      const r = await fetch(f.href, { credentials: 'include' });
+      const r = await fetch(f.href);
       if (!r.ok) throw new Error(String(r.status));
       const blob = await r.blob();
       const type = blob.type || (f.kind === 'V' ? 'video/mp4' : 'image/png');
@@ -103,7 +105,7 @@
   // Картинка в буфер — PNG (буфер Chrome берёт только его), как «Копировать» у плитки поля (viewer-2.js, tileMenu).
   async function mediaCopy(f) {
     try {
-      const r = await fetch(f.href, { credentials: 'include' });
+      const r = await fetch(f.href);
       if (!r.ok) throw new Error(String(r.status));
       const blob = await r.blob();
       const png = blob.type === 'image/png' ? Promise.resolve(blob) : createImageBitmap(blob).then((bm) => {
@@ -211,8 +213,27 @@
       { id: 'share', icon: svgOf(D.menu.SVG.share), label: D.t('Поделиться…', 'Share…'), run: () => mediaShare(self), disabled: !self.href, tip: self.href ? undefined : D.t('Файл ещё не готов', 'File not ready yet') },
       all.length > 1 && { id: 'save-all', icon: mediaAllIcon(), label: D.t(`Скачать все (${all.length})`, `Download all (${all.length})`), run: () => mediaSaveAll(all) },
       sel && { id: 'select', icon: svgOf(D.menu.svg('<path d="M4.5 10.5 8 14l7.5-8"/>')), label: D.t('Выбрать', 'Select'), run: () => { D.select.selEnter(); D.select.selSet(sel, true); } },
+      !card && shotSizeItem(),
     ],
   });
+  /* r25-skriny: «Размер скриншотов ›» — последним из наших пунктов у скрина и ролика сообщения. Как
+     «Шрифт ›» и «Масштаб ›» меню сообщения (feat/pole-menu.js, feat/uizoom-2.js): подменю выезжает сбоку от строки,
+     родное меню остаётся (kit/menu-inject.js more, r25-shrift); якорь — строка (прокрутка ленты не закрывает). В нём
+     «В ленте − 100 % +» (D.pole.stepRow): щелчок меняет сразу, меню не закрывается; число — вернуть 100 %. Та же
+     настройка — ползунок «Оформление → Ещё → Дополнительно → Размер скриншотов» (D.cn.numCfg.feed, feat/file-nums.js). */
+  Object.assign(D.hv.HV_ICONS, {
+    shotSize: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M9 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21'],
+  });
+  function shotSizeItem() {
+    const label = D.t('Размер скриншотов', 'Screenshot size');
+    return { id: 'shot-size', icon: D.hv.hvIcon('shotSize', 16), label, tip: D.t('Картинки в ленте', 'Images in the feed'), more: true, run: (e, c, o) => {
+      const F = D.cn.FEED_IMG;
+      const row = () => D.pole.stepRow({ label: D.t('В ленте', 'In the feed'), icon: 'shotSize', title: D.t('Картинки и ролики в ленте чата', 'Images and videos in the chat feed'),
+        tips: [D.t('Мельче', 'Smaller'), D.t('Крупнее', 'Larger')], get: D.cn.feedImg,
+        step: (d) => D.viewer.numSet({ feed: d ? D.cn.feedImg() + d * F.step : F.def }), min: F.min, max: F.max, def: F.def, fmt: (n) => D.pct(n) });
+      return D.menu.open({ id: 'shot-size', anchor: o.anchor, place: 'side', focus: o.kb, onClose: o.onClose, label, items: [], build: (m) => m.append(row()) });
+    } };
+  }
   addEventListener('contextmenu', (e) => {
     if (e.defaultPrevented || e.shiftKey || e.altKey || !(e.target instanceof Element) || e.target.closest('.eo-ctx')) return;
     const t = e.target;

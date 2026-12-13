@@ -44,8 +44,7 @@
       // «Аннотировать» не мгновенно), проверка по таймеру — не ждём следующего изменения страницы.
       if (D.viewer.sess.switching || D.viewer.previewDialog()) return;
       if (D.viewer.sess.ed || performance.now() - D.viewer.sess.t0 > 1500) return D.viewer.keepAfterSend() || D.viewer.endSession();
-      clearTimeout(D.viewer.sess.timer);
-      D.viewer.sess.timer = setTimeout(D.loop.schedule, 1550);
+      D.viewer.sess.timer ||= setTimeout(D.loop.schedule, 1550);
       return;
     }
     if (D.viewer.sess.ed !== ed && !D.viewer.sess.switching) attachOverlay(ed);
@@ -83,22 +82,34 @@
   }
   function buildImgs(s) {
     for (const im of s.imgs) im.remove();
-    s.imgs = s.srcs.map((src) => {
+    s.imgs = s.srcs.map((src, i) => {
       const im = document.createElement('img');
       im.className = 'eo-vw-img';
       im.src = src;
       im.alt = '';
       im.draggable = false;
       // Во время перелёта открытия (lbFlyIn) — раскладка после него: перекладка ленты посреди перелёта — работа в его окне.
-      im.addEventListener('load', () => { if (D.viewer.sess !== s) return; if (s.flying) s.relayout = true; else layoutViewer(false); });
+      // Пачка load — одна раскладка всех картинок перед отрисовкой. Запоздавший load старой ленты пропускаем.
+      im.addEventListener('load', () => {
+        if (D.viewer.sess !== s || s.imgs[i] !== im) return;
+        if (s.flying) { s.relayout = true; return; }
+        s.loadFrame ??= requestAnimationFrame(() => {
+          s.loadFrame = null;
+          if (s.flying) s.relayout = true; else layoutViewer(false);
+        });
+      });
       return im; // нажатий не ловят (CSS 33): соседних не видно, а текущая не должна мешать рисовать
     });
     s.overlay.prepend(...s.imgs);
   }
   // Текущая картинка выделена в поле белой рамкой (CSS 33), ряд держит её по центру.
+  let tileTimers = [];
   function markTile(tile) {
     for (const t of document.querySelectorAll('[data-eo-vw-cur]')) if (t !== tile) t.removeAttribute('data-eo-vw-cur');
-    if (!tile || tile.hasAttribute('data-eo-vw-cur')) return;
+    if (tile?.hasAttribute('data-eo-vw-cur')) return;
+    tileTimers.forEach(clearTimeout);
+    tileTimers = [];
+    if (!tile) return;
     tile.setAttribute('data-eo-vw-cur', '');
     const item = tile.closest('[data-eo-n]') || tile;
     const row = item.parentElement;
@@ -111,11 +122,13 @@
       row.scrollTo({ left: row.scrollLeft + ir.left - rr.left - (row.clientWidth - ir.width) / 2, behavior: 'smooth' });
     };
     go();
-    for (const ms of [300, 700]) setTimeout(go, ms);
+    tileTimers = [300, 700].map((ms) => setTimeout(go, ms));
   }
 
   function attachOverlay(ed) {
     const s = D.viewer.sess;
+    clearTimeout(s.timer);
+    s.timer = 0;
     s.overlay?.remove();
     s.ed = ed;
     s.els = D.viewer.tiles();
@@ -140,12 +153,19 @@
       e.stopImmediatePropagation();
       if (e.type === 'click' && !s.switching) D.viewer.switchTo(s.cur, b.getAttribute('aria-label') || b.textContent.trim());
     };
-    for (const ev of ['pointerdown', 'mousedown', 'click']) ed.addEventListener(ev, onTool, { capture: true });
+    for (const ev of ['pointerdown', 'mousedown', 'click']) ed.addEventListener(ev, onTool, { capture: true, signal: s.edAc.signal });
     ed.addEventListener('click', (e) => {
       const b = e.target.closest?.('button');
-      if (!e.isTrusted || !b || !/^(Сохранить|Save)$/.test(b.textContent.trim()) || b.disabled) return;
-      if (D.viewer.sess === s && s.ed === ed && s.cur === s.edIdx && !s.switching) D.viewer.switchTo(s.edIdx, null, true);
-    }, { capture: true });
+      if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || !/^(Сохранить|Save)$/.test(b.textContent.trim())) return;
+      if (D.viewer.sess !== s || s.ed !== ed || s.cur !== s.edIdx) return;
+      // И при программном «Сохранить» (Esc, ✕, листание) копия из чата уже нужна. Подмена src может занять дольше
+      // 800 мс — endSession не должен удалять её как пустую.
+      if (s.fromChat && s.fromChat === s.edTile) {
+        s.fromChat.removeAttribute('data-eo-pending');
+        s.fromChat = null;
+      }
+      if (e.isTrusted && !s.switching) D.viewer.switchTo(s.edIdx, null, true);
+    }, { capture: true, signal: s.edAc.signal });
     relayout();
   }
   /* окно
@@ -153,11 +173,14 @@
      галерея, номер, жесты и клавиши — отсюда; раскладка (vwLayout) общая. s.ed — редактор поля; у просмотра чата
      и после отправки его нет. */
   function buildOverlay(s) {
-    const ed = s.ed;
+    // Редактор переоткрывается много раз. После отправки поле уходит, а просмотр и колесо остаются.
+    s.overlayAc?.abort();
+    const ac = s.overlayAc = new AbortController();
+    const edAc = s.edAc = s.ed ? new AbortController() : null;
     const el = document.createElement('div');
     el.className = 'eo-viewer';
     /* Внизу ‹ «1 из 3» › — как у родного просмотрщика картинок в чате: крайняя стрелка
-       тусклая. Панель рисования — сверху по центру (CSS 33). */
+       тусклая. Панель рисования по умолчанию справа (CSS 33). */
     const nav = document.createElement('div');
     nav.className = 'eo-vw-nav';
     const count = document.createElement('span');
@@ -186,15 +209,22 @@
     close.innerHTML = `<span class="eo-ic-x">${D.viewer.CROSS}</span><span class="eo-ic-save">${D.viewer.DISK}</span>`;
     close.addEventListener('click', (e) => { e.stopPropagation(); D.viewer.closeViewer(); });
     /* Есть несохранённый рисунок — при наведении ✕ плавно становится дискетой «Сохранить». Нажатие — как раньше (closeViewer). */
-    const dirtyTimer = setInterval(() => {
-      if (!el.isConnected && D.viewer.sess?.overlay !== el) return clearInterval(dirtyTimer);
-      const d = D.viewer.sess?.overlay === el && !!D.viewer.sess.ed?.isConnected && D.viewer.drawn(D.viewer.sess.ed);
+    const dirtyTimer = edAc && setInterval(() => {
+      const d = !!s.ed?.isConnected && D.viewer.drawn(s.ed);
       if (close.classList.contains('eo-vw-dirty') !== d) {
         close.classList.toggle('eo-vw-dirty', d);
         close.title = d ? D.t('Сохранить и закрыть', 'Save and close') : '';
       }
     }, 150);
-    signal.addEventListener('abort', () => clearInterval(dirtyTimer));
+    edAc?.signal.addEventListener('abort', () => {
+      clearInterval(dirtyTimer);
+      s.layoutTimers?.forEach(clearTimeout);
+      if (s.kept) { close.classList.remove('eo-vw-dirty'); close.title = ''; }
+    }, { once: true });
+    ac.signal.addEventListener('abort', () => {
+      edAc?.abort();
+      if (s.loadFrame != null) { cancelAnimationFrame(s.loadFrame); s.loadFrame = null; }
+    }, { once: true });
     // «Поделиться…» — окно «Поделиться» расширения (share.html: меню Мака, Telegram, WhatsApp, ZIP); выбирает и
     // отправляет сам человек.
     const share = document.createElement('button');
@@ -234,7 +264,7 @@
     const swipe = D.viewer.swiper((d) => D.viewer.goViewer(s.cur + d));
     const down = D.viewer.downSwiper(D.viewer.closeViewer);
     const onWheel = (e) => {
-      if (D.viewer.sess !== s || (!s.kept && (s.ed !== ed || !ed.isConnected))) return removeEventListener('wheel', onWheel, { capture: true }); // после отправки жесты — те же
+      if (D.viewer.sess !== s || s.overlay !== el || (!s.kept && !s.ed?.isConnected)) return;
       if (!e.isTrusted) return; // искусственный дубль колеса от claude.ai (clientX=0) — см. гаситель хвоста
       // Идёт штрих (кнопка мыши зажата на холсте) — жест не листает, не закрывает и не масштабирует:
       // второй палец на тачпаде или хвост инерции перелистывали просмотр посреди штриха. Только по e.buttons нельзя —
@@ -242,33 +272,30 @@
       if (D.annot.stroking || (e.buttons & 1)) return e.preventDefault();
       if (e.target.closest?.('.eo-vw-set')) return; // над панелью вида жест не листает и не закрывает просмотр
       if (e.target.closest?.('.eo-vw-gal')) { if (e.ctrlKey) e.preventDefault(); return; } // над галереей — её прокрутка
-      const overPanel = html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0);
+      // Поле ввода лежит поверх правой панели, но в DOM оно в колонке чата — проверяем по координате.
+      if (html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0)) return;
+      if (e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) return; // меню прокручивается и при приближении
       // Щипок на тачпаде приходит как wheel с ctrlKey — над просмотром это масштаб картинки, а не страницы.
-      if (e.ctrlKey && !e.metaKey && !overPanel && !e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) {
+      if (e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         D.viewer.zoomTo(s.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY, false);
         return;
       }
       // ⌥ / ⌘ + колесо — масштаб в точке курсора (wheelK).
-      if ((e.altKey || e.metaKey) && !e.ctrlKey && !overPanel && !e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) {
+      if ((e.altKey || e.metaKey) && !e.ctrlKey) {
         e.preventDefault();
         D.viewer.zoomTo(s.z * D.viewer.wheelK(e), e.clientX, e.clientY, false);
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
       // Приближено — жест двигает картинку (и вниз — не закрывает).
-      if (s.z > 1.001 && !overPanel) { e.preventDefault(); D.viewer.zoomPan(e.deltaX, e.deltaY); return; }
-      // Режим «слева»: над правой панелью жест — прокрутка поля ввода и ряда плиток, просмотр не листаем и не закрываем.
-      // По координате, а не по e.target.closest(панель): поле ввода лежит поверх панели, но в DOM оно в колонке чата —
-      // проверка по DOM не срабатывала, и жест над рядом плиток листал просмотр (0.6.64).
-      if (html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0)) return;
-      if (e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) return; // всплывающее меню редактора — его прокрутка
+      if (s.z > 1.001) { e.preventDefault(); D.viewer.zoomPan(e.deltaX, e.deltaY); return; }
       if (down(e)) return e.preventDefault(); // явно вертикально: вниз — закрыть, вверх — ничего
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
       swipe(e);
     };
-    addEventListener('wheel', onWheel, { capture: true, passive: false, signal });
+    addEventListener('wheel', onWheel, { capture: true, passive: false, signal: AbortSignal.any([signal, ac.signal]) });
     return el;
   }
   // Картинка редактора встаёт на место с анимацией — подстраиваемся сразу и ещё пару раз.
@@ -279,7 +306,8 @@
     if (!s?.ed) { if (s) { D.viewer.applyViewMode(); if (s.kept) layoutViewer(false); } return; }
     D.viewer.applyViewMode();
     layoutViewer(false);
-    for (const ms of [60, 200, 400]) setTimeout(() => D.viewer.sess === s && s.ed?.isConnected && layoutViewer(false), ms);
+    s.layoutTimers?.forEach(clearTimeout);
+    s.layoutTimers = [60, 200, 400].map((ms) => setTimeout(() => D.viewer.sess === s && s.ed?.isConnected && layoutViewer(false), ms));
   }
 
   // Картинка — во всю доступную область: от края до края с полями 16 px, между
@@ -291,6 +319,7 @@
   function layoutViewer(animate) {
     const s = D.viewer.sess;
     if (!s?.overlay) return;
+    if (s.loadFrame != null) { cancelAnimationFrame(s.loadFrame); s.loadFrame = null; }
     const W = s.ed?.getBoundingClientRect().width || s.overlay.getBoundingClientRect().width || innerWidth; // в режиме «слева» — до правой панели
     // узко («Поделиться / ⛶ / ✕» справа ушли бы под панель рисования по центру) — панель во втором ряду
     // (CSS 33, html.eo-vw-tight). Ширина панели — худшая (439 — с «отменить/вернуть»), чтобы ряд не прыгал после
@@ -374,11 +403,12 @@
     s.base = { w: size[s.cur][0], h: size[s.cur][1], cx, cy, i: s.cur };
     // Приближено, та же картинка, а «целиком» поменялось (ресайз) — держим настоящий масштаб: z к новой базе.
     if (ob && ob.i === s.cur && ob.w > 0 && s.base.w > 0 && s.z !== 1 && Math.abs(ob.w - s.base.w) > 0.5) {
-      s.z = Math.max(D.viewer.Z_MIN, Math.min(D.viewer.vwMax(s), (s.z * ob.w) / s.base.w));
+      s.z = Math.max(D.viewer.vwMin(s), Math.min(D.viewer.vwMax(s), (s.z * ob.w) / s.base.w));
       if (Math.abs(s.z - 1) < 0.02) { s.z = 1; s.px = s.py = 0; }
       D.viewer.zoomStop(s);
-      D.viewer.clampPan(s);
     }
+    // При изменении одной высоты окна ширина базы может остаться прежней, а край сдвига уже ближе.
+    if (s.px || s.py) D.viewer.clampPan(s);
     s.imgs.forEach((im, i) => {
       // Перелистнутая (копия) приближена — масштаб и сдвиг прямо в её размере и месте.
       const z = i === s.cur && i !== s.edIdx ? s.z : 1, w = size[i][0] * z, h = size[i][1] * z;
@@ -392,7 +422,8 @@
       D.viewer.showReal(s.cur === s.edIdx);
     }
     const n = s.imgs.length;
-    s.count.textContent = n > 1 ? D.t(`${s.cur + 1} из ${n}`, `${s.cur + 1} of ${n}`) : '';
+    const count = n > 1 ? D.t(`${s.cur + 1} из ${n}`, `${s.cur + 1} of ${n}`) : '';
+    if (s.count.textContent !== count) s.count.textContent = count;
     s.prev.disabled = s.cur === 0;
     s.next.disabled = s.cur === n - 1;
     markTile(s.els[s.cur]);

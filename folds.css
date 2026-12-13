@@ -25,7 +25,7 @@
 [data-eo-fold-head]::after { content: attr(data-eo-fold-label); }
 [data-eo-fold-head]:hover { background: rgba(127, 127, 127, 0.14); }
 [data-eo-fold-head]:active { background: rgba(127, 127, 127, 0.24); }
-[data-eo-fold-head]:focus-visible { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 1px; }
+[data-eo-fold-head]:not([data-eo-fold-big]):focus-visible, [data-eo-fold-head][data-eo-fold-big]:focus-visible::after { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 1px; }
 [data-eo-fold-head="open"] { margin-bottom: 2px; }
 
 /* Крупная голова «💬 …» и «❗ ЖДЁТ ТЕБЯ — N»: кегль в полтора раза, ▸/▾ своим ::before вне
@@ -58,6 +58,12 @@
 [data-eo-fold-head][data-eo-fold-big]:is(:hover, :active) { background: none; }
 [data-eo-fold-head][data-eo-fold-big]:hover::after { background-color: color-mix(in srgb, currentColor 11%, transparent); }
 [data-eo-fold-head][data-eo-fold-big]:active::after { background-color: color-mix(in srgb, currentColor 15%, transparent); }
+/* r29-teni (900 px с обеими панелями — колонка ленты 212 px): «❓ Ждёт тебя — 0» в узкой колонке ломался на две
+   строки. Кегль крупной — не больше 10 % ширины головы (голова — контейнер по ширине), в широкой колонке — прежние 1.5em.
+   Голова на всю ширину — нажатия ловят только ▸/▾ и плашка (правее плашки — мимо), рамка фокуса — у плашки (выше, к :focus-visible). */
+[data-eo-fold-head][data-eo-fold-big] { width: 100%; container-type: inline-size; pointer-events: none; }
+[data-eo-fold-head][data-eo-fold-big]:focus-visible { outline: none; }
+[data-eo-fold-head][data-eo-fold-big]::before, [data-eo-fold-head][data-eo-fold-big]::after { font-size: min(1em, calc(10cqi - 3px)); pointer-events: auto; }
 /* («нужна какая-то эмоция, которая иллюстрирует, что работа прямо сейчас делается»):
    «🔨 ДЕЛАЮ» последнего ответа (folds.js WORK) — молоток стучит: картинка SVG с эмодзи и своей анимацией слева в плашке,
    в подписи значка нет. Анимация внутри картинки — главный поток не будит; «уменьшить движение» — молоток стоит. */
@@ -201,17 +207,19 @@ blockquote[data-eo-fold-body="open"], blockquote[data-eo-fold-body="open"] *,
 [data-eo-wave-raw] { display: none !important; }
 [data-eo-wave] {
   --eo-wave-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6' viewBox='0 0 12 6'%3E%3Cpath d='M0 3 Q3 0.4 6 3 T12 3' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'/%3E%3C/svg%3E");
-  display: flex; align-items: center; gap: 10px;
-  height: 17px; margin: 2px 0 10px;
+  display: flex; align-items: center; gap: calc(10px * var(--eo-fs-k, 1));
+  min-height: 1lh; margin: 2px 0 10px;
   color: var(--cds-text-warning, #895902);
-  font-size: 11px; line-height: 17px; font-weight: 400; font-variant-numeric: tabular-nums;
+  /* r25-shrift: время растёт с размером шрифта ленты — множитель
+     --eo-fs-k (css/61-themes.css), как текст claude.ai; было 11 px при любом размере */
+  font-size: calc(11px * var(--eo-fs-k, 1)); line-height: calc(17px * var(--eo-fs-k, 1)); font-weight: 400; font-variant-numeric: tabular-nums;
   user-select: none; -webkit-user-select: none; pointer-events: none;
 }
 [data-eo-wave]::before, [data-eo-wave]::after {
-  content: ''; flex: 1 1 0; height: 6px;
+  content: ''; flex: 1 1 0; height: calc(6px * var(--eo-fs-k, 1));
   background: var(--cds-fill-warning, #fbb315); opacity: 0.85;
-  -webkit-mask: var(--eo-wave-svg) repeat-x left center / 12px 6px;
-  mask: var(--eo-wave-svg) repeat-x left center / 12px 6px;
+  -webkit-mask: var(--eo-wave-svg) repeat-x left center / auto 100%;
+  mask: var(--eo-wave-svg) repeat-x left center / auto 100%;
 }
 [data-eo-wave]::after { -webkit-mask-position: right center; mask-position: right center; }
 [data-eo-wave] > span::before { content: attr(data-eo-wave-time); }

@@ -41,8 +41,8 @@
      Тогда нет и того, что держится на поле: строки «Opus», кольца, поля для файлов и переноса в правую панель (feat/dock.js
      без поля его не включает — нет и кнопок шапки во второй строке). Это не поломка. */
   const noBox = () => !document.querySelector(SEL.prompt) && !!document.querySelector(SEL.promptStandIn);
-  const PROBES = () => [
-    [D.t('правая панель', 'right panel'), () => sidePane()],
+  const PROBES = (expectPane) => [
+    [D.t('правая панель', 'right panel'), () => sidePane(), expectPane],
     [D.t('шапка чата', 'chat header'), () => document.querySelector(SEL.title)],
     [D.t('поле ввода', 'message box'), () => noBox() || document.querySelector(SEL.prompt)],
     [D.t('название сессии', 'session title'), () => D.dock.titleTextEl(document.querySelector(SEL.title)) || document.querySelector(`${SEL.title} input`)],
@@ -78,28 +78,41 @@
     // под невидимой подложкой не нажимается.
     [D.t('просмотр «слева»: подложка-ловушка (data-eo-vw-catch)', '“left” viewer: catch layer (data-eo-vw-catch)'), () => !(D.viewer.sess?.ed?.isConnected && html.classList.contains('eo-vw-left') && !D.viewer.sess.switching) || document.querySelector('[data-eo-vw-catch]')],
   ];
-  let healthAt = 0;
+  const HEALTH_EVERY = 2000;
+  let healthAt = 0, healthTimer = 0;
   const missingSince = new Map();
   let healthBad = []; // пропавшие опоры (дольше 4 с)
   let healthText = null; // что записано в консоль и darhanio.health — пишем только при смене
   let wdErr = null; // { label, full } — исключение в кадре update(); снимается первым чистым кадром
   function health() {
     const now = performance.now();
-    if (now - healthAt >= 2000) {
+    const wait = healthAt + HEALTH_EVERY - now;
+    let pendingPane = false;
+    if (wait <= 0) {
+      clearTimeout(healthTimer);
+      healthTimer = 0;
       healthAt = now;
-      // Только на странице сессии, с включённым переносом и открытой правой панелью — иначе опор и не должно быть.
-      const on = /^\/code\/session_/.test(location.pathname) && D.dock.enabled() && D.dock.sideOpen() && !D.dock.chatHidden() && document.visibilityState === 'visible' && !D.context.peeking;
+      // sideOpen() сам ищет side_pane. Если панель пропала, её открытие подтверждает кнопка. Остальные пробы — как раньше.
+      const active = /^\/code\/session_/.test(location.pathname) && document.visibilityState === 'visible' && D.dock.enabled() && !D.dock.chatHidden() && !D.context.peeking;
+      const on = active && D.dock.sideOpen();
+      const expectPane = on || (active && !html.classList.contains('eo-full') && D.dock.sideButton()?.getAttribute('aria-expanded') === 'true');
       const bad = [];
-      for (const [name, find] of PROBES()) {
+      for (const [name, find, enabled = on] of PROBES(expectPane)) {
         let ok = true;
-        try { ok = !on || !!find(); } catch { ok = false; }
+        try { ok = !enabled || !!find(); } catch { ok = false; }
         if (ok) { missingSince.delete(name); continue; }
         if (!missingSince.has(name)) missingSince.set(name, now);
-        if (now - missingSince.get(name) > 4000) bad.push(name);
+        if (now - missingSince.get(name) >= 4000) bad.push(name);
+        else if (!on) pendingPane = true;
       }
       if (bad.includes(PENDING_PROBE())) D.viewer.showPending(); // не только сообщаем, но и чиним: человек должен видеть, что в поле
       healthBad = bad;
     }
+    // После последней перемены новых кадров может не быть. Завершаем отложенную проверку без полного update().
+    if (wait > 0 || pendingPane) healthTimer ||= setTimeout(() => {
+      healthTimer = 0;
+      if (!signal.aborted) health();
+    }, wait > 0 ? Math.ceil(wait) : HEALTH_EVERY);
     const text = [healthBad.length && D.t(`claude.ai изменился, не найдено — ${healthBad.join(', ')}`, `claude.ai changed, not found — ${healthBad.join(', ')}`), wdErr?.label, storeLabel()].filter(Boolean).join('; ');
     if (text !== healthText) {
       healthText = text;
@@ -243,7 +256,7 @@
       });
     } catch { clearTimeout(wdBusyT); fail(); }
   }
-  signal.addEventListener('abort', () => { clearTimeout(wdBusyT); wdHide(); wd?.dot.remove(); wd?.pop.remove(); wd = null; });
+  signal.addEventListener('abort', () => { clearTimeout(healthTimer); clearTimeout(wdBusyT); wdHide(); wd?.dot.remove(); wd?.pop.remove(); wd = null; });
 
   /* 0.6.95: обёртки claude.ai в колонке чата (под плашкой лимита, по бокам колонки) залиты фоном страницы
      (--cds-surface-1). Пока «Чат» того же тона — их не видно; при другом цвете «Чата» (по умолчанию — «Средний», Синяя)
@@ -251,12 +264,21 @@
      фона страницы помечаем data-eo-chatbg, CSS (раздел 34) красит их цветом «Чата». Не трогаем: ленту сообщений
      внутри, поле ввода (.bg-surface-popover), окна и меню, правую панель; в режиме «панель справа» — ещё шапку и поле,
      они там цвета правой панели. Метка держится, пока цвет «Чата» тот же (иначе покрашенный элемент сам бы её снимал). */
-  let chatBgFor = '', chatBgAt = 0, chatBgTimer = 0, chatBgVars = '', chatBgPage = null, chatBgTick = 0;
+  let chatBgFor = '', chatBgAt = 0, chatBgTimer = 0, chatBgVars = '', chatBgPage = null, chatBgTick = 0, chatBgKey = '', chatBgFeed = 0, chatBgAgain = false;
   const CHATBG_EVERY = 800; // дорисовка меток chatBgSync своим таймером, мс
+  const chatBgDark = matchMedia('(prefers-color-scheme: dark)');
+  const chatBgSheets = new WeakMap(); // лист стилей → номер: ключ видит новый лист (замена <style> или его текста)
+  let chatBgSheetN = 0;
+  const chatBgSheetId = (sh) => {
+    let id = chatBgSheets.get(sh);
+    if (!id) chatBgSheets.set(sh, (id = ++chatBgSheetN));
+    return id;
+  };
   function chatBgSync() {
     const c = html.getAttribute('data-eo-chat') || '';
     if (c !== chatBgFor) {
       chatBgFor = c;
+      chatBgKey = '';
       for (const e of document.querySelectorAll('[data-eo-chatbg]')) e.removeAttribute('data-eo-chatbg');
     } else if (Date.now() - chatBgAt < 700) { // ленту при ответе перерисовывает часто — сканируем не чаще 0,7 с
       /* WF1 09.12 (Г2 2.3): отсюда полный кадр (D.loop.schedule) не будим. Раньше таймер 750 мс звал update(), а свой
@@ -275,6 +297,42 @@
     if (c) chatBgTick = setTimeout(() => { chatBgTick = 0; if (!signal.aborted) chatBgSync(); }, CHATBG_EVERY);
     const main = document.querySelector('main.dframe-content');
     if (!c || !main) return;
+    const dock = html.classList.contains('eo-dock');
+    // .eo-wdock (WF1 09.12, п. 5.3): панель виджетов над полем красится тоном «Ввода», как поле (css/67-ext.css). При
+    // тоне «Тёмный» её фон равен фону страницы — без пропуска метка цепляла панель, и CSS красил её цветом «Чата»
+    // (в темах t-* — туннелем); метка держится, пока «Чат» тот же, — и после смены тона панель оставалась чужого цвета.
+    const skip = `[data-perf-region="transcript"] *, ${SEL.panel}, .bg-surface-popover, .eo-wdock, [role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], pre, .eo-theme-menu${dock ? `, ${SEL.title}, ${SEL.prompt}` : ''}`;
+    /* WF3 13.12 (тик при наборе на lenta-4000 — 41 мс): проход с чтением стилей — только при перемене
+       цвета или раскладки. Ключ без чтения стилей и геометрии: размер окна, схема, листы стилей, атрибуты <html>
+       (кроме style: переменные пишутся на каждом кадре), у каждого узла обхода — тег, class, style, hidden, data-state.
+       Ключ тот же — стили не читаем: раньше тик каждые 0,8 с звал getComputedStyle при наборе, и браузер пересчитывал
+       стили всего документа вне кадра. Карточки разрешения лежат в ленте (её обход пропускает) — их предков смотрим,
+       только когда лента менялась (D.feedN). Без наблюдателя на весь body (откат 996356d3): тик остаётся, но дешёвый.
+       Ревью WF3 13.12, п. 3: после смены ключа — ещё один проход следующим тиком (chatBgAgain): узел в середине перехода
+       фона или доросший раскладкой до 120 px без смены атрибутов получает метку там. Листы стилей — не числом, а каждый
+       своим номером (chatBgSheetId): новый лист при том же их числе (замена <style> в core/css.js, feat/ext-api.js, его
+       текста) — тоже смена ключа. */
+    let key = `${innerWidth}x${innerHeight}|${chatBgDark.matches}|`;
+    for (const s of document.styleSheets) key += `${chatBgSheetId(s)},`;
+    for (const a of html.attributes) if (a.name !== 'style') key += `${a.name}=${a.value};`;
+    const els = [];
+    const add = (e) => {
+      els.push(e);
+      key += `|${e.tagName}.${e.getAttribute('class') ?? ''}.${e.getAttribute('style') ?? ''}.${e.hidden}.${e.getAttribute('data-state') ?? ''}`;
+    };
+    // Сама лента — в обходе, её дети — нет (skip): ленту берём и сразу отказываем — обход не перебирает тысячи её рядов.
+    const walk = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (e) => (e.matches(skip) ? NodeFilter.FILTER_REJECT
+        : e.getAttribute('data-perf-region') === 'transcript' ? (add(e), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let e = walk.nextNode(); e; e = walk.nextNode()) add(e);
+    const changed = key !== chatBgKey, fresh = changed || chatBgAgain, feedN = D.feedN;
+    chatBgAgain = changed;
+    if (!fresh && feedN === chatBgFeed) return;
+    chatBgKey = key;
+    chatBgFeed = feedN;
+    const cards = main.querySelectorAll('[data-approval-card-root], .epitaxy-approval-card');
+    if (!fresh && !cards.length) return;
     // пробник в main — перемена страницы: на длинном чате с нашим CSS (правила с :has) вставка и снятие — по
     // полному пересчёту стилей (~30 мс каждое на 1000 ходах), а наш же наблюдатель от неё будил update() снова — проход
     // шёл раз в 0,75 с всегда, даже без дела (фризы на вводе, прокрутке, наведении). Цвета страницы — из пробника,
@@ -303,22 +361,14 @@
     }
     const page = chatBgPage;
     const isPage = (e) => page.has(rgbKey(getComputedStyle(e).backgroundColor));
-    const dock = html.classList.contains('eo-dock');
-    // .eo-wdock (WF1 09.12, п. 5.3): панель виджетов над полем красится тоном «Ввода», как поле (css/67-ext.css). При
-    // тоне «Тёмный» её фон равен фону страницы — без пропуска метка цепляла панель, и CSS красил её цветом «Чата»
-    // (в темах t-* — туннелем); метка держится, пока «Чат» тот же, — и после смены тона панель оставалась чужого цвета.
-    const skip = `[data-perf-region="transcript"] *, ${SEL.panel}, .bg-surface-popover, .eo-wdock, [role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], pre, .eo-theme-menu${dock ? `, ${SEL.title}, ${SEL.prompt}` : ''}`;
-    const walk = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT, {
-      acceptNode: (e) => (e.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-    });
-    for (let e = walk.nextNode(); e; e = walk.nextNode()) {
+    if (fresh) for (const e of els) {
       if (e.hasAttribute('data-eo-chatbg') || !isPage(e)) continue;
       const r = e.getBoundingClientRect();
       if (r.width >= 120 && r.height >= 1) e.setAttribute('data-eo-chatbg', '');
     }
     // обёртка карточки «Разрешить команду?»
     // залита фоном страницы, но лежит в пропускаемой части (лента) — её предков до колонки чата красим отдельно.
-    for (const card of main.querySelectorAll('[data-approval-card-root], .epitaxy-approval-card')) {
+    for (const card of cards) {
       for (let e = card.parentElement; e && e !== main && !e.matches('.epitaxy-chat-panel'); e = e.parentElement) {
         if (e.hasAttribute('data-eo-chatbg') || !isPage(e)) continue;
         if (e.getBoundingClientRect().width >= 120) e.setAttribute('data-eo-chatbg', '');

@@ -7,7 +7,7 @@
 // Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.signal, D.t,
 //   feat/files.js (D.files.rowFileCards, D.files.fileDlOfFeed, D.files.fileShared +1),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId),
-//   feat/select-2.js (D.select.selCap, D.select.selPlace), feat/video.js (D.video.VID_FILE),
+//   feat/video.js (D.video.VID_FILE, D.video.mediaSrc), feat/select-2.js (D.select.selCap, D.select.selPlace),
 //   feat/html.js (D.hv.hvBase), feat/dock.js (D.dock.onCode), feat/select-3.js (D.select.selLogBtn),
 //   kit/toast.js (D.ui.toast), kit/overlay.js (D.overlay.ESC_BUSY).
 // Зовут: feat/select-2.js ×7, feat/select-3.js ×6, core/ns.js ×3, feat/viewer-7.js ×2, feat/files.js ×2,
@@ -64,7 +64,7 @@
   const SEL_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'text/html': 'html', 'text/plain': 'txt' };
   function selFileName(it, type) {
     let n = selClean(it.name, 120) || D.t('файл', 'file');
-    const mime = type || (it.data?.match(/^data:([^;,]+)/)?.[1]) || '';
+    const mime = type || (typeof it.data === 'string' ? it.data.match(/^data:([^;,]+)/)?.[1] : it.data?.type) || '';
     if (!/\.[a-z0-9]{2,5}$/i.test(n) && SEL_EXT[mime]) n += `.${SEL_EXT[mime]}`;
     return n;
   }
@@ -114,6 +114,10 @@
      «na:» без ключа файла — место в общем списке, его ставим при сборке. */
   const selRowMemo = new WeakMap(); // строка → { n, items: [{ it, naAt }] }
   const selElRow = new WeakMap(); // элемент выбора → его строка
+  D.SEL.add('fajly', {
+    selUser: '[data-cds="UserMessage"]',
+    selAtt: '[data-cds="MessageAttachments"] > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsFile"])',
+  });
   function selScan() {
     const out = [];
     for (const row of feedRows()) {
@@ -131,26 +135,31 @@
   }
   function selScanRow(r) {
     const cards = D.files.rowFileCards(r), out = [], rowConts = new Map();
-    for (const card of cards) {
-      const um = card.closest('[data-cds="UserMessage"]');
-      const el = um ? card.parentElement : card;
-      if (!el || (um && !el.matches('[data-cds="MessageAttachments"] > [data-cds^="MessageAttachments"]'))) continue;
+    // Вложения бывают рядом с UserMessage, без Card внутри. Берём каждую плитку один раз, в порядке сообщения.
+    const bare = [...r.querySelectorAll(SEL.selAtt)].filter((x) => !x.querySelector(SEL.fileCard) && !x.closest(SEL.prompt));
+    const items = bare.length ? [...cards, ...bare].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : cards;
+    for (const card of items) {
+      const att = card.closest(SEL.msgAtt);
+      const um = card.closest(SEL.selUser) || (att && (att.closest(SEL.humanTurn) || r));
+      if (um && !att) continue;
+      const el = att || card;
       const row = el.closest(D.sync.SYNC_ROW);
       if (!row) continue;
       const cont = selCont(el, row);
       let conts = rowConts.get(row);
       if (!conts) rowConts.set(row, (conts = []));
       if (!conts.includes(cont)) conts.push(cont);
-      const f = D.files.fileDlOfFeed(card, D.files.fileShared(card, cards));
+      const f = card !== att && D.files.fileDlOfFeed(card, D.files.fileShared(card, cards));
       let it = null;
-      if (f?.href) it = { href: f.href, key: f.href, name: f.name };
+      if (f?.href) it = { ...(/^(?:blob:|data:image\/)/i.test(f.href) ? { data: f.href } : { href: f.href }), key: f.href, name: f.name };
       else if (um) {
         const im = el.querySelector('img');
         const s = im && (im.getAttribute('data-image-original-src') || im.getAttribute('src'));
         const n = el.getAttribute('data-eo-n');
         const name = im?.getAttribute('alt') || D.t(`скрин-${n || [...el.parentElement.children].indexOf(el) + 1}`, `screenshot-${n || [...el.parentElement.children].indexOf(el) + 1}`);
-        if (s && D.video.VID_FILE.test(s)) { const href = new URL(s.replace(D.video.VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href; it = { href, key: href, name }; }
-        else if (s && /^(data|blob):/.test(s)) it = { data: s, key: `d:${um.getAttribute('data-turn-key')}:${[...el.parentElement.children].indexOf(el)}`, name };
+        if (s && D.video.VID_FILE.test(s)) { const href = D.video.mediaSrc(s, true); it = { href, key: href, name }; }
+        else if (s && /^https:\/\//i.test(s) && D.video.mediaSrc(s, true) && new URL(s).origin !== location.origin) it = { href: s, key: s, name };
+        else if (s && /^(data|blob):/.test(s) && D.video.mediaSrc(s, true)) it = { data: s, key: `d:${um.getAttribute('data-turn-key') || D.sync.rowId(row)}:${[...el.parentElement.children].indexOf(el)}`, name };
       }
       if (!it) it = { na: true, key: `na:${f?.key}`, name: f?.name || '' };
       it.group = `${D.sync.rowId(row)}#${conts.indexOf(cont)}`;

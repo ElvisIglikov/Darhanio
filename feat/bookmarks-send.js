@@ -3,9 +3,10 @@
 //
 // Разделы: 64. Отправка не уводит ленту вниз.
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.signal, feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId),
+// Опоры: D.feedRows, D.signal, feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId +1),
+//   feat/bookmarks.js (D.bm.bmBox, D.bm.bmRowAt, D.bm.bmRowsFor),
 //   feat/dock-4.js (D.dock.promptHasContent, D.dock.SEND_BTN), feat/dock.js (D.dock.onCode),
-//   feat/bookmarks.js (D.bm.bmBox), feat/bookmarks-5.js (D.bm.bmScrollBy).
+//   feat/bookmarks-5.js (D.bm.bmScrollBy).
 // Зовут: feat/bookmarks-5.js ×1.
 // Отдаёт D.bmSend: keepRd.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -33,19 +34,26 @@
     const s = [...document.querySelectorAll(D.sync.SYNC_SCROLLER)].find((x) => x.querySelector(D.sync.SYNC_ROW) && x.getBoundingClientRect().height > 0);
     if (!s || s.scrollHeight - s.scrollTop - s.clientHeight < 80) return;
     const top = D.bm.bmBox(s).t;
-    const row = [...s.querySelectorAll(D.sync.SYNC_ROW)].find((r) => r.getBoundingClientRect().bottom > top + 1);
+    const row = D.bm.bmRowAt(s, top + 1, null, true) || [...s.querySelectorAll(D.sync.SYNC_ROW)].find((r) => r.getBoundingClientRect().bottom > top + 1);
     if (!row) return;
-    keepRd = { s, rid: D.sync.rowId(row), dy: row.getBoundingClientRect().top - s.getBoundingClientRect().top, st: s.scrollTop, until: performance.now() + 4000 };
-    requestAnimationFrame(keepReadTick);
+    const k = keepRd = { s, row, rid: D.sync.rowId(row), ri: D.sync.rowIdx(row), path: location.pathname,
+      dy: row.getBoundingClientRect().top - s.getBoundingClientRect().top, st: s.scrollTop, until: performance.now() + 4000 };
+    requestAnimationFrame(() => keepReadTick(k));
   }
-  function keepReadTick() {
-    const k = keepRd;
-    if (!k || signal.aborted) return;
-    if (performance.now() > k.until || !k.s.isConnected) { keepRd = null; return; }
-    const row = [...k.s.querySelectorAll(D.sync.SYNC_ROW)].find((r) => D.sync.rowId(r) === k.rid);
-    const d = row ? row.getBoundingClientRect().top - k.s.getBoundingClientRect().top - k.dy : k.st - k.s.scrollTop;
+  function keepReadTick(k) {
+    if (k !== keepRd || signal.aborted) return; // повторная отправка не заводит второй цикл
+    if (performance.now() > k.until || !k.s.isConnected || k.path !== location.pathname) { keepRd = null; return; }
+    // Держим сам узел. У соседних строк одного ответа общий data-turn-key, а у заглушек вообще нет ключа.
+    let row = k.row;
+    if (!row || !k.s.contains(row) || D.sync.rowId(row) !== k.rid) {
+      row = k.row = k.rid === 't:' ? null : D.bm.bmRowsFor(D.feedRows(), k.rid).find((r) =>
+        k.s.contains(r) && (!k.rid.startsWith('t:') || D.sync.rowIdx(r) === k.ri));
+    }
+    const rect = row?.getBoundingClientRect();
+    const d = rect?.height ? rect.top - k.s.getBoundingClientRect().top - k.dy : k.st - k.s.scrollTop;
     if (Math.abs(d) > 1) D.bm.bmScrollBy(k.s, d);
-    requestAnimationFrame(keepReadTick);
+    if (rect?.height) { k.st = k.s.scrollTop; k.ri = D.sync.rowIdx(row); } // догрузка сверху сдвигает и номер, и запасную позицию
+    requestAnimationFrame(() => keepReadTick(k));
   }
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;

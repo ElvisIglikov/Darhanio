@@ -1,39 +1,41 @@
 /* ── 53. Окошко лимитов по наведению на «N% week» (content.js, раздел 53) ──
    Панель лимитов: тёмный графит в любой теме (в т. ч. «Светлой»), свои цвета — не --cds-text-*. */
 .eo-lim {
-  position: fixed; z-index: 2147483000; width: min(296px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px;
-  border-radius: 16px; background: #1c1c1e; border: 1px solid #3a3a3d; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
-  display: flex; flex-direction: column; gap: 8px; color: #ececee; text-align: start;
+  position: fixed; z-index: 2147483000; width: min(296px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px 2px;
+  max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 16px; background: var(--eo-dark-bg); border: 1px solid var(--eo-dark-line); box-shadow: var(--eo-shadow-pop);
+  display: flex; flex-direction: column; gap: 8px; color: var(--eo-dark-fg); text-align: start;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; cursor: default; user-select: none;
   font-variation-settings: normal; /* claude.ai (.cds-root) задаёт "wght" 360/560 — он перебивает font-weight */
 }
 .eo-lim * { box-sizing: border-box; font-variation-settings: normal; }
+.eo-lim > * { flex-shrink: 0; } /* в низком окне прокручиваем целые плитки */
 .eo-lim-g { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; row-gap: 6px; }
 .eo-lim-c {
   min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
-  background: rgba(255, 255, 255, 0.045); border: 1px solid #3a3a3d;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--eo-dark-line);
 }
 .eo-lim-wide { grid-column: 1 / -1; }
 .eo-lim-l {
   display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 1.7px;
-  text-transform: uppercase; color: #9b9ba1; white-space: nowrap;
+  text-transform: uppercase; color: var(--eo-dark-muted); white-space: nowrap;
 }
 .eo-lim-l svg { flex: none; width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.eo-lim-c:hover .eo-lim-l svg { color: #ececee; }
+.eo-lim-c:hover .eo-lim-l svg { color: var(--eo-dark-fg); }
 .eo-lim-clock { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .eo-lim-h { display: flex; align-items: baseline; gap: 1px; height: 50px; white-space: nowrap; }
 .eo-lim-h b { font-size: 42px; line-height: 50px; font-weight: 100; }
-.eo-lim-h i { font-style: normal; font-size: 18px; font-weight: 100; color: #9b9ba1; }
+.eo-lim-h i { font-style: normal; font-size: 18px; font-weight: 100; color: var(--eo-dark-muted); }
 /* r20-stroka (12.12): единица у крупного числа — вплотную («153K», «7%»): зазор flex и полки тонкой цифры 42 px давали
    на глаз пробел «153 K» рядом со слитным «/ 300K». Пробел, где он нужен («153 тыс.»), — в тексте (D.unit, неразрывный). */
 .eo-lim-h > b + i { margin-left: -0.14em; } /* только число и единица прямо в строке; «5 дней 6 ч» (.eo-lim-fit) — с пробелом, как было */
-.eo-lim-sub b { color: #9b9ba1; }
+.eo-lim-sub b { color: var(--eo-dark-muted); }
 .eo-lim-strut { width: 0; visibility: hidden; }
 .eo-lim-fit { --k: 1; display: block; }
 .eo-lim-fit b { font-size: calc(42px * var(--k)); line-height: calc(50px * var(--k)); }
 .eo-lim-fit i { font-size: calc(18px * var(--k)); }
-.eo-lim-n { font-size: 11px; line-height: 14px; color: #9b9ba1; }
+.eo-lim-n { font-size: 11px; line-height: 14px; color: var(--eo-dark-muted); }
 .eo-lim-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .eo-lim-bar > i { display: block; height: 100%; min-width: 6px; border-radius: 3px; }
 .eo-lim-s { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 3px; }
@@ -45,20 +47,20 @@
 .eo-lim-v { margin-left: auto; font-size: 14px; line-height: 17px; min-height: 17px; font-weight: 300; white-space: nowrap; }
 .eo-lim-f {
   display: flex; align-items: center; gap: 8px; min-height: 16px; margin: -2px 2px 0;
-  font-size: 11px; line-height: 14px; color: #9b9ba1;
+  font-size: 11px; line-height: 14px; color: var(--eo-dark-muted);
 }
 .eo-lim-f svg { flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .eo-lim-use {
-  display: inline-flex; align-items: center; gap: 4px; color: #9b9ba1 !important;
+  display: inline-flex; align-items: center; gap: 4px; color: var(--eo-dark-muted) !important;
   text-decoration: none !important; cursor: pointer; border-radius: 4px; outline-offset: 2px;
 }
 .eo-lim-use svg { width: 9px; height: 9px; stroke-width: 1.6; }
-.eo-lim-use:hover, .eo-lim-use:focus-visible { color: #ececee !important; }
+.eo-lim-use:hover, .eo-lim-use:focus-visible { color: var(--eo-dark-fg) !important; }
 .eo-lim[data-pinned] { border-color: #4a4a4f; }
 /* 53б: шапка — Clawd (анимации из Claude, при открытии и по нажатию — другая)
    и; под плитками — блоки системы строками, как свёрнутые блоки. */
 .eo-lim-hd:empty, .eo-sys:empty { display: none; }
-.eo-lim-hd { display: flex; align-items: center; gap: 8px; min-height: 21px; margin: 0 2px; font-size: 10.5px; line-height: 14px; color: #9b9ba1; }
+.eo-lim-hd { display: flex; align-items: center; gap: 8px; min-height: 21px; margin: 0 2px; font-size: 10.5px; line-height: 14px; color: var(--eo-dark-muted); }
 .eo-clawd { flex: none; cursor: pointer; } /* размер — атрибутами svg из данных рисунка; кадры рисует feat/limits-sys.js */
 /* Clawd на месте знаков работы (feat/clawd-work.js): слева от текста, на месте точек; нажатия — насквозь. Размер —
    из данных рисунка: ширину и высоту .eo-cwk и --eo-cwk-w строки ставит feat/clawd-work.js. */
@@ -71,15 +73,15 @@
 .eo-cwk-line [data-cds-row-mark], .eo-cwk-row > * > [data-cds-row-mark] { width: var(--eo-cwk-w); min-width: var(--eo-cwk-w); }
 .eo-cwk-line [data-cds-row-mark] [data-cds="WorkingMark"], .eo-cwk-row > * > [data-cds-row-mark] [data-cds="WorkingMark"] { visibility: hidden; }
 .eo-cwk-line:not(:has([data-cds-row-mark])) { padding-inline-start: calc(var(--eo-cwk-w) + 8px); }
-.eo-lim-kt { min-width: 0; color: #9b9ba1 !important; text-decoration: none !important; }
+.eo-lim-kt { min-width: 0; color: var(--eo-dark-muted) !important; text-decoration: none !important; }
 a.eo-lim-kt { cursor: pointer; border-radius: 4px; }
 a.eo-lim-kt svg { display: inline; width: 8px; height: 8px; margin-left: 3px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-a.eo-lim-kt:hover, a.eo-lim-kt:focus-visible { color: #ececee !important; }
+a.eo-lim-kt:hover, a.eo-lim-kt:focus-visible { color: var(--eo-dark-fg) !important; }
 .eo-sys { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; row-gap: 6px; }
 .eo-sys > * { grid-column: 1 / -1; }
 .eo-sys-r {
   display: grid; grid-template-columns: subgrid; align-items: center; padding: 7px 10px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045); border: 1px solid #3a3a3d;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--eo-dark-line);
 }
 .eo-sys-l { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 1.7px; text-transform: uppercase; color: #c4c4ca; white-space: nowrap; }
 .eo-sys-g { display: block; min-width: 0; height: 16px; margin: 0 12px; }
@@ -90,15 +92,15 @@ a.eo-lim-kt:hover, a.eo-lim-kt:focus-visible { color: #ececee !important; }
 .eo-sys-x .eo-sys-g { flex: 1; }
 .eo-sys-ask {
   display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045); border: 1px solid #3a3a3d; font-size: 11px; line-height: 14px; color: #9b9ba1;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--eo-dark-line); font-size: 11px; line-height: 14px; color: var(--eo-dark-muted);
 }
 .eo-sys-ask > span { flex: 1; min-width: 0; }
 .eo-sys-btn { flex: none; width: 96px; height: 26px; border: 0; color-scheme: dark; background: transparent; }
-.eo-sys-note { margin: 0 2px; font-size: 11px; line-height: 14px; color: #9b9ba1; }
+.eo-sys-note { margin: 0 2px; font-size: 11px; line-height: 14px; color: var(--eo-dark-muted); }
 /* «Показать процессор и оперативку» — ссылкой: без подчёркивания, при наведении подчёркнута */
 .eo-sys-show {
   justify-self: start; margin: 0 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 11px; line-height: 14px;
-  color: #9b9ba1; text-decoration: none; cursor: pointer; border-radius: 4px; outline-offset: 2px;
+  color: var(--eo-dark-muted); text-decoration: none; cursor: pointer; border-radius: 4px; outline-offset: 2px;
 }
-.eo-sys-show:hover, .eo-sys-show:focus-visible { color: #ececee; text-decoration: underline; text-underline-offset: 2px; }
+.eo-sys-show:hover, .eo-sys-show:focus-visible { color: var(--eo-dark-fg); text-decoration: underline; text-underline-offset: 2px; }
 

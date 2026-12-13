@@ -3,21 +3,21 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.ru, D.signal, D.t,
+// Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.motion, D.ru, D.signal, D.t,
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvIcon, D.hv.hvExt +4),
 //   feat/html-tiles-view.js (D.hv.hvTileTip, D.hv.hvtCur, D.hv.hvtCurT +1),
 //   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvPost),
 //   feat/html-monitor.js (D.hvMon.label, D.hvMon.put, D.hvMon.show), feat/html-win.js (D.hvw.hvTear, D.hvw.hvOpenWin),
 //   feat/html-tiles.js (D.hv.hvTileAdd, D.hv.hvTileList), feat/dock.js (D.dock.onCode, D.dock.paneBox),
 //   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR), feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW),
-//   feat/html-menu.js (D.hv.hvMenu), feat/uizoom.js (D.uizoom.uz), feat/bookmarks.js (D.bm.bmBox),
-//   feat/viewer.js (D.viewer.until), kit/toast.js (D.ui.toast).
-// Зовут: feat/html-win.js ×10, feat/html-tiles-view.js ×9, feat/html-panel.js ×6, feat/html-menu.js ×2,
+//   feat/html-menu.js (D.hv.hvMenu), feat/files.js (D.files.fileDlGo), feat/uizoom.js (D.uizoom.uz),
+//   feat/bookmarks.js (D.bm.bmBox), feat/viewer.js (D.viewer.until), kit/toast.js (D.ui.toast).
+// Зовут: feat/html-tiles-view.js ×10, feat/html-win.js ×10, feat/html-panel.js ×6, feat/html-menu.js ×2,
 //   feat/html-3.js ×1, feat/bookmarks-4.js ×1.
 // Отдаёт D.hv: HVP_W, HVP_W_TALL, HVP_LIVE_MAX, HV_COLS_KEY, hvIsHtml, hvViewerSrc, hvLoadCount, hvSend, hvpLives,
 //   hvpBad, hvpIdUrl, hvpOk, hvpTitles, hvLive, hvpDrop, hvCards, hvpRO, hvpTitle, hvpIO, hvpSync, hvpMarkBad,
-//   HV_PV_MODE_KEY, hvpOpenBig, hvpPop, hvpPopT, hvpWarmOnce, hvpCan, hvpPopCol, hvpPopOpen, hvpPopClose, hvpWarm,
-//   hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle.
+//   HV_PV_MODE_KEY, hvpOpenBig, hvpPop, hvpPopT, hvpWarmOnce, hvpCan, hvpPopCol, hvpPopSize, hvpPopOpen, hvpPopClose,
+//   hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - раздел 42б превью — в одном файле (распил-2): живая карточка в ленте (hvLive, hvpScan, hvpTile, hvpBar,
@@ -68,7 +68,7 @@
       if (o.stacks.length < 3) o.stacks.push(String(new Error().stack).split('\n').slice(2, 6).map((x) => x.trim()).join(' < '));
     } catch {}
   }
-  const hvSend = (frame, id, m) => { try { frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id, ...m }, hvExt || '*'); } catch {} };
+  const hvSend = (frame, id, m) => { try { if (hvExt) frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id, ...m }, hvExt); } catch {} };
   const hvpLives = new Map(); // id → живое превью
   const hvpBad = new Map();   // адрес → код ошибки (missing, noaccess): на этой вкладке больше не пробуем
   const hvpIdUrl = new Map(); // ид рамки превью → адрес: ошибка, пришедшая после того, как превью убрали, тоже в hvpBad
@@ -270,7 +270,7 @@
     const nb = () => (f.dlBtn?.isConnected ? f.dlBtn : fig.eoCard?.querySelector(':scope > button[data-cds="Button"]'));
     if (f.dl || nb()) {
       btn('download', HV_TEXT.download, () => {
-        if (f.dl) { const a = document.createElement('a'); a.href = f.dl; a.download = f.dlName; a.click(); } else nb()?.click();
+        if (f.dl) D.files.fileDlGo(f.dl, f.dlName); else nb()?.click();
       });
     }
     return bar;
@@ -513,7 +513,7 @@
       if (hvpPop?.c !== c) return; // ушли на другую плитку или закрыли — решит следующий показ
       c.box.classList.remove('eo-wait');
       hvpSeen = c;
-      c.box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }).finished.finally(() => {
+      c.box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' }).finished.finally(() => {
         if (hvpSeen === c) prev.box.classList.remove('eo-on', 'eo-under');
       });
     });
@@ -612,7 +612,7 @@
     hvpIdUrl, hvpOk, hvpTitles, hvLive, hvpDrop, hvCards,
     hvpRO, hvpTitle, hvpIO, hvpSync, hvpMarkBad, HV_PV_MODE_KEY, hvpOpenBig, get hvpPop() { return hvpPop; },
     get hvpPopT() { return hvpPopT; },
-    get hvpWarmOnce() { return hvpWarmOnce; }, set hvpWarmOnce(v$) { hvpWarmOnce = v$; }, hvpCan, hvpPopCol,
+    get hvpWarmOnce() { return hvpWarmOnce; }, set hvpWarmOnce(v$) { hvpWarmOnce = v$; }, hvpCan, hvpPopCol, hvpPopSize,
     hvpPopOpen, hvpPopClose, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle,
   }));
 })();

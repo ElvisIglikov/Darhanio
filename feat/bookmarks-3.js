@@ -2,16 +2,16 @@
 // Распил-2 раздела «62. Закладки в ленте»; данные — feat/bookmarks.js, меню — bookmarks-2.js выше.
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
+// Стили: css/39-html.css, css/52-fullview.css, css/59-bookmarks.css, css/62-bookmarks.css.
 // Опоры: D.SEL, D.feedRows, D.html, D.qsAll, D.signal, D.t,
 //   feat/bookmarks.js (D.bm.BM_KEY, D.bm.BM_SVG, D.bm.BM_NUM +11),
 //   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.feedOff +10),
 //   feat/bookmarks-5.js (D.bm.bmGo, D.bm.bmWheelFwd, D.bm.bmZr +3),
 //   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +1),
+//   feat/sync.js (D.sync.rowId, D.sync.rowIdx, D.sync.SYNC_SCROLLER),
 //   feat/bookmarks-2.js (D.bm.bmHoverPlace, D.bm.bmMenu), feat/html-panel.js (D.hv.hv, D.hv.HIDE_SB),
-//   feat/sync.js (D.sync.rowIdx, D.sync.SYNC_SCROLLER), feat/bookmarks-4.js (D.bm.bmFragSave, D.bm.bmTip),
-//   feat/file-nums.js (D.cn.NUM_KEY, D.cn.numCfg), feat/dock.js (D.dock.onCode), feat/html.js (D.hv.HV_SCOPE),
-//   feat/viewer-8.js (D.viewer.numSet).
+//   feat/bookmarks-4.js (D.bm.bmFragSave, D.bm.bmTip), feat/file-nums.js (D.cn.NUM_KEY, D.cn.numCfg),
+//   feat/dock.js (D.dock.onCode), feat/html.js (D.hv.HV_SCOPE), feat/viewer-8.js (D.viewer.numSet).
 // Зовут: feat/bookmarks-5.js ×6, feat/bookmarks-2.js ×5, feat/uizoom.js ×2, feat/bookmarks-4.js ×2,
 //   feat/bookmarks.js ×1.
 // Отдаёт D.bm: headEnd, bmHeadBtns, bmSync, bmPlace, bmAxis, bmBusy, bmLayerEl, bmLeft, bmSideSet, bmIcons, bmRiLive,
@@ -67,7 +67,7 @@
   /* ось — всегда зеркало оси луп. Было — текст ленты заходил на зеркало, и ось уезжала к краю чата
      (посередине между текстом и краем). Теперь текст отступает сам: справа от текста до колонки — тот же зазор, что слева
      от колонки луп до текста (bmPadFit — поле справа у панели чата, как --eo-hvt-pad слева). */
-  function bmAxis() {
+  function bmAxis(hasMarks = bmList().length > 0) {
     if (!D.uizoom.uz || D.uizoom.uz.box.hidden || !D.dock.onCode()) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); D.uizoom.feedOff(); return null; }
     const p = document.querySelector(D.hv.HV_SCOPE)?.getBoundingClientRect(), c = D.uizoom.uz.in.getBoundingClientRect();
     if (!p?.width || !c.width) return null;
@@ -77,10 +77,13 @@
     // поля ленты (feedFit) справа без неё, текст шире, поле под закладки (bmPadFit) не ставим.
     // r20-masshtab: колонки скрыты (масштаб от 140 % или выбор человека, D.uizoom.colsOff) — колонки закладок в поле нет:
     // плитки плавают поверх края посередине узкого поля (как значок «добавить закладку» без колонки), поле под них не ставим.
-    const bmCol = (bmList().length > 0 || !!headEnd()) && !D.uizoom.colsOff();
+    const bmCol = (hasMarks || !!headEnd()) && !D.uizoom.colsOff();
     if (x != null && !html.classList.contains('eo-hv-side')) D.uizoom.feedFit(p, c.width, bmCol); else D.uizoom.feedOff();
     // Без колонки значок «добавить закладку» по наведению — на зеркале луп; правое поле уже колонки — посередине поля.
-    if (x != null && !bmCol && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
+    // r23-simmetriya (замер r23-bystro: «23%» в 41 px от левого края, столбик кнопок — в 18): колонки скрыты —
+    // не середина поля: оно наше (COLS_PAD, 26 px), а текст claude.ai по центру стоит дальше (в 1440 — 352 px), ось
+    // уходила к краю окна (--eo-ax-r упирался в 4 px). Лупы слева — посередине до текста; справа — их зеркало, как с колонками.
+    if (x != null && !bmCol && !D.uizoom.colsOff() && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
     if (x == null) { x = ((D.uizoom.uzMidR ?? p.right - 2 * c.width) + p.right) / 2; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — как было
     else if (!bmCol) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); }
     else {
@@ -248,12 +251,14 @@
     return b;
   }
   function bmPlace() {
+    if (signal.aborted) return;
+    if (bmScrollRaf != null) { cancelAnimationFrame(bmScrollRaf); bmScrollRaf = null; }
     D.bm.bmBoxMem = null; // кадр обновления и прокрутки — рамку ленты меряем заново (bmBox)
     const list = bmList();
-    if (bmNumFix(list)) { bmSave(list); return; } // старые закладки — постоянные номера; bmSave зовёт bmPlace снова
+    if (bmNumFix(list) && bmSave(list)) return; // при отказе записи рисуем номера из памяти
     const sorted = [...list].sort(bmCmp);
     const num = new Map(sorted.map((b) => [b.id, b.k])); // номер — свой у закладки, не место в порядке
-    const ax = bmAxis();
+    const ax = bmAxis(list.length > 0);
     const seen = new Set();
     const at = new Map(); // id → y места, что в кадре и не под кнопками шапки
     if (ax && list.length) {
@@ -263,25 +268,40 @@
       const x = ax.x;
       const head = bmHeadBusy();
       const rows = D.feedRows(); // WF2 (Г5а): строки лент из памяти core/ns.js, а не поиск по документу каждый кадр
+      // Один проход до последней найденной закладки. У одного ключа бывает несколько строк —
+      // оставляем их в порядке DOM, пока bmFind не найдёт нужный блок. За кадр ссылки не уходят.
+      const byRid = list.length > 1 ? new Map(list.map((b) => [b.rid, []])) : null;
+      let next = 0;
       for (const bm of list) {
-        const f = bmFind(bm, rows);
+        const same = byRid?.get(bm.rid);
+        let f = bmFind(bm, same || rows);
+        while (same && !f && next < rows.length) {
+          const row = rows[next++], group = byRid.get(D.sync.rowId(row));
+          if (!group) continue;
+          group.push(row);
+          if (group === same) f = bmFind(bm, [row]);
+        }
         if (!f?.s) continue; // строка вне прокрутчика (строки теперь из D.feedRows) — места нет
         // Номер строки сдвигается, когда claude.ai догружает старую историю сверху, — держим свежим (в памяти вкладки:
         // у других вкладок своя догрузка): по нему переход выбирает сторону поиска.
         bmRiLive.set(bm.id, D.sync.rowIdx(f.row));
         // И место блока в ленте — переход прыгает сразу туда, не дожидаясь, пока строку отрисуют.
-        const er = f.el.getBoundingClientRect(), fr = f.s.getBoundingClientRect();
-        bmPosLive.set(bm.id, { y: f.s.scrollTop + er.top - fr.top, h: er.height, sh: f.s.scrollHeight });
-        if (bmFragIdx && !bmFragIdx.has(bm.id)) { bmFragIdx.add(bm.id); D.bm.bmFragSave(bm.id, f.row, f.el); }
+        const er = f.el.getBoundingClientRect(), box = bmBox(f.s);
+        bmPosLive.set(bm.id, { y: f.s.scrollTop + er.top - box.sTop, h: er.height, sh: f.s.scrollHeight });
+        const y = bmY(f.el, er);
         let btn = bmIcons.get(bm.id);
         if (!btn) { btn = bmMark(bm.id); bmIcons.set(bm.id, btn); }
+        // Раз за появление места. Если строк с закладками больше 150, сохранение одной вытесняет другую —
+        // без этой отметки следующий кадр сохранял её обратно и так по кругу.
+        if (bmFragIdx && !btn.eoFragChecked) {
+          btn.eoFragChecked = true;
+          if (!bmFragIdx.has(bm.id)) { bmFragIdx.add(bm.id); D.bm.bmFragSave(bm.id, f.row, f.el); }
+        }
         // значок у места — того же размера, что плитка (18): «Верхняя четвёрка маленькая, нижняя большая».
         const n = String(num.get(bm.id));
         if (btn.dataset.n !== n) { btn.dataset.n = n; btn.firstChild.outerHTML = BM_NUM(+n, 18); }
         const tip = D.t(`Закладка: ${bm.name}`, `Bookmark: ${bm.name}`);
         if (btn.dataset.eoTip !== tip) { btn.dataset.eoTip = tip; btn.setAttribute('aria-label', tip); }
-        const y = bmY(f.el);
-        const box = bmBox(f.s);
         if (y >= box.t + 12 && y <= box.b - 32 && !head.some((r) => r.height && y + 14 > r.top && y - 14 < r.bottom && x + 14 > r.left && x - 14 < r.right)) at.set(bm.id, y);
         seen.add(bm.id);
       }
@@ -294,6 +314,7 @@
     for (const [id, y] of [...at].sort((a, b) => a[1] - b[1])) if (y - last >= 26) { vis.add(id); last = y; }
     for (let i = 0; i <= list.length; i++) {
       bmTiles(sorted.filter((b) => !vis.has(b.id)), ax, num);
+      if (!vis.size) break;
       const tr = bmSide && !bmSide.hidden ? [...bmSide.children].map((t) => t.getBoundingClientRect()) : [];
       let moved = false;
       // колонка слева значки у мест на оси справа не накрывает — по x тоже
@@ -312,13 +333,13 @@
       }
     }
     for (const [id, btn] of bmIcons) if (!seen.has(id)) { btn.remove(); bmIcons.delete(id); }
-    const fs = D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER); // первая лента со строками (память core/ns.js)
-    D.bm.bmZr = list.length ? D.bm.bmZone(fs, ax) : null; // r11-lenta: без закладок полосы и приглашений справа нет
+    D.bm.bmZr = list.length ? D.bm.bmZone(D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER), ax) : null; // без закладок полосы и приглашений справа нет
     if (D.bm.bmZon) D.bm.bmZdraw();
     bmHoverPlace();
   }
-  let bmScrollRaf = 0;
-  addEventListener('scroll', () => { if (!bmScrollRaf) bmScrollRaf = requestAnimationFrame(() => { bmScrollRaf = 0; bmPlace(); }); }, { capture: true, passive: true, signal });
+  let bmScrollRaf = null;
+  addEventListener('scroll', () => { bmScrollRaf ??= requestAnimationFrame(() => { bmScrollRaf = null; bmPlace(); }); }, { capture: true, passive: true, signal });
+  signal.addEventListener('abort', () => { if (bmScrollRaf != null) cancelAnimationFrame(bmScrollRaf); });
   addEventListener('storage', (e) => { if (e.key === BM_KEY || e.key === D.cn.NUM_KEY) { D.bm.bmCache = null; bmPlace(); } }, { signal }); // NUM_KEY — сторона колонки
 
   /* колонка справа (по умолчанию) или слева под колонкой луп — пункты
@@ -364,7 +385,7 @@
         }
         top = bot + gap;
       }
-      const pr = document.querySelector(SEL.prompt)?.getBoundingClientRect();
+      const pr = (D.qsAll(SEL.prompt).find((el) => el.isConnected && el.matches(SEL.prompt)) || document.querySelector(SEL.prompt))?.getBoundingClientRect();
       let lim = innerHeight - 8;
       if (pr?.height && pr.bottom > top && pr.left < cx + ax.w / 2 && pr.right > cx - ax.w / 2) lim = Math.min(lim, pr.top - gap);
       side = side.slice(0, Math.max(0, Math.floor((lim - top + gap) / (ax.h + gap))));

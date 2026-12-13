@@ -1,0 +1,305 @@
+// feat/feed-links.js — превью ссылок в ленте: карточки сайтов под ответом Claude и под сообщением человека.
+//
+// Разделы: — (часть раздела выше по манифесту).
+// Стили: css/70-feed.css.
+// Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.onStart, D.signal, D.step, D.t,
+//   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS).
+// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
+// Отдаёт D.lk: preview.
+// (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   -: как в мессенджерах — под сообщением карточка сайта: картинка сверху, значок и домен, заголовок,
+//     описание в две строки. Сведения достаёт фон (bg/sys.js, darhanio:link-meta): со страницы claude.ai чужой сайт
+//     не прочитать. Новых разрешений нет: в магазинной сборке фон сайт не читает — карточка с доменом и текстом ссылки.
+//   - грузим само, только видимые карточки, по LK_PAR за раз — выбор с ценой: сайт видит
+//     заход, счётчики коротких ссылок растут. Ссылки входа, с ключами, отписки и удаления (lkRisky) и адреса
+//     локальной сети (lkLocal) не грузим вовсе — карточка с доменом и причиной.
+//   - карточка — сама ссылка (a.eo-lk-a, её ::after на всю карточку): щелчок, правая кнопка, Enter и ⌘-щелчок — те же,
+//     что у ссылки в тексте (feat/html-menu.js → hvFind: сайт рядом с чатом или вкладкой). Имя для панели — заголовок.
+//   - размер карточки после ответа сайта не меняется (место под картинку есть сразу) — лента не прыгает; карточка без
+//     загрузки — без места под картинку с самого начала.
+//   - ответ, пока Claude его печатает, не трогаем — карточки, когда текст готов (как превью HTML, feat/html-2.js).
+//   - не больше LK_MAX карточек на сообщение; адрес повторился — одна карточка; ссылки на claude.ai и файлы — нет.
+// Камни:
+//   - место ряда — за последним Prose ответа и за рядом превью HTML (.eo-hvp-row: feat/html-2.js hvpScan ставит его
+//     сразу за Prose); у человека — за пузырём, внутри [data-cds="UserMessage"] (колонка, прижатая вправо).
+//     React перерисовал строку — ряд вернёт следующий проход.
+//   - адреса у человека — текст (claude.ai их ссылками не делает): ищем по тексту, хвостовую пунктуацию отрезаем.
+// Проверка: живой стенд — ссылки в ленте полигона (plans/shots/r23-ssylki2/kartochki.js); сценарии tools/test/zones/lenta/.
+(() => {
+  const D = globalThis.Darhanio;
+  const { signal } = D;
+  D.SEL.add('lenta', {
+    lkProse: '[data-cds="Prose"]', lkA: 'a[href]', lkHuman: '[data-cds="UserMessage"]', lkHumanBody: '.cds-user-message-body',
+    lkBusy: '[data-is-streaming="true"], .epitaxy-prompt, [contenteditable="true"]',
+  });
+  const LK_MAX = 3; // карточек на сообщение
+  const LK_PAR = 2; // запросов к фону за раз
+  const LK_SCAN_MS = 400; // проход по ленте — не чаще
+  const LK_TEXT = /\bhttps?:\/\/[^\s<>"'`«»]+/gi;
+  // Имя параметра — ключ, код, подпись, сессия: такую ссылку сайт может засчитать как вход или действие.
+  const LK_RISK_Q = /^(?:.*[_.-])?(?:token|code|key|apikey|sig|signature|secret|pass|password|pwd|session|sid|otp|ticket|auth|jwt|nonce)(?:[_.-].*)?$/i;
+  const LK_RISK_P = /(?:^|[/_.-])(?:log-?in|log-?out|sign-?in|sign-?out|sign-?up|auth|oauth2?|sso|unsubscribe|opt-?out|delete|reset|verify|confirm|activate|magic|password)(?:$|[/_.-])/i;
+  const T = {
+    dead: (s) => D.t(`Страница не найдена · ${s}`, `Page not found · ${s}`),
+    risky: () => D.t('Без превью — личная ссылка', 'No preview — personal link'),
+    local: () => D.t('Без превью — локальная сеть', 'No preview — local network'),
+  };
+  // Та же проверка — в фоне (bg/sys.js lmLocal): имя без точки, localhost, .local и подобные, частные IPv4 и IPv6.
+  const lkLocal = (host) => {
+    const h = host.replace(/^\[|\]$|\.+$/g, '').toLowerCase();
+    return (!h.includes('.') && !h.includes(':')) || /(^|\.)(localhost|local|lan|home|internal|intranet)$/.test(h)
+      || /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)
+      || /^(::1?$|::ffff:|f[cd][0-9a-f]{0,2}:|fe[89ab][0-9a-f]?:)/.test(h);
+  };
+  function lkRisky(u) {
+    if (u.username || u.password) return true;
+    const names = [...u.searchParams.keys(), ...new URLSearchParams(u.hash.slice(1)).keys()];
+    let path = u.pathname;
+    try { path = decodeURIComponent(path); } catch { path = u.pathname; }
+    return names.some((n) => LK_RISK_Q.test(n)) || LK_RISK_P.test(path);
+  }
+  // Адрес ссылки → { href, key (без #), u, text }; не сайт или claude.ai — null.
+  function lkItem(href, text) {
+    let u;
+    try { u = new URL(href); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol) || /(^|\.)claude\.ai\.*$/i.test(u.hostname)) return null;
+    const k = new URL(u.href);
+    k.hash = '';
+    return { href: u.href, key: k.href, u, text: (text || '').replace(/\s+/g, ' ').trim() };
+  }
+  // Адрес из текста: хвостовая пунктуация — не его, закрывающая скобка — если открывающей в адресе нет.
+  const lkTrim = (s) => {
+    let t = s.replace(/[.,;:!?…'"»]+$/, '');
+    while (/[)\]}]$/.test(t) && (t.match(/[([{]/g) || []).length < (t.match(/[)\]}]/g) || []).length) t = t.slice(0, -1).replace(/[.,;:!?…]+$/, '');
+    return t;
+  };
+  // Ссылки строки ленты: { list, after } — after: узел, за которым встаёт ряд; null — строка не наша.
+  function lkFind(row) {
+    const list = [];
+    const add = (it) => { if (it && list.length < LK_MAX && !list.some((x) => x.key === it.key)) list.push(it); };
+    const human = row.querySelector(D.SEL.lkHuman);
+    if (human) {
+      // Текст — пузырь (.cds-user-message-body, без имён вложений); ряд — за пузырём, в колонке сообщения (она
+      // прижимает всё вправо); пузыря нет (старая разметка) — текст всего сообщения, ряд — за ним.
+      const msg = human.querySelector(D.SEL.lkHumanBody) || human;
+      let after = msg;
+      while (after !== human && after.parentElement !== human) after = after.parentElement;
+      for (const a of msg.querySelectorAll(D.SEL.lkA)) if (/^https?:/i.test(a.getAttribute('href'))) add(lkItem(a.href, a.textContent));
+      for (const m of msg.textContent.matchAll(LK_TEXT)) add(lkItem(lkTrim(m[0]), ''));
+      return { list, after, human };
+    }
+    const prose = [...row.querySelectorAll(D.SEL.lkProse)].filter((p) => !p.closest('.eo-lk-row, .eo-hvp-row'));
+    for (const p of prose) {
+      for (const a of p.querySelectorAll(D.SEL.lkA)) {
+        if (!a.closest('.eo-lk-row, .eo-hvp-row') && /^https?:/i.test(a.getAttribute('href'))) add(lkItem(a.href, a.textContent));
+      }
+    }
+    const last = prose.pop() || null;
+    const hvp = last?.nextElementSibling;
+    return { list, after: hvp?.classList.contains('eo-hvp-row') ? hvp : last, human: null };
+  }
+
+  /* Сведения сайтов — за сеанс вкладки: адрес → ответ фона (null — в пути). Видимая карточка просит, очередь отдаёт
+     фону по LK_PAR за раз; ответ красит все карточки этого адреса. */
+  const lkMeta = new Map();
+  const lkQueue = [];
+  let lkRun = 0;
+  function lkLoad(key) {
+    if (lkMeta.has(key)) { lkPaintAll(key); return; }
+    if (!lkQueue.includes(key)) lkQueue.push(key);
+    lkPump();
+  }
+  function lkPump() {
+    while (lkRun < LK_PAR && lkQueue.length) {
+      const key = lkQueue.shift();
+      if (lkMeta.has(key)) { lkPaintAll(key); continue; }
+      lkMeta.set(key, null);
+      lkRun += 1;
+      const done = (r) => {
+        lkRun -= 1;
+        if (signal.aborted) return;
+        lkMeta.set(key, r && typeof r === 'object' ? r : { error: 'net' });
+        lkPaintAll(key);
+        lkPump();
+      };
+      if (!chrome.runtime?.id) { done(null); continue; }
+      chrome.runtime.sendMessage({ type: 'darhanio:link-meta', url: key }).then(done, () => done(null));
+    }
+  }
+  const lkIO = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      lkIO.unobserve(e.target);
+      // Между созданием карточки и появлением на экране страница могла поменять data-url.
+      const key = e.target.eoLk?.key;
+      if (!key) continue;
+      if (!lkMeta.get(key)) e.target.dataset.state = 'wait';
+      lkLoad(key);
+    }
+  });
+  function lkPaintAll(key) {
+    const m = lkMeta.get(key);
+    if (m) { for (const f of lkWait.get(key) || []) f(m); lkWait.delete(key); }
+    for (const c of document.querySelectorAll('.eo-lk')) if (c.eoLk?.key === key) lkPaint(c);
+  }
+  /* Источник превью для других частей (r28-prevyu; колонка «Файлы чата» — r27-fajly): адрес → обещание того
+     же ответа фона, что у карточки ленты ({ ok, title, desc, site, pic, ico } | { ok: false, status } | { error }; pic и
+     ico — data:-адреса), через ту же очередь и память; null — адрес не грузим (не сайт, claude.ai, локальная сеть,
+     личная ссылка). */
+  const lkWait = new Map(); // адрес → ждущие ответа
+  function lkPreview(href) {
+    const it = lkItem(href, '');
+    if (!it || lkLocal(it.u.hostname) || lkRisky(it.u)) return Promise.resolve(null);
+    if (lkMeta.get(it.key)) return Promise.resolve(lkMeta.get(it.key));
+    return new Promise((res) => {
+      if (!lkWait.has(it.key)) lkWait.set(it.key, []);
+      lkWait.get(it.key).push(res);
+      lkLoad(it.key);
+    });
+  }
+  D.lk = { preview: lkPreview };
+  // Значок сайта — data:-адрес от фона (bg/sys.js lpPic): чужой сайт прямым <img src> не грузим. Картинка —
+  // когда загрузилась (до того и без значка — глобус, без «битой картинки»).
+  function lkIco(box, src) {
+    if (!src || box.dataset.src === src) return;
+    box.dataset.src = src;
+    const img = new Image();
+    img.alt = '';
+    img.addEventListener('load', () => { if (img.naturalWidth > 1 && box.dataset.src === src) box.replaceChildren(img); }, { once: true });
+    img.src = src;
+  }
+  /* Картинки у сайта нет (или фон сайт не читает, или страницы нет) — не голый глобус, а лицо сайта: значок крупно на светлой плашке (нет значка — первая буква домена
+     на той же плашке) и имя сайта. Заголовок и домен — ниже, в теле карточки. */
+  function lkFace(card, m) {
+    const { media, site } = card.eoLk;
+    if (!media || media.querySelector('.eo-lk-face')) return;
+    const host = site.dataset.host;
+    const face = document.createElement('div');
+    face.className = 'eo-lk-face';
+    const big = document.createElement('span');
+    big.className = 'eo-lk-big';
+    if (m?.ico) {
+      const img = new Image();
+      img.alt = '';
+      img.src = m.ico;
+      big.append(img);
+    } else {
+      big.dataset.letter = '';
+      big.textContent = ((host.match(/[\p{L}\p{N}]/u) || ['?'])[0]).toUpperCase();
+    }
+    const name = document.createElement('span');
+    name.className = 'eo-lk-name';
+    name.textContent = m?.site || host;
+    face.append(big, name);
+    media.replaceChildren(face);
+  }
+  function lkPaint(card) {
+    const m = lkMeta.get(card.eoLk?.key);
+    if (!m || !card.eoLk) return;
+    const { a, desc, ico, media, site } = card.eoLk;
+    if (m.error || (m.ok === false && m.status !== 404 && m.status !== 410)) {
+      card.dataset.state = 'plain';
+      lkFace(card, null);
+      return;
+    }
+    if (m.ok === false) {
+      card.dataset.state = 'dead';
+      desc.textContent = T.dead(m.status);
+      lkFace(card, null);
+      return;
+    }
+    card.dataset.state = 'ok';
+    if (m.title) a.textContent = m.title;
+    desc.textContent = m.desc || '';
+    if (m.site && m.site.toLowerCase() !== site.textContent.toLowerCase()) site.textContent = `${m.site} · ${site.dataset.host}`;
+    lkIco(ico, m.ico);
+    if (!media || media.querySelector('.eo-lk-pic, .eo-lk-face')) return;
+    if (!m.pic) { lkFace(card, m); return; }
+    // Картинка — data:-адрес от фона (og:image или первая крупная картинка страницы, уменьшенная): не прямой <img src>.
+    const pic = new Image();
+    pic.className = 'eo-lk-pic';
+    pic.alt = '';
+    pic.decoding = 'async';
+    pic.addEventListener('load', () => {
+      pic.toggleAttribute('data-ok', true);
+      for (const x of [...media.children]) if (x !== pic) x.remove(); // глобус не просвечивает сквозь прозрачную картинку
+    }, { once: true });
+    pic.addEventListener('error', () => { pic.remove(); lkFace(card, m); }, { once: true });
+    pic.src = m.pic;
+    media.append(pic);
+  }
+  function lkCard(it) {
+    const local = lkLocal(it.u.hostname);
+    const load = !local && !lkRisky(it.u);
+    const el = (tag, cls) => { const x = document.createElement(tag); if (cls) x.className = cls; return x; };
+    const card = el('div', 'eo-lk');
+    card.dataset.url = it.key;
+    card.dataset.state = load ? 'idle' : 'plain';
+    let media = null;
+    if (load) {
+      media = el('div', 'eo-lk-media');
+      media.append(D.hv.hvIcon('globe', 28));
+      card.append(media);
+    }
+    const body = el('div', 'eo-lk-body');
+    const line = el('div', 'eo-lk-site');
+    const ico = el('span', 'eo-lk-ico');
+    ico.append(D.hv.hvIcon('globe', 14));
+    const site = el('span');
+    site.dataset.host = it.u.hostname.replace(/^www\./, '');
+    site.textContent = site.dataset.host;
+    line.append(ico, site);
+    const a = el('a', 'eo-lk-a');
+    a.href = it.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    // Текст ссылки — пока нет заголовка сайта; голый адрес — короче: домен и путь.
+    const bare = !it.text || /^https?:\/\//i.test(it.text) || it.text === site.dataset.host;
+    a.textContent = bare ? `${site.dataset.host}${it.u.pathname.replace(/\/$/, '')}` : it.text;
+    const desc = el('div', 'eo-lk-desc');
+    if (!load) desc.textContent = local ? T.local() : T.risky();
+    body.append(line, a, desc);
+    card.append(body);
+    card.eoLk = { a, desc, ico, media, site, u: it.u, key: load ? it.key : '' };
+    if (load) { if (lkMeta.get(it.key)) lkPaint(card); else lkIO.observe(card); }
+    return card;
+  }
+
+  /* Проход по строкам ленты (шаг цикла, не чаще LK_SCAN_MS): строка не менялась с разбора — её ряд на месте. */
+  const lkRows = new WeakMap(); // строка ленты → { el, n }
+  let lkT = 0;
+  function lkScan() {
+    for (const row of D.feedRows()) {
+      const was = lkRows.get(row);
+      if (D.feedFresh(row, was) && (!was.el || row.contains(was.el))) continue;
+      if (row.matches(D.SEL.lkBusy) || row.querySelector(D.SEL.lkBusy)) continue;
+      const { list, after, human } = lkFind(row);
+      const sig = list.map((x) => x.key).join('\n');
+      let el = was?.el || null;
+      if (el && (el.dataset.sig !== sig || !row.contains(el))) { el.remove(); el = null; }
+      if (list.length && after && !el) {
+        el = document.createElement('div');
+        el.className = 'eo-lk-row';
+        el.dataset.sig = sig;
+        if (human) el.dataset.side = 'human';
+        el.append(...list.map(lkCard));
+      }
+      if (el && !after) { el.remove(); el = null; }
+      if (el && el.previousElementSibling !== after) after.after(el);
+      lkRows.set(row, { el, n: D.feedN });
+    }
+  }
+  function feedLinks() {
+    if (!lkT) lkT = setTimeout(() => { lkT = 0; lkScan(); }, LK_SCAN_MS);
+  }
+  signal.addEventListener('abort', () => {
+    clearTimeout(lkT);
+    lkIO.disconnect();
+    for (const x of document.querySelectorAll('.eo-lk-row')) x.remove();
+  });
+  Object.assign(D.hv.HV_ICONS, {
+    globe: ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z', 'M2 12h20', 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'],
+  });
+  D.onStart(() => D.step('feedLinks', feedLinks, { after: 'feedAlign' }));
+})();

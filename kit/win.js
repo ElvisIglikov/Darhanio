@@ -64,8 +64,8 @@
 //     — своя регистрация на время жеста: Esc возвращает прежнее место, окно не закрывается. Фокус в поле (на claude.ai он
 //     обычно в поле ввода) D.overlay Esc пропускает — жест гасит его сам своим keydown на захвате, как hvwGesture
 //     (feat/html-win.js), иначе Esc ушёл бы claude.ai и остановил ответ.
-//   - поля шапки слева и справа равны (Darhanio/CLAUDE.md, отступы): 10 px до первого кружка и до последней кнопки
-//     (у окон HTML 12 и 6: класс .eo-win с них снят, вид прежний — feat/html-win.js). Признак нашего окна — класс .eo-win и data-eo-win="<id>".
+//   - поля шапки слева и справа равны: 10 px до первого кружка и до последней кнопки. У всех окон есть
+//     data-eo-win="<id>", у HTML класс .eo-win снят ради фона документа (feat/html-win.js).
 // Камни:
 //   - id регистрации Esc окна — `win:${id}`, не литерал (п. 3.1 плана распила): у каждого окна своя регистрация, иначе
 //     второе окно заменило бы первое в D.overlay. Исключение записано в docs/STANDART.md, п. 5.8; check.js такой id
@@ -151,7 +151,8 @@
   const changed = (w, why) => fire(w, 'onChange', why, w.api);
   function escOn(w) {
     w.offEsc?.();
-    w.offEsc = D.overlay.add({ id: `win:${w.id}`, prio: 2005, el: w.box, isOpen: () => w.box.isConnected && !w.min, close: () => w.close('esc') });
+    w.offEsc = D.overlay.add({ id: `win:${w.id}`, prio: 2005, el: w.box,
+      isOpen: () => !w.min && w.box.checkVisibility({ visibilityProperty: true }), close: () => w.close('esc') });
   }
   // Общий счётчик слоёв всех окон .eo-hvw (наши, HTML, расширений): box — выше видимых; уже сверху — null.
   function layer(box) {
@@ -404,7 +405,7 @@
       ac.abort();
       w.offEsc?.();
       const gone = () => box.remove();
-      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(gone, gone);
+      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration }).finished.then(gone, gone);
       try { o.onClose?.(why); } catch (err) { console.error('Darhanio: D.win onClose', w.id, err); }
     };
     w.api = {

@@ -4,9 +4,10 @@
 //
 // Разделы: 70. Левая панель: «Оформление», «Расширения», порядок строк, закрепле….
 // Стили: css/66-nav.css.
-// Опоры: D.signal, feat/nav.js (D.nav.navMoreItems, D.nav.navLabel), feat/ext.js (D.ext.EXT_LIST, D.ext.extRu),
+// Опоры: D.signal, feat/nav.js (D.nav.navMoreItems, D.nav.navLabel),
+//   feat/nav-own.js (D.navOrder.navOwnHas, D.navOrder.extRailButtons), feat/ext.js (D.ext.EXT_LIST, D.ext.extRu),
 //   feat/nav-edit.js (D.navOrder.navEd), feat/html.js (D.hv.HV_ICONS), feat/bm-manager.js (D.bmMan.navBookmarks),
-//   feat/nav-own.js (D.navOrder.extRailButtons), kit/toast.js (D.ui.toast).
+//   kit/toast.js (D.ui.toast).
 // Зовут: feat/nav-edit.js ×10, feat/nav-2.js ×5, feat/nav-own.js ×5, feat/bm-manager.js ×2, feat/ext-api.js ×2,
 //   feat/nav.js ×1.
 // Отдаёт D.navOrder: navLayout, navLayoutSave, navOwnHide, extPins, extPinSet, navKeyOf, navTopIn, navKids,
@@ -82,17 +83,21 @@
   // ── Хранилище: порядок и скрытые строки, места расширений. Кэш — до события storage или своей записи. ──
   // «Расширения» по умолчанию в «Ещё». Ключ стираем, только когда раскладка — умолчание;
   // показанная руками строка (hidden без eo:ext) сохраняется.
-  const NAV_DEF_HIDDEN = ['eo:ext'];
+  // –00:42: над виджетом — Поиск, Оформление, Заметки, Калькулятор; «Календарь», «Мои модули», «Моё
+  // расширение» (были в «⋯» справа) — строками, по умолчанию в «Ещё». Сохранённой раньше раскладке (без метки v: 2) они
+  // тоже спрятаны: показать — «Настроить панель» (глаз), сохранение ставит метку.
+  const NAV_NEW = ['eo:calendar', 'eo:mods', 'eo:myext'];
+  const NAV_DEF_HIDDEN = ['eo:ext', ...NAV_NEW];
   let navLay = null, extPinsC = null;
   const strArr = (a) => (Array.isArray(a) ? [...new Set(a.filter((k) => typeof k === 'string'))] : []);
   function navLayout() {
     if (navLay) return navLay;
     let v = null;
     try { v = JSON.parse(localStorage.getItem(NAV_LAYOUT) || 'null'); } catch {}
-    return (navLay = { order: strArr(v?.order), hidden: v ? strArr(v.hidden) : [...NAV_DEF_HIDDEN] });
+    return (navLay = { order: strArr(v?.order), hidden: v ? strArr([...strArr(v.hidden), ...(v.v === 2 ? [] : NAV_NEW)]) : [...NAV_DEF_HIDDEN] });
   }
   function navLayoutSave(L) {
-    navLay = { order: strArr(L.order), hidden: strArr(L.hidden) };
+    navLay = { order: strArr(L.order), hidden: strArr(L.hidden), v: 2 };
     try {
       if (!navLay.order.length && navLay.hidden.length === NAV_DEF_HIDDEN.length && NAV_DEF_HIDDEN.every((k) => navLay.hidden.includes(k))) localStorage.removeItem(NAV_LAYOUT);
       else localStorage.setItem(NAV_LAYOUT, JSON.stringify(navLay));
@@ -110,7 +115,7 @@
     let v = null;
     try { v = JSON.parse(localStorage.getItem(EXT_PINS) || 'null'); } catch {}
     const out = {};
-    for (const [id, w] of Object.entries(v && typeof v === 'object' ? v : {})) if ((w === 'left' || w === 'right') && D.ext.EXT_LIST.some((e) => e.id === id)) out[id] = w;
+    for (const [id, w] of Object.entries(v && typeof v === 'object' ? v : {})) if ((w === 'right' || (w === 'left' && !D.navOrder.navOwnHas(id))) && D.ext.EXT_LIST.some((e) => e.id === id)) out[id] = w; // «слева» у модуля со своей строкой (Калькулятор) — не второй строкой
     return (extPinsC = out);
   }
   function extPinSet(id, where) {
@@ -137,6 +142,7 @@
     if (w.hasAttribute('data-eo-looknav')) return 'eo:look';
     if (w.hasAttribute('data-eo-tunenav')) return 'eo:tune';
     if (w.hasAttribute('data-eo-extnav')) return 'eo:ext';
+    if (w.hasAttribute('data-eo-ownnav')) return `eo:${w.getAttribute('data-eo-ownnav')}`; // «Калькулятор», «Календарь», «Мои модули», «Моё расширение»
     if (w.hasAttribute('data-eo-extpin')) return `ext:${w.getAttribute('data-eo-extpin')}`;
     if (w.hasAttribute('data-eo-navmore')) return 'more';
     const el = w.matches('[data-nav-item]') ? w : w.querySelector('[data-nav-item]');
@@ -169,7 +175,7 @@
   // «Оформление»…) тоже a со значком. Считать её «Создать»/«Поиском» нельзя: navBookmarks ставил «Закладки» после
   // последней такой строки — то есть после самих наших строк, двигал узлы на каждом проходе, наблюдатель общего цикла
   // будил его снова — вкладка висла. Наши строки пропускаем.
-  const NAV_OWN = '[data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]';
+  const NAV_OWN = '[data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin]';
   function navTopIn(box) {
     const out = [];
     for (let k = box?.firstElementChild; k; k = k.nextElementSibling) {
