@@ -1,36 +1,36 @@
-// feat/folds-paint.js — свёртки: проход разметки paint — головы свёрток, тела, крупные головы, кнопки ответа; высота длинного ответа и отбор записей needs.
+// feat/folds-paint.js — свёртки: проход разметки paint — головы свёрток, тела, крупные головы, строка «Развернуть» и отбор записей needs.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.t, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +33),
-//   feat/folds-whole.js (D.folds.barPlace, D.folds.longRoot, D.folds.wholeKey +2),
-//   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet).
-// Зовут: feat/folds-start.js ×6.
-// Отдаёт D.folds: paint, safePaint, ro, watching, watchNew, needs.
+// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +27),
+//   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet),
+//   feat/folds-whole.js (D.folds.barPlace).
+// Зовут: feat/folds-start.js ×3.
+// Отдаёт D.folds: paint, safePaint, needs.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - сердце свёрток: один проход по ответам ленты (find в folds.js) ставит головы и метки тел ровно по тому, что
 //     сейчас в ленте, и снимает ушедшее. Здесь же то, что нужно только ему: подпись крупной головы (BIG_RE,
-//     bigLabel — «❓ ЖДЁТ ТЕБЯ», «💬 ОТВЕЧАЮ», «🔨 ДЕЛАЮ», «⏸ ВИСИТ»), замер высоты ответа (ResizeObserver ro,
-//     порог «Свернуть ответ») и needs — будить ли проход по записям наблюдателя (сам наблюдатель — feat/folds-start.js).
-//   - распил-2 (10.12): перенос строк 51–71, 766–906, 1337–1395 прежнего folds.js без правок. Файл ниже
-//     feat/folds-feed.js: ro создаётся после dotRO, как было.
+//     bigLabel — «❓ ЖДЁТ ТЕБЯ», «💬 ОТВЕЧАЮ», «🔨 ДЕЛАЮ», «⏸ ВИСИТ») и needs —
+//     будить ли проход по записям наблюдателя (сам наблюдатель — feat/folds-start.js).
+//   - распил-2 (10.12): перенос строк 51–71, 766–906, 1337–1395 прежнего folds.js без правок. Замер высоты
+//     для «Свернуть ответ» (ResizeObserver ro) снят вместе с кнопкой.
 //   - связь частей — D.folds (место создаёт folds.js): в начале файла «const {…} = D.folds; // <файл>» по файлам-
 //     источникам, в конце — Object.defineProperties(D.folds, …). По этим строкам генератор (tools/karta-papok.js)
 //     и пишет «Опоры» и «Зовут» выше.
 // Камни:
-//   - paint раскладку не читает (его зовёт наблюдатель на каждой порции ответа): высота — только из ro.
+//   - paint раскладку не читает (его зовёт наблюдатель на каждой порции ответа).
 //   - узлы React не переносим: головы — свои узлы перед тегом, тела — метки data-eo-fold-body, строки-теги — пустой
 //     nodeValue (st.blank, вернуть при снятии).
 // Проверка: tools/test/zones/lenta/svertki.js (свёртка туда и обратно), снимки зон lenta и zakladki.
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
-    signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL_MIN, WHOLE, LONG_SCREENS, LONG_KEEP,
-    WAIT_RE, ANS_ITEM, ANS_OPT, ANSWER, LINE, load, save, remember, known, chosen, own, set, rawOf, bareOf, edgesOf, within,
+    st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL_MIN,
+    WAIT_RE, ANS_ITEM, ANS_OPT, LINE, load, save, remember, known, chosen, own, set, rawOf, bareOf, edgesOf, within,
     answers, liveOf, find, makeHead, place,
   } = D.folds;
-  const { barPlace, longRoot, wholeKey, makeWhole, sumPlace } = D.folds; // feat/folds-whole.js
+  const { barPlace } = D.folds; // feat/folds-whole.js
   const { ansPaint, wordsPaint, ansHotSet } = D.folds; // feat/folds-ans.js
 
   // Крупная голова: «💬 …» и «❗ ЖДЁТ ТЕБЯ — N» — главные блоки ответа, на плашке.
@@ -73,8 +73,6 @@
     const heads = new Map();
     const bars = new Map();
     const ends = new Map();
-    const wholes = new Map();
-    const sums = new Map();
     const ans = new Map();
     const ansOpts = new Set();
     const ansWords = [];
@@ -133,36 +131,13 @@
       }
       if (!live(answer)()) ansPaint(answer, folds, heads, ans, ansOpts, ansWords);
       else if (folds.some((f) => WAIT_RE.test(f.title))) ansWait = true;
-      // Длинный ответ (12ф): свёрнут ли — из памяти; высота — из замера ResizeObserver (здесь раскладку не читаем).
-      watchTall(answer);
-      const spot = longRoot(answer, folds);
-      const w = spot && wholeKey(answer, spot.first);
-      const had = st.wholes.get(answer);
-      if (w && had?.eoWhole && (had.eoWhole.key !== w.key || had.eoWhole.alias !== w.alias) && !known(w) && known(had.eoWhole)) { remember(w, chosen(had.eoWhole)); save(); }
-      const shut = Boolean(w) && chosen(w) === true;
-      // Строка — только если есть что разворачивать: хотя бы одна непустая свёртка.
+      // Кнопки «Свернуть ответ» посреди ответа и свёрнутого целиком ответа нет: ответ всегда раскрыт, блоки идут по порядку
+      // Ждёт тебя → Отвечаю → Делаю → Висит. Строка — только если есть что разворачивать: хотя бы одна непустая свёртка.
       if (folds.length >= ALL_MIN && folds.some((f) => !emptyOf(f))) {
-        const placed = barPlace(answer, folds, opened, shut);
+        const placed = barPlace(answer, folds, opened);
         if (placed?.bar) bars.set(answer, placed.bar);
         if (placed?.end) ends.set(answer, placed.end);
       }
-      if (!w) continue;
-      const h = st.tall.get(answer);
-      const tall = h == null ? Boolean(had) : h > longLimit(answer);
-      if (!shut && !tall) continue;
-      const whole = had ?? makeWhole();
-      if (spot.first.nextElementSibling !== whole && !place(whole, spot.root, spot.first.nextElementSibling)) continue;
-      wholes.set(answer, whole);
-      set(whole, WHOLE, shut ? 'closed' : 'open');
-      set(whole, HEAD, shut ? 'closed' : 'open');
-      set(whole, 'aria-expanded', String(!shut));
-      set(whole, LABEL, shut ? D.t('▸ Развернуть ответ', '▸ Expand answer') : D.t('▾ Свернуть ответ', '▾ Collapse answer'));
-      set(whole, 'aria-label', shut ? D.t('Развернуть ответ', 'Expand answer') : D.t('Свернуть ответ', 'Collapse answer'));
-      whole.eoWhole = { key: w.key, alias: w.alias, answer };
-      if (!shut) continue;
-      // Под свёрнутой кнопкой спрятано всё (и головы свёрток, и нижняя строка); над первым абзацем — копия «Ждёт тебя».
-      for (let n = whole.nextElementSibling; n; n = n.nextElementSibling) mark(n, LONG, 'closed');
-      sumPlace(answer, spot.first, whole, live(answer)(), sums);
     }
     works.forEach(([head, f], i) => {
       const now = i === works.length - 1;
@@ -171,10 +146,6 @@
     });
     for (const [open, head] of st.heads) if (heads.get(open) !== head) head.remove();
     st.heads = heads;
-    for (const [answer, whole] of st.wholes) if (wholes.get(answer) !== whole) whole.remove();
-    st.wholes = wholes;
-    for (const [answer, sum] of st.sums) if (sums.get(answer) !== sum) sum.node?.remove();
-    st.sums = sums;
     for (const [at, wrap] of st.ans) if (ans.get(at) !== wrap) { wrap.remove(); if (!ans.has(at)) set(at, ANS_ITEM, null); }
     for (const li of st.ansOpt) if (!ansOpts.has(li)) { set(li, ANS_OPT, null); set(li, 'tabindex', null); }
     st.ans = ans; st.ansOpt = ansOpts; st.ansWait = ansWait;
@@ -183,7 +154,6 @@
     st.ansWords = ansWords;
     if (hot) st.ansHot = hot; else ansHotSet(null);
     wordsPaint();
-    for (const a of watching) if (!a.isConnected) { ro.unobserve(a); watching.delete(a); }
     for (const [answer, bar] of st.bars) if (bars.get(answer) !== bar) bar.remove();
     for (const [answer, end] of st.ends) if (ends.get(answer) !== end) end.remove();
     st.bars = bars;
@@ -205,39 +175,6 @@
     st.pending = pending;
   }
   const safePaint = () => { try { paint(); } catch (e) { console.warn('Darhanio folds:', e); } };
-
-  // Высота ответов для «Свернуть ответ» — ResizeObserver: paint() раскладку не читает (наблюдатель мутаций зовёт его на
-  // каждой порции ответа). Ответ перешёл порог — один проход за кадр. Свёрнутый не меряем: развернули — кнопка на
-  // месте по прошлому замеру, пока не придёт новый.
-  const longLimit = (answer) => LONG_SCREENS * innerHeight * (st.wholes.has(answer) ? LONG_KEEP : 1);
-  let longFrame = 0;
-  const longWake = () => { if (!longFrame) longFrame = requestAnimationFrame(() => { longFrame = 0; safePaint(); }); };
-  const ro = new ResizeObserver((list) => {
-    try {
-      let wake = false;
-      for (const { target, contentRect } of list) {
-        if (st.wholes.get(target)?.getAttribute(WHOLE) === 'closed') continue;
-        const was = st.tall.get(target);
-        st.tall.set(target, contentRect.height);
-        if ((was != null && was > longLimit(target)) !== contentRect.height > longLimit(target)) wake = true;
-      }
-      if (wake) longWake();
-    } catch (e) { console.warn('Darhanio folds (ответ):', e); }
-  });
-  const watching = new Set();
-  const watchTall = (answer) => { if (!watching.has(answer)) { watching.add(answer); ro.observe(answer); } };
-  // Новый ответ без сырых тегов проход не будит — на замер его подписываем сразу.
-  const watchNew = (records) => {
-    for (const r of records) {
-      if (r.type !== 'childList') continue;
-      for (const n of r.addedNodes) {
-        if (n.nodeType !== 1 || own(n) || !(n.matches(ANSWER) || n.querySelector(ANSWER))) continue;
-        for (const a of answers()) watchTall(a);
-        return;
-      }
-    }
-  };
-  addEventListener('resize', () => { try { longWake(); } catch (e) { console.warn('Darhanio folds (ответ):', e); } }, { signal });
 
   // Нужен ли проход: сырой тег (новый абзац, текст абзаца стал тегом), новый сосед у размеченных узлов (тело
   // дописывается), ответ дописан (метка снялась / кнопка «Стоп» ушла — свёртка без пары раскрывается обратно).
@@ -267,6 +204,6 @@
   };
 
   Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
-    paint, safePaint, ro, watching, watchNew, needs,
+    paint, safePaint, needs,
   }));
 })();

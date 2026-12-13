@@ -1,20 +1,19 @@
 // folds.js — свёртки <details> в ответах Claude: вход и ядро — стоп старой копии, свой CSS, имена атрибутов, память выбора, разбор сырых тегов.
 // Перенос под claude.ai/code.
 //
-// Части (порядок манифеста — после core/start.js): folds.js — ядро; feat/folds-whole.js — «Развернуть / Свернуть»,
-// «Свернуть ответ», копия «Ждёт тебя»; feat/folds-ans.js — ответы щелчком «да / нет»; feat/folds-feed.js — ответ-точка,
+// Части (порядок манифеста — после core/start.js): folds.js — ядро; feat/folds-whole.js — «Развернуть / Свернуть»;
+// feat/folds-ans.js — ответы щелчком «да / нет»; feat/folds-feed.js — ответ-точка,
 // волнистая линия, цены в таблицах; feat/folds-paint.js — проход разметки paint; feat/folds-start.js — наблюдатель,
 // нажатия, Esc, запуск и стоп. Вид — folds.css.
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×36, feat/folds-whole.js ×29, feat/folds-feed.js ×23, feat/folds-start.js ×19,
-//   feat/folds-ans.js ×12.
-// Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN,
-//   WHOLE, LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX,
-//   ANS, ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
+// Зовут: feat/folds-paint.js ×30, feat/folds-feed.js ×23, feat/folds-start.js ×18, feat/folds-ans.js ×12,
+//   feat/folds-whole.js ×8.
+// Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
+//   WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
 //   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
-//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place.
+//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
@@ -87,22 +86,10 @@
   const ALL = 'data-eo-fold-all';
   const ALL_END = 'data-eo-fold-all-end';
   const ALL_MIN = 2;
-  // «Свернуть ответ»: у ответа выше двух
-  // экранов под первым абзацем — кнопка вида свёрток «▾ Свернуть ответ / ▸ Развернуть ответ»; по умолчанию НЕ свёрнут;
-  // раз появившись, держится с запасом KEEP (у порога не мигает). Развернуть — сразу весь ответ, без шага сводки
-  // Копия «Ждёт тебя» (12ф³: «все места, которые от меня требовались, были сразу сверху показаны»):
-  // раздел «Ждёт тебя» / «…сделай» попал в спрятанное — его заголовок и пункты (ссылки — ссылками) над первым абзацем;
-  // нажатие мимо ссылки — весь ответ.
-  const WHOLE = 'data-eo-fold-whole'; // кнопка ответа: open | closed (у неё и HEAD — вид и клавиши как у свёрток)
-  const LONG_SCREENS = 2;
-  const LONG_KEEP = 0.9;
-  const WAITS = 'data-eo-asum';            // копия «Ждёт тебя»
-  const WAITS_HEAD = 'data-eo-asum-head';  // её первая строка — заголовок
+  // Кнопки «Свернуть ответ» и копии «Ждёт тебя» над свёрнутым ответом нет:
+  // WAITS и LONG — только чтобы при старте снять их у прошлой копии скрипта (feat/folds-start.js, ATTRS).
+  const WAITS = 'data-eo-asum';            // прежняя копия «Ждёт тебя»
   const WAIT_RE = /^[^\p{L}\p{N}]*Жд[её]т\s+тебя(?![\p{L}])/iu;
-  const WAIT_DO_RE = /^[^\p{L}\p{N}]*(?:\p{L}+[,\s]+)?сделай(?![\p{L}])/iu;
-  const WAIT_MAX = 200;
-  const WAITS_LINES = 12;
-  const WAITS_LINE_MAX = 240;
   // Ответы щелчком: свои кнопки «да» / «нет» пункта, голова-свёртка пункта с ними, вариант пункта (li ответа).
   const ANS = 'data-eo-ans';
   const ANS_ITEM = 'data-eo-ans-item';
@@ -161,10 +148,9 @@
   const chosen = (f) => (st.open.has(f.key) ? st.open.get(f.key) : st.open.get(f.alias));
   // Поля сверх литерала st — отдельно от него (литерал правит и main: слияние без конфликта).
   st.bars = new Map(); st.ends = new Map(); // ответ → верхняя / нижняя строка «Развернуть · Свернуть»
-  st.wholes = new Map(); st.sums = new Map(); st.tall = new WeakMap(); // ответ → кнопка «Свернуть ответ» / копия «Ждёт тебя» / высота
   st.ans = new Map(); st.ansOpt = new Set(); st.ansWait = false; // пункт → кнопки «да / нет»; варианты; раздел в пишущемся ответе
   const norm = (v) => String(v ?? '').replace(/[\u200b\ufeff]/g, '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
-  const own = (n) => Boolean(n?.hasAttribute?.(HEAD) || n?.hasAttribute?.(WAVE) || n?.hasAttribute?.(ALL) || n?.hasAttribute?.(WAITS) || n?.hasAttribute?.(ANS));
+  const own = (n) => Boolean(n?.hasAttribute?.(HEAD) || n?.hasAttribute?.(WAVE) || n?.hasAttribute?.(ALL) || n?.hasAttribute?.(ANS));
   const set = (n, name, value) => {
     if (value == null) { if (n.hasAttribute(name)) n.removeAttribute(name); }
     else if (n.getAttribute(name) !== value) n.setAttribute(name, value);
@@ -188,9 +174,7 @@
   const blanked = (n) => st.blank.size > 0 && [...n.childNodes].some((k) => k.nodeType === 3 && k.nodeValue === '' && st.blank.has(k));
   const textOf = (n) => {
     if (n?.nodeType === 3) return valueOf(n);
-    if (n?.nodeType === 1 && n.hasAttribute(WAITS)) return ''; // копия «Ждёт тебя» — не текст ответа (ключи свёрток не едут)
-    const sums = st.sums.size > 0 && Boolean(n?.querySelector?.(`[${WAITS}]`));
-    if (!sums && (!st.blank.size || ![...st.blank.keys()].some((t) => n?.contains?.(t)))) return n?.textContent ?? '';
+    if (!st.blank.size || ![...st.blank.keys()].some((t) => n?.contains?.(t))) return n?.textContent ?? '';
     let out = '';
     for (const k of n.childNodes) out += k.nodeType === 1 || k.nodeType === 3 ? textOf(k) : '';
     return out;
@@ -414,10 +398,9 @@
   };
 
   Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
-    ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, LONG, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WHOLE,
-    LONG_SCREENS, LONG_KEEP, WAITS, WAITS_HEAD, WAIT_RE, WAIT_DO_RE, WAIT_MAX, WAITS_LINES, WAITS_LINE_MAX, ANS,
-    ANS_ITEM, ANS_OPT, HEADING, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
+    ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
+    WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
     DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
-    valueOf, textOf, rawOf, bareOf, edgesOf, within, titleOf, answers, liveOf, find, turnKey, makeHead, place,
+    valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place,
   }));
 })();

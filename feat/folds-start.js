@@ -2,10 +2,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.on, folds.js (D.folds.ac, D.folds.signal, D.folds.st +16),
+// Опоры: D.on, folds.js (D.folds.ac, D.folds.signal, D.folds.st +15),
 //   feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +12),
-//   feat/folds-paint.js (D.folds.paint, D.folds.safePaint, D.folds.ro +3),
-//   feat/folds-ans.js (D.folds.ansWordAt, D.folds.ansHotSet, D.folds.ansOf +1).
+//   feat/folds-ans.js (D.folds.ansWordAt, D.folds.ansHotSet, D.folds.ansOf +1),
+//   feat/folds-paint.js (D.folds.paint, D.folds.safePaint, D.folds.needs).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -13,7 +13,7 @@
 //   - всё, что folds.js делал при загрузке после определений, — одним файлом и в прежнем порядке: наблюдатель mo,
 //     слушатели (ответы щелчком раньше голов свёрток — stopImmediatePropagation), Esc на document, уборка сирот
 //     прошлой копии, четыре первых прохода, слушатель darhanio:folds-stop. Последний файл свёрток в манифесте.
-//   - что открыть по щелчку и Esc — toggle, toggleAll, sumStep, openUnder здесь же: это поведение нажатий.
+//   - что открыть по щелчку и Esc — toggle, toggleAll, openUnder здесь же: это поведение нажатий.
 //   - распил-2 (10.12): перенос строк 1396–1612 прежнего folds.js; одна правка — стоп обнуляет
 //     D.folds.waveRows / waveIdx (были let той же обёртки).
 //   - связь частей — D.folds (место создаёт folds.js): в начале файла «const {…} = D.folds; // <файл>» по файлам-
@@ -28,7 +28,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
-    ac, signal, st, HEAD, ATTRS, EMPTY, ALL, ALL_END, WHOLE, WAITS, ANS, ANS_ITEM, ANS_OPT, NOT_ANSWER, DOT, WAVE,
+    ac, signal, st, HEAD, ATTRS, EMPTY, ALL, ALL_END, WAITS, ANS, ANS_ITEM, ANS_OPT, NOT_ANSWER, DOT, WAVE,
     WAVE_RAW, save, remember,
   } = D.folds;
   const { ansWordAt, ansHotSet, ansOf, ansDo } = D.folds; // feat/folds-ans.js
@@ -36,11 +36,10 @@
     scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap, tablePaint,
     tableNeeds, safeTables,
   } = D.folds;
-  const { paint, safePaint, ro, watching, watchNew, needs } = D.folds; // feat/folds-paint.js
+  const { paint, safePaint, needs } = D.folds; // feat/folds-paint.js
 
   // Колбэк наблюдателя — микрозадача до отрисовки кадра: разметка встаёт раньше, чем тег мелькнёт сырым.
   const mo = new MutationObserver((records) => {
-    try { watchNew(records); } catch (e) { console.warn('Darhanio folds (ответ):', e); }
     try { if (needs(records)) paint(); } catch (e) { console.warn('Darhanio folds:', e); }
     try { if (dotNeeds(records)) dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); }
     try { const only = waveNeeds(records); if (only) wavePaint(only === true ? null : only); } catch (e) { console.warn('Darhanio folds (〰):', e); }
@@ -50,8 +49,6 @@
 
   // Открыть / закрыть (all — все свёртки того же ответа в то же состояние).
   const toggle = (head, all = false) => {
-    const w = head?.eoWhole;
-    if (w) { remember(w, head.getAttribute(WHOLE) !== 'closed'); save(); safePaint(); return; } // свёрнут ↔ весь
     const f = head?.eoFold;
     if (!f) return;
     const next = head.getAttribute(HEAD) !== 'open';
@@ -62,21 +59,7 @@
   };
   const headOf = (t) => {
     const h = t?.closest?.(`[${HEAD}]`);
-    if (h?.eoWhole) return st.wholes.get(h.eoWhole.answer) === h ? h : null;
     return h && !h.hasAttribute(EMPTY) && st.heads.get(h.eoFold?.open) === h ? h : null;
-  };
-  // Копия «Ждёт тебя» → её ответ; shut — свернуть обратно (Esc) или развернуть весь; focus — на кнопку ответа.
-  const sumOf = (t) => {
-    const n = t?.closest?.(`[${WAITS}]`);
-    return n && st.sums.get(n.eoAnswer)?.node === n ? n.eoAnswer : null;
-  };
-  const sumStep = (answer, shut, focus) => {
-    const whole = st.wholes.get(answer);
-    if (!whole) return;
-    remember(whole.eoWhole, shut);
-    save();
-    safePaint();
-    if (focus && whole.isConnected) whole.focus();
   };
   // «Развернуть / Свернуть»: все свёртки ответа. Нажата нижняя — она остаётся под курсором (что над ней выросло или
   // сжалось, ленту сдвигает).
@@ -88,7 +71,6 @@
     const open = button.getAttribute(ALL) === 'open';
     const top = bar.hasAttribute(ALL_END) ? bar.getBoundingClientRect().top : null;
     for (const h of st.heads.values()) if (h.eoFold?.answer === answer) remember(h.eoFold, open);
-    if (open && st.wholes.has(answer)) remember(st.wholes.get(answer).eoWhole, false); // «Развернуть» — и сам ответ
     save();
     safePaint();
     const now = top == null ? null : st.ends.get(answer);
@@ -145,16 +127,6 @@
       toggleAll(all);
       return;
     }
-    const sum = sumOf(e.target);
-    if (sum) {
-      // Ссылка — открывается сама; выделяли протяжкой — не нажатие.
-      if (e.target.closest('a[href]') || String(getSelection()?.toString() ?? '')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.detail > 1) return;
-      sumStep(sum, false, false);
-      return;
-    }
     const head = headOf(e.target);
     if (!head) return;
     e.preventDefault();
@@ -170,14 +142,6 @@
         e.stopPropagation();
         toggleAll(all);
         all.isConnected && all.focus();
-        return;
-      }
-      const sum = sumOf(e.target);
-      if (sum) {
-        if (e.target.closest('a[href]')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        sumStep(sum, false, true);
         return;
       }
       const head = headOf(e.target);
@@ -198,17 +162,7 @@
     if ([...document.querySelectorAll(OVERLAY)].some((d) => d.getClientRects().length)) return;
     const focus = document.activeElement ?? e.target;
     if (!focus || focus === document.body || focus.closest?.(NOT_ANSWER)) return;
-    // Копия «Ждёт тебя» — ответ остаётся свёрнутым, фокус на его кнопку.
-    const sum = focus.closest?.('a[href]') ? null : sumOf(focus);
-    if (sum) {
-      e.preventDefault();
-      e.stopPropagation();
-      sumStep(sum, true, true);
-      return;
-    }
-    // Открытая свёртка под фокусом, иначе раскрытая кнопка «Свернуть ответ» в фокусе — свернуть ответ.
-    const whole = headOf(focus);
-    const head = openUnder(focus) ?? (whole?.getAttribute(WHOLE) === 'open' ? whole : null);
+    const head = openUnder(focus);
     if (!head) return;
     e.preventDefault();
     e.stopPropagation();
@@ -235,11 +189,8 @@
   document.addEventListener('darhanio:folds-stop', () => {
     ac.abort();
     mo.disconnect();
-    ro.disconnect();
     dotRO.disconnect();
     for (const h of st.heads.values()) h.remove();
-    for (const n of [...st.wholes.values(), ...[...st.sums.values()].map((x) => x.node)]) n?.remove();
-    st.wholes.clear(); st.sums.clear(); watching.clear();
     for (const n of st.marked) for (const a of ATTRS) n.removeAttribute(a);
     for (const [n, value] of st.blank) if (n.nodeValue === '') n.nodeValue = value;
     for (const n of st.dots.keys()) n.removeAttribute(DOT);

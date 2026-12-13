@@ -1,9 +1,8 @@
 /* Darhanio — свёртки <details> в ответах Claude (folds.js). */
 
-/* Сырые теги, тело закрытой свёртки и всё под кнопкой свёрнутого ответа не видны. */
+/* Сырые теги и тело закрытой свёртки не видны. */
 [data-eo-fold-raw],
-[data-eo-fold-body="closed"],
-[data-eo-fold-long="closed"] { display: none !important; }
+[data-eo-fold-body="closed"] { display: none !important; }
 
 /* Заголовок: ▸/▾ и подпись из атрибута (в копию текста не идёт); длинная подпись переносится под текст, не под стрелку. */
 [data-eo-fold-head] {
@@ -102,37 +101,6 @@
 [data-eo-fold-all]:not([data-eo-fold-all="bar"]):hover { text-decoration-color: currentColor; }
 [data-eo-fold-all][aria-disabled="true"] { color: inherit; opacity: 0.45; text-decoration: none; cursor: default; }
 [data-eo-fold-all]:focus-visible { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 2px; }
-
-/* «Свернуть ответ» у длинного ответа («мизерная… должно быть заметнее»): плашка
-   вида заголовка свёртки. Черты слева у свёрнутой, нет — */
-[data-eo-fold-head][data-eo-fold-whole] {
-  margin: 8px 0 8px -4px;
-  padding: 4px 12px 4px calc(8px + 0.9em);
-  border-radius: 8px;
-  background: rgba(127, 127, 127, 0.12);
-  font-weight: 600;
-}
-[data-eo-fold-head][data-eo-fold-whole]:hover { background: rgba(127, 127, 127, 0.2); }
-[data-eo-fold-head][data-eo-fold-whole]:active { background: rgba(127, 127, 127, 0.3); }
-
-/* Копия «Ждёт тебя» над свёрнутым ответом: янтарный тон, цвет текста свой, без черты слева (то же слово про линии); ссылки подчёркнуты. */
-[data-eo-asum] {
-  display: block;
-  box-sizing: border-box;
-  margin: 2px 0 8px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--cds-text-accent, rgb(245, 158, 11)) 10%, transparent);
-  color: inherit;
-  cursor: pointer;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  transition: background-color 0.15s;
-}
-[data-eo-asum]:hover { background: color-mix(in srgb, var(--cds-text-accent, rgb(245, 158, 11)) 16%, transparent); }
-[data-eo-asum]:focus-visible { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 1px; }
-[data-eo-asum-head] { font-weight: 600; }
-[data-eo-asum] a[href] { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* Цены в таблицах — одной строкой; метку ставит folds.js. */
 :is(td, th)[data-eo-nowrap] { white-space: nowrap !important; }
