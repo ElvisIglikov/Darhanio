@@ -10,6 +10,21 @@
     if (d.darhanio === 'hv-zoom') zoom(Number(d.z) || 1);
     else if (d.darhanio === 'hv-print') print();
   };
+  /* щелчок по кадру видео — play/pause, когда рамке не дали fullscreen (внутри claude.ai); копия hvframe.js, смысл
+     и проверки — там. Ставим после document.open (он снимает обработчики окна). */
+  const vidTap = () => {
+    const VID_BAR = 72;
+    let vidWas = null;
+    addEventListener('click', (e) => { vidWas = e.target instanceof HTMLVideoElement ? e.target.paused : null; }, true);
+    addEventListener('click', (e) => {
+      const v = e.target;
+      const was = vidWas;
+      vidWas = null;
+      if (was === null || document.fullscreenEnabled || !e.isTrusted || !e.detail || e.button !== 0 || e.defaultPrevented) return;
+      if (!(v instanceof HTMLVideoElement) || !v.controls || e.offsetY > v.clientHeight - VID_BAR) return;
+      requestAnimationFrame(() => setTimeout(() => { if (v.paused === was) { if (was) v.play().catch(() => {}); else v.pause(); } }));
+    });
+  };
   addEventListener('message', function first(e) {
     if (e.source !== parent || e.data?.darhanio !== 'hv-copy') return;
     /* простой текст (?t=1: .txt, .log, .csv, .json) — как есть, строками: разметкой HTML он слипался в абзац,
@@ -35,6 +50,7 @@
       k.stopPropagation();
       if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, '*');
     }, true);
+    vidTap();
     parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
   });
   parent.postMessage({ darhanio: 'hv-copy-ready' }, '*');

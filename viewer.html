@@ -40,7 +40,8 @@
 </style>
 </head>
 <body>
-<iframe id="f" title="Файл"></iframe>
+<!-- allow — «Во весь экран» и щелчок по кадру видео, когда лист остаётся рамкой #f во вкладке или на втором экране (сайт, копия из чата). Внутри claude.ai не передать (fullscreen=self) — там щелчок по кадру ведут hvframe.js и copy.js -->
+<iframe id="f" title="Файл" allow="fullscreen"></iframe>
 <div id="msg"></div>
 <div id="note" title="Убрать">Копия файла из чата: на этом Маке его нет</div>
 <script src="viewer.js"></script>

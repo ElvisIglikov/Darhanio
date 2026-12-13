@@ -114,6 +114,24 @@
     e.stopPropagation();
     window.open(a.href, '_blank', 'noopener');
   }, true);
+  /* у claude.ai в Permissions-Policy fullscreen=self —
+     рамке просмотра (панель, окно) «Во весь экран» не передать, а без него Chrome не играет видео щелчком по кадру, только
+     маленькой ▶ внизу. Щелчок по кадру видео с controls — play/pause сами. Полоса controls внизу (кнопки, ползунок) — её;
+     сменил состояние кто-то сам (controls, скрипт листа) — не трогаем. Вкладка и второй экран: fullscreen есть — Chrome сам.
+     Состояние до щелчка — в захвате на окне, раньше обработчиков листа (onclick="this.paused ? …" не отменяем); решаем на
+     всплытии, сверяем через кадр — лист, переключивший видео обещанием или rAF, тоже успевает. Только щелчок мышью или
+     касанием человека: video.click() скрипта и клавиатура (detail 0) — нет. Тот же код — в copy.js (копия файла из чата). */
+  const VID_BAR = 72; // px снизу: родная полоса controls
+  let vidWas = null;
+  addEventListener('click', (e) => { vidWas = e.target instanceof HTMLVideoElement ? e.target.paused : null; }, true);
+  addEventListener('click', (e) => {
+    const v = e.target;
+    const was = vidWas;
+    vidWas = null;
+    if (was === null || document.fullscreenEnabled || !e.isTrusted || !e.detail || e.button !== 0 || e.defaultPrevented) return;
+    if (!(v instanceof HTMLVideoElement) || !v.controls || e.offsetY > v.clientHeight - VID_BAR) return;
+    requestAnimationFrame(() => setTimeout(() => { if (v.paused === was) { if (was) v.play().catch(() => {}); else v.pause(); } }));
+  });
   // ⌘+ / ⌘− / ⌘0 с фокусом в листе — масштаб листа, а не всей вкладки: панели через viewer.js, считает content.js (uiZoomAsk).
   addEventListener('keydown', (e) => {
     const z = (e.metaKey || e.ctrlKey) && !e.altKey && ({ Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1, Digit0: 'reset', Numpad0: 'reset' })[e.code];
