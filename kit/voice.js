@@ -3,7 +3,7 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.ru, D.signal, D.t.
-// Зовут: feat/mic.js ×1.
+// Зовут: feat/mic.js ×3.
 // Отдаёт D.voice: start, sources, busy.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова:
@@ -24,7 +24,7 @@
 //     диктовка), голос калькулятора (ext/calc.js, voice: распознавание Chrome) и микрофон записи (feat/rec.js, recMic).
 //     Написан рядом по их образцу и пока без потребителей: поле и запись переводит Р3.12б, калькулятор — Р3.10.
 //   - Dictator — по ссылке dictator://toggle, как feat/mic.js: Chrome спросит «Открыть Dictator?», Dictator сам начнёт или остановит диктовку и сам вставит текст.
-//     Сеанса у нас нет — каждое нажатие переключает, onEnd('dictator') сразу, busy не меняется.
+//     При вставке action: 'start' только запускает запись. Сеанса у нас нет, onEnd('dictator') сразу, busy не меняется.
 //   - распознавание Chrome (SpeechRecognition): звук уходит на серверы Google — так уже у калькулятора. Текст отдаём
 //     целиком за сеанс, не кусками: потребитель просто ставит его в поле.
 //   - отказ в доступе — словами (info.why), как recMicWhy в feat/rec.js: человек видит, где разрешить микрофон.
@@ -74,15 +74,17 @@
     });
     return out;
   }
-  function dictator() {
+  function dictator(action) {
     const a = document.createElement('a');
-    a.href = 'dictator://toggle';
+    //
+    // start не остановит идущую запись. Ручное нажатие по-прежнему переключает её.
+    a.href = action === 'start' ? 'dictator://start' : 'dictator://toggle';
     a.click();
   }
   function start(o = {}) {
     cur?.end('replaced');
     if (o.source === 'dictator') {
-      dictator();
+      dictator(o.action);
       queueMicrotask(() => call(o.onEnd, 'dictator'));
       return { stop() {}, source: 'dictator' };
     }
