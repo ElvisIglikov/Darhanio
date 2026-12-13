@@ -49,8 +49,9 @@
      анимации» (варианты 2, 1, 4, 3 его порядком): шаг узора, период, пауза до хода (после задержки наведения), яркость,
      затухание сверху и снизу, фигура (вьюбокс −19 −16 38 32; точки — нулевые штрихи с круглым концом, r 1.55). */
   const KONV_KEY = 'darhanio.feed.konv';
-  D.KEYS.add('lenta', { [KONV_KEY]: { where: 'local' } }); // нет — первая (тонкие стрелки)
+  D.KEYS.add('lenta', { [KONV_KEY]: { where: 'local' } }); // нет — первая (без стрелок)
   const KONV = [
+    { id: 'none', ru: 'Без стрелок', en: 'No arrows', sw: 1.5, d: 'M-8 0H8' },
     { id: 'thin', ru: 'Тонкие стрелки', en: 'Thin arrows', step: 72, period: 2, wait: 0.25, lit: 0.43, top: 0, bottom: 24, sw: 1.5, d: 'M0 -12V11M-7 4 0 11 7 4' },
     { id: 'chev', ru: 'Шевроны', en: 'Chevrons', step: 48, period: 2, wait: 0.4, lit: 0.38, top: 16, bottom: 16, sw: 1.7, d: 'M-10 -4 0 4 10 -4' },
     { id: 'double', ru: 'Двойной шеврон', en: 'Double chevron', step: 64, period: 1.33333, wait: 0.2, lit: 0.34, top: 0, bottom: 0, sw: 1.65, d: 'M-9 -8 0 -1 9 -8M-9 1 0 8 9 1' },
@@ -65,6 +66,7 @@
     const k = konv();
     if (el.dataset.eoKonv === k.id) return;
     el.dataset.eoKonv = k.id;
+    if (k.id === 'none') { el.replaceChildren(); return; }
     for (const [n, v] of Object.entries({ step: `${k.step}px`, period: `${k.period}s`, wait: `${k.wait}s`, lit: k.lit, top: `${k.top}%`, bottom: `${k.bottom}%` })) el.style.setProperty(`--eo-konv-${n}`, v);
     const pat = document.createElementNS('http://www.w3.org/2000/svg', 'pattern'); // pattern нет в D.el
     for (const [n, v] of Object.entries({ id: `eo-konv-${side}`, width: 48, height: k.step, patternUnits: 'userSpaceOnUse' })) pat.setAttribute(n, v);
