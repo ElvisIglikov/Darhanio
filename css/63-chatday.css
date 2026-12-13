@@ -1,6 +1,7 @@
 /* ── 67. Карточка «Продолжить» на новой сессии (content.js, раздел 67) ── */
 .eo-cont {
   position: fixed; left: 50%; top: 14vh; transform: translate(-50%, 0); z-index: 40; box-sizing: border-box;
+  /* Ширина без поля; поле есть — ширина и края поля (contPlace в feat/chatday.js). */
   width: min(560px, calc(100vw - 48px)); padding: 14px 14px 10px; border-radius: 16px;
   background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
   /* Тень — как у плавающего окна, самого приподнятого у нас (--eo-shadow-win):. */

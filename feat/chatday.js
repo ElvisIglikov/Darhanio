@@ -68,10 +68,11 @@
     const el = contEl; contEl = null;
     el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, -6px)' }], { duration: D.motion(140).duration, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
   };
-  // Центр — по оси поля (и заголовка над ним), не окна: открытая левая панель сдвигает колонку. Шире поля карточка не бывает; поле у края окна — берём его видимую часть
-  // с полями CONT_GAP (крестик выступает на 16 px — остаётся в окне, как при прежних 100vw − 48px). Зовут показ, каждый
-  // кадр (chatDay) и ResizeObserver колонки (граница левой панели двигает поле без смены его размера): стиль пишем только
-  // при перемене чисел. Поля нет — встроенные left и max-width снимаем: снова центр окна из CSS.
+  // Центр — по оси поля (и заголовка над ним), не окна: открытая левая панель сдвигает колонку. Ширина — ширина поля, края карточки = края поля (kosyaki п.2: при
+  // одном max-width карточка оставалась своих 560 px из CSS — на 48 px уже поля с каждой стороны); поле у края окна —
+  // берём его видимую часть с полями CONT_GAP (крестик выступает на 16 px — остаётся в окне, как при прежних 100vw − 48px).
+  // Зовут показ, каждый кадр (chatDay) и ResizeObserver колонки (граница левой панели двигает поле без смены его размера):
+  // стиль пишем только при перемене чисел. Поля нет — встроенные left и width снимаем: снова центр окна из CSS.
   const CONT_GAP = 24;
   const contPlace = (el = contEl) => {
     if (!el) return;
@@ -83,7 +84,7 @@
     if (el.eoPos !== key) {
       el.eoPos = key;
       el.style.left = pos ? `${pos[0]}px` : '';
-      el.style.maxWidth = pos ? `${pos[1]}px` : '';
+      el.style.width = pos ? `${pos[1]}px` : '';
     }
     const col = pr?.closest(D.SEL.chatPanelSel) ?? null;
     if (el !== contEl || col === contCol) return;
@@ -98,7 +99,8 @@
     if (a) a.click(); else location.assign(p);
   };
   function contShow(rec, title) {
-    const ru = D.ru();
+    // Все подписи — парой D.t: карточка встаёт при загрузке, пока claude.ai ещё не поставил lang, и kit/text.js переводит
+    // её при смене языка только по парам («Продолжить» по-русски, а «today», «Don’t show again» — по-английски).
     const box = document.createElement('div');
     box.className = 'eo-cont';
     box.setAttribute('role', 'dialog');
@@ -107,12 +109,13 @@
     go.type = 'button';
     go.className = 'eo-cont-go';
     const lab = document.createElement('span'); lab.className = 'eo-cont-lab'; lab.textContent = D.t('Продолжить', 'Continue');
-    const nm = document.createElement('span'); nm.className = 'eo-cont-name'; nm.textContent = title || (ru ? 'Последний чат' : 'Last chat');
+    const nm = document.createElement('span'); nm.className = 'eo-cont-name'; nm.textContent = title || D.t('Последний чат', 'Last chat');
     if (title) nm.translate = false; // имя чата — данные (kit/text.js)
     const when = document.createElement('span'); when.className = 'eo-cont-when';
     const d = new Date(rec.at);
     const today = d.toDateString() === new Date().toDateString();
-    when.textContent = `${today ? (ru ? 'сегодня' : 'today') : d.toLocaleDateString(ru ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString(ru ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' })}`;
+    const at = (ru) => `${today ? (ru ? 'сегодня' : 'today') : d.toLocaleDateString(ru ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString(ru ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' })}`;
+    when.textContent = D.t(at(true), at(false));
     const arr = document.createElement('span'); arr.className = 'eo-cont-arr'; arr.textContent = '→';
     go.append(lab, nm, when, arr);
     go.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); contClose(); goChat(rec.p); });
@@ -120,7 +123,7 @@
     x.type = 'button';
     x.className = 'eo-cont-x';
     x.dataset.eoTip = D.t('Скрыть (Esc)', 'Hide (Esc)');
-    x.setAttribute('aria-label', x.title);
+    x.setAttribute('aria-label', x.dataset.eoTip); // был x.title — пустой: имя кнопки не читалось
     x.textContent = '×';
     x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); contClose(); });
     const never = document.createElement('label');
@@ -128,9 +131,9 @@
     const cb = document.createElement('input'); cb.type = 'checkbox';
     cb.addEventListener('change', () => {
       try { if (cb.checked) localStorage.setItem(CONT_OFF, '1'); else localStorage.removeItem(CONT_OFF); } catch {}
-      if (cb.checked) { D.ui.toast(ru ? 'Карточки не будет. Вернуть — «Оформление» → «Ещё» → «Дополнительно»' : 'Hidden. Turn back on: Appearance → More → Advanced', 3500); contClose(); }
+      if (cb.checked) { D.ui.toast(D.t('Карточки не будет. Вернуть — «Оформление» → «Ещё» → «Дополнительно»', 'Hidden. Turn back on: Appearance → More → Advanced'), 3500); contClose(); }
     });
-    never.append(cb, document.createTextNode(ru ? 'Больше не показывать' : 'Don’t show again'));
+    never.append(cb, document.createTextNode(D.t('Больше не показывать', 'Don’t show again')));
     box.append(go, x, never);
     document.body.append(box);
     box.animate([{ opacity: 0, transform: 'translate(-50%, 8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: D.motion(180).duration, easing: 'ease-out' });
