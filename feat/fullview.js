@@ -792,13 +792,22 @@
   const OWN_OPEN = '[role="menu"], [role="dialog"], [role="listbox"], [role="alertdialog"], .eo-ctx, .eo-theme-menu';
   // закрытая шторка левого меню в узком окне (#frame-peek-popover, role=dialog) — visibility:hidden и inert, за
   // экраном: без visibilityProperty она считалась открытой и в окне ~620 px Esc ничего не делал.
-  const ownOpen = () => [...document.querySelectorAll(OWN_OPEN)].some((d) => d.checkVisibility({ visibilityProperty: true }) && !d.closest('[inert]'));
+  const layerVisible = (d) => d?.checkVisibility({ visibilityProperty: true }) && !d.closest('[inert], [hidden]');
+  const openLayer = () => [...document.querySelectorAll(OWN_OPEN)].findLast(layerVisible);
+  const ownOpen = () => !!openLayer();
+  // Подсказка поля бывает без role=listbox (как в improveSuggest).
+  function escSuggest(ed) {
+    if (!ed) return false;
+    if (ed.getAttribute('aria-expanded') === 'true' || ed.getAttribute('aria-activedescendant')) return true;
+    const ids = `${ed.getAttribute('aria-controls') || ''} ${ed.getAttribute('aria-owns') || ''}`;
+    return ids.split(/\s+/).some((id) => id && layerVisible(document.getElementById(id)));
+  }
   // Esc — выйти из режима. Открыто что-то со своим Esc (меню, диалог, просмотрщик, подсказка, тяга) — не трогаем.
   addEventListener('keydown', (e) => {
     const min = html.classList.contains('eo-pmin') || html.classList.contains('eo-pline'); // свёрнутое поле — Esc сперва его
     if (e.key !== 'Escape' || !(min || html.classList.contains('eo-full')) || e.defaultPrevented || e.isComposing) return;
     if (D.hv.hv || D.video.vid || D.modes.mh || html.classList.contains('eo-viewing') || html.classList.contains('eo-grip-drag') ||
-      ownOpen()) return;
+      ownOpen() || escSuggest(e.target.closest?.(SEL.promptEdAny))) return;
     // r7-esc: Esc внутри окна виджета — его собственный (поле заметок, поиск, калькулятор); снаружи (фокус в поле ввода,
     // D.overlay и окна его пропускают) — сперва закрыть верхнее окно виджета, выход из режима — следующим Esc.
     if (D.ext.widgetIn(e.target)) return;
@@ -808,30 +817,33 @@
     // r26-ves-ekran: в «Весь экран» Esc — как его кнопка (вид до входа), свёрнутую им строку не раскрывает
     if (wt) wt.close(); else if (readOn()) setRead(false); else if (min) setPmin(false); else setFull(false);
   }, { capture: true, signal });
-  /* Esc в поле ввода при идущем ответе — «остановить ответ» самого claude.ai; с набранным текстом его легко
-     нажать случайно. Пока в поле есть текст, первый Esc ответ не останавливает (подсказка «Ещё раз — стоп»), второй в
-     пределах ESC_TWICE — останавливает, как родной. Пустое поле, открытые меню и слои (их Esc раньше, с pd/sip) — как было.
-     Только sp, не sip: слушатели window, добавленные позже (жесты окон, «Настроить панель»), Esc получают.
-     Выключатель — «Дополнительно» → «Стоп двойным Esc» (feat/themes-more.js). */
+  /*
+     Проверяем весь редактор, даже если Esc пришёл из пустого последнего абзаца. С черновиком не отдаём странице
+     и второй Esc. «Стоп двойным Esc» управляет только нажатием кнопки остановки, когда она есть вместо «Отправить».
+     Только stopPropagation: подсказки и жесты на том же window тоже должны получить Esc. */
   D.KEYS.add('pole', { 'darhanio.escGuard': { where: 'local' } }); // '0' — выключено
   const ESC_KEY = 'darhanio.escGuard', ESC_TWICE = 600, ESC_TIP_MS = 1600;
   // Идёт ход (и пока Claude думает, до первого слова): метка data-busy в поле, «Остановить» (пустое поле) или строка
   // работы в ленте. С текстом в поле на месте «Остановить» стоит «Отправить» (в очередь) — по кнопке одной не узнать.
   D.SEL.add('pole', {
-    promptBusy: ':is([data-busy="true"], [data-testid="code-prompt-stop"], [data-testid="chat-input-stop"])',
+    promptBusy: '[data-busy="true"]',
+    promptStop: 'button:is([data-testid="code-prompt-stop"], [data-testid="code-prompt-stop-nested"], [data-testid="chat-input-stop"], [aria-label="Остановить ответ"], [aria-label="Stop response"])',
+    promptRoot: '.epitaxy-prompt',
+    usageDialog: '[role="dialog"]:has([data-usage-bars])',
     chatWorking: '.epitaxy-chat-panel [data-turn-working="true"]',
     promptTrail: '[data-testid="code-prompt-trailing-controls"]', // правые кнопки строки под текстом (запись, отправка)
   });
-  const turnBusy = (prompt = document.querySelector(SEL.prompt)) => !!(prompt?.querySelector(SEL.promptBusy) || document.querySelector(SEL.chatWorking));
+  const turnBusy = (prompt = document.querySelector(SEL.prompt)) => !!(prompt?.querySelector(`${SEL.promptBusy}, ${SEL.promptStop}`) || document.querySelector(SEL.chatWorking));
   const escGuardOn = () => D.store.get(ESC_KEY) !== '0';
   const setEscGuard = (on) => D.store.set(ESC_KEY, on ? null : '0');
-  let escAt = 0, escTip = null;
-  const escTipOff = () => { escTip?.remove(); escTip = null; };
+  let escTip = null;
+  const escTipOff = () => { escTip?.el.remove(); escTip = null; };
   // Подсказка — вид .eo-tip (kit/toast.js), в строке под текстом слева от кнопок записи и «Остановить» / «Отправить»
   // (там пусто; над полем — кнопки шапки панели); строки нет — над полем справа. Гаснет сама.
-  const escHint = (prompt) => {
+  const escHint = (prompt, stop) => {
     escTipOff();
-    const t = escTip = document.createElement('div');
+    const t = document.createElement('div');
+    escTip = { el: t, stop, at: performance.now() };
     t.className = 'eo-tip';
     t.textContent = D.t('Ещё раз — стоп', 'Again to stop');
     document.body.append(t);
@@ -841,19 +853,45 @@
     const [x, y] = r?.width ? [r.left - 8 - w, r.top + (r.height - h) / 2] : [a.right - w, a.top - 5 - h];
     t.style.left = `${Math.round(Math.max(4, x))}px`;
     t.style.top = `${Math.round(Math.max(4, y))}px`;
-    setTimeout(() => { if (escTip === t) escTipOff(); }, ESC_TIP_MS);
+    setTimeout(() => { if (escTip?.el === t) escTipOff(); }, ESC_TIP_MS);
   };
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.cancelBubble || e.isComposing || !escGuardOn()) return;
-    const prompt = e.target.closest?.(SEL.prompt);
-    if (!prompt || !turnBusy(prompt) || !e.target.isContentEditable || !e.target.textContent.trim() || ownOpen()) return;
-    if (e.repeat) { e.preventDefault(); e.stopPropagation(); return; } // зажатая клавиша — не второй Esc
-    if (performance.now() - escAt < ESC_TWICE) { escAt = performance.now(); escTipOff(); return; } // второй и дальше подряд — claude.ai, как родной
-    escAt = performance.now();
+  function escDraft(e) {
+    if (e.key !== 'Escape' || e.cancelBubble || e.isComposing) return;
+    const ed = e.target.closest?.(SEL.promptEdAny);
+    if (!ed?.textContent) return;
+    const drag = html.classList.contains('eo-grip-drag');
+    const layer = openLayer();
+    const suggest = escSuggest(ed);
+    // Меню закрывается на захвате document, список — в самом редакторе. Путь события уже построен через
+    // исходный ed, даже если закрытие заменит его клоном. Останавливаем здесь, до первого родителя поля.
+    if (!drag && (suggest || (layer && !layer.matches(SEL.usageDialog)))) {
+      const finish = (ev) => { if (ev === e) { ev.preventDefault(); ev.stopPropagation(); } };
+      ed.addEventListener('keydown', finish, { signal });
+      // Если меню забрало Esc до редактора, слушатель тоже надо снять.
+      setTimeout(() => ed.removeEventListener('keydown', finish), 0);
+      return;
+    }
+    const taken = e.defaultPrevented;
     e.preventDefault();
     e.stopPropagation();
-    escHint(prompt);
-  }, { capture: true, signal });
+    // Отмену тяги получает следующий слушатель window. У «Использования» есть закрытие щелчком мимо:
+    // так не приходится передавать Esc поля обработчикам страницы на всплытии у window.
+    if (taken || drag) return;
+    if (layer) { document.body.click(); return; }
+    if (e.repeat) return;
+    const prompt = ed.closest(SEL.promptRoot);
+    // С одной «Отправить» не имитируем Esc на странице и не нажимаем кнопку отправки.
+    const stop = [...prompt.querySelectorAll(SEL.promptStop)].find((b) => b.closest(SEL.promptRoot) === prompt &&
+      !b.matches(':disabled') && b.getAttribute('aria-disabled') !== 'true' && !(b.form && b.type === 'submit') && layerVisible(b));
+    if (!stop) return;
+    if (!escGuardOn() || (escTip?.stop === stop && performance.now() - escTip.at < ESC_TWICE)) {
+      escTipOff();
+      stop.click();
+      return;
+    }
+    escHint(prompt, stop);
+  }
+  addEventListener('keydown', escDraft, { capture: true, signal });
   D.fullview = {
     fullPage, setFull, sideFull, toggleLayout, fullView, get pmin() { return pmin; }, setPmin, ownOpen, escGuardOn, setEscGuard, turnBusy,
   };
