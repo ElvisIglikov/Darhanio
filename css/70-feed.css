@@ -57,3 +57,27 @@ html.eo-polya-tap [data-epitaxy-behind-title-bar="scroller"] { cursor: pointer; 
    поле под мышью горит или мышь над плиткой/значком колонки в поле (feat/feed-polya.js) — своя подложка колонки прозрачна
    (приглашения и значки остаются): одна подсветка на зону. */
 html:is(.eo-polya-tap, .eo-polya-col) .eo-bmz { opacity: 0; }
+/* конвейер: стрелки — в подложке поля, в покое
+   невидимы вместе с ней. Ход — с листа docs/konveyer: пауза после появления, разгон за четверть периода (скорость от нуля до
+   рабочей), дальше шаг за период; уход — торможение тем же временем (WAAPI в konvStop), подложка гаснет столько же. */
+.eo-konv { position: absolute; inset: var(--eo-konv-skip, 0px) 0 0; overflow: hidden; opacity: var(--eo-konv-lit);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent); }
+/* Полоса — высотой в шаг (проценты хода — от шага, без var() в кадрах), узор над ней — на экран и
+   три шага вверх; место остановки — translate (--eo-konv-o, feat/feed-polya.js konvStop). Бесконечный ход —
+   отдельным правилом без задержки (класс eo-run по концу разгона): с задержкой или рядом с разгоном Chrome гнал его на главном
+   потоке (120 пересчётов стиля в секунду), так — на композиторе. */
+.eo-konv-belt { display: block; position: absolute; left: calc(50% - 24px); bottom: 0; width: 48px; height: var(--eo-konv-step);
+  translate: 0 var(--eo-konv-o, 0px); }
+.eo-konv-pat { display: block; position: absolute; left: 0; bottom: 0; width: 48px; height: calc(100vh + 3 * var(--eo-konv-step)); }
+.eo-polya.eo-on .eo-konv-belt {
+  animation: eo-konv-start calc(var(--eo-konv-period) / 4) cubic-bezier(.33333, 0, .66667, .33333) calc(var(--eo-hover-delay) + var(--eo-konv-wait)) forwards; }
+.eo-polya.eo-on .eo-konv-belt.eo-run { animation: eo-konv-down var(--eo-konv-period) linear infinite; }
+.eo-polya[data-eo-konv]:not(.eo-on) { transition-duration: calc(var(--eo-konv-period) / 4); }
+@keyframes eo-konv-start {
+  from { transform: none; }
+  to { transform: translateY(12.5%); } }
+@keyframes eo-konv-down {
+  from { transform: translateY(12.5%); }
+  to { transform: translateY(112.5%); } }
+@media (prefers-reduced-motion: reduce) { .eo-polya.eo-on .eo-konv-belt, .eo-polya.eo-on .eo-konv-belt.eo-run { animation: none; } }
