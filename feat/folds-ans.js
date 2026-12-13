@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.RAW +9).
+// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.RAW +11).
 // Зовут: feat/folds-start.js ×4, feat/folds-paint.js ×3.
 // Отдаёт D.folds: ansPaint, wordsPaint, ansWordAt, ansHotSet, ansOf, ansDo.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -23,7 +23,7 @@
 // Проверка: снимки зоны lenta (макет с «Ждёт тебя»); руками — щелчок по «да» в живом чате.
 (() => {
   const D = globalThis.Darhanio;
-  const { st, HEAD, RAW, WAIT_RE, ANS, ANS_ITEM, ANS_OPT, norm, own, set, rawOf, place } = D.folds; // folds.js
+  const { st, HEAD, RAW, BARE_RE, emptyOf, WAIT_RE, ANS, ANS_ITEM, ANS_OPT, norm, own, set, rawOf, place } = D.folds; // folds.js
 
   /* Ответы щелчком. В свёртке «❗ Ждёт тебя» пункт — вложенная
      свёртка (номер — из подписи «17 · …» / «1. …», нет номера — по порядку) или строка нумерованного списка; у пункта —
@@ -39,9 +39,11 @@
   const ansItems = (folds, heads) => {
     const out = [];
     for (const w of folds) {
-      if (!WAIT_RE.test(w.title)) continue;
-      const subs = folds.filter((o) => o.up === w && heads.get(o.open));
-      const inSub = (n) => subs.some((o) => o.body.some((b) => b === n || b.contains(n)));
+      if (!WAIT_RE.test(w.title) || emptyOf(w)) continue; // «Ждёт тебя — 0» — ждать нечего
+      // Дети-свёртки; шапка раздела («💬 Отвечаю — 0» внутри) — не пункт, и её тело мимо поиска пунктов.
+      const kids = folds.filter((o) => o.up === w && heads.get(o.open));
+      const subs = kids.filter((o) => !BARE_RE.test(o.title));
+      const inSub = (n) => kids.some((o) => o.body.some((b) => b === n || b.contains(n)));
       const items = subs.map((o) => ({ at: heads.get(o.open), title: o.title, roots: o.body, opts: o.body.flatMap((b) => [...(b.tagName === 'OL' ? [b] : []), ...b.querySelectorAll('ol')]).flatMap((ol) => [...ol.children].filter((k) => k.tagName === 'LI')) }));
       for (const b of w.body) {
         if (own(b) || rawOf(b) || inSub(b)) continue;

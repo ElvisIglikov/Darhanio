@@ -8,12 +8,12 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×30, feat/folds-feed.js ×23, feat/folds-start.js ×18, feat/folds-ans.js ×12,
+// Зовут: feat/folds-paint.js ×30, feat/folds-feed.js ×23, feat/folds-start.js ×18, feat/folds-ans.js ×14,
 //   feat/folds-whole.js ×8.
 // Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
 //   WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
 //   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
-//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place.
+//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
@@ -78,9 +78,10 @@
   // Пустая свёртка — «— 0» в подписи («❗ ЖДЁТ ТЕБЯ — 0», «💬 ОТВЕЧАЮ — 0»): всегда открыта, без ▸/▾ и без отклика на
   // нажатие и клавиши; строку «Развернуть / Свернуть» не считает.
   const EMPTY = 'data-eo-fold-empty';
-  const EMPTY_RE = /\s[—–-]\s*0$/u;
+  const EMPTY_RE = /[—–-]\s*0$/u; // «— 0» и «—0»: тот же ноль, что принимает BARE_RE (не «— 10»)
   // Голая голова (BARE_RE) без строк в теле (find) — тоже пустая: без ▸, раскрывать нечего.
-  const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean(f.bare && !f.pending && !f.body?.length);
+  // Голая голова или пустая свёртка одной строкой (whole) без тела и без свёрток-детей (subs, find) — пустая.
+  const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean((f.bare || f.whole) && !f.pending && !f.body?.length && !f.subs);
   // Строка «Развернуть · Свернуть» сверху и снизу ответа с двумя свёртками и больше (
   // ): bar — строка, open | close — её кнопки; ALL_END — нижняя.
   const ALL = 'data-eo-fold-all';
@@ -120,8 +121,9 @@
   const STORE = 'darhanio-folds-open:';
   const STORE_MAX = 400;
 
-  const OPEN_RE = /^<details(\s+open(?:\s*=\s*["']?[^"'>]*["']?)?)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?$/i;
-  const SUMMARY_RE = /^<summary>([\s\S]*?)<\/summary>$/i;
+  // Пустая свёртка одной строкой «<details><summary>❓ Ждёт тебя — 0</summary></details>» — открытие с whole.
+  const OPEN_RE = /^<details(\s+open(?:\s*=\s*["']?[^"'>]*["']?)?)?\s*>\s*(?:<summary>((?:(?!<\/?(?:summary|details)\b)[\s\S])*?)<\/summary>)?(\s*<\/details>)?$/i;
+  const SUMMARY_RE = /^<summary>((?:(?!<\/?(?:summary|details)\b)[\s\S])*?)<\/summary>$/i;
   const CLOSE_RE = /^<\/details>$/i;
   /* главный чат пишет головы блоков ответа и без тегов —
      голой строкой «❓ Ждёт тебя — 0», «💬 Отвечаю — 4» (образец SkilZZZ/templates/otvet-glavnogo-chata.md так их и
@@ -160,7 +162,7 @@
     const text = norm(value);
     if (!text.startsWith('<')) return null;
     let hit = OPEN_RE.exec(text);
-    if (hit) return { kind: 'open', start: Boolean(hit[1]), title: hit[2] ?? null };
+    if (hit) return { kind: 'open', start: Boolean(hit[1]), title: hit[2] ?? null, whole: Boolean(hit[3]) };
     hit = SUMMARY_RE.exec(text);
     if (hit) return { kind: 'summary', title: hit[1] };
     return CLOSE_RE.test(text) ? { kind: 'close' } : null;
@@ -291,20 +293,47 @@
          заголовок сразу под головой резал тело, плашка выходила пустой (без ▸, щелчок мимо). Теперь заголовок кончает
          тело, только когда в нём уже N пунктов (ориентир — «— N»: пункт списка или абзац); «— 0» — сразу.
          Головы подряд без строк между («❓ Ждёт тебя — 0⏎💬 Отвечаю — 6»): строки после них берёт голова с N > 0;
-         таких несколько — та, чьё N равно числу пунктов до следующей головы, иначе первая. */
+         таких несколько — та, чьё N равно числу пунктов до следующей головы, иначе первая.
+         «❓ Ждёт тебя — 0» строкой, следом свёртки
+         <details> «💬 Отвечаю», «🔨 Делаю», «⏸ Висит» — вкладывались в голую голову и получали «да / нет» пунктов.
+         Открытие <details> кончает тело голой головы, когда это шапка раздела (подпись по BARE_RE: ❓ 💬 🔨 ⏸ …) или
+         когда у головы уже набраны её N пунктов («— 0» — сразу); иначе свёртка — её пункт или тема, и в пункте списка
+         тоже (ревью Astra и Claude: «Ждёт тебя — 2» + две свёртки-пункта, «Отвечаю — 1» + тема «1 · …»). Граница
+         раздела (голая голова или шапка-свёртка) — и у owner(): пункты чужого раздела в счёт не идут. */
+      const section = (i) => {
+        const raw = tag(seq[i]);
+        if (raw?.bare) return true;
+        if (raw?.kind !== 'open') return false;
+        const title = raw.title ?? (tag(seq[i + 1])?.kind === 'summary' ? tag(seq[i + 1]).title : null);
+        return title != null && BARE_RE.test(titleOf(title));
+      };
+      /* Пункты верхнего уровня в seq[from, to): свёртка — один пункт (её тело мимо), пункты списков, абзацы; строки-теги и
+         абзацы из одних строк-тегов — мимо. wait — для «Ждёт тебя» пункт только то, на что ответить: li и свёртка, абзац
+         нет (ревью Astra, круг 2: вводный абзац выносил вопрос из раздела). Один счёт — у got (отсечение) и owner. */
+      const lined = (n) => [...(edges.get(n)?.head ?? []), ...(edges.get(n)?.tail ?? [])].some((it) => it.all && it.p === n);
+      const items = (from, to, wait) => {
+        let sum = 0;
+        let depth = 0;
+        for (let k = from; k < to; k += 1) {
+          const n = seq[k];
+          const t = tag(n);
+          if (t?.kind === 'open' && !t.bare) { if (!depth) sum += 1; if (!t.whole) depth += 1; continue; }
+          if (t?.kind === 'close') { depth = Math.max(0, depth - 1); continue; }
+          if (t || n.edge || depth || lined(n)) continue;
+          sum += n.tagName === 'OL' || n.tagName === 'UL' ? [...n.children].filter((x) => x.tagName === 'LI').length : n.tagName === 'P' && !wait ? 1 : 0;
+        }
+        return sum;
+      };
+      const got = (e, i, wait = WAIT_RE.test(e.title)) => items(e.from, i, wait);
       const bareEnd = (to) => { const e = stack.pop(); e.to = to; made.push(e); };
-      const itemsOf = (from, to) => seq.slice(from, to).reduce((sum, n) => sum + (n.edge ? 0
-        : n.tagName === 'OL' || n.tagName === 'UL' ? [...n.children].filter((k) => k.tagName === 'LI').length
-          : n.tagName === 'P' ? 1 : 0), 0);
       const filled = (e, to) => seq.slice(e.from, to).some((n) => !n.edge);
       const run = []; // голые головы подряд, тело каждой пусто
       const owner = (list, at) => {
         const full = list.filter((e) => e.n > 0);
         if (full.length < 2) return full[0] ?? list[list.length - 1];
         let end = at;
-        while (end < seq.length && !tag(seq[end])?.bare) end += 1;
-        const count = itemsOf(at, end);
-        return full.find((e) => e.n === count) ?? full[0];
+        while (end < seq.length && !section(end)) end += 1;
+        return full.find((e) => e.n === items(at, end, WAIT_RE.test(e.title))) ?? full[0];
       };
       for (let i = 0; i < seq.length; i += 1) {
         const raw = tag(seq[i]);
@@ -315,15 +344,15 @@
         }
         if (!seq[i].edge && !raw?.bare) run.length = 0;
         const cur = stack[stack.length - 1];
-        const cut = cur?.bare && (raw?.bare || (!seq[i].edge && seq[i].matches?.(HEADING) && itemsOf(cur.from, i) >= cur.n));
+        const cut = cur?.bare && (section(i) || (raw?.kind === 'open' && got(cur, i) >= cur.n) || (!seq[i].edge && seq[i].matches?.(HEADING) && got(cur, i, false) >= cur.n));
         if (cut && raw?.bare) { if (filled(cur, i)) run.length = 0; else run.push(cur); }
         if (cut) bareEnd(i);
         if (raw?.kind === 'open') {
           const e = { open: raw.edge ? raw.at : seq[i], title: raw.title, start: raw.start, from: i + 1, at: i, answer, parent, up: stack[stack.length - 1] ?? null, tags: [seq[i]], bare: Boolean(raw.bare), n: raw.n ?? 0 };
-          const next = raw.title == null ? tag(seq[i + 1]) : null;
+          const next = raw.title == null && !raw.whole ? tag(seq[i + 1]) : null;
           if (next?.kind === 'summary') { e.tags.push(seq[i + 1]); e.title = next.title; e.from = i + 2; i += 1; }
           e.title = titleOf(e.title);
-          stack.push(e);
+          if (raw.whole) { e.whole = true; e.to = e.from; made.push(e); } else stack.push(e); // пустая одной строкой — сразу закрыта
         } else if (raw?.kind === 'close' && stack.length) {
           const e = stack.pop();
           e.tags.push(seq[i]);
@@ -351,6 +380,7 @@
           else if (!e.hide.includes(t.p)) e.hide.push(t.p);
         }
         e.body = seq.slice(e.from, e.to).filter((n) => !n.edge && !spent.has(n));
+        e.subs = made.some((m) => m.up === e);
         // Куда встаёт заголовок: перед сырым <p>; строка головы — перед хозяином; строка хвоста — перед следующим
         // настоящим ребёнком, нет его — в конец.
         const first = seq[e.at];
@@ -401,6 +431,6 @@
     ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
     WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
     DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
-    valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place,
+    valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE,
   }));
 })();
