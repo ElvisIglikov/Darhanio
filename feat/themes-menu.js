@@ -118,13 +118,36 @@
     // r17-temy-menu: mousemove, не mouseover/mouseenter — только настоящее движение мыши; панель, сдвинутая под стоящий
     // курсор (ряд едет, чтобы влезть в окно), сама следующую не открывает и соседнюю не закрывает
     const moved = (e) => e.movementX || e.movementY; // Chrome шлёт mousemove с нулевым сдвигом, когда панель въехала под курсор
-    const hoverLevel = (box, level) => box.addEventListener('mousemove', (e) => {
-      if (!moved(e)) return;
-      const x = e.target.closest?.('.eo-theme-item');
-      if (!x || flies.length <= level || flies[level].row === x) return;
-      closeFrom(level);
-      layout('');
-    });
+    // (находка терминала): у «Оформления» панели — соседи в body. Подсветка одна на всю цепочку.
+    const menuInput = (kind) => {
+      if (m.dataset.eoMenuInput === kind) return;
+      m.dataset.eoMenuInput = kind;
+      for (const { fly } of flies) fly.dataset.eoMenuInput = kind;
+    };
+    // у «Отступов» подсвечивается сама кнопка шага, если она доступна.
+    const point = (e) => {
+      const row = e.target.closest?.('.eo-theme-item');
+      const item = row?.classList.contains('eo-pad-row') ? e.target.closest(D.SEL.btn) : row;
+      menuInput(item && !item.disabled && item.getAttribute('aria-disabled') !== 'true' ? 'mouse' : 'keys');
+      return row;
+    };
+    const hoverLevel = (box, level) => {
+      box.dataset.eoMenuInput = m.dataset.eoMenuInput || 'keys';
+      box.eoMenuKeys = () => menuInput('keys');
+      // при входе по Tab или ↓ с внешней кнопки keydown прошёл вне меню.
+      box.addEventListener('focusin', (e) => {
+        if (!box.contains(e.relatedTarget) && e.target.matches(':focus-visible')) box.eoMenuKeys();
+      });
+      box.addEventListener('mouseleave', box.eoMenuKeys);
+      box.addEventListener('pointerdown', point);
+      box.addEventListener('mousemove', (e) => {
+        if (!moved(e)) return;
+        const x = point(e);
+        if (!x || flies.length <= level || flies[level].row === x) return;
+        closeFrom(level);
+        layout('');
+      });
+    };
     hoverLevel(m, 0);
     const newFly = (level, row, areaId) => {
       const fly = document.createElement('div');
@@ -511,7 +534,8 @@
       if (a.matches('[aria-haspopup="menu"]') && key === into) {
         if (a.getAttribute('aria-expanded') !== 'true') a.click();
         const f = flies.find((x) => x.row === a);
-        const first = f && [...f.fly.querySelectorAll('button:not(:disabled)')].find((b) => b.checkVisibility());
+        // как при ↑↓, пропускаем недоступный «−» на минимальном отступе.
+        const first = f && [...f.fly.querySelectorAll('button:not(:disabled)')].find((b) => b.getAttribute('aria-disabled') !== 'true' && b.checkVisibility());
         first?.focus({ preventScroll: true });
         return !!f;
       }
@@ -573,6 +597,10 @@
     D.glass.closeThemeMenu();
   }, { capture: true, signal });
   addEventListener('keydown', (e) => { // ← → — панели меню (m.eoArrow выше); в ползунке и поле — его клавиши
+    // до перехвата ↑↓ в kit/menu-keys.js. После удаления панели фокус может быть на body.
+    if (e.key.startsWith('Arrow') || ['Enter', ' ', 'Escape', 'Tab'].includes(e.key)) {
+      (e.target === document.body ? mainThemeMenu() : e.target.closest?.('.eo-theme-menu'))?.eoMenuKeys?.();
+    }
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return;
     const a = document.activeElement;
     if (!a?.closest?.('.eo-theme-menu') || a.matches(D.SEL.field)) return;

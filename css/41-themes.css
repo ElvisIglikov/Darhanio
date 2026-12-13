@@ -14,7 +14,8 @@ html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo
    «Source Serif 4» обрезалось до «Source Ser…». */
 .eo-pf-row .eo-ctx-val { flex: none; width: 120px; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .eo-ctx-item svg.eo-ctx-go { margin: 0 -3px 0 -4px; opacity: 0.45; }
-.eo-ctx-item.eo-open { background: rgba(255, 255, 255, 0.08); }
+/* в D.menu открытая ветка не добавляет вторую подсветку к текущему пункту. */
+.eo-ctx-item.eo-open:not([data-eo-menu-input] *) { background: rgba(255, 255, 255, 0.08); }
 .eo-pf-row, .eo-pf-sub .eo-ctx-item { white-space: nowrap; }
 .eo-pf-size { padding-right: 6px; cursor: default; }
 .eo-pf-size:hover { background: transparent !important; } /* строка не кнопка — подсвечиваются только «−», число, «+» */
@@ -31,9 +32,13 @@ html.eo-dock[data-eo-pf="source"] .epitaxy-chat-panel .epitaxy-titlebar [data-eo
 .eo-pf-step button:active { background: rgba(255, 255, 255, 0.18); }
 .eo-pf-step button[aria-disabled="true"] { opacity: 0.28; cursor: default; background: transparent !important; } /* граница 12 / 28 */
 .eo-pf-step button svg { opacity: 1; stroke-width: 2; }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-pf-step, .eo-ctx-item.eo-open) { background: rgba(0, 0, 0, 0.05); }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step,
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ctx-item.eo-open:not([data-eo-menu-input] *) { background: rgba(0, 0, 0, 0.05); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-pf-step button:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.08); }
+/* в «Отступах» подсветка одна на обе строки, как в основном меню «Оформление». */
+.eo-theme-menu[data-eo-menu-input="keys"] .eo-pad-row .eo-pf-step button:hover:not(:focus-visible),
+.eo-theme-menu[data-eo-menu-input="mouse"] .eo-pad-row .eo-pf-step button:focus-visible:not(:hover) { background: transparent; }
 /* Список шрифтов — внутри узла меню (content.js: общие закрывалки берут первый .eo-ctx), слева от него; не помещается — справа. */
 .eo-pf-sub { position: absolute; right: calc(100% + 4px); min-width: 197px; }
 .eo-pf-sub.eo-pf-sub-right { right: auto; left: calc(100% + 4px); }

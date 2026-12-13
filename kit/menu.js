@@ -429,6 +429,17 @@
     if (!native) firstOf(m)?.focus({ preventScroll: true }); // под меню claude.ai фокус — его
 
     const so = { signal: ac.signal };
+    // (находка терминала): одна подсветка на меню и подменю. Мышь не забирает фокус у стрелок и Enter.
+    const menuInput = (kind) => { if (m.dataset.eoMenuInput !== kind) m.dataset.eoMenuInput = kind; };
+    const point = (e) => {
+      if (e.type === 'mousemove' && !e.movementX && !e.movementY) return;
+      const row = e.target.closest?.('.eo-ctx-item');
+      menuInput(row && !row.disabled && row.getAttribute('aria-disabled') !== 'true' ? 'mouse' : 'keys');
+    };
+    menuInput('keys');
+    m.addEventListener('mousemove', point);
+    m.addEventListener('pointerdown', point);
+    m.addEventListener('mouseleave', () => menuInput('keys'));
     // остановка расширения — с открытием, не при загрузке: без меню журнал шпиона без разницы с main
     signal.addEventListener('abort', () => close('stop'), so);
     D.early('pointerdown', (e) => {
@@ -439,6 +450,7 @@
       close('outside');
     }, 3000, so);
     D.early('keydown', (e) => {
+      menuInput('keys');
       if (!KEYS.has(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !m.isConnected) return;
       const a = document.activeElement;
       const inside = m.contains(a);

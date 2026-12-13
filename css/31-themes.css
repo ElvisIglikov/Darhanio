@@ -198,7 +198,10 @@ html[data-eo-theme="light"], html[data-eo-theme="light"] [data-mode] {
 /* height: auto — чужое правило высоты пунктов меню ([role^=menuitem] { height: 32px } у макета стенда) зажимало
    строку с серой подписью («Мой цвет», «Дополнительно») — подпись наезжала на соседнюю строку. */
 a.eo-theme-item { text-decoration: none; }
-.eo-theme-item:hover, .eo-theme-item:focus-visible { background: var(--eo-focus-fill); outline: none; } /* r17-revizor2: как пункт меню движка */
+/* как у D.menu, только одна строка во всей цепочке. */
+.eo-theme-item:focus-visible { outline: none; }
+.eo-theme-item:hover:not(:where([data-eo-menu-input="keys"] *)),
+.eo-theme-item:focus-visible:not(:where([data-eo-menu-input="mouse"] *)) { background: var(--eo-focus-fill); }
 .eo-theme-swatch { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-theme-swatch { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
 .eo-theme-name { flex: 1; }
@@ -308,10 +311,8 @@ html.eo-upd :is(.eo-theme-update, [data-eo-etc-row]) .eo-theme-icon + .eo-theme-
   color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
 }
 /* 0.6.84–0.6.85: открыт список цветов области — меню плавно уезжает с неё (content.js ставит translate),
-   список — отдельной панелью .eo-input-fly сбоку, на уровне строки; строка подсвечена, пока список открыт. */
+   список — отдельной панелью .eo-input-fly сбоку, на уровне строки. */
 .eo-theme-menu { transition: translate 0.2s ease-out; }
-.eo-input-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-input-toggle[aria-expanded="true"] { background: rgba(0, 0, 0, 0.06); }
 .eo-theme-menu.eo-input-fly { min-width: 180px; animation-name: eo-pop-sub; } /* боковая панель — как подменю движка */
 .eo-theme-menu.eo-input-fly { transition: left 0.2s ease-out; }
 /* 0.6.85: свои темы — × удаления виден при наведении; «Сохранить как тему» — поле названия в меню. */
