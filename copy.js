@@ -28,6 +28,13 @@
     zoom(Number(e.data.z) || 1);
     addEventListener('message', cmd);
     addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, '*'); });
+    // Shift+↓ — ленту чата на дно, как в hvframe.js: полям копии клавиша не доходит.
+    addEventListener('keydown', (k) => {
+      if (k.key !== 'ArrowDown' || !k.shiftKey || k.metaKey || k.ctrlKey || k.altKey || k.isComposing || !k.isTrusted) return;
+      k.preventDefault();
+      k.stopPropagation();
+      if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, '*');
+    }, true);
     parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
   });
   parent.postMessage({ darhanio: 'hv-copy-ready' }, '*');

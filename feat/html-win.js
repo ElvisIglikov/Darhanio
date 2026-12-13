@@ -3,13 +3,13 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.html, D.menu, D.shown, D.signal, D.t,
+// Опоры: D.SEL, D.html, D.menu, D.motion, D.shown, D.signal, D.t,
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvSend, D.hv.hvIsHtml +7),
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvBase, D.hv.hvIcon +3), feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose),
 //   feat/uizoom.js (D.uizoom.hvZoomNext, D.uizoom.hvZoom, D.uizoom.uz), kit/win.js (D.win.open, D.win.layer),
 //   kit/toast.js (D.ui.toast), feat/html-menu.js (D.hv.hvNewTab), feat/html-monitor.js (D.hvMon.winBtn),
 //   feat/html-tiles.js (D.hv.hvTileAdd), kit/overlay.js (D.overlay.add), feat/select.js (D.select.selCool),
-//   feat/html-tiles-view.js (D.hv.hvt).
+//   feat/html-tiles-view.js (D.hv.hvt), feat/bookmarks-5.js (D.bm.bmBottom).
 // Зовут: feat/html-tiles-view.js ×8, feat/ext.js ×7, feat/html-menu.js ×4, feat/uizoom.js ×3, feat/html-2.js ×2,
 //   feat/improve.js ×1, feat/html-panel.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/ext-2.js ×1,
 //   feat/mods.js ×1, feat/mods-okno.js ×1, feat/mods-chat.js ×1, feat/nav-own.js ×1.
@@ -469,7 +469,7 @@
     D.select.selCool(); // плашка группы не висит поверх открытого файла
     const old = [...hvWins.values()].find((x) => x.found.url === found.url);
     if (old) {
-      if (old.min) hvwMin(old, false); else { hvwRaise(old); old.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 200 }); }
+      if (old.min) hvwMin(old, false); else { hvwRaise(old); old.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: D.motion(200).duration }); }
       return old;
     }
     /* открыли из превью — окно ровно на месте превью, шапка сверху над ним, масштаб превью
@@ -692,6 +692,7 @@
     const w = hvWins.get(d.id);
     if (!w) return;
     if (d.state === 'esc') return hvwClose(w);
+    if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'ok') {
       hvwState(w, 'ok');
       if (w.zoom !== 1) D.hv.hvSend(w.frame, w.id, { cmd: 'zoom', z: w.zoom });
@@ -700,7 +701,7 @@
     }
     if (d.state === 'blocked') return hvwState(w, 'error', D.t('Сайт не даёт показать себя в окне — открой его новой вкладкой.', 'This site can’t be shown in a window — open it in a new tab.'));
     if (d.state === 'error') {
-      hvwState(w, 'error', d.code === 'missing' ? D.hv.HV_ERR.missing(w.found.path || '') : D.hv.HV_ERR[d.code] || D.hv.HV_ERR.bad);
+      hvwState(w, 'error', d.code === 'missing' ? D.hv.HV_ERR.missing(w.found.path || '') : d.code === 'http' ? D.hv.HV_ERR.http(Number(d.text) || 0) : D.hv.HV_ERR[d.code] || D.hv.HV_ERR.bad); // http — r23-ssylki
       // Пустой или сломанный файл (broken, empty) — не «нет файла»: его превью и следующее открытие пробуем снова.
       if (w.found.kind === 'file' && d.code !== 'broken' && d.code !== 'empty') D.hv.hvpMarkBad(w.found.url, d.code);
     }

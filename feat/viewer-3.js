@@ -374,7 +374,7 @@
     s.base = { w: size[s.cur][0], h: size[s.cur][1], cx, cy, i: s.cur };
     // Приближено, та же картинка, а «целиком» поменялось (ресайз) — держим настоящий масштаб: z к новой базе.
     if (ob && ob.i === s.cur && ob.w > 0 && s.base.w > 0 && s.z !== 1 && Math.abs(ob.w - s.base.w) > 0.5) {
-      s.z = Math.max(D.viewer.Z_MIN, Math.min(D.viewer.vwMax(s), (s.z * ob.w) / s.base.w));
+      s.z = Math.max(D.viewer.vwMin(s), Math.min(D.viewer.vwMax(s), (s.z * ob.w) / s.base.w));
       if (Math.abs(s.z - 1) < 0.02) { s.z = 1; s.px = s.py = 0; }
       D.viewer.zoomStop(s);
       D.viewer.clampPan(s);

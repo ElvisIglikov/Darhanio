@@ -147,6 +147,7 @@ div.eo-viewer :is(.eo-vw-zoom, .eo-vw-nav), .eo-lb-zoom { border-radius: var(--e
   animation: eo-pop-in var(--eo-pop-dur) var(--eo-pop-ease); /* как меню */
 }
 @keyframes eo-vw-set-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { @keyframes eo-vw-set-in { from { } } } /* галерея: без прозрачного первого кадра (как eo-pop-in) */
 /* Копия ленты в завесе перехода и панель, восстановленная после switchTo, появление не играют — иначе мигание. */
 .eo-switch-veil .eo-vw-set-panel, .eo-vw-set[data-quiet] > .eo-vw-set-panel { animation: none; }
 .eo-vw-set-panel[hidden] { display: none; }

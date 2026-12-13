@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.ru, D.signal, D.t,
+// Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.motion, D.ru, D.signal, D.t,
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvIcon, D.hv.hvExt +4),
 //   feat/html-tiles-view.js (D.hv.hvTileTip, D.hv.hvtCur, D.hv.hvtCurT +1),
 //   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvPost),
@@ -513,7 +513,7 @@
       if (hvpPop?.c !== c) return; // ушли на другую плитку или закрыли — решит следующий показ
       c.box.classList.remove('eo-wait');
       hvpSeen = c;
-      c.box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }).finished.finally(() => {
+      c.box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' }).finished.finally(() => {
         if (hvpSeen === c) prev.box.classList.remove('eo-on', 'eo-under');
       });
     });

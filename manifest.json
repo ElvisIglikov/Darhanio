@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Darhanio",
-  "version": "0.8.467",
+  "version": "0.8.468",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -69,6 +69,7 @@
         "kit/api.js",
         "kit/download.js",
         "kit/voice.js",
+        "kit/paste.js",
         "core/css.js",
         "feat/dock.js",
         "feat/context.js",
@@ -158,6 +159,8 @@
         "feat/video-feed.js",
         "feat/feed-3.js",
         "feat/feed-align.js",
+        "feat/feed-links.js",
+        "feat/feed-polya.js",
         "feat/bookmarks.js",
         "feat/bookmarks-2.js",
         "feat/bookmarks-3.js",

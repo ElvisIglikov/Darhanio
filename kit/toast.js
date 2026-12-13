@@ -3,14 +3,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/38-toast.css.
-// Опоры: D.signal, D.t.
-// Зовут: feat/bookmarks.js ×2, feat/ext-api.js ×2, feat/mods.js ×2, feat/nav-edit.js ×2, kit/win.js ×1,
-//   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
+// Опоры: D.motion, D.signal, D.t.
+// Зовут: feat/html-tiles-view.js ×2, feat/bookmarks.js ×2, feat/ext-api.js ×2, feat/mods.js ×2, feat/nav-edit.js ×2,
+//   kit/win.js ×1, feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
 //   feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/viewer-7.js ×1, feat/viewer-8.js ×1,
 //   feat/theme-menu.js ×1, feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/html-panel.js ×1,
-//   feat/html-tiles-view.js ×1, feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1,
-//   feat/modes.js ×1, feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1,
-//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/bookmarks-2.js ×1,
+//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1, feat/modes.js ×1,
+//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1, feat/attach-menu.js ×1,
+//   feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/feed-polya.js ×1, feat/bookmarks-2.js ×1,
 //   feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1,
 //   feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
 // Отдаёт D.ui: toast, undoToast.
@@ -38,8 +38,8 @@
     t.className = 'eo-toast';
     t.textContent = text;
     document.body.append(t);
-    t.animate([{ opacity: 0, translate: '-50% 6px' }, { opacity: 1, translate: '-50% 0' }], { duration: 160, easing: 'ease-out' });
-    setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).finished.then(() => t.remove(), () => t.remove()), ms);
+    t.animate([{ opacity: 0, translate: '-50% 6px' }, { opacity: 1, translate: '-50% 0' }], { duration: D.motion(160).duration, easing: 'ease-out' });
+    setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion(250).duration, fill: 'forwards' }).finished.then(() => t.remove(), () => t.remove()), ms);
     return t;
   }
   /* плашка «Удалено · Отменить» с отсчётом секунд и тающей полоской; «Отменить» — вернуть. Новая
@@ -68,7 +68,7 @@
       const y = Math.max(M, Math.min(near.top + near.height / 2 - h / 2, innerHeight - M - h));
       t.style.left = `${Math.round(x)}px`;
       t.style.top = `${Math.round(y)}px`;
-      t.animate([{ opacity: 0, translate: '6px 0' }, { opacity: 1, translate: '0 0' }], { duration: 160, easing: 'ease-out' });
+      t.animate([{ opacity: 0, translate: '6px 0' }, { opacity: 1, translate: '0 0' }], { duration: D.motion(160).duration, easing: 'ease-out' });
     }
     let left = sec;
     const iv = setInterval(() => { left -= 1; if (!t.isConnected || left <= 0) clearInterval(iv); else n.textContent = left; }, 1000);

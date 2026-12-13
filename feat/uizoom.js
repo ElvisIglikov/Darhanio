@@ -3,19 +3,19 @@
 //
 // Разделы: 46. ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто.
 // Стили: css/45-nav.css.
-// Опоры: D.SEL, D.html, D.icon, D.menu, D.pct, D.qsAll, D.signal, D.t,
+// Опоры: D.KEYS, D.SEL, D.html, D.icon, D.menu, D.pct, D.qsAll, D.signal, D.t,
 //   feat/uizoom-2.js (D.uizoom.colsOff, D.uizoom.colsSet, D.uizoom.zoomMenuItems +3),
 //   feat/html-tiles-view.js (D.hv.uzShift, D.hv.hvtDdMake, D.hv.hvtDdShow +1),
 //   feat/html-win.js (D.hvw.hvWins, D.hvw.hvwLast, D.hvw.hvwZoom), core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   feat/html-panel.js (D.hv.hv, D.hv.hvPost), feat/bookmarks-3.js (D.bm.headEnd, D.bm.bmHeadBtns),
-//   core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY), kit/toast.js (D.ui.toast),
-//   feat/viewer-2.js (D.viewer.updOrphan), feat/limits-days.js (D.limits.ancestorShiftX),
+//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.HV_Z_KEY),
+//   kit/toast.js (D.ui.toast), feat/viewer-2.js (D.viewer.updOrphan), feat/limits-days.js (D.limits.ancestorShiftX),
 //   feat/dock.js (D.dock.onCode), feat/html-tiles.js (D.hv.hvTileList).
 // Зовут: feat/html-tiles-view.js ×4, feat/uizoom-2.js ×4, feat/bookmarks-3.js ×4, feat/html-panel.js ×3,
-//   feat/html-win.js ×3, feat/bookmarks-2.js ×2, feat/limits.js ×1, feat/nav.js ×1, feat/html-menu.js ×1,
-//   feat/html-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1, feat/select-3.js ×1.
+//   feat/html-win.js ×3, feat/bookmarks-2.js ×2, feat/limits.js ×1, feat/themes-more.js ×1, feat/nav.js ×1,
+//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/bookmarks-4.js ×1, feat/bookmarks-5.js ×1, feat/select-3.js ×1.
 // Отдаёт D.uizoom: stripK, asideW, SHOW_SB, uz, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons, peekSbFit,
-//   uzHeadSize, uzSbDx, zoomItems, colsItem, zoomTab.
+//   uzHeadSize, uzSbDx, zoomItems, colsItem, zoomTab, NEAR_DEF, NEAR_MIN, NEAR_MAX, NEAR_STEP, nearR, setNearR.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - ⌘+ / ⌘− под значком левой панели, когда меню свёрнуто; при открытом — «+» справа от ряда шапки меню,
@@ -92,7 +92,7 @@
      ручка торчала за край плашки недели). Штрих 1.8 в 24 → 1,5 px при 20 px: как у значков столбика шапки справа и рамки
      плашки недели. Тот же вид и у «Открытые HTML» (feat/html.js, HVT_DD_ICON). */
   const UZ_ICON = (plus, px = 20) => `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"`
-    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6'
+    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0z M21 21l-4.3-4.3M8 11h6'
     + (plus ? 'M11 8v6' : '') + '"/></svg>';
   let uz = null;
   /* Масштаб HTML: открыт просмотр файла —
@@ -163,7 +163,7 @@
   D.icon.add('uz-out', UZ_ICON(false, 16));
   D.icon.add('uz-100', UZ_ICON(false, 16).replace('M8 11h6', ''));
   D.icon.add('uz-cols', '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M8.5 4v16M15.5 4v16"/></svg>');
+    + '<path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z M8.5 4v16M15.5 4v16"/></svg>');
   const zoomItems = () => [
     { id: 'zin', icon: 'uz-in', label: D.t('Увеличить', 'Zoom in'), value: `${MOD}+`, run: () => uiZoomAsk(1, true) },
     { id: 'zout', icon: 'uz-out', label: D.t('Уменьшить', 'Zoom out'), value: `${MOD}−`, run: () => uiZoomAsk(-1, true) },
@@ -431,8 +431,49 @@
     if (html.style.getPropertyValue('--eo-sb-dx') !== v) { if (v) html.style.setProperty('--eo-sb-dx', v); else html.style.removeProperty('--eo-sb-dx'); }
     if (html.classList.contains('eo-sb-dx') !== on) html.classList.toggle('eo-sb-dx', on);
   }
+  /* r23-bystro: кнопки угла ленты — «23%» (кнопка панели),
+     лупы, «Файлы чата» — проявляются по близости мыши. Одна функция на все: --eo-near (0…1) у каждой кнопки — от
+     расстояния мыши до её рамки (вплотную — 1, от радиуса nearR() — 0); яркость считает CSS (32-dock, 45-nav, 57-themes): покой +
+     (1 − покой) × --eo-near; наведение и фокус с клавиатуры — полная, как было; мышь ушла из окна — покой. Плавно —
+     переходом opacity у кнопок; «Уменьшить движение» — без перехода, яркость та же. Мышь далеко, кнопки в покое — рамки
+     не читаем (угол перемеряем раз в секунду).
+     r24-ugol: радиус вдвое меньше — 120 px вместо 240 (в 150 px от кнопки —
+     покой, было 0.56), и ползунок «Проявление кнопок» (Оформление → Ещё → Дополнительно, feat/themes-more.js): 40…400 px,
+     ключ darhanio.near. */
+  D.KEYS.add('levaya', { 'darhanio.near': { where: 'local' } });
+  const NEAR_KEY = 'darhanio.near', NEAR_DEF = 120, NEAR_MIN = 40, NEAR_MAX = 400, NEAR_STEP = 20; // px страницы
+  let nearRc = 0; // радиус из хранилища — один раз, не на каждом движении мыши; ползунок и другая вкладка сбрасывают
+  const nearR = () => nearRc || (nearRc = Math.min(NEAR_MAX, Math.max(NEAR_MIN, Number(D.store.get(NEAR_KEY)) || NEAR_DEF)));
+  let nearPt = null, nearRaf = 0, nearBox = null, nearAt = 0, nearOn = false;
+  const nearD = (p, r) => Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom));
+  function nearPaint() {
+    nearRaf = 0;
+    const now = performance.now();
+    const R = nearR();
+    if (!nearOn && nearBox && now - nearAt < 1000 && (!nearPt || nearD(nearPt, nearBox) >= R)) return;
+    let on = false, box = null;
+    for (const b of [document.querySelector(SHOW_SB), ...(uz && !uz.box.hidden ? [uz.in, uz.out, uz.dd] : [])]) {
+      if (!b) continue;
+      const r = b.getBoundingClientRect();
+      let v = 0;
+      if (r.width) {
+        box = box ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) } : r;
+        if (nearPt) v = Math.round(Math.max(0, 1 - nearD(nearPt, r) / R) * 100) / 100;
+      }
+      const s = v > 0 ? String(v) : '';
+      if (b.style.getPropertyValue('--eo-near') !== s) { if (s) b.style.setProperty('--eo-near', s); else b.style.removeProperty('--eo-near'); }
+      if (v > 0) on = true;
+    }
+    nearBox = box; nearAt = now; nearOn = on;
+  }
+  const nearAsk = () => { if (!nearRaf) nearRaf = requestAnimationFrame(nearPaint); };
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { nearPt = { x: e.clientX, y: e.clientY }; nearAsk(); } }, { capture: true, passive: true, signal });
+  addEventListener('mouseout', (e) => { if (!e.relatedTarget) { nearPt = null; nearAsk(); } }, { capture: true, passive: true, signal });
+  const setNearR = (n) => { D.store.set(NEAR_KEY, n === NEAR_DEF ? null : String(n)); nearRc = 0; nearBox = null; nearAsk(); };
+  addEventListener('storage', (e) => { if (e.key === NEAR_KEY) { nearRc = 0; nearBox = null; } }, { signal });
   D.uizoom = {
     stripK, asideW, SHOW_SB, get uz() { return uz; }, hvZoom, hvZoomNext, uiZoomAsk, hvZoomShow, uiZoomButtons,
     peekSbFit, uzHeadSize, uzSbDx, zoomItems, colsItem, get zoomTab() { return stripZ; },
+    NEAR_DEF, NEAR_MIN, NEAR_MAX, NEAR_STEP, nearR, setNearR,
   };
 })();

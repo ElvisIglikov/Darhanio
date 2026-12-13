@@ -4,8 +4,8 @@
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.menu, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
 //   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +2),
-//   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set), kit/toast.js (D.ui.toast),
-//   core/loop.js (D.loop.schedule).
+//   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set),
+//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows), kit/toast.js (D.ui.toast), core/loop.js (D.loop.schedule).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -146,16 +146,17 @@
   // relabel (kit/text.js) их не переводит; открытое меню пересобирает их по смене языка тем же refresh.
   D.on('lang', () => { for (const r of document.querySelectorAll('.eo-pf-size')) r.eoLang?.(); });
   /* r21-lenta-menu: «Отступ»
-     ленты — как у поля, от краёв в пкс: поля ленты слева и справа вместе, та же настройка, что «Оформление → Панели →
+     ленты — как у поля, от краёв в пкс: поля ленты слева и справа вместе, та же настройка, что «Оформление →
      Отступы» (feat/uizoom-2.js feedGet / feedSet, шаг FEED_STEP; разные стороны — сдвигаются обе, разница остаётся).
      Не уже колонки луп (FEED_MIN.left); тексту некуда сужаться — «+» гаснет (feedRoom). Колонки скрыты (масштаб от 140 %
-     или выбор человека) — поля COLS_PAD, ступени погашены. Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
+     или выбор человека) — ступени те же: поля от узкого COLS_PAD, добавка сверх обычных (r24-otstupy, feedSide).
+     Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
   function feedPadRow(tips) {
     const U = D.uizoom;
     const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedGet(s) + d * U.FEED_STEP : U.FEED_DEF[s]); };
     return stepRow({ label: D.t('Отступ', 'Padding'), icon: 'fontPad', title: D.t('Поля ленты слева и справа', 'Feed margins, left and right'),
-      tips, get: () => (U.colsOff() ? U.COLS_PAD : U.feedGet('left')), step: both,
-      min: () => (U.colsOff() ? U.COLS_PAD : U.FEED_MIN.left), max: () => (U.colsOff() ? U.COLS_PAD : U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
+      tips, get: () => U.feedGet('left'), step: both,
+      min: () => U.FEED_MIN.left, max: () => (U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
       def: U.FEED_DEF.left, fmt: (n) => `${n}${D.t(' пкс', ' px')}` });
   }
   const lookRows = (area) => (sub) => {
@@ -226,6 +227,14 @@
         { id: 'align', icon: ic(justifyOn() ? 'alignJustify' : 'alignLeft'), label: D.t('Выравнивание', 'Align'), value: () => alignName(justifyOn()),
           sub: () => [true, false].map((on) => ({ id: on ? 'align-justify' : 'align-left', icon: ic(on ? 'alignJustify' : 'alignLeft'),
             label: alignName(on), check: justifyOn() === on, run: () => setJustify(on) })) },
+        // r26-pole-otstupy: та же вылетка, что «Оформление → Отступы ›»
+        // (D.uizoom.padRows). Поле снизу стоит по краям текста ленты (kit/cols.js promptAlign) — отступы задают ширину
+        // поля и ленты вместе. Значение у строки — оба числа, после нажатия свежее.
+        { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(),
+          build: (sub) => sub.append(...D.uizoom.padRows(ic, () => {
+            const v = sub.parentElement?.querySelector(':scope > [data-eo-sub="pads"] > .eo-ctx-val');
+            if (v) v.textContent = D.uizoom.padsVal();
+          })) },
         { id: 'font', icon: ic('fontA'), label: D.t('Шрифт', 'Font'), value: () => face(D.fonts.fontOf('input')), sub: () => fontItems('input'), build: lookRows('input') },
       ];
     },

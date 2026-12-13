@@ -64,6 +64,8 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
   --eo-badge-bg: rgba(0, 0, 0, 0.62); --eo-badge-fg: #fff;
   /* Светлый ободок кружка-значка на номере (css/39-html.css): тёмный кружок виден и на тёмной теме (r19-znachki2). */
   --eo-badge-ring: rgba(255, 255, 255, 0.5);
+  /* Подложка значка сайта в карточке ссылки (css/70-feed.css): светлая в любой теме — тёмные значки видны. */
+  --eo-favicon-bg: #fff;
   /* Полоса в родном меню claude.ai (запасная .eo-mi-sep, kit/menu-inject.js; .eo-navx-sep в «Ещё»): цвет линии claude.ai, как у
      родных полос, без прозрачности сверху (r6-razdel). */
   --eo-sep-line: var(--cds-border-line, color-mix(in srgb, currentColor 12%, transparent));
@@ -81,6 +83,12 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
      --eo-win-scale за --eo-win-dur; перелёт окна в док и обратно — --eo-fly-dur. «Уменьшить движение» — правило ниже. */
   --eo-pop-dur: 0.12s; --eo-pop-ease: ease-out; --eo-pop-scale: 0.97; --eo-pop-dx: 6px;
   --eo-win-dur: 0.14s; --eo-win-scale: 0.98; --eo-fly-dur: 0.22s;
+  /* Фокус с клавиатуры (r17-revizor2) — два вида на всё расширение: пункт меню или списка — заливка, как у
+     меню движка (kit/menu.js, css/25-menu.css; светлая тема — правило ниже); кнопка, поле, строка панели — рамка
+     --eo-focus-ring: цвет фокуса claude.ai (--cds-fill-accent), одна толщина. Отступ рамки (outline-offset) — у правила. */
+  --eo-focus-fill: rgba(255, 255, 255, 0.08);
+  --eo-focus-c: var(--cds-fill-accent, #257de0); --eo-focus-w: 2px;
+  --eo-focus-ring: var(--eo-focus-w) solid var(--eo-focus-c);
   --eo-ready-wait: 1.5s; /* страховка: собранное скрытым (панель рисования) показать, даже если «готово» не пришло;
      обычно готово за 0,8–0,9 с (замер r15-plavno) — страховка позже, иначе панель видна недособранной */
   /* Тени: всплывающее (меню, окна), малая плашка, кольцо выделения цветом акцента. */
@@ -103,6 +111,7 @@ html[data-eo-theme="t-copper"] { /* Медь */ --eo-g-s0: #060b0c; --eo-g-s1: #
    время 0 Chrome держит первый кадр 1–2 кадра страницы — прозрачной; пустые кадры этого не дают). */
 @keyframes eo-pop-in { from { opacity: 0; scale: var(--eo-pop-scale); } }
 @keyframes eo-pop-sub { from { opacity: 0; translate: calc(var(--eo-pop-dir, 1) * var(--eo-pop-dx)) 0; } }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) { --eo-focus-fill: rgba(0, 0, 0, 0.06); }
 @media (prefers-reduced-motion: reduce) {
   :root { --eo-pop-dur: 0s; --eo-win-dur: 0s; --eo-fly-dur: 0s; }
   @keyframes eo-pop-in { from { } }

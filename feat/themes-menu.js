@@ -2,7 +2,7 @@
 // Распил-2 r5-temy из feat/themes-svoy.js (бывш. content.js «18б. Тема «Стекло»»).
 //
 // Разделы: — (часть раздела выше по манифесту).
-// Стили: css/31-themes.css, css/41-themes.css, css/61-themes.css.
+// Стили: css/27-themes.css, css/31-themes.css, css/41-themes.css, css/61-themes.css.
 // Опоры: D.T, D.html, D.ru, D.sidePane, D.signal, D.t,
 //   core/store-2.js (D.store.lookGet, D.store.lookSet, D.store.TAB_KEY +8),
 //   feat/themes.js (D.themes.themeSwatch, D.themes.THEMES, D.themes.theme +4),
@@ -10,8 +10,8 @@
 //   feat/limits.js (D.limits.WM_TEXT_KEY, D.limits.WM_CUSTOM_KEY, D.limits.WM_FONT_KEY +2),
 //   feat/themes-svoy.js (D.svoy.svoyPrompt, D.svoy.temaShare, D.svoy.temaApply),
 //   feat/bm-manager.js (D.bmMan.bmmEl, D.bmMan.bmmOpen, D.bmMan.navBookmarks),
-//   feat/glass.js (D.glass.closeThemeMenu, D.glass.nastrojPrompt), feat/modes.js (D.modes.awakeOn, D.modes.setAwake),
-//   feat/viewer-2.js (D.viewer.VERSION, D.viewer.checkUpdate), feat/html.js (D.hv.HV_ICONS),
+//   feat/glass.js (D.glass.closeThemeMenu, D.glass.nastrojPrompt), feat/html.js (D.hv.HV_ICONS, D.hv.hvPathD),
+//   feat/modes.js (D.modes.awakeOn, D.modes.setAwake), feat/viewer-2.js (D.viewer.VERSION, D.viewer.checkUpdate),
 //   core/loop.js (D.loop.schedule), feat/themes-cveta.js (D.svoy.colorRows), kit/toast.js (D.ui.toast),
 //   feat/themes-more.js (D.svoy.moreRows), feat/context.js (D.context.sessionId),
 //   feat/fonts.js (D.fonts.applyPanelLook).
@@ -80,12 +80,12 @@
       while (flies.length > level) { const f = flies.pop(); f.fly.remove(); f.row.setAttribute('aria-expanded', 'false'); }
     };
     /* Раскладка цепочки: меню и панели — один ряд, каждая панель вплотную (GAP) к своей родительской, верх — по своей
-       строке. WF1 09.12 (п. 3 «подменю рядом», слово человека): ряд целиком влезает в окно — сдвигаем весь ряд, чтобы влез и не
-       закрыл выбранную область (зазор 12 px, как с 0.6.84); не влезает — панель, которой нет места в сторону ряда,
-       встаёт вплотную к родительской с другой стороны, поверх панели уровнем выше. Раньше такая панель уходила за начало
-       всего ряда: на ширине 1100 список шрифтов вставал через весь экран от своей строки. style.left меню — его место без
-       сдвига; сдвиг — translate меню и left панелей (у обоих переход 0,2 с — ряд едет целиком). Новая панель получает
-       left первый раз (с auto переход не идёт) — встаёт сразу на место, без переезда. */
+       строке. r18-menu (слово главного чата 12.12: «строка меню уезжает из-под мыши — ошибка»): открытие панели НИЧЕГО
+       не двигает — как подменю движка (kit/menu.js, place 'side'): панель встаёт в сторону ряда, нет там места —
+       вплотную к родительской с другой стороны, поверх панели уровнем выше; у края окна прижимается к краю. Раньше
+       (WF1 09.12) весь ряд ехал, чтобы влезть в окно, и строка, на которую навели или щёлкнули, уезжала из-под курсора
+       (1100 от левой: «Шрифты ›» на 246 px). Панель цветов области (0.6.84) встаёт с той стороны, где не закрывает
+       выбранную область, если там есть место; меню ради области больше не едет. style.left меню — его место. */
     let curArea = '';
     const GAP = 6, EDGE = 8;
     // r21-hvosty3: меню и панель, чей список крутится, — data-eo-scroll (css/22-feed.css: отступ за полосой прокрутки,
@@ -95,41 +95,22 @@
       curArea = areaId;
       scrollMark();
       const baseL = parseFloat(m.style.left) || m.getBoundingClientRect().left;
-      const mw = m.offsetWidth;
-      const ws = flies.map((f) => f.fly.offsetWidth);
       const dir = m.eoFrom === 'left' ? 1 : -1; // от левой панели — ряд вправо, от кнопки шапки — влево
-      const total = mw + ws.reduce((x, w) => x + w + GAP, 0);
-      const xs = []; // левый край каждой панели без сдвига ряда
-      let pL = baseL, pR = baseL + mw; // края родительской
-      let dx = 0;
-      if (total <= innerWidth - 2 * EDGE) {
-        for (const w of ws) { const x = dir > 0 ? pR + GAP : pL - GAP - w; xs.push(x); pL = x; pR = x + w; }
-        const blockL = Math.min(baseL, ...xs), blockR = Math.max(baseL + mw, ...xs.map((x, i) => x + ws[i]));
-        const fit = (d) => blockL + d >= EDGE && blockR + d <= innerWidth - EDGE;
-        dx = blockL < EDGE ? EDGE - blockL : blockR > innerWidth - EDGE ? innerWidth - EDGE - blockR : 0;
-        const ov = (areaRect[areaId]?.() || []).map((el) => el?.getBoundingClientRect()).filter((r) => r?.width && r.left < blockR + dx && r.right > blockL + dx);
-        if (ov.length) {
-          const fits = [Math.min(...ov.map((r) => r.left)) - 12 - blockR, Math.max(...ov.map((r) => r.right)) + 12 - blockL].filter(fit);
-          if (fits.length) dx = fits.reduce((x, y) => (Math.abs(y) < Math.abs(x) ? y : x));
-        }
-      } else {
-        // r17-temy-menu: сдвиг ряда, что уже стоит, сохраняем — панели не прыгают из-под курсора, когда новая открылась
-        // наведением (иначе щелчок по той же строке попадал мимо меню, на 1100 — в левую панель)
-        dx = parseFloat(m.style.translate) || 0;
-        pL += dx; pR += dx;
-        for (const w of ws) {
-          let x = dir > 0 ? pR + GAP : pL - GAP - w;
-          if (x < EDGE || x + w > innerWidth - EDGE) x = dir > 0 ? pL - GAP - w : pR + GAP;
-          x = Math.max(EDGE, Math.min(x, innerWidth - EDGE - w));
-          xs.push(x - dx); pL = x; pR = x + w;
-        }
-      }
-      m.style.translate = dx ? `${Math.round(dx)}px 0` : '';
-      flies.forEach((f, i) => {
-        const ir = f.row.getBoundingClientRect(); // по вертикали сдвига нет: translate меню — только по x
-        f.fly.style.left = `${Math.round(xs[i] + dx)}px`;
+      let pL = baseL, pR = baseL + m.offsetWidth; // края родительской
+      m.style.translate = '';
+      for (const f of flies) {
+        const w = f.fly.offsetWidth;
+        const there = dir > 0 ? pR + GAP : pL - GAP - w, back = dir > 0 ? pL - GAP - w : pR + GAP;
+        const inWin = (x) => x >= EDGE && x + w <= innerWidth - EDGE;
+        const area = (areaRect[f.fly.dataset.eoArea]?.() || []).map((el) => el?.getBoundingClientRect()).filter((r) => r?.width);
+        const covers = (x) => area.some((r) => r.left < x + w && r.right > x);
+        let x = inWin(there) && !(covers(there) && inWin(back) && !covers(back)) ? there : inWin(back) ? back : there;
+        x = Math.max(EDGE, Math.min(x, innerWidth - EDGE - w));
+        const ir = f.row.getBoundingClientRect();
+        f.fly.style.left = `${Math.round(x)}px`;
         f.fly.style.top = `${Math.round(Math.max(EDGE, Math.min(ir.top - 6, innerHeight - f.fly.offsetHeight - EDGE)))}px`;
-      });
+        pL = x; pR = x + w;
+      }
     };
     /* r17-revizor2 (стандарт меню): наведение — как у подменю движка (kit/menu.js subRow): строка с панелью
        открывает её сразу (mousemove в subRow, у движка mouseenter), наведение на другой пункт того же уровня закрывает открытую панель
@@ -190,9 +171,7 @@
       windows: ['M9 3h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M17 19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2'],
       // «Дополнительно» — ползунки; «Разделители со временем» — волна.
       more: ['M4 6h8', 'M16 6h4', 'M14 4v4', 'M4 12h2', 'M10 12h10', 'M8 10v4', 'M4 18h10', 'M18 18h2', 'M16 16v4'],
-      margins: ['M3 4v16', 'M21 4v16', 'M7 12h10', 'm10 9-3 3 3 3', 'm14 9 3 3-3 3'], // «Отступы» — поля ленты слева и справа
-      padLeft: ['M4 4v16', 'M9 7h11', 'M9 12h11', 'M9 17h7'], // поле слева от текста
-      padRight: ['M20 4v16', 'M4 7h11', 'M4 12h11', 'M8 17h7'], // поле справа от текста
+      // «Отступы» (margins, padLeft, padRight) — в общем D.hv.HV_ICONS (feat/uizoom-2.js): та же вылетка у правой кнопки поля
       wave: ['M2 12c1.7-2.7 3.3-2.7 5 0s3.3 2.7 5 0 3.3-2.7 5 0 3.3 2.7 5 0'],
       lab: ['M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.6a1 1 0 0 0 .9 1.4h12.8a1 1 0 0 0 .9-1.4l-5.1-10.2a2 2 0 0 1-.2-.9V2', 'M8.5 2h7', 'M7 16h10'], // «Лаборатория» — колба
       // «Настроить под себя» — волшебная палочка с искрой.
@@ -204,14 +183,18 @@
       share: ['M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7', 'm16 6-4-4-4 4', 'M12 2v13'],
       dots: ['M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0', 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0', 'M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0'], // «Ещё ›» — три точки, как «Ещё» левой панели
       paste: ['M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z', 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'],
+      eye: ['M2.1 12.3a1 1 0 0 1 0-.6 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .6 10.8 10.8 0 0 1-19.8 0', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0'], // r24-ugol: «Проявление кнопок ›» (Lucide eye)
     };
-    const icon = (id) => {
+    // Значок — одним путём, как hvIcon (D.hv.hvPathD: пересечения не ярче); apart — столько первых частей своими путями:
+    // круг «Мой цвет» пунктиром (css/31-themes.css, path:first-child), с плюсом внутри он не пересекается.
+    const icon = (id, apart = 0) => {
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', '0 0 24 24');
       svg.setAttribute('class', 'eo-theme-icon');
       svg.setAttribute('aria-hidden', 'true');
-      for (const d of ICONS[id] || D.hv.HV_ICONS[id] || []) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path); }
+      const ds = ICONS[id] || D.hv.HV_ICONS[id] || [];
+      for (const d of [...ds.slice(0, apart), D.hv.hvPathD(ds.slice(apart))]) if (d) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path); }
       return svg;
     };
     // галочка выбранного — слева, перед значком (css/31-themes.css, order); место под неё у соседних строк — там же
@@ -263,7 +246,7 @@
     const svoyItem = (kind) => {
       const ru = D.ru();
       const it = themeItem(kind === 'theme' ? (ru ? 'Моя тема' : 'My theme') : (ru ? 'Мой цвет' : 'My color'), '');
-      it.firstChild.replaceWith(icon('plus'));
+      it.firstChild.replaceWith(icon('plus', 1)); // круг — пунктиром, своим путём
       it.querySelector('.eo-theme-check')?.remove();
       const txt = document.createElement('span'); txt.className = 'eo-svoy-txt';
       const sub = document.createElement('small'); sub.className = 'eo-svoy-sub';
@@ -362,7 +345,7 @@
     // («Живые фоны» выпилены — r6-fony 10.12). Строка «Цвета» — бывшая «Темы» (п. 1 человека), data-eo-themes у её панели прежний.
     m.append(tune);
     sep(); // черта под «Настроить под себя» — два действия сверху отдельно от «Цвета ›» и «Панели ›»
-    m.append(...D.svoy.colorRows(ctx)); // «Цвета ›» и «Панели ›» — feat/themes-cveta.js
+    m.append(...D.svoy.colorRows(ctx)); // «Цвета ›», «Панели ›» и «Отступы ›» (r24-otstupy) — feat/themes-cveta.js
     /* остальное — в панели «Ещё ›» (уровень 0, как «Цвета ›»): человек сперва видит По умолчанию, Настроить под
        себя, Цвета, Панели. Подменю внутри «Ещё» — на уровень глубже: ctx2 сдвигает уровни subRow/newFly на 1, Esc
        закрывает по одному уровню (m.eoBack), фокус — на строку, от которой была панель. */
@@ -598,6 +581,9 @@
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !document.querySelector('.eo-theme-menu') || e.target.closest?.('.eo-theme-save-input')) return; // там Esc — отмена названия (0.6.85)
     e.stopPropagation();
+    // r24-otstupy: Esc взят меню — выход из полного вида (feat/fullview.js, тот же window) его пропускает: меню к его
+    // проверке уже закрыто, и последний Esc меню закрывал заодно ⌘. и «Весь экран».
+    e.preventDefault();
     // фокус был в меню (или нигде) — после Esc обратно на кнопку шапки или строку левой панели, откуда открыли.
     const mm = mainThemeMenu(), b = mm?.eoBtn, a = document.activeElement;
     const back = !a || a === document.body || !!a.closest?.('.eo-theme-menu');

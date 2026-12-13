@@ -43,7 +43,7 @@ html[data-eo-font-input] .epitaxy-prompt, html[data-eo-font-input] .epitaxy-prom
   flex: none; height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--eo-accent-fill); color: var(--eo-media-ink); font: inherit; font-weight: 600; cursor: pointer; /* главная кнопка — как «Установить» в окне модуля */
 }
 .eo-first-ok:hover { filter: brightness(0.92); }
-.eo-first-ok:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
+.eo-first-ok:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; } /* r18-b: белая 50 % не видна в светлой теме — общая рамка фокуса */
 /* Размер шрифта по областям (feat/fonts.js — sizeOf, applyFonts; «Дополнительно → Шрифты → Размер шрифта»).
    На <html> — --eo-fs-<область> (доля), у области — --eo-fs-k (общий × области, наследуется вниз). claude.ai берёт
    размеры из переменных --cds-font-size-* (объявлены заново на каждом .cds-root) и --text-* (Tailwind): объявляем их

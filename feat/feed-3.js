@@ -56,7 +56,7 @@
     const bm = !!D.bm.bmAt(e.clientX, e.clientY, e.target); // то же условие, что у bmCtxOn (feat/bookmarks-2.js)
     const { el: m } = D.menu.open({ id: 'waves', at: { x: e.clientX, y: e.clientY }, head: D.t('Линия со временем', 'Time line'), checkSpace: true, items: [
       bm && { id: 'bm', icon: svgOf(D.bm.BM_SVG(false)), label: D.t('Добавить закладку', 'Add bookmark'), run: D.bm.bmCtxAdd }, bm && { sep: true },
-      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14"/><path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
+      { id: 'waves', icon: svgOf(D.menu.svg(on ? '<path d="M3 3l14 14 M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>' : '<path d="M2 10c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0"/>')),
         label: on ? D.t('Скрыть линии', 'Hide lines') : D.t('Показать линии', 'Show lines'), run: () => {
         if (!on) { wavesBack(wv, (wv.nextElementSibling || wv.parentElement).getBoundingClientRect().top); return; }
         const at = wv?.getBoundingClientRect() || new DOMRect(e.clientX, e.clientY, 1, 1);

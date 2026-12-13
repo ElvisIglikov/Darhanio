@@ -62,7 +62,12 @@ html.eo-pline .epitaxy-chat-panel .epitaxy-prompt .ProseMirror { min-height: 0 !
 html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerEditor"] { margin-left: var(--eo-plead-w, 0px); width: auto; }
 /* подсказка claude.ai («Введите / для вызова команд») — не в редакторе, её отступ — свой (content.js pminView). */
 html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-composer-placeholder] { margin-left: var(--eo-plead-ph, 0px); }
-html.eo-pline:not(.eo-row) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] { display: none !important; }
+html.eo-pline:not(.eo-row):not(.eo-pline-row) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"]:not([data-eo-row-meter]) { display: none !important; }
+/* r24-svertka: замер строки модели (pminView — хватит ли ей места рядом со свёрнутым полем) — невидимо и вне потока; без
+   @container, как в ряду (CSS 54): иначе claude.ai по нулевой ширине прятал часть подписей и замер выходил на 57 px меньше. */
+html.eo-pline .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"][data-eo-row-meter] {
+  position: absolute; visibility: hidden; container-type: normal;
+}
 /* Этаж текста (content.js pminView, и 23:37, снимки 131 и 133): текст и подсказка не делят ряд с «+ ⌄».
    2 — раскрыто: текст сверху от края «+», ряд «+ ⌄ … ↵ 🎙» — отдельной строкой снизу; 1 — свёрнуто: одна строка между
    кнопками, правый край уходит в градиент, под ↵ 🎙 текста нет. */
@@ -116,14 +121,14 @@ html.eo-full .epitaxy-chat-panel .epitaxy-titlebar :is(.epitaxy-titlebar-end, [d
 html.eo-full.eo-dock .epitaxy-chat-panel .epitaxy-titlebar .epitaxy-titlebar-end button:is([aria-label="Панель активности"], [aria-label="Activity panel"]) {
   position: absolute !important; margin: 0 !important;
 }
-/* ⌄ (у claude.ai теперь «•••») и папка — на оси столбика (--eo-ax-r, как группа выше), не у края окна: «•••» стояло
+/* Папка, под ней ⌄ (у claude.ai теперь «•••»; порядок — r23-bystro, feat/fullview.js) — на оси столбика (--eo-ax-r, как группа выше), не у края окна: «•••» стояло
    правее столбика и наезжало на первую закладку. */
 html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] {
-  position: fixed !important; top: calc(8px + var(--eo-fv-c, 3) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
+  position: fixed !important; top: calc(8px + var(--eo-fv-c, 4) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
   transform: none !important; margin: 0 !important; z-index: 52;
 }
 html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder {
-  position: fixed !important; top: calc(8px + var(--eo-fv-f, 4) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
+  position: fixed !important; top: calc(8px + var(--eo-fv-f, 3) * 34px) !important; right: var(--eo-ax-r, 12px) !important; left: auto !important;
   width: 28px; height: 28px; padding: 0 !important; justify-content: center; translate: none !important; margin: 0 !important; z-index: 52;
   cursor: default;
 }
@@ -136,8 +141,14 @@ html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder svg { width: 18px;
 /* Поле сбоку: правая панель и разделитель — ширина 0, колонка чата на всю ширину. Её flex-grow claude.ai ставит долей
    (0.96 при панели справа): сумма долей меньше 1 — колонка брала только часть места, справа оставалось 31 px пустоты. */
 html.eo-full .tiles-slot:has(.epitaxy-chat-panel) { flex-grow: 1 !important; }
+/* r23-bystro:
+   claude.ai теперь ставит слоту чата класс flex-initial! (0 1 auto, ширина 48 % в style), правой панели — flex-1!; важные
+   правила слоя Tailwind сильнее наших важных без слоя — flex-grow и flex-basis не действовали: панель, невидимая
+   (opacity 0), держала ~половину окна, лента и столбик кнопок шапки стояли в левой половине. Ширину и max-width слой не
+   задаёт: слоту чата — вся ширина, соседям — потолок 0 (вместо flex-grow, flex-basis и width 0). */
+html.eo-full .tiles-slot[data-eo-chatslot] { width: 100% !important; }
 html.eo-full .tiles-slot[data-eo-chatslot] ~ * {
-  flex-grow: 0 !important; flex-basis: 0 !important; width: 0 !important; min-width: 0 !important;
+  min-width: 0 !important; max-width: 0 !important;
   overflow: hidden !important; opacity: 0 !important; pointer-events: none !important;
 }
 /* Кнопка 3 (поле снизу ↔ сбоку): вид и размер — как у кнопки «Боковая панель» (классы ставит content.js). */
@@ -171,3 +182,6 @@ html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] [data-cds=
 /* Этаж текста (glaza-C): отступ этажа — внутри ширины обёртки. Без border-box (макет стенда без preflight
    claude.ai) обёртка с width:100% росла на отступ, pminView мерил выросший край и прибавлял ещё. */
 .epitaxy-chat-panel .epitaxy-prompt [data-eo-floor] { box-sizing: border-box; }
+
+/* r23-polnyi: «Весь экран» (feat/fullview.js, fsView) — копия «Оформления»; свой значок — svg, по центру, как кружка. */
+.eo-fs [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }

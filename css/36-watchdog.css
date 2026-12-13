@@ -7,7 +7,7 @@
 }
 .eo-health::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
 .eo-health[data-eo-kind="ready"]::before { background: #4d8dff; }
-.eo-health:focus-visible { outline: 2px solid #4d8dff; outline-offset: 0; }
+.eo-health:focus-visible { outline: var(--eo-focus-ring); outline-offset: 0; }
 .eo-health-pop { left: 6px; bottom: 24px; }
 .eo-health-pop[hidden] { display: none; }
 /* мост от окошка к точке: мышь не теряет окошко по дороге */

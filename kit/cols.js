@@ -4,7 +4,7 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/03-cols.css.
 // Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.html, D.signal, feat/dock.js (D.dock.onCode).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
+// Зовут: feat/fullview.js ×1.
 // Отдаёт D.cols: wideTiles, promptAlign.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -17,7 +17,8 @@
 //   - колонка — полоса .mx-auto самих широких рядов, не первая .mx-auto ленты: ею может оказаться центрированный
 //     элемент внутри сообщения.
 //   - сначала все чтения геометрии, потом все записи: чтение после записи раскладывало страницу на каждый ряд.
-//   - promptAlign выключен при eo-dock, eo-full, eo-tall, eo-pmin, eo-hv-side — там поле живёт по своим правилам.
+//   - promptAlign выключен при eo-dock, eo-tall, eo-pmin, eo-hv-side и во «Весь экран» (поле скрыто) — там поле живёт по
+//     своим правилам; в «строке» (eo-row) правый край поля — кольцо строки модели (r24-pole-kraya).
 // Образец вызова:
 //   D.cols.wideTiles();   // шаг кадра (core/loop.js): ряды картинок шире колонки, переменная --eo-wide
 //   D.cols.promptAlign(); // шаг кадра: рамка поля по краям колонки — переменные CSS 3б
@@ -113,8 +114,8 @@
   }
   signal.addEventListener('abort', () => document.querySelectorAll('[data-eo-wide]').forEach((w) => { w.removeAttribute('data-eo-wide'); w.style.removeProperty('--eo-wide'); }));
 
-  /* поле ввода под лентой (не в правой панели, не во «весь экран») — рамка поля по краям колонки
-     сообщений: левый край — где начинается текст ответов, правый — где кончается колонка (там же правый край карточек
+  /* поле ввода под лентой (не в правой панели; в полном просмотре — «строкой» и раскрытым, r24) —
+     рамка поля по краям колонки сообщений: левый край — где начинается текст ответов, правый — где кончается колонка (там же правый край карточек
      в ней). Меряем: колонка — полоса .mx-auto ленты (её поле внутри не считаем), рамка — карточка поля; поле внутри
      .epitaxy-prompt (от его края до рамки) сохраняем. Сдвиг и ширину ставим переменными (CSS 3б), разница меньше
      пикселя — ничего не трогаем. */
@@ -122,7 +123,13 @@
   function promptAlign() {
     const pr = document.querySelector(SEL.prompt);
     const reg = document.querySelector('[data-perf-region="transcript"]');
-    const on = !!pr && !!reg && D.dock.onCode() && !['eo-dock', 'eo-full', 'eo-tall', 'eo-pmin', 'eo-hv-side'].some((c) => html.classList.contains(c));
+    /* r24-pole-kraya: в полном просмотре поле под лентой видно «строкой» (eo-row) и раскрытым (eo-open) —
+       та же ось, что у поля внизу; без неё рамка стояла по колонке поля claude.ai, шире текста ленты на её отступ строк
+       и полосу прокрутки. Скрыто поле только во «Весь экран» без раскрытия — там не ровняем. */
+    const full = html.classList.contains('eo-full'), row = full && html.classList.contains('eo-row') && !html.classList.contains('eo-open') ||
+      html.classList.contains('eo-pline-row'); // r24-svertka: свёрнутое поле в строке модели и без полного просмотра
+    const on = !!pr && !!reg && D.dock.onCode() && !['eo-dock', 'eo-tall', 'eo-pmin', 'eo-hv-side'].some((c) => html.classList.contains(c)) &&
+      (!full || html.classList.contains('eo-row') || html.classList.contains('eo-open'));
     const lane = on && [...reg.querySelectorAll('.mx-auto')].find((e) => { const r = e.getBoundingClientRect(); return r.width > 200 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; });
     const card = lane && (pr.querySelector('[data-cds-part="composer-card"]') || pr.querySelector(':scope > div > [data-cds-part]') || pr.firstElementChild);
     if (!card) { if (html.classList.contains('eo-pa')) { html.classList.remove('eo-pa'); html.style.removeProperty('--eo-pa-x'); html.style.removeProperty('--eo-pa-w'); paKey = ''; } return; }
@@ -130,7 +137,10 @@
     const lr = lane.getBoundingClientRect();
     const L = lr.left + (parseFloat(ls.paddingLeft) || 0) + (parseFloat(ls.borderLeftWidth) || 0);
     const R = lr.right - (parseFloat(ls.paddingRight) || 0) - (parseFloat(ls.borderRightWidth) || 0);
-    const p = pr.getBoundingClientRect(), c = card.getBoundingClientRect();
+    const p = pr.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    // «Строка»: справа от рамки — строка модели, правый край поля — её последний значок (кольцо), по чернилам svg.
+    const ink = row ? Math.max(...[...pr.querySelectorAll(SEL.chinInk)].map((s) => s.getBoundingClientRect().right)) : 0;
+    const c = { left: cr.left, right: Math.max(cr.right, ink), width: cr.width };
     if (!(c.width > 100) || R - L < 200) return;
     const key = [L, R, p.left, p.width, c.left, c.right].map((x) => Math.round(x)).join();
     if (key === paKey) return;
@@ -138,7 +148,11 @@
     const inL = c.left - p.left, inR = p.right - c.right;
     if (Math.abs(c.left - L) < 1 && Math.abs(c.right - R) < 1) { paKey = key; return; }
     // Отступ слева — от края содержимого родителя (поле прижато к нему, CSS 3б), тогда место не зависит от центровки.
-    const par = pr.parentElement, ps = getComputedStyle(par);
+    // r23-simmetriya: у claude.ai между полем и родителем теперь обёртки display: contents — их рамка 0 (x = 0), отступ
+    // считали от края окна: поле снизу уезжало вправо за край (1440: рамка 976…1712). Родитель — первый с рамкой.
+    let par = pr.parentElement;
+    while (par.parentElement && getComputedStyle(par).display === 'contents') par = par.parentElement;
+    const ps = getComputedStyle(par);
     const x = Math.round((L - inL - (par.getBoundingClientRect().left + (parseFloat(ps.paddingLeft) || 0) + (parseFloat(ps.borderLeftWidth) || 0))) * 10) / 10;
     const w = Math.round((R - L + inL + inR) * 10) / 10;
     html.style.setProperty('--eo-pa-x', `${x}px`);

@@ -1,7 +1,7 @@
 // bg/blobs.js — фон: большие данные (снимки и фрагменты закладок) в IndexedDB расширения и их перенос из chrome.storage.local.
 //
 // Опоры: — (D.* в фоне нет; только chrome.* и indexedDB; часть грузит background.js через importScripts).
-// Зовут: bg/sys.js (blobPut — снимок закладки); со страницы — сообщение darhanio:blob.
+// Зовут: bg/sys.js (blobPut — снимок закладки); со страницы — сообщение darhanio:blob (закладки, колонка «Файлы чата»).
 // Отдаёт: — (слушатели при загрузке; blobGet, blobPut, blobMove — имена верхнего уровня для частей фона).
 // Почему так:
 //   - (хвост, r17-hranenie): chrome.storage.local без права unlimitedStorage — 10 МБ на всё расширение. Снимки
@@ -24,7 +24,9 @@
 //   chrome.runtime.sendMessage({ type: 'darhanio:blob', put: { 'bmfrag:ab12': f }, del: ['bmfrag:cd34'] });
 
 const BLOB_DB = 'darhanio', BLOB_ST = 'blobs';
-const BLOB_RE = /^(bmshot|bmfrag):/;
+// hvimg: — картинки из сообщений человека для колонки «Файлы чата» (r23-fajly; feat/html-tiles.js): в ленте они
+// data: внутри сообщения — в localStorage claude.ai не влезут, а открыть их надо и из другого чата.
+const BLOB_RE = /^(bmshot|bmfrag|hvimg):/;
 let blobDbP = null;
 const blobDb = () => blobDbP || (blobDbP = new Promise((ok, no) => {
   const r = indexedDB.open(BLOB_DB, 1);

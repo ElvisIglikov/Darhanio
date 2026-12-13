@@ -3,8 +3,9 @@
 //
 // Разделы: 67. Чат дня и карточка «Продолжить».
 // Стили: css/63-chatday.css.
-// Опоры: D.ru, D.signal, D.t, feat/bm-manager.js (D.bmMan.bmChatTitleNow), core/store-2.js (D.store.jsonGet),
-//   kit/toast.js (D.ui.toast), kit/prompt.js (D.prompt.onSent), feat/dock-4.js (D.dock.promptHasContent).
+// Опоры: D.motion, D.ru, D.signal, D.t, feat/bm-manager.js (D.bmMan.bmChatTitleNow),
+//   core/store-2.js (D.store.jsonGet), kit/toast.js (D.ui.toast), kit/prompt.js (D.prompt.onSent),
+//   feat/dock-4.js (D.dock.promptHasContent).
 // Зовут: feat/themes-more.js ×5.
 // Отдаёт D.chatday: CONT_OFF, CHATDAY_KEY, chatDayOn, contOn, dayName, chatDay.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -62,7 +63,7 @@
     contDone = true;
     if (!contEl) return;
     const el = contEl; contEl = null;
-    el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, -6px)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+    el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, -6px)' }], { duration: D.motion(140).duration, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
   };
   const goChat = (p) => {
     const a = document.querySelector(`aside a[href="${CSS.escape(p)}"], nav a[href="${CSS.escape(p)}"]`);
@@ -104,7 +105,7 @@
     never.append(cb, document.createTextNode(ru ? 'Больше не показывать' : 'Don’t show again'));
     box.append(go, x, never);
     document.body.append(box);
-    box.animate([{ opacity: 0, transform: 'translate(-50%, 8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 180, easing: 'ease-out' });
+    box.animate([{ opacity: 0, transform: 'translate(-50%, 8px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: D.motion(180).duration, easing: 'ease-out' });
     contEl = box;
   }
   addEventListener('keydown', (e) => {

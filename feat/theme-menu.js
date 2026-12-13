@@ -4,8 +4,8 @@
 // Разделы: 17. Кнопка тем на месте «Панели активности».
 // Стили: css/27-themes.css.
 // Опоры: D.t, feat/modes.js (D.modes.awakeOn, D.modes.CUP_ICON, D.modes.setAwake),
-//   feat/context.js (D.context.activityButton), feat/themes-menu.js (D.svoy.toggleThemeMenu),
-//   kit/toast.js (D.ui.undoToast).
+//   core/store-2.js (D.store.lookGet, D.store.lookPut), feat/context.js (D.context.activityButton),
+//   feat/themes-menu.js (D.svoy.toggleThemeMenu), core/loop.js (D.loop.schedule), kit/toast.js (D.ui.undoToast).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт D.themeMenu: themeButton.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -14,6 +14,8 @@
 //     палитра из шрифта значков claude.ai, кнопка — копия соседней, своё — того же вида, что родное.
 //   - «Оформление» на виду; значок оформления не меняется и при «Не
 //     засыпать».
+//   - палитра — «Тема вперёд», кружок у её угла — «назад», меню «Оформление» — правой кнопкой (r24-tema-vpered):
+//     игровое «тык-тык»; классика — строка «Оформление» слева.
 // Камни:
 //   - место держится на кнопке «Панель активности» claude.ai: уберёт или переименует её — кнопка тем потеряет место.
 // Проверка: tools/test/zones/temy/; подробно — docs/resheniya/temy.md.
@@ -29,9 +31,9 @@
   function themeButton() {
     const act = D.context.activityButton();
     let b = document.querySelector('.eo-theme');
-    if (!act || !act.closest('.epitaxy-titlebar')) { b?.remove(); document.querySelector('.eo-cup')?.remove(); return; }
+    if (!act || !act.closest('.epitaxy-titlebar')) { b?.remove(); document.querySelector('.eo-cup')?.remove(); document.querySelector('.eo-theme-back')?.remove(); return; }
     const nx = b?.nextElementSibling;
-    if (b && (nx === act || (nx?.classList.contains('eo-cup') && nx.nextElementSibling === act))) return themeCup(b);
+    if (b && (nx === act || (nx?.classList.contains('eo-cup') && nx.nextElementSibling === act))) { themeBackBtn(b); return themeCup(b); }
     b?.remove();
     b = act.cloneNode(true);
     for (const a of [...b.attributes]) if (!['type', 'class', 'data-cds', 'data-cds-icon-only', 'data-cds-ghost'].includes(a.name)) b.removeAttribute(a.name);
@@ -39,13 +41,63 @@
     // «Оформление» —
     // и при поле снизу (раньше кнопка была только при поле сбоку), в строке кнопок шапки и в столбике режима чтения.
     // r17-hvosty: подпись — как у строки слева «Оформление» (0.8.319), не «Darhanio».
-    b.setAttribute('aria-label', D.t('Оформление', 'Appearance'));
-    b.dataset.eoTip = D.t('Оформление', 'Appearance'); // подсказка как у родных кнопок шапки (kit/toast.js)
+    // r24-tema-vpered: палитра — «Тема вперёд» (щелчок, Enter, пробел); меню «Оформление» — правой кнопкой (раздел ниже).
+    b.setAttribute('aria-label', D.t('Тема вперёд', 'Next theme'));
+    b.dataset.eoTip = D.t('Тема вперёд', 'Next theme'); // подсказка как у родных кнопок шапки (kit/toast.js)
     const icon = b.querySelector('[data-cds="Icon"]');
     if (icon) icon.textContent = THEME_ICON;
-    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.svoy.toggleThemeMenu(b); });
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); themeNext(); });
+    b.addEventListener('contextmenu', (e) => {
+      if (e.shiftKey || e.altKey) return; // с Shift/Option — обычное меню Chrome
+      e.preventDefault(); e.stopPropagation();
+      D.svoy.toggleThemeMenu(b);
+    });
     act.before(b);
+    themeBackBtn(b);
     themeCup(b);
+  }
+
+  /* r24-tema-vpered (–00:14, снимки 1213-001148, 001329: «оформление я хочу вот здесь вот справа, в
+     углу… Чтобы всегда было две кнопки. Тема вперёд. И у неё появлялась предыдущая тема… маленький кругляшок… с цветом
+     темы… нажимаю… следующая, следующая… могу нажать назад… вернуться к первой… правой кнопкой по… этой кнопке… вызывает
+     оформление»): игровое «тык-тык» — палитра в шапке справа (и в столбике полного просмотра) — «Тема вперёд»: следующая
+     по порядку меню «Цвета» (Градиенты, потом Однотонные; за последней — первая), как выбор там (lookPut вкладки). У её
+     левого верхнего угла — кружок цвета предыдущей темы (.eo-theme-back), «назад»: шаг по прощёлканным до первой;
+     прощёлканных нет или тему сменили не здесь (меню, другой чат) — предыдущая по порядку. Правая кнопка по обеим — меню
+     «Оформление» (то же, что строка слева — «серьёзное, по классике»; с Shift или Alt — меню Chrome). Кружок — вне потока
+     (якорь CSS, css/27-themes.css): ряд и столбик шапки не сдвигаются, прячется и проявляется вместе с группой. */
+  const T = () => D.themes;
+  const ORDER = () => [...T().THEMES.filter((t) => T().isGrad(t.id)), ...T().THEMES.filter((t) => !T().isGrad(t.id))];
+  const lookNow = () => ({ t: D.store.lookGet(T().THEME_KEY) ?? null, c: D.store.lookGet(T().CUSTOM_ACTIVE) ?? null });
+  let hist = [], mine = null; // прощёлканные темы вкладки (прежние значения); mine — что поставил последний щелчок
+  const histOk = () => { const v = lookNow(); if (!mine || v.t !== mine.t || v.c !== mine.c) hist = []; };
+  const stepTo = (k) => { const l = ORDER(), i = l.findIndex((t) => t.id === T().theme()); return l[(i + k + l.length) % l.length].id; };
+  const backTo = () => { histOk(); return hist[hist.length - 1] || { t: stepTo(-1), c: null }; };
+  const put = (v) => { D.store.lookPut({ [T().THEME_KEY]: v.t, [T().CUSTOM_ACTIVE]: v.c }); T().applyTheme(); mine = lookNow(); D.loop.schedule(); };
+  function themeNext() { histOk(); hist.push(lookNow()); put({ t: stepTo(1), c: null }); }
+  function themeBack() { const v = backTo(); if (hist.length) hist.pop(); put(v); }
+  function themeBackBtn(b) {
+    let x = b.parentElement.querySelector(':scope > .eo-theme-back');
+    for (const y of document.querySelectorAll('.eo-theme-back')) if (y !== x) y.remove();
+    if (!x) {
+      x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'eo-theme-back';
+      x.append(document.createElement('span'));
+      x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); themeBack(); });
+      x.addEventListener('contextmenu', (e) => {
+        if (e.shiftKey || e.altKey) return;
+        e.preventDefault(); e.stopPropagation();
+        const fw = document.querySelector('.eo-theme');
+        if (fw) D.svoy.toggleThemeMenu(fw);
+      });
+      b.before(x); // порядок в группе не держим: кружок вне потока, перед палитрой встают и ✕ вкладки, и кнопки расширений
+    }
+    const v = backTo(), id = T().themeId(v.t);
+    const t = T().THEMES.find((y) => y.id === id) || T().THEMES.find((y) => y.id === T().DEFAULT_THEME);
+    const sw = T().themeSwatch(t), tip = D.t(`Назад: ${t.name}`, `Back: ${t.name}`);
+    if (x.dataset.sw !== sw) { x.dataset.sw = sw; x.firstChild.style.background = sw; }
+    if (x.dataset.eoTip !== tip) { x.dataset.eoTip = tip; x.setAttribute('aria-label', tip); }
   }
   /* →. Палитра — всегда; включено «Не засыпать» (раздел 48) — сразу за ней своя
      кнопка-кружка (вид — копия палитры, значок мельче); нажатие — выключить, на плашке «Отменить». */

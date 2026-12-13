@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/31-themes.css, css/61-themes.css.
-// Опоры: D.SEL, D.T, D.el, D.icon, D.menu, D.onStart, D.signal, D.t,
+// Опоры: D.SEL, D.T, D.el, D.icon, D.menu, D.motion, D.onStart, D.signal, D.t,
 //   feat/themes.js (D.themes.THEME_KEY, D.themes.CUSTOM_ACTIVE, D.themes.theme +3),
 //   core/store.js (D.store.get, D.store.set, D.store.lookBase), core/store-2.js (D.store.lookGet, D.store.lookPut),
 //   feat/themes-2.js (D.themes.activeCustom, D.themes.applyTheme), feat/html.js (D.hv.hvIcon),
@@ -39,7 +39,7 @@
     veil = null;
     done();
     v.eoClose?.(keep);
-    v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.then(() => v.remove(), () => v.remove());
+    v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.then(() => v.remove(), () => v.remove());
   }
 
   function firstOpen() {
@@ -108,8 +108,8 @@
     veil = v;
     mark();
     document.body.append(v);
-    v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
-    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' });
+    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
     (tiles().find((b) => b.dataset.eoThemeId === cur) || ok).focus({ preventScroll: true });
   }
 

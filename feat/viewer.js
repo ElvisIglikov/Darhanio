@@ -44,15 +44,15 @@
   const until = async (ok, ms = 1500) => { for (let t = 0; t < ms && !ok(); t += 25) await D.context.wait(25); return ok(); };
   const CHEVRON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>';
   const CROSS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>';
-  const DISK = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h8.6L16 6.4V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M7 4v3.5h5.5V4M6.5 16v-4.5h7V16"/></svg>';
+  const DISK = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h8.6L16 6.4V15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z M7 4v3.5h5.5V4M6.5 16v-4.5h7V16"/></svg>';
   const SHARE = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M6.5 6.5 10 3l3.5 3.5M6 9H5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1"/></svg>';
-  const SLIDERS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>';
+  const SLIDERS = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7 M10 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0z M6 14a2 2 0 1 0 4 0a2 2 0 1 0-4 0z"/></svg>';
   const SLIDE_MS = 240;
   /* Режим «слева»: просмотр занимает всё левее
      правой панели, а правая панель с полем ввода не затемнена и работает (claude.ai пускает в поле при открытом
      редакторе, проверено). Кнопка рядом с ✕, режим запоминаем. Правая панель закрыта — как обычно, на весь экран. */
   const MODE_KEY = 'darhanio.viewMode';
-  const ICON_LEFT = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>';
+  const ICON_LEFT = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M12.5 4v12"/></svg>';
   const ICON_FULL = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>';
   const wantLeft = () => D.store.lookGet(MODE_KEY) !== 'full';
   // Ширина правой панели от её левой линии до края окна; 0 — панели нет (тогда только «на весь экран»).

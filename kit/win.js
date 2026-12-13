@@ -404,7 +404,7 @@
       ac.abort();
       w.offEsc?.();
       const gone = () => box.remove();
-      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(gone, gone);
+      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration }).finished.then(gone, gone);
       try { o.onClose?.(why); } catch (err) { console.error('Darhanio: D.win onClose', w.id, err); }
     };
     w.api = {
@@ -437,7 +437,7 @@
   }
   // «…» — три точки, как кнопка «Ещё» панели HTML (feat/html.js, HV_ICONS.more).
   const dots = () => D.el('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'aria-hidden': 'true' },
-    ['M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'].map((d) => D.el('path', { d })));
+    D.el('path', { d: D.icon.pathD(['M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0', 'M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0']) }));
   // Слушатели — с первым окном, не при загрузке: пока окон нет, журнал шпиона без разницы (механизм без потребителей).
   let hooked = false;
   let nameSeq = 0; // id подписи окна с данными: aria-labelledby — имя окна из неё (translate="no" действует и на него)

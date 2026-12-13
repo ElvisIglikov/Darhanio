@@ -484,8 +484,8 @@
      картинке и файлу. Движку — узлом: D.icon или D.hv.hvIcon. */
   const svg20 = (d) => `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const SVG = {
-    open: svg20('<path d="M3 10s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="10" cy="10" r="2"/>'),
-    copy: svg20('<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>'),
+    open: svg20('<path d="M3 10s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z M8 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0z"/>'),
+    copy: svg20('<path d="M8.5 7h6a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 7 14.5v-6A1.5 1.5 0 0 1 8.5 7z M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>'),
     share: svg20('<path d="M10 3v9M7 6l3-3 3 3M6 9H5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1h-1"/>'),
     save: svg20('<path d="M10 3v10M6.5 9.5 10 13l3.5-3.5M4 15.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-.5"/>'),
     del: svg20('<path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6"/>'),

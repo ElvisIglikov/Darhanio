@@ -370,7 +370,11 @@
       }
     }
     // Правая панель закрыта (человек скрыл её сам) — всё как в обычном claude.ai.
-    if (!enabled() || !pr || pr.width < 240 || !title || !prompt || chatHidden()) return off();
+    /* r40-pole: окно уже ~600 px —
+       claude.ai ставит панель под колонку чата, за низ окна (top 693 при высоте 692). Ширина ≥ 240 — раскладка шла: низ
+       поля не догонял строку «Opus 5.5» (верх поля прибит, высота 0), --eo-p-b рос на каждом кадре (за 30 с — сотни тысяч
+       px) и после расширения окна стекал десятки секунд. Панель за низом окна — как закрытая. */
+    if (!enabled() || !pr || pr.width < 240 || pr.top >= html.clientHeight || !title || !prompt || chatHidden()) return off();
     // Панель бывает шире видимой области на пару пикселей: берём то, что реально видно.
     const p = { left: pr.left, top: pr.top, right: Math.min(pr.right, html.clientWidth), bottom: Math.min(pr.bottom, html.clientHeight) };
     p.width = p.right - p.left;

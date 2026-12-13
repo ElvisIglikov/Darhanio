@@ -20,7 +20,7 @@
 | `07-tiles.css` | tiles | 7. Поле ввода в панели: скриншоты по левому краю текста… | `feat/tiles.js` |
 | `08-nav.css` | nav | 8. Значки статуса у сессий в левом меню (ноутбук, облак… | `feat/nav.js`, `feat/nav-2.js` |
 | `09-limits.css` | limits | 9. Слева вверху «5% week» вместо «Code» | `feat/limits.js`, `feat/limits-days.js`, `feat/limits-pop.js` |
-| `10-dock.css` | dock | 11. «Панель активности» открыта, но спрятана (её держит…; 12. Правая сторона такая же спокойная, как левое меню; 21. Строка «Opus 5.5 · High · 153 тыс. · Auto» без мног…; 13. Подсказка «⌘⏎ — поставить в очередь» неверна (Cmd+E… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
+| `10-dock.css` | dock | 11. «Панель активности» открыта, но спрятана (её держит…; 12. Правая сторона такая же спокойная, как левое меню; 21. Строка «Opus 5.5 · High · 153 тыс. · Auto» без мног…; 13. Подсказка «⌘⏎ — поставить в очередь» неверна (Cmd+E… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js`, `feat/dock-tablet.js` |
 | `11-header.css` | header | 14. Шапка в правой панели: название всегда у левого края | `feat/header.js`, `feat/header-2.js`, `feat/header-3.js`, `feat/header-4.js` |
 | `12-dock.css` | dock | 15. Строка «Opus 5.5 · Высокий · … · Авто» под полем вв… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `13-context.css` | context | 16. Число токенов: цвет по размеру контекста | `feat/context.js`, `feat/context-2.js` |
@@ -37,7 +37,7 @@
 | `24-tiles.css` | tiles | 29. Плитки картинок в поле ввода — по форме картинки | `feat/tiles.js`, `feat/feed-2.js`, `feat/feed-3.js` |
 | `25-menu.css` | menu | — (токены, заглушка) | `kit/menu.js`, `feat/viewer.js`, `kit/menu-context.js`, `kit/menu-inject.js`, `feat/viewer-5.js`, `feat/viewer-7.js`, `feat/viewer-8.js`, `kit/menu-keys.js` |
 | `26-files.css` | files | — (токены, заглушка) | `feat/files.js` |
-| `27-themes.css` | themes | 30. Кнопка «Темы» на месте «Панели активности» (content… | `feat/themes.js`, `feat/themes-2.js`, `feat/theme-menu.js` |
+| `27-themes.css` | themes | 30. Кнопка «Темы» на месте «Панели активности» (content… | `feat/themes.js`, `feat/themes-2.js`, `feat/theme-menu.js`, `feat/themes-menu.js` |
 | `28-header.css` | header | 31. Название сессии в две строки вместо многоточия | `feat/header.js`, `feat/header-2.js`, `feat/header-3.js`, `feat/header-4.js`, `feat/dock.js` |
 | `29-dock.css` | dock | 32. Подсказка «Спросить Claude» в пустом поле | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `30-viewer.css` | viewer | 33. Картинки поля ввода: просмотр = редактор с лентой | `feat/viewer.js`, `feat/viewer-2.js`, `feat/viewer-3.js`, `feat/viewer-4.js`, `feat/viewer-5.js`, `feat/viewer-6.js`, `feat/viewer-7.js`, `feat/viewer-8.js` |
@@ -80,6 +80,6 @@
 | `67-ext.css` | ext | — (токены, заглушка) | `feat/ext.js`, `feat/ext-2.js`, `feat/ext-dock.js`, `feat/ext-wbar.js` |
 | `68-dock.css` | dock | 71. Линия правой панели — как у левой. Панель скрыта —… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `69-win.css` | win | — (токены, заглушка) | `kit/win.js` |
-| `70-feed.css` | feed | — (токены, заглушка) | `feat/feed.js`, `feat/feed-2.js`, `feat/feed-3.js`, `feat/feed-align.js` |
+| `70-feed.css` | feed | — (токены, заглушка) | `feat/feed.js`, `feat/feed-2.js`, `feat/feed-3.js`, `feat/feed-align.js`, `feat/feed-links.js`, `feat/feed-polya.js` |
 
 <!-- karta-papok: конец -->

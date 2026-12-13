@@ -220,7 +220,7 @@
       ac2.abort();
       if (why !== 'stop') extOpenList(id, false);
       const gone = () => box.remove();
-      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(gone, gone);
+      if (why === 'stop') gone(); else box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration }).finished.then(gone, gone);
       try { onClose?.(why || 'user'); } catch {}
       if (why !== 'stop') D.navOrder.extWinsChanged();
     };

@@ -4,7 +4,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/65-files.css.
-// Опоры: D.SEL, D.signal, D.t, feat/select.js (D.select.sel, D.select.selList, D.select.selSet +4),
+// Опоры: D.SEL, D.motion, D.signal, D.t, feat/select.js (D.select.sel, D.select.selList, D.select.selSet +4),
 //   feat/select-3.js (D.select.selZip, D.select.selOne, D.select.selShare +1),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/html.js (D.hv.hvIcon), feat/bookmarks.js (D.bm.bmBox).
 // Зовут: feat/select.js ×2, feat/select-3.js ×2.
@@ -212,7 +212,7 @@
       bar.className = 'eo-selbar';
       bar.setAttribute('role', 'toolbar');
       selLayerEl().append(bar);
-      bar.animate([{ opacity: 0, translate: '-50% -6px' }, { opacity: 1, translate: '-50% 0' }], { duration: 140, easing: 'ease-out' });
+      bar.animate([{ opacity: 0, translate: '-50% -6px' }, { opacity: 1, translate: '-50% 0' }], { duration: D.motion(140).duration, easing: 'ease-out' });
     }
     const n = sel.map.size;
     const sig = sel.busy ? `b${sel.busy.done}/${sel.busy.total}` : `n${n}`;

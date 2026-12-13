@@ -29,8 +29,8 @@
   /* строка-div (поле «Мой текст» надписи, размер шрифта) — как кнопка: отступы внутри 100 %, не за краем меню (glaza-C) */
   box-sizing: border-box;
 }
-.eo-ctx-item:hover, .eo-ctx-item:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-item:hover, .eo-ctx-item:focus-visible) { background: rgba(0, 0, 0, 0.06); } /* фокус стрелками виден и в светлой */
+.eo-ctx-item:hover, .eo-ctx-item:focus-visible { background: var(--eo-focus-fill); outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-item:hover, .eo-ctx-item:focus-visible) { background: var(--eo-focus-fill); } /* фокус стрелками виден и в светлой */
 .eo-ctx-item svg { flex: none; opacity: 0.8; }
 /* WF1 09.12, п. 5.4: галочка у наших пунктов — только наша (svg.eo-ctx-mark и подобные). Вторую, «✓» справа, рисовал
    ::after от правила страницы [role^=menuitem][aria-checked=true]::after (на стенде — tools/test/mocks/obshchee/maket.css,

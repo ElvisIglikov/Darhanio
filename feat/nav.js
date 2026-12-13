@@ -188,7 +188,7 @@
     navExtras();
     navMoreItems(true);
   }
-  const NAVX_PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h10"/><path d="M21 12H9"/><path d="M13 8l-4 4 4 4"/></svg>';
+  const NAVX_PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h10 M21 12H9 M13 8l-4 4 4 4"/></svg>';
   function navMoreMenu() {
     const more = navMoreRow();
     if (more?.hasAttribute('data-eo-navmore')) return document.querySelector('.eo-ctx.eo-navmore-menu');

@@ -274,7 +274,7 @@
      → 09.12: включено — рядом с палитрой «Оформления» своя кружка (раздел 17, themeCup), палитра остаётся. */
   const AWAKE_KEY = 'darhanio.awake';
   const CUP_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></svg>';
+    + '<path d="M10 2v2 M14 2v2 M6 2v2 M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></svg>';
   let awake = false; // ответ фона; своего флага у вкладки нет
   function awakeOn() { return awake; }
   function awakeSync(on) {

@@ -6,10 +6,11 @@
 // Опоры: D.KEYS, feat/dock.js (D.dock.KEY, D.dock.SIDE_KEY, D.dock.DROP_KEY +1),
 //   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/viewer.js (D.viewer.MODE_KEY),
 //   core/loop.js (D.loop.schedule).
-// Зовут: feat/themes-first.js ×3, kit/text.js ×2, kit/win.js ×2, feat/improve.js ×2, feat/file-nums.js ×2,
-//   feat/fonts.js ×2, feat/uizoom-2.js ×2, feat/modes-2.js ×2, feat/fullview.js ×2, feat/sync.js ×2,
-//   feat/pole-menu.js ×2, feat/feed-align.js ×2, feat/ext-2.js ×2, feat/nav-notes.js ×2, feat/annot-mark.js ×1,
-//   feat/themes.js ×1, core/store-2.js ×1, feat/watchdog.js ×1, feat/ext-api.js ×1, feat/mods.js ×1.
+// Зовут: feat/themes-first.js ×3, kit/text.js ×2, kit/win.js ×2, feat/uizoom.js ×2, feat/improve.js ×2,
+//   feat/file-nums.js ×2, feat/fonts.js ×2, feat/uizoom-2.js ×2, feat/modes-2.js ×2, feat/fullview.js ×2,
+//   feat/sync.js ×2, feat/pole-menu.js ×2, feat/feed-align.js ×2, feat/feed-polya.js ×2, feat/ext-2.js ×2,
+//   feat/nav-notes.js ×2, feat/annot-mark.js ×1, feat/themes.js ×1, core/store-2.js ×1, feat/watchdog.js ×1,
+//   feat/ext-api.js ×1, feat/mods.js ×1.
 // Отдаёт D.store: LOOK_PANELS, get, set, del, lookBase, fail, failedKeys.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

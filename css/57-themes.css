@@ -26,14 +26,18 @@ html.eo-full:has(.eo-wbar:hover, .eo-wbar :focus-visible) .epitaxy-chat-panel .e
 /* щелчок
    по лупе оставлял фокус в колонке — :focus-within держал все три кнопки ярко, пока не щёлкнешь в другом месте. Ярко —
    только наведение и фокус с клавиатуры (:focus-visible); покой — 0.3. Так же номера HTML и колонка закладок. */
-.eo-uz:not(:hover, :has(:focus-visible)) > * { opacity: 0.3; }
+.eo-uz:not(:hover, :has(:focus-visible)) > * { opacity: calc(0.3 + 0.7 * var(--eo-near, 0)); }
+/* r23-bystro: покой — по близости мыши (--eo-near ставит feat/uizoom.js,
+   у кнопок угла и кнопки панели «23%», CSS 32). */
 /* r21-nomera:
    знак состояния на кнопке «Файлы чата» (точка, оранжевая галочка) тускнел вместе с кнопкой до 0.3 — на тёмной теме
    мутное пятно на углу значка. Тусклый — только значок, знак читается — как отметка открытого номера ниже (
    «тусклим номера, а не всю колонку»). Колонки скрыты (eo-cols-off) — как было, не видно ничего. */
 html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[data-st] { opacity: 1; }
-html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[data-st] > svg { opacity: 0.3; }
+html:not(.eo-cols-off) .eo-uz:not(:hover, :has(:focus-visible)) > .eo-hvt-dd[data-st] > svg { opacity: calc(0.3 + 0.7 * var(--eo-near, 0)); }
 .eo-uz > .eo-hvt-dd[data-st] > svg { transition: opacity var(--eo-dur-fade) ease; }
+/* r23-bystro: «Уменьшить движение» — яркость по близости без перехода. */
+@media (prefers-reduced-motion: reduce) { .eo-uz > *, .eo-uz > .eo-hvt-dd[data-st] > svg { transition: none; } }
 .eo-hvt:not(:hover, :has(:focus-visible)) { opacity: 1; }
 .eo-hvt > * { transition: opacity 0.2s ease; }
 .eo-hvt:not(:hover, :has(:focus-visible)) > * { opacity: 0.25; }

@@ -153,8 +153,8 @@
     e.preventDefault();
     bmFeedMenu(e, c);
   }, { signal });
-  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z"/><path d="M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
-  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
+  const BM_COPY = '<path d="M7.5 7.5h8v8.5a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1Z M12.5 7.5V5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>';
+  const BM_LINK = '<path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2L10 5.8 M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/>';
   const bmCopyText = (t) => navigator.clipboard.writeText(t).then(() => D.ui.toast(D.t('Скопировано', 'Copied'), 1200), () => D.ui.toast(D.t('Не скопировать: нет доступа к буферу', 'Can’t copy: no clipboard access'), 2200));
   async function bmCopyImg(img) {
     try {
@@ -181,7 +181,11 @@
     const img = e.target.closest?.('img');
     const rest = [];
     if (sel) rest.push({ id: 'copy', icon: bmIcon(D.menu.svg(BM_COPY)), label: D.t('Копировать', 'Copy'), run: () => bmCopyText(sel) });
-    if (a) rest.push({ id: 'open', icon: bmIcon(D.newtab.NEWTAB_SVG), label: D.t('Открыть ссылку в новой вкладке', 'Open link in new tab'), run: () => { try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url: a.href }); } catch { open(a.href, '_blank'); } } },
+    if (a) rest.push({ id: 'open', icon: bmIcon(D.newtab.NEWTAB_SVG), label: D.t('Открыть ссылку в новой вкладке', 'Open link in new tab'), run: () => {
+      // r23-ssylki: фон (darhanio:open-tab) берёт только чат claude.ai — ссылка на сайт по этому пункту молча не открывалась
+      if (!/^https:\/\/claude\.ai\/code\/session_/.test(a.href)) return void open(a.href, '_blank', 'noopener');
+      try { chrome.runtime.sendMessage({ type: 'darhanio:open-tab', url: a.href }); } catch { open(a.href, '_blank'); }
+    } },
       { id: 'link', icon: bmIcon(D.menu.svg(BM_LINK)), label: D.t('Копировать адрес ссылки', 'Copy link address'), run: () => bmCopyText(a.href) });
     if (img?.src) rest.push({ id: 'img', icon: bmIcon(D.menu.svg(BM_COPY)), label: D.t('Копировать картинку', 'Copy image'), run: () => bmCopyImg(img) });
     D.menu.open({
@@ -297,7 +301,7 @@
   function bmMenu(anchor, only) {
     D.bm.bmPeek(null);
     const side = (left) => ({ id: left ? 'left' : 'right', label: left ? D.t('Закладки слева', 'Bookmarks on left') : D.t('Закладки справа', 'Bookmarks on right'), check: () => D.bm.bmLeft() === left, run: () => D.bm.bmSideSet(left),
-      icon: bmIcon(D.menu.svg(`<rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
+      icon: bmIcon(D.menu.svg(`<path d="M5 3.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z M${left ? 7.5 : 12.5} 3.5v13"/>`)) });
     const a = anchor.getBoundingClientRect();
     const { el: m } = D.menu.open({
       id: 'bm-tile', at: { x: a.left, y: a.top }, anchor,

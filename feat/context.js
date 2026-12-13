@@ -11,8 +11,8 @@
 //   feat/nav.js (D.nav.toggleRail), kit/toast.js (D.ui.toast), feat/glass.js (D.glass.promptInsert).
 // Зовут: feat/context-2.js ×7, feat/limits-sys.js ×3, feat/watchdog.js ×2, feat/limits.js ×1, feat/limits-pop.js ×1,
 //   feat/dock-2.js ×1, feat/header.js ×1, feat/theme-menu.js ×1, feat/themes.js ×1, core/store-2.js ×1,
-//   feat/themes-menu.js ×1, feat/nav.js ×1, feat/header-2.js ×1, feat/modes.js ×1, feat/sync.js ×1,
-//   feat/nav-own.js ×1.
+//   feat/themes-menu.js ×1, feat/nav.js ×1, feat/header-2.js ×1, feat/modes.js ×1, feat/fullview.js ×1,
+//   feat/sync.js ×1, feat/nav-own.js ×1.
 // Отдаёт D.context: sessionId, activityButton, readContext, tokenButton, ringButton, numRu, ctxPop, CTX_HIT, ctxSync,
 //   ctxClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)

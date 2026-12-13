@@ -52,5 +52,5 @@ body:has(.epitaxy-prompt button[data-popup-open] > .eo-ring) { --eo-q-ringtip: 1
    (ctxSync берёт ряды по порядку) — наверх его ставит order. */
 .eo-cw-act { order: -1; display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 23px; }
 .eo-cw-clawd { flex: none; display: flex; padding: 0 2px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
-.eo-cw-clawd:focus-visible { outline: 2px solid #a98bfa; outline-offset: 1px; }
+.eo-cw-clawd:focus-visible { outline: var(--eo-focus-ring); outline-offset: 1px; }
 

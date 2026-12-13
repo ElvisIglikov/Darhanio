@@ -45,7 +45,7 @@
 .eo-imp-off { border: 0; padding: 0; margin: 0; white-space: nowrap; background: none; font: inherit; color: inherit; cursor: pointer;
   text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 .eo-imp-off:hover { color: var(--cds-text-primary, inherit); }
-.eo-imp-off:focus-visible { outline: 2px solid #3b7be8; outline-offset: 1px; border-radius: 2px; }
+.eo-imp-off:focus-visible { outline: var(--eo-focus-ring); outline-offset: 1px; border-radius: 2px; }
 .eo-imp-badge {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; margin: -2px 4px 0; padding: 1px 8px 1px 7px;
   border: 0; border-radius: 999px; background: transparent; cursor: pointer;

@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.html, D.menu, D.pct, D.ru, D.sidePane, D.signal, D.t,
+// Опоры: D.html, D.menu, D.motion, D.pct, D.ru, D.sidePane, D.signal, D.t,
 //   feat/html.js (D.hv.HV_MODE_KEY, D.hv.HV_W_KEY, D.hv.HV_WIDE +14),
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvColsN, D.hv.HV_COLS_KEY +3),
 //   feat/html-menu.js (D.hv.hvPrint, D.hv.hvShare, D.hv.hvPlaceMenu +1),
@@ -12,7 +12,8 @@
 //   feat/html-tiles.js (D.hv.hvTileSave, D.hv.hvTileList, D.hv.hvTileAdd),
 //   core/store-2.js (D.store.lookPut, D.store.lookSet), feat/html-monitor.js (D.hvMon.panelBtn),
 //   feat/html-win.js (D.hvw.hvTear), feat/html-tiles-view.js (D.hv.hvTiles), kit/toast.js (D.ui.toast),
-//   feat/select.js (D.select.selCool), core/loop.js (D.loop.schedule), feat/mods-chat.js (D.modsChat.viewSync).
+//   feat/select.js (D.select.selCool), core/loop.js (D.loop.schedule), feat/bookmarks-5.js (D.bm.bmBottom),
+//   feat/mods-chat.js (D.modsChat.viewSync).
 // Зовут: feat/html-menu.js ×10, feat/html-tiles-view.js ×4, feat/html-2.js ×3, feat/html-win.js ×3,
 //   feat/html-monitor.js ×3, feat/uizoom.js ×2, feat/viewer-8.js ×2, feat/bookmarks-3.js ×2, feat/limits.js ×1,
 //   feat/html.js ×1, feat/html-3.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1, feat/mods-chat.js ×1.
@@ -46,9 +47,27 @@
   const { HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN, HV_SCOPE, HV_TEXT, HV_ERR, hvIcon, hvMode, hvFrac, hvExt,
     hvBase, hvCwdAny, HV_COPY, hvPdfCopy, hvRel, hvAskFolder } = D.hv; // feat/html.js
 
-  let hv = null; // открытая панель: { box, frame, msg, name, bar, id, url, found, state }
+  let hv = null; // открытая панель: { box, frame, msg, name, bar, id, url, found, state, wait }
   let hvSeq = 0;
-  function hvBuild() {
+  /* r23-ssylki: сайт по
+     щелчку сперва грузится в невидимой панели (hv.wait, data-wait) — чат, левое меню и правая панель не двигаются, у ссылки
+     курсор «загрузка» (aria-busy). Сайт ответил из рамки ('ok') — панель видна (hvShow); не пустил в рамку, 404 или нет
+     сети ('blocked') — только вкладка: прежде панель открывалась, через 1,5 с закрывалась, и лишь потом вкладка. Медленный
+     сайт — панель с «Загрузкой» через HV_WAIT мс. Esc и щелчок по другому файлу — как у открытой панели. */
+  const HV_WAIT = 4000;
+  let hvBusyEl = null;
+  const hvBusy = (el) => { hvBusyEl?.removeAttribute('aria-busy'); hvBusyEl = el || null; hvBusyEl?.setAttribute('aria-busy', 'true'); };
+  function hvShow() {
+    if (!hv?.wait) return;
+    hv.wait = false;
+    clearTimeout(hv.waitT);
+    hvBusy(null);
+    hv.box.removeAttribute('data-wait');
+    hvSbFold();
+    hvLayout();
+    hv.box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
+  }
+  function hvBuild(wait = false) {
     const box = document.createElement('div');
     box.className = 'eo-hv';
     box.setAttribute('role', 'region');
@@ -175,8 +194,9 @@
     rail.addEventListener('dblclick', () => { D.store.lookPut({ [HV_W_KEY]: null, [HV_MODE_KEY]: 'side' }); hvLayout(); });
     box.append(bar, body, rail);
     document.body.append(box);
-    box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });
-    return { box, frame, msg, name, bar, pct, share };
+    if (wait) box.setAttribute('data-wait', ''); // r23-ssylki: появится в hvShow
+    else box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
+    return { box, frame, msg, name, bar, pct, share, wait };
   }
   // Состояние: loading — «Открываю…»; ok — страница; error — строка, у ссылки и карточки — ещё «Показать страницу справа».
   function hvState(state, text) {
@@ -278,6 +298,7 @@
     const same = hv && key(hv.found) && key(hv.found) === key(found) && (!found.page || found.page === hv.found.page);
     // Другой файл, а правка этого не сохранена — сперва спросить.
     if (hv?.dirty && !same) return hvAsk(() => hvOpen(found, mode));
+    if (same && hv.wait) return; // r23-ssylki: этот сайт уже грузится — второй щелчок не начинает заново
     if (mode) D.store.lookSet(HV_MODE_KEY, mode);
     // В колонке — только файлы: сайт номера не несёт, его порядковый
     // номер путался с номерами документов (круг 3 проверки: rfc2616 и github плитками 5 и 6).
@@ -287,10 +308,14 @@
       hv.found = found;
       hvLayout();
       D.hv.hvTiles();
-      hv.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 200 });
+      hv.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: D.motion(200).duration });
       return;
     }
-    if (!hv) { hvSbFold(); hv = hvBuild(); }
+    // r23-ssylki: сайт в ещё не открытой панели — невидимо до ответа рамки; файл в ждущей панели — показать её.
+    const wait = found.kind === 'web' && (!hv || hv.wait);
+    if (!hv) { if (!wait) hvSbFold(); hv = hvBuild(wait); } else if (hv.wait && !wait) hvShow();
+    hvBusy(wait ? found.node : null);
+    if (wait) { clearTimeout(hv.waitT); hv.waitT = setTimeout(hvShow, HV_WAIT); }
     hv.found = found;
     hv.edit = false;
     hv.dirty = false;
@@ -335,10 +360,12 @@
     if (!hv) return;
     if (hv.dirty) return hvAsk(hvClose);
     const { box } = hv;
+    clearTimeout(hv.waitT);
+    hvBusy(null);
     hv = null;
     html.classList.remove('eo-hv-side', 'eo-hv-chat');
     html.style.removeProperty('--eo-hv-pad');
-    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(() => box.remove(), () => box.remove());
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration }).finished.then(() => box.remove(), () => box.remove());
     hvSbRestore();
     hvPaneFit(false);
     D.hv.hvTiles();
@@ -546,6 +573,7 @@
       hv.box.dataset.mode = mode;
       hv.box.querySelector('.eo-hv-btn[data-eo-hv="place"]')?.replaceChildren(hvIcon(mode, 18)); // значок — нынешнее место
     }
+    if (hv.wait) return; // r23-ssylki: сайт ещё не ответил — чат и панели claude.ai не двигаем
     const side = mode === 'side' || mode === 'wide';
     if (html.classList.contains('eo-hv-side') !== side) html.classList.toggle('eo-hv-side', side);
     // «Весь чат» (малый экран 1440×790): просмотр — правее свёрнутого меню, а лента под ним начинается левее —
@@ -560,10 +588,11 @@
     const d = e.data;
     if (!hv || !hvExt || e.origin !== hvExt || d?.darhanio !== 'hv' || d.id !== hv.id) return;
     if (d.state === 'esc') return hv.then ? hvAsk(null) : hv.edit ? hvLeave() : hvClose();
+    if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'dirty') { if (hv.edit) { hv.dirty = true; hv.box.setAttribute('data-dirty', ''); } return; }
     if (d.state === 'text') return hv.textWait?.(typeof d.text === 'string' ? d.text : null);
     if (d.state === 'save') return hvSave();
-    if (d.state === 'ok') { hvPost({ cmd: 'zoom', z: D.uizoom.hvZoom() }); D.uizoom.hvZoomShow(D.uizoom.hvZoom()); D.hv.hvColsSync(); D.modsChat?.viewSync(hv); return hvState('ok'); }
+    if (d.state === 'ok') { hvShow(); hvPost({ cmd: 'zoom', z: D.uizoom.hvZoom() }); D.uizoom.hvZoomShow(D.uizoom.hvZoom()); D.hv.hvColsSync(); D.modsChat?.viewSync(hv); return hvState('ok'); }
     if (d.state === 'file') return hv.fileWait?.(d.file || null);
     if (d.state === 'wait') return hv.copyText != null && hvPost({ cmd: 'doc', text: hv.copyText });
     if (d.state === 'zoomkey') { if ([1, -1, 'reset'].includes(d.code)) D.uizoom.uiZoomAsk(d.code); return; } // ⌘± с фокусом в файле
@@ -585,7 +614,7 @@
       if (hvNativeOk(hv.found)) { hvNative(hv.found); return D.ui.toast(HV_TEXT.native); }
       if (hv.found.dl && !hvPdfCopy(hv.found)) return hvCopyOpen(hv.found); // копию PDF viewer.js уже пробовал сам
     }
-    if (d.state === 'error') hvState('error', d.code === 'missing' ? HV_ERR.missing(hv.found?.path || '') : HV_ERR[d.code] || HV_ERR.bad);
+    if (d.state === 'error') { hvShow(); hvState('error', d.code === 'missing' ? HV_ERR.missing(hv.found?.path || '') : d.code === 'http' ? HV_ERR.http(Number(d.text) || 0) : HV_ERR[d.code] || HV_ERR.bad); } // r23-ssylki: ошибку — в видимой панели
   }, { signal });
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
      get hv() { return hv; }, set hv(v$) { hv = v$; }, hvCopyTab, hvOpen, hvClose, hvPost, HIDE_SB, hvLayout, HV_MAC,

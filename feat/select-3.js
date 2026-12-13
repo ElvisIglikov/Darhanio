@@ -222,7 +222,7 @@
     chrome.storage.local.get(SEL_LOG_KEY).then((o) => { if (!signal.aborted) { selLog = Array.isArray(o?.[SEL_LOG_KEY]) ? o[SEL_LOG_KEY] : []; selLogBtn(); } }, () => {});
     chrome.storage.onChanged.addListener((ch, area) => { if (!signal.aborted && area === 'local' && ch[SEL_LOG_KEY]) { selLog = ch[SEL_LOG_KEY].newValue || []; selLogBtn(); } });
   } catch {}
-  const SEL_LOG_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v8.5M6.5 8.8 10 12.2l3.5-3.4"/><path d="M3.5 12.5v2.6c0 .5.4.9.9.9h11.2c.5 0 .9-.4.9-.9v-2.6"/></svg>';
+  const SEL_LOG_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v8.5M6.5 8.8 10 12.2l3.5-3.4 M3.5 12.5v2.6c0 .5.4.9.9.9h11.2c.5 0 .9-.4.9-.9v-2.6"/></svg>';
   // Кнопка — в столбике луп слева (раздел 46), под закладками; есть, пока журнал не пуст.
   let selLb = null;
   function selLogBtn() {

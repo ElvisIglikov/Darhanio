@@ -21,7 +21,7 @@
 @container calbar (max-width: 430px) { .eo-cal[data-dock] .eo-cal-today::before { content: ''; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; } }
 @container calbar (max-width: 234px) { .eo-cal:not([data-dock]) .eo-cal-today::before { content: ''; width: 8px; height: 8px; border: 2px solid currentColor; border-radius: 50%; } }
 .eo-cal-ib:hover, .eo-cal-today:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
-.eo-cal-ib:focus-visible, .eo-cal-today:focus-visible, .eo-cal-lbl:focus-visible { outline: 2px solid var(--cal-acc); outline-offset: -2px; }
+.eo-cal-ib:focus-visible, .eo-cal-today:focus-visible, .eo-cal-lbl:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
 /* Сетка — контейнер: цифры мельчают вместе с окном (маленькое окно — мельче шрифт, а не обрезанные дни). */
 .eo-cal-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; container-type: size; }
 .eo-cal-wds, .eo-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); }
@@ -71,7 +71,7 @@
 .eo-cal-seg > .eo-cal-segb { all: unset; box-sizing: border-box; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; line-height: 20px; cursor: pointer; opacity: 0.7; }
 .eo-cal-segb:hover { opacity: 1; }
 .eo-cal-segb[aria-checked="true"] { opacity: 1; background: rgba(255, 255, 255, 0.14); font-weight: 600; }
-.eo-cal-segb:focus-visible { outline: 2px solid var(--cal-acc, #5b93ff); outline-offset: -2px; }
+.eo-cal-segb:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
 .eo-cal[data-dock] { padding: 0 8px 4px; }
 .eo-cal[data-dock] .eo-cal-seg { margin-right: 4px; }
 /* Светлая тема */

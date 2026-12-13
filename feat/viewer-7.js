@@ -286,7 +286,7 @@
     if (!s?.dlg.isConnected) return false;
     if (!tween) D.viewer.zoomStop(s);
     if (!lbzImg(s)) return false;
-    z = Math.max(D.viewer.Z_MIN, Math.min(D.viewer.zMaxOf(s.w, s.img.naturalWidth, lbSlideW(s, s.img)), z));
+    z = Math.max(D.viewer.zMinOf(s.w, s.img.naturalWidth), Math.min(D.viewer.zMaxOf(s.w, s.img.naturalWidth, lbSlideW(s, s.img)), z));
     if (Math.abs(z - 1) < 0.02) z = 1;
     if (ax == null) { ax = s.cx + s.px; ay = s.cy + s.py; }
     const k = z / s.z;
@@ -303,8 +303,8 @@
     const s = lbz;
     if (!s?.dlg.isConnected || !lbzImg(s) || !s.w || !s.h) return;
     const slide = lbSlideW(s, s.img);
-    const nat = s.img.naturalWidth, zmax = D.viewer.zMaxOf(s.w, nat, slide);
-    const to = Math.max(D.viewer.Z_MIN, Math.min(zmax, D.viewer.zoomStep(s.tw ? s.tw.to : s.z, dir, slide / s.w, nat ? nat / s.w : 0, zmax)));
+    const nat = s.img.naturalWidth, zmax = D.viewer.zMaxOf(s.w, nat, slide), zmin = D.viewer.zMinOf(s.w, nat);
+    const to = Math.max(zmin, Math.min(zmax, D.viewer.zoomStep(s.tw ? s.tw.to : s.z, dir, slide / s.w, nat ? nat / s.w : 0, zmax, zmin)));
     D.viewer.zoomTween(s, to, (z) => lbz === s && s.dlg.isConnected && lbzTo(z, null, null, true) !== false);
   }
   function lbzPan(dx, dy) {

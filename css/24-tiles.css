@@ -161,8 +161,8 @@ html[data-eo-vw-tone="light"] .eo-num-view.eo-num-pin {
   font: 600 12px/1 system-ui, -apple-system, sans-serif; cursor: pointer; opacity: 0.6;
 }
 /* ряд «S M L» стрелками — фокус виден, как у строк меню (.eo-ctx-item:focus-visible, CSS 25). */
-.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible { background: rgba(255, 255, 255, 0.08); opacity: 1; outline: none; }
-html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible) { background: rgba(0, 0, 0, 0.06); }
+.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible { background: var(--eo-focus-fill); opacity: 1; outline: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.eo-ctx-opt:hover, .eo-ctx-opt:focus-visible) { background: var(--eo-focus-fill); }
 .eo-ctx-opt[aria-checked="true"] { background: rgba(255, 255, 255, 0.14); opacity: 1; }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ctx-opt[aria-checked="true"] { background: rgba(0, 0, 0, 0.1); }
 /* Выбранный размер под фокусом стрелками — его фон уже выбранный, фокус — обводкой (по образцу .eo-navedit-row). */

@@ -27,7 +27,7 @@
 .eo-vf-it:is([data-state="ok"], [data-state="play"]):hover { border-color: color-mix(in srgb, currentColor 35%, transparent); box-shadow: var(--eo-shadow-s); }
 .eo-vf-note { padding: 0 12px; text-align: center; }
 .eo-vf-pic { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: var(--eo-media-bg); cursor: pointer; position: relative; }
-.eo-vf-pic:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: -2px; }
+.eo-vf-pic:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
 .eo-vf-pic img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .eo-vf-go {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 50%;
@@ -51,4 +51,4 @@
 }
 .eo-vf-b:hover:not(:disabled) { background: var(--eo-media-veil-hi); }
 .eo-vf-b:disabled { opacity: 0.35; cursor: default; }
-.eo-vf-b:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: 1px; }
+.eo-vf-b:focus-visible { outline: var(--eo-focus-ring); outline-offset: 1px; }

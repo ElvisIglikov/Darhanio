@@ -75,6 +75,9 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
 .eo-hv-btn:is([data-eo-hv="save"], [data-eo-hv="cancel"]) { display: none; }
 .eo-hv:not([data-canedit]) [data-eo-hv="edit"], .eo-hv:not([data-state="ok"]) [data-eo-hv="edit"], .eo-hv[data-edit] [data-eo-hv="edit"] { display: none; }
 .eo-hv[data-notab] [data-eo-hv="tab"] { display: none; } /* копия вложения (blob:) — вкладкой не открыть */
+/* r23-ssylki: сайт грузится невидимо — панели нет, пока рамка не ответила (feat/html-panel.js, hvShow); у ссылки — курсор загрузки. */
+.eo-hv[data-wait] { visibility: hidden; pointer-events: none; }
+.epitaxy-chat-panel a[aria-busy="true"] { cursor: progress; }
 .eo-hv[data-edit] .eo-hv-btn:is([data-eo-hv="save"], [data-eo-hv="cancel"]) { display: grid; }
 .eo-hv[data-dirty] .eo-hv-btn[data-eo-hv="save"] { background: var(--eo-accent, #4c8dff); color: #fff; }
 .eo-hv[data-edit] .eo-hv-body { outline: 2px dashed var(--eo-accent, #4c8dff); outline-offset: -2px; }
@@ -275,7 +278,7 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-h
 .eo-hvw-light[data-eo-hvw="max"] { background: #28c840;
   --eo-light-g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 3v6M3 6h6' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .eo-hvw-lights:hover .eo-hvw-light, .eo-hvw-light:focus-visible { color: rgba(0, 0, 0, 0.62); }
-.eo-hvw-light:focus-visible { outline: 2px solid var(--cds-text-accent, #8ab4f8); outline-offset: 1px; }
+.eo-hvw-light:focus-visible { outline: var(--eo-focus-ring); outline-offset: 1px; }
 .eo-hvw-light:active { filter: brightness(0.8); }
 /* Окно без «развернуть» (калькулятор) — зелёный серый, без знака, не нажимается: как в macOS. */
 .eo-hvw-light[data-off] { background: color-mix(in srgb, var(--cds-text-primary, #eee) 28%, transparent); box-shadow: none; }

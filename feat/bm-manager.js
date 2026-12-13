@@ -3,7 +3,8 @@
 //
 // Разделы: 66. «Закладки» в левой панели и менеджер закладок.
 // Стили: css/62-bookmarks.css.
-// Опоры: D.SEL, D.T, D.html, D.menu, D.signal, D.t, feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +9),
+// Опоры: D.SEL, D.T, D.html, D.menu, D.motion, D.signal, D.t,
+//   feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +9),
 //   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmBlob +5),
 //   feat/nav.js (D.nav.navBox, D.nav.navRows, D.nav.navMoreItems),
 //   feat/nav-own.js (D.navOrder.navOwnRows, D.navOrder.navOwnHidden),
@@ -229,7 +230,7 @@
     const m = bmmEl;
     bmmEl = null;
     m.eoCleanup?.();
-    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.then(() => m.remove(), () => m.remove());
+    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.then(() => m.remove(), () => m.remove());
     navBookmarks();
   }
   /* окно узкое (380 px), шапка 34 px; в ряд — поиск, чат, одна кнопка вида (значок; в
@@ -237,7 +238,7 @@
      закладки (снимка нет — номер крупно), имя в одну строку, чат и время мелко, × при наведении; заголовок чата —
      скруглённая плашка. Наведение на строку — крупное превью места рядом с окном (bmPeek). Переименования нет. */
   const BMM_VIEW_SVG = {
-    chat: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="4" rx="1.2"/><path d="M5 9.5h8.5M5 12.5h8.5M2.5 9.5h.01M2.5 12.5h.01"/></svg>',
+    chat: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3.7 2.5h8.6a1.2 1.2 0 0 1 1.2 1.2v1.6a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2V3.7a1.2 1.2 0 0 1 1.2-1.2z M5 9.5h8.5M5 12.5h8.5M2.5 9.5h.01M2.5 12.5h.01"/></svg>',
     time: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>',
   };
   function bmmOpen() {
@@ -515,8 +516,8 @@
     render();
     document.body.append(veil);
     thumbs();
-    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
-    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(140).duration, easing: 'ease-out' });
+    m.animate([{ transform: 'translateY(6px) scale(0.99)' }, { transform: 'none' }], { duration: D.motion(160).duration, easing: 'ease-out' });
     q.focus({ preventScroll: true });
     navBookmarks();
   }

@@ -13,7 +13,7 @@
 .eo-pdf-page { cursor: pointer; transition: border-color 0.12s, box-shadow 0.12s; }
 .eo-pdf-page img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .eo-pdf-page:hover { border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
-.eo-pdf-page:focus-visible { outline: 2px solid rgba(217, 119, 87, 0.9); outline-offset: 2px; }
+.eo-pdf-page:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; }
 /* «+N» — сколько листов ещё, поверх четвёртого. */
 .eo-pdf-more {
   position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); color: #fff;
@@ -42,5 +42,5 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-p
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
 }
 .eo-imgf-retry:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-.eo-imgf-retry:focus-visible { outline: 2px solid var(--eo-accent, #d97757); outline-offset: 2px; }
+.eo-imgf-retry:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; }
 

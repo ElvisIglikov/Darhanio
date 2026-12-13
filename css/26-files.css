@@ -21,6 +21,6 @@
 .eo-dl.eo-dl-pair.eo-dl-sq { margin-inline-start: -44px; }
 .eo-dl:hover { background: color-mix(in srgb, currentColor 11%, transparent); color: var(--cds-text-primary, inherit); }
 .eo-dl:active { background: color-mix(in srgb, currentColor 16%, transparent); }
-.eo-dl:focus-visible { outline: 2px solid var(--cds-text-accent, #4a8cff); outline-offset: 2px; }
+.eo-dl:focus-visible { outline: var(--eo-focus-ring); outline-offset: 2px; }
 .eo-dl svg { flex: none; }
 

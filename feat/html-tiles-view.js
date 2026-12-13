@@ -3,15 +3,15 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.KEYS, D.html, D.menu, D.qsAll, D.signal, D.t,
-//   feat/html-tiles.js (D.hv.hvLs, D.hv.hvTileList, D.hv.hvTileSave +8),
+// Опоры: D.KEYS, D.html, D.menu, D.qsAll, D.ru, D.signal, D.t,
+//   feat/html-tiles.js (D.hv.hvLs, D.hv.hvTileList, D.hv.hvTileSave +10),
 //   feat/html-2.js (D.hv.hvIsHtml, D.hv.hvpWarmOnce, D.hv.hvpWarm +6),
 //   feat/html-win.js (D.hvw.hvTear, D.hvw.hvwByUrl, D.hvw.hvwMin +5),
 //   feat/html.js (D.hv.HV_TILES_KEY, D.hv.HV_TILES_OFF, D.hv.HV_SCOPE +2),
 //   feat/html-panel.js (D.hv.hvOpen, D.hv.hvClose, D.hv.HIDE_SB +1),
 //   feat/uizoom.js (D.uizoom.stripK, D.uizoom.asideW, D.uizoom.uz +1),
-//   feat/html-monitor.js (D.hvMon.show, D.hvMon.showImg), feat/dock.js (D.dock.onCode),
-//   feat/html-menu.js (D.hv.hvMenu), kit/toast.js (D.ui.undoToast), feat/viewer-6.js (D.viewer.startChatSession),
+//   feat/html-monitor.js (D.hvMon.show, D.hvMon.showImg), kit/toast.js (D.ui.undoToast, D.ui.toast),
+//   feat/dock.js (D.dock.onCode), feat/html-menu.js (D.hv.hvMenu), feat/viewer-6.js (D.viewer.startChatSession),
 //   feat/uizoom-2.js (D.uizoom.colsOff).
 // Зовут: feat/uizoom.js ×4, feat/html-2.js ×4, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1,
 //   feat/bookmarks-2.js ×1, feat/bookmarks-4.js ×1.
@@ -126,7 +126,7 @@
     const ddTip = D.t('Файлы чата', 'Chat files') + (st === 'changed' ? D.t(' · есть изменённые после просмотра', ' · some changed since viewed')
       : st === 'new' ? D.t(' · есть неоткрытые', ' · some not opened') : '');
     if (dd && dd.dataset.eoTip !== ddTip) { dd.dataset.eoTip = ddTip; dd.setAttribute('aria-label', ddTip); }
-    const key = shown.map((t) => `${t.url} ${hvTileNum(t)} ${t.title || ''} ${hvTileState(t)} ${t.imgs ? `${t.imgs.length} ${t.imgs[0]?.src || t.imgs[0]?.href || ''}` : ''}`).join('\n') + '|' + (D.hv.hvTileKey(D.hv.hv?.found) || '');
+    const key = shown.map((t) => `${t.url} ${hvTileNum(t)} ${t.title || ''} ${hvTileState(t)} ${t.imgs ? `${t.imgs.length} ${t.imgs[0]?.src || t.imgs[0]?.href || t.imgs[0]?.k || ''} ${t.thumb?.length || ''}` : ''}`).join('\n') + '|' + (D.hv.hvTileKey(D.hv.hv?.found) || '') + '|' + D.ru(); // язык в ключе: aria-label плиток — составная строка без пары (kit/text.js), после смены языка ряд собирается заново
     if (hvt.dataset.key !== key) {
       hvt.dataset.key = key;
       // Фокус с клавиатуры на номере (и после пункта меню номера — меню возвращает фокус до своего действия) — на тот же
@@ -208,6 +208,7 @@
     D.hvw.hvwMarks();
   }
   // ✕ на плитке и «Убрать» в меню пачки картинок: убрать из колонки, «Удалено · Отменить» 5 с.
+  const HVT_UNDO_MS = 7000; // «Удалено · Отменить» держится 5 с (D.ui.undoToast) — копии картинок убираем после него
   function hvTileDel(t) {
     // Номер стоит и за копии того же файла по другому пути (hvTileUniq) — убираем их вместе.
     const was = hvTileList();
@@ -222,6 +223,8 @@
       if (w) D.hvw.hvwClose(w);
     }
     hvTiles();
+    // Копии картинок человека (bg/blobs.js) — когда «Отменить» уже не вернёт пачку; вернул — держит её список.
+    if (gone.some(([y]) => y.mine)) setTimeout(() => D.hv.hvImgFree(gone.map(([y]) => y), hvTileList()), HVT_UNDO_MS);
     // «Удалено · Отменить» 5 с — номер возвращается на своё место (окно не открываем).
     D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
       const now = hvTileList();
@@ -244,7 +247,7 @@
   function hvTileImgsFace(b, t) {
     b.dataset.kind = 'imgs';
     const p = t.imgs?.[0];
-    const src = p && (p.src || p.href);
+    const src = t.thumb || (p && (p.src || p.href)); // картинки человека — значком 64 px (feat/html-tiles.js hvThumbSet)
     if (src) b.style.background = `center / cover no-repeat url("${src.replace(/["\\]/g, encodeURIComponent)}")`; // в стиле: наведение не сотрёт
     const c = document.createElement('span');
     c.className = 'eo-hvt-cnt';
@@ -255,12 +258,16 @@
     hvTileSave(hvTileList().map((y) => (y.url === t.url ? { ...y, vh: on ? y.h || '?' : undefined, opened: on || undefined } : y)));
     hvTiles();
   }
-  function hvTileImgsOpen(t, from) {
-    const srcs = (t.imgs || []).map((p) => p.src || p.href).filter(Boolean);
-    if (!srcs.length) return;
+  async function hvTileImgsOpen(t, from) {
+    // Картинки человека (r23-fajly) — копии из IndexedDB расширения по ключу (feat/html-tiles.js); нет копии — пропуск.
+    const ks = (t.imgs || []).map((p) => p.k).filter(Boolean);
+    const got = ks.length ? await D.hv.hvImgGet(ks) : {};
+    const ps = (t.imgs || []).map((p) => ({ src: p.src || p.href || got[p.k] || '', n: p.n || '' })).filter((p) => p.src);
+    if (!ps.length) { if (ks.length) D.ui.toast(D.t('Картинок нет: копия не сохранилась', 'No images: copy not saved')); return; }
+    const srcs = ps.map((p) => p.src);
     if (hvTileState(t) === 'new') hvTileSeen(t, true);
     if (D.hvMon?.showImg(srcs[0])) return; // включён «Второй экран» (feat/html-monitor.js)
-    D.viewer.startChatSession({ srcs, feeds: srcs.map(() => null), nums: (t.imgs || []).map((p) => p.n || ''), idx: 0, from });
+    D.viewer.startChatSession({ srcs, feeds: srcs.map(() => null), nums: ps.map((p) => p.n), idx: 0, from });
   }
   function hvTileImgsMenu(e, t, b) {
     const seen = hvTileState(t) === 'seen';

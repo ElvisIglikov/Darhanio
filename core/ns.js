@@ -160,6 +160,8 @@
     // Левый край поля (pminView): рисунок значка «+», редактор, полка вложений и плитка на ней.
     svgShape: 'path, line, rect, circle, polyline, polygon', pm: '.ProseMirror', shelf: '.epitaxy-attachment-shelf', attach: '[data-cds-attachment]',
     chinTrail: '[data-cds-part="chin-trailing"]', // правая группа ряда «+» (модель, кольцо) — не цепочка «⌄» (pminView, r7-glaza-b)
+    chinInk: '[data-cds-part="chin-trailing"] svg', // значки этой группы: правый край поля в «строке» — по кольцу (promptAlign, r24-pole-kraya)
+    chin: '[data-cds="ChatComposerChin"]', modelRow: '[data-size][data-touch-size]', // ряд под полем и строка модели в нём (pminView, r24-svertka)
     headMore: '.epitaxy-chat-panel .epitaxy-titlebar :is([data-title-caret], .eo-folder)', // «•••» названия и папка — под столбиком шапки (bmHeadMore)
     scroller: '[data-epitaxy-behind-title-bar="scroller"]', // лента (поле под закладки справа — в ней, bmPadSet)
     promptCol: '[data-epitaxy-chat-column]:has(.epitaxy-prompt)', // колонка поля ввода (то же поле)

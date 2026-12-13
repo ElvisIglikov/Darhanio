@@ -2,7 +2,7 @@
 // Пила (tools/pila) из content.js: «54. Планшет: одна строка, фокус, вставка».
 //
 // Разделы: 54. Планшет: одна строка, фокус, вставка, 06.12.2026.
-// Стили: css/04-dock.css, css/53-dock.css.
+// Стили: css/04-dock.css, css/10-dock.css, css/53-dock.css.
 // Опоры: D.SEL, D.html, D.signal, feat/fullview.js (D.fullview.pmin, D.fullview.ownOpen),
 //   feat/context-2.js (D.context.pointerDown), feat/html-panel.js (D.hv.hv), feat/video.js (D.video.vid),
 //   feat/modes.js (D.modes.mh), core/loop.js (D.loop.schedule).
@@ -26,6 +26,25 @@
      текст (Dictator вставил ⌘V), файлы, перетаскивание или карточка разрешения. Фокус — в редакторе поля, пока человек
      не выделяет текст и не открыл своё (меню, диалог, просмотрщик). */
   let dragUntil = 0;
+  /* r26-ves-ekran: строку модели в «строке» подбор ужимает до 8 px (dock-3.js fitRow), в раскрытом поле — нет. Порог
+     по её ширине в раскрытом поле держал поле раскрытым, хотя строка влезла бы: 900 px, ⌘., левую панель скрыли и вернули
+     (или вышли из «Весь экран») — поле оставалось в два этажа. В раскрытом мерим строку при 8 px — на миг, как rowNeed
+     (dock-2.js); замер помним по ширине строки и её тексту. */
+  let tmKey = '', tmW = 0;
+  function trailMin(trail) {
+    const row = trail.closest(SEL.modelRow);
+    if (!row || !html.classList.contains('eo-open')) return trail.scrollWidth; // в «строке» шрифт уже подобран
+    const key = `${Math.round(row.getBoundingClientRect().width)}|${row.textContent}`;
+    if (key === tmKey) return tmW;
+    const fs = row.style.getPropertyValue('--eo-row-fs'), fit = row.hasAttribute('data-eo-fit');
+    row.style.setProperty('--eo-row-fs', '8px');
+    if (!fit) row.setAttribute('data-eo-fit', '');
+    tmW = trail.scrollWidth;
+    if (fs) row.style.setProperty('--eo-row-fs', fs); else row.style.removeProperty('--eo-row-fs');
+    if (!fit) row.removeAttribute('data-eo-fit');
+    tmKey = key;
+    return tmW;
+  }
   function tabletOpen(full) {
     const prompt = document.querySelector(SEL.prompt);
     // Узкое окно: полю в строке осталось бы меньше 160 px — строку не собираем, поле родное в два этажа (ширину берём у
@@ -33,7 +52,7 @@
     const trail = prompt?.querySelector('[data-cds-part="chin-trailing"]');
     // r21-ramka: порог — не меньше --eo-pmin-w (рамка не уже «+ ^ 🖼 N», 120 px текста и ↵ 🎙, fullview.js pminView):
     // иначе строка модели, ужатая рамкой до «min», давала малый scrollWidth и «строка» оставалась в колонке 360 px.
-    const narrow = html.classList.contains('eo-row') && !!trail && prompt.getBoundingClientRect().width - trail.scrollWidth - 24 < Math.max(160, parseFloat(html.style.getPropertyValue('--eo-pmin-w')) || 0);
+    const narrow = html.classList.contains('eo-row') && !!trail && prompt.getBoundingClientRect().width - trailMin(trail) - 24 < Math.max(160, parseFloat(html.style.getPropertyValue('--eo-pmin-w')) || 0);
     // свернул человек (раздел 53, pmin) — строка и со скринами, и с текстом; раскроет pminView.
     const open = full && (narrow || !D.fullview.pmin && (performance.now() < dragUntil || !!document.querySelector('.epitaxy-chat-panel .epitaxy-approval-card') ||
       !!prompt?.querySelector('[data-cds-composer-attachments-row] [data-cds-attachment]') ||

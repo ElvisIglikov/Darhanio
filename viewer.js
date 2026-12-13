@@ -43,11 +43,14 @@
     get nocopy() { return t('Не вышло взять копию файла из чата. Обновите claude.ai и откройте снова.', 'Couldn’t get a copy of the file from the chat. Reload claude.ai and open it again.'); },
     get broken() { return t('Файл открылся пустым: он сломан — в <head> не закрыт тег <script>, и весь текст страницы попал в скрипт.\nОтдельной вкладкой Chrome он тоже белый: поправить надо сам файл или то, что его собирает.', 'File opened blank: it’s broken — a <script> tag in <head> isn’t closed, so the whole page went into the script.\nIt’s blank in a separate Chrome tab too: fix the file itself or whatever builds it.'); },
     get empty() { return t('Файл открылся пустым: на странице нет ни текста, ни картинок.', 'File opened blank: the page has no text or images.'); },
+    // r23-ssylki: сайт ответил ошибкой и пустой страницей (hvframe.js); тот же текст у панели — HV_ERR.http (feat/html.js)
+    get http() { return t(`Страница не открылась: сайт ответил ошибкой ${status}${status === 404 ? ' — такой страницы нет.\nСсылка устарела или в ней опечатка.' : '.'}`, `Page didn’t open: the site answered with error ${status}${status === 404 ? ' — no such page.\nThe link is outdated or has a typo.' : '.'}`); },
   };
+  let status = 0;
   const fail = (code) => {
     document.body.classList.add('err');
     msg.textContent = TEXT[code] || TEXT.bad;
-    tell('error', code);
+    tell('error', code, code === 'http' ? String(status) : undefined);
   };
   // ⌘+ / ⌘− / ⌘0 — масштаб файла, а не вкладки (как hvframe.js в листе); считает панель (content.js, uiZoomAsk).
   const zoomKey = (e) => {
@@ -57,7 +60,14 @@
     tell('zoomkey', z);
     return true;
   };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') tell('esc'); else zoomKey(e); });
+  // Shift+↓ — ленту чата на дно (как Shift+↓ на странице): фокус здесь, в файле ('hv-down') или в правке.
+  const downKey = (e) => {
+    if (e.key !== 'ArrowDown' || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !e.isTrusted) return false;
+    e.preventDefault();
+    if (!e.repeat) tell('down');
+    return true;
+  };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') tell('esc'); else if (!downKey(e)) zoomKey(e); });
   /* Сайт в рамке: hvframe.js в нём шлёт 'hv-hi' на document_start — по нему и 'ok' (до привета панель держит
      «Загрузка» поверх рамки). Загрузилась без привета — Chrome показал свою серую страницу «отказано в подключении»
      (X-Frame-Options, CSP): говорим панели 'blocked', она откроет вкладкой. Файл и .md — 'ok' по load, как было. */
@@ -73,8 +83,9 @@
       if (preview) e.source.postMessage({ darhanio: 'hv-pv' }, '*');
     }
     if (e.data?.darhanio === 'hv-esc') tell('esc'); // Esc в самом файле (hvframe.js)
+    if (e.data?.darhanio === 'hv-down') tell('down'); // Shift+↓ в самом файле (hvframe.js)
     // Файл открылся белым (hvframe.js): вместо белого окна — причина; правка файла (srcdoc) — не наш случай.
-    if (e.data?.darhanio === 'hv-blank' && !editing) fail(e.data.broken ? 'broken' : 'empty');
+    if (e.data?.darhanio === 'hv-blank' && !editing) { status = Number(e.data.status) || 0; fail(status ? 'http' : e.data.broken ? 'broken' : 'empty'); }
     if (e.data?.darhanio === 'hv-key' && [1, -1, 'reset'].includes(e.data.z)) tell('zoomkey', e.data.z);
     // Колонки: сколько влезает в рамку и сколько показано — панели, для меню «Колонки».
     if (e.data?.darhanio === 'hv-fit' && inPanel) parent.postMessage({ darhanio: 'hv', id, state: 'fit', fit: Number(e.data.fit) || 1, cols: Number(e.data.cols) || 1 }, '*');
@@ -104,6 +115,7 @@
       if (e.data?.darhanio === 'hv-copy-ready') frame.contentWindow.postMessage({ darhanio: 'hv-copy', text: srcText, z: 1 }, '*'); // масштаб — рамкой
       else if (e.data?.darhanio === 'hv-copy-ok') tell('ok');
       else if (e.data?.darhanio === 'hv-esc') tell('esc');
+      else if (e.data?.darhanio === 'hv-down') tell('down');
     });
     // копия простого текста (.txt, .log, .csv, .json) — текстом как есть (?t=1), не разметкой HTML.
     frame.src = /\.html?$/i.test(name) ? 'copy.html' : 'copy.html?t=1';
@@ -184,7 +196,7 @@
   const editKeys = (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.code === 'KeyS') { e.preventDefault(); tell('save'); }
     else if (e.key === 'Escape') { e.preventDefault(); tell('esc'); }
-    else zoomKey(e);
+    else if (!downKey(e)) zoomKey(e);
   };
   function edit() {
     if (srcText == null || editing) return;

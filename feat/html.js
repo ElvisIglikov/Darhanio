@@ -3,19 +3,19 @@
 //
 // Разделы: 42. HTML-файлы — просмотр рядом с чатом.
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.t,
+// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.icon, D.t,
 //   feat/header.js (D.header.folderNow, D.header.folderStore, D.header.sidNow +1), feat/html-panel.js (D.hv.HV_MAC),
 //   core/store-2.js (D.store.lookGet), feat/pdf.js (D.pdf.pdfCardOf), feat/limits.js (D.limits.orgId).
-// Зовут: feat/html-panel.js ×17, feat/html-menu.js ×14, feat/html-monitor.js ×8, feat/html-tiles.js ×7,
+// Зовут: feat/html-panel.js ×17, feat/html-menu.js ×14, feat/html-tiles.js ×8, feat/html-monitor.js ×8,
 //   feat/html-2.js ×7, feat/files.js ×7, feat/html-win.js ×6, feat/video-feed.js ×6, feat/html-tiles-view.js ×5,
-//   feat/viewer-8.js ×4, feat/header.js ×3, feat/pdf.js ×3, feat/pole-menu.js ×2, feat/ext.js ×2,
-//   feat/mods-okno.js ×2, feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1, feat/themes-cveta.js ×1,
-//   feat/themes-menu.js ×1, feat/themes-first.js ×1, feat/nav-newtab.js ×1, feat/feed.js ×1, feat/header-2.js ×1,
-//   feat/fonts.js ×1, feat/uizoom-2.js ×1, feat/feed-2.js ×1, feat/ovf.js ×1, feat/feed-align.js ×1,
+//   feat/viewer-8.js ×4, feat/header.js ×3, feat/uizoom-2.js ×3, feat/pdf.js ×3, feat/themes-menu.js ×2,
+//   feat/pole-menu.js ×2, feat/feed-links.js ×2, feat/feed-polya.js ×2, feat/ext.js ×2, feat/mods-okno.js ×2,
+//   feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1, feat/themes-first.js ×1, feat/nav-newtab.js ×1,
+//   feat/feed.js ×1, feat/header-2.js ×1, feat/fonts.js ×1, feat/feed-2.js ×1, feat/ovf.js ×1, feat/feed-align.js ×1,
 //   feat/bookmarks-3.js ×1, feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/select.js ×1,
 //   feat/select-2.js ×1, feat/mods.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1,
 //   feat/nav-edit.js ×1.
-// Отдаёт D.hv: HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvExt, hvBase, hvCwd,
+// Отдаёт D.hv: HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvPathD, hvExt, hvBase, hvCwd,
 //   hvFileUrl, hvOnMac, HV_COPY, hvRel, hvAskFolder, hvFind, HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN,
 //   HV_TILES_KEY, HV_TILES_OFF, HV_TILES_MAX, hvMode, hvFrac, hvCwdAny, hvPdfCopy, hvAtt.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -106,6 +106,8 @@
     // файл открылся белым — hvframe.js (hv-blank) → viewer.js; Chrome покажет такой файл тоже белым.
     get broken() { return D.t('Файл открылся пустым: он сломан — в <head> не закрыт тег <script>, и весь текст страницы попал в скрипт. Отдельной вкладкой Chrome он тоже белый: поправить надо сам файл или то, что его собирает.', 'File opened blank: it’s broken — a <script> tag in <head> isn’t closed, so the whole page went into the script. It’s blank in a separate Chrome tab too: fix the file itself or whatever builds it.'); },
     get empty() { return D.t('Файл открылся пустым: на странице нет ни текста, ни картинок.', 'File opened blank: the page has no text or images.'); },
+    // r23-ssylki: сайт ответил ошибкой и пустой страницей (hvframe.js → viewer.js, код в text) — вместо белой панели
+    http: (s) => D.t(`Страница не открылась: сайт ответил ошибкой ${s}${s === 404 ? ' — такой страницы нет.\nСсылка устарела или в ней опечатка.' : '.'}`, `Page didn’t open: the site answered with error ${s}${s === 404 ? ' — no such page.\nThe link is outdated or has a typo.' : '.'}`),
   };
   const HV_ICONS = {
     side: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M12 3v18'],
@@ -163,13 +165,16 @@
     plusS: ['M12 6v12', 'M6 12h12'],
   };
   HV_ICONS.copyPath = HV_ICONS.copy;
+  // Части значка — одним путём (r22-bloknot): тот же D.icon.pathD (kit/dom.js), что у D.icon.add списком.
+  const hvPathD = D.icon.pathD;
   // Значок — через createElementNS, без innerHTML (Trusted Types на claude.ai).
   function hvIcon(id, size) {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     for (const [k, val] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
       'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, val);
-    for (const d of HV_ICONS[id] || []) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    const d = hvPathD(HV_ICONS[id] || []);
+    if (d) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
     return svg;
   }
   const hvMode = () => (HV_MODES.includes(D.store.lookGet(HV_MODE_KEY)) ? D.store.lookGet(HV_MODE_KEY) : 'side');
@@ -493,11 +498,13 @@
   /* HTML вне ленты Claude Code — плитка вложения (data-cds="MessageAttachmentsFile") в поле ввода /new и в
      сообщениях обычного чата /chat, ссылка-загрузка файла в обычном чате. Пути на Маке у них нет — открываем копию (dl):
      текст вложения из данных страницы (fiber.js, адрес blob:), файл claude.ai — …/files/<id>/contents. Взять нечем —
-     null: плитка остаётся родной. «×» плитки (button) — родной. */
+     null: плитка остаётся родной. «×» плитки (button) — родной.
+     all (r23-fajly) — вложение сообщения человека в ленте Claude Code для колонки «Файлы чата»: любой тип, и
+     внутри ленты (HV_SCOPE). */
   const HV_ATT = '[data-cds="MessageAttachmentsFile"]';
-  function hvAtt(target) {
+  function hvAtt(target, all) {
     const el = target instanceof Element ? target : target?.parentElement;
-    if (!el || el.closest(`.eo-hv, .eo-ctx, .eo-dl, ${HV_SCOPE}`)) return null;
+    if (!el || el.closest(all ? '.eo-hv, .eo-ctx, .eo-dl' : `.eo-hv, .eo-ctx, .eo-dl, ${HV_SCOPE}`)) return null;
     const a = el.closest('a[download][href]');
     if (a) {
       const name = a.getAttribute('download') || '';
@@ -513,7 +520,7 @@
     } catch {}
     node.removeAttribute('data-eo-fiber-file');
     const name = typeof d?.name === 'string' ? d.name : '';
-    if (!/\.html?$/i.test(name)) return null;
+    if (all ? !name : !/\.html?$/i.test(name)) return null;
     const org = d.uuid ? D.limits.orgId() : '';
     const dl = /^blob:https:\/\/claude\.ai\//.test(d.url || '') ? d.url
       : org && /^[\w-]+$/.test(d.uuid) ? `https://claude.ai/api/organizations/${org}/files/${d.uuid}/contents` : '';
@@ -521,7 +528,7 @@
   }
   D.hv ??= {}; // место частей просмотра HTML (feat/html-*.js): каждая дописывает свои имена ниже
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
-     HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvExt, hvBase, hvCwd, hvFileUrl, hvOnMac,
+     HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvPathD, hvExt, hvBase, hvCwd, hvFileUrl, hvOnMac,
     HV_COPY, hvRel, hvAskFolder, hvFind, HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN, HV_TILES_KEY, HV_TILES_OFF,
     HV_TILES_MAX, hvMode, hvFrac, hvCwdAny, hvPdfCopy, hvAtt,
   }));

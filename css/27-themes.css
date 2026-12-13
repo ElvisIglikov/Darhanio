@@ -8,3 +8,20 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar button:is([aria-label="Пан
 /* «Оформление» видно и без поля сбоку (было: html:not(.eo-dock) .eo-theme { display: none }) — рядом с «Панелью
    активности», копия соседней кнопки: те же размер и отступы. */
 
+/* r24-tema-vpered: «назад» — кружок цвета предыдущей темы у левого верхнего угла палитры «Тема вперёд» (feat/theme-menu.js,
+   themeBackBtn). Вне потока, место — по палитре (якорь CSS): ряд и столбик шапки не сдвигаются; группу прячут и
+   приглушают (CSS 57: столбик полного просмотра 0.4, наведение — 1) вместе с ним. Наведение — кружок крупнее, фокус с
+   клавиатуры — общая рамка; ободок цвета панели отделяет кружок от значка. */
+.eo-theme { anchor-name: --eo-theme-fw; }
+.eo-theme-back {
+  position: absolute; position-anchor: --eo-theme-fw; position-visibility: anchors-visible; left: anchor(left); top: anchor(top);
+  translate: -4px -4px; z-index: var(--eo-z-raise); display: grid; place-items: center; box-sizing: border-box; width: 16px; height: 16px;
+  margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.eo-theme-back > span {
+  width: 10px; height: 10px; border-radius: 50%; transition: transform var(--eo-dur-hover) ease;
+  box-shadow: 0 0 0 1.5px var(--cds-surface-1, #191919), inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+}
+.eo-theme-back:hover > span { transform: scale(1.3); }
+.eo-theme-back:focus-visible { outline: var(--eo-focus-ring); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .eo-theme-back > span { transition: none; } }

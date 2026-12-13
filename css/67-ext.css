@@ -2,9 +2,9 @@
 .eo-wbar { position: fixed !important; z-index: 20; display: flex; gap: 2px; }
 .eo-wbar[hidden] { display: none !important; }
 /* Полный просмотр: закреплённые — столбиком на оси кнопок шапки (CSS 52: шаг 34, кнопки
-   28), сразу под группой; «•••» и папка — ниже на число видимых закреплённых (--eo-wb-n, ставит wbarPlace). Их top в CSS 52
+   28), сразу под группой (место папки, --eo-fv-f); папка и «•••» — ниже на число видимых закреплённых (--eo-wb-n, ставит wbarPlace). Их top в CSS 52
    важный (не перебить) — сдвиг сдвигом (у «•••» там transform: none, у папки translate: none — берём свободное свойство). */
-html.eo-full .eo-wbar { flex-direction: column; gap: 6px; top: calc(8px + var(--eo-fv-c, 3) * 34px); right: var(--eo-ax-r, 12px); z-index: calc(var(--eo-z-bar) + 2); }
+html.eo-full .eo-wbar { flex-direction: column; gap: 6px; top: calc(8px + var(--eo-fv-f, 3) * 34px); right: var(--eo-ax-r, 12px); z-index: calc(var(--eo-z-bar) + 2); }
 html.eo-full .epitaxy-chat-panel .epitaxy-titlebar [data-title-caret] { translate: 0 calc(var(--eo-wb-n, 0) * 34px); }
 html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { transform: translateY(calc(var(--eo-wb-n, 0) * 34px)); }
 .eo-wbar > .eo-wb { position: relative; width: var(--eo-wb-w) !important; height: var(--eo-wb-h) !important; min-width: 0 !important; padding: 0 !important;

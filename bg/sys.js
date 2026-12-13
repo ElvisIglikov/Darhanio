@@ -1,9 +1,9 @@
-// bg/sys.js — фон: заголовок HTML-файла для плитки, процессор и память Мака для окошка лимитов, пункт «Добавить закладку» в меню Chrome и снимок места закладки.
+// bg/sys.js — фон: заголовок HTML-файла для плитки, превью ссылки для ленты, процессор и память Мака для окошка лимитов, пункт «Добавить закладку» в меню Chrome и снимок места закладки.
 //
 // Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
-// Зовут: никто — только сообщения chrome.runtime: darhanio:title, sys, kt-limits, bm-menu, bm-shot; сама шлёт во
+// Зовут: никто — только сообщения chrome.runtime: darhanio:title, link-meta, sys, kt-limits, bm-menu, bm-shot; сама шлёт во
 //   вкладку darhanio:bm-add.
-// Отдаёт: — (слушатели при загрузке; ktSystem, bmMenuMake — имена верхнего уровня только для себя).
+// Отдаёт: — (слушатели при загрузке; linkMeta, ktSystem, bmMenuMake — имена верхнего уровня только для себя).
 // Почему так:
 //   - распил-2 фона: то, что страница не может сама, — прочитать file://, спросить chrome.system и
 //     127.0.0.1, поставить пункт в меню правой кнопки Chrome, снять видимую вкладку. Ищешь «плитка без заголовка»,
@@ -37,6 +37,89 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     for (let i = 0; i < t.length; i += 1) { f ^= t.charCodeAt(i); f = Math.imul(f, 16777619); }
     reply({ ok: true, title: title.slice(0, 200), h: `${t.length.toString(36)}.${(f >>> 0).toString(36)}` });
   }, () => reply({ error: 'read' }));
+  return true;
+});
+
+// Превью ссылки в ленте (feat/feed-links.js): заголовок, описание, картинка (og:image), имя сайта и значок
+// страницы — что показывают мессенджеры. Без куков, ответ — до LM_WAIT, читаем не больше LM_MAX; помним, пока жив фон
+// (LM_SEEN адресов). Только http(s) не из локальной сети (её раньше отсекает страница, lkLocal); переадресация в
+// локальную сеть — ответ не отдаём. Нет права на сайт (магазинная сборка: рамка сайтов только для файлов,
+// tools/build-store.sh) — { error: 'perm' }: у страницы карточка с доменом. Ответ: { ok: true, status, url, title,
+// desc, image, site, icon } | { ok: false, status } (сайт ответил ошибкой) | { error: 'perm' | 'net' | 'bad' }.
+const LM_WAIT = 8000;
+const LM_MAX = 512 * 1024;
+const LM_SEEN = 300;
+const lmSeen = new Map(); // адрес → обещание ответа
+// Сам Мак и локальная сеть (та же проверка — feat/feed-links.js lkLocal): имя без точки, localhost, .local и
+// подобные, частные IPv4 и IPv6.
+const lmLocal = (host) => {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  return (!h.includes('.') && !h.includes(':')) || /(^|\.)(localhost|local|lan|home|internal|intranet)$/.test(h)
+    || /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)
+    || /^(::1?$|::ffff:|f[cd][0-9a-f]{0,2}:|fe[89ab][0-9a-f]?:)/.test(h);
+};
+const lmChar = (n) => { try { return String.fromCodePoint(n); } catch { return ''; } };
+const LM_ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const lmText = (s, max) => String(s || '').replace(/<[^>]*>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, x) => lmChar(parseInt(x, 16)))
+  .replace(/&#(\d+);/g, (_, x) => lmChar(Number(x))).replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, x) => LM_ENT[x])
+  .replace(/\s+/g, ' ').trim().slice(0, max);
+const lmAttrs = (tag) => {
+  const a = {};
+  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) a[m[1].toLowerCase()] ??= m[2] ?? m[3] ?? m[4] ?? '';
+  return a;
+};
+async function linkMeta(url) {
+  let u;
+  try { u = new URL(url); } catch { return { error: 'bad' }; }
+  if (!/^https?:$/.test(u.protocol) || lmLocal(u.hostname)) return { error: 'bad' };
+  if (!(await chrome.permissions.contains({ origins: [`${u.origin}/*`] }))) return { error: 'perm' };
+  const r = await fetch(u.href, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(LM_WAIT),
+    headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } });
+  const end = new URL(r.url || u.href);
+  if (lmLocal(end.hostname)) { r.body?.cancel().catch(() => null); return { error: 'bad' }; }
+  if (!r.ok) { r.body?.cancel().catch(() => null); return { ok: false, status: r.status }; }
+  const https = (s) => { if (!s) return ''; try { const x = new URL(lmText(s, 2000), end); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
+  const out = { ok: true, status: r.status, url: end.href, title: '', desc: '', image: '', site: '', icon: end.protocol === 'https:' ? `${end.origin}/favicon.ico` : '' };
+  const type = r.headers.get('content-type') || '';
+  // Не страница: картинка — она же и картинка карточки, прочее (архив, PDF) — только домен.
+  if (!/html|xml/i.test(type)) { r.body?.cancel().catch(() => null); if (/^image\//i.test(type)) out.image = https(end.href); return out; }
+  const rd = r.body.getReader();
+  const parts = [];
+  for (let n = 0; n < LM_MAX;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; }
+  rd.cancel().catch(() => null);
+  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer()).subarray(0, LM_MAX);
+  // Кодировка — из заголовка, нет — из <meta charset> (страницы в windows-1251 ещё встречаются).
+  let cs = (type.match(/charset=["']?([\w-]+)/i) || [])[1] || '';
+  let t = new TextDecoder('utf-8').decode(bytes);
+  if (!cs) cs = (t.slice(0, 4096).match(/<meta[^>]+charset=["']?([\w-]+)/i) || [])[1] || '';
+  if (cs && !/^utf-?8$/i.test(cs)) { try { t = new TextDecoder(cs).decode(bytes); } catch { cs = ''; } }
+  const cut = t.search(/<\/head>|<body[\s>]/i);
+  const head = (cut > 0 ? t.slice(0, cut) : t).replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  const meta = {};
+  for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const a = lmAttrs(m[0]);
+    const k = (a.property || a.name || a.itemprop || '').toLowerCase();
+    if (k && a.content != null) meta[k] ??= a.content;
+  }
+  for (const m of head.matchAll(/<link\b[^>]*>/gi)) {
+    const a = lmAttrs(m[0]);
+    if (a.href && /(^|\s)(icon|shortcut icon)(\s|$)/i.test(a.rel || '') && https(a.href)) { out.icon = https(a.href); break; }
+  }
+  out.title = lmText(meta['og:title'] || meta['twitter:title'] || (head.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1], 200);
+  out.desc = lmText(meta['og:description'] || meta['twitter:description'] || meta.description, 300);
+  out.site = lmText(meta['og:site_name'] || meta['application-name'], 80);
+  out.image = https(meta['og:image:secure_url'] || meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || meta['twitter:image:src'] || '');
+  return out;
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'darhanio:link-meta' || typeof msg.url !== 'string') return;
+  let p = lmSeen.get(msg.url);
+  if (!p) {
+    p = linkMeta(msg.url).catch(() => ({ error: 'net' }));
+    lmSeen.set(msg.url, p);
+    if (lmSeen.size > LM_SEEN) lmSeen.delete(lmSeen.keys().next().value);
+  }
+  p.then(reply);
   return true;
 });
 

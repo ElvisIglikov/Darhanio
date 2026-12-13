@@ -3,7 +3,8 @@
 //
 // Разделы: 45. Видео в ленте и в поле ввода — свой плеер вместо скачивания.
 // Стили: css/44-viewer.css.
-// Опоры: D.T, D.signal, D.t, feat/viewer.js (D.viewer.rightPanelWidth, D.viewer.wantLeft, D.viewer.ICON_FULL +3),
+// Опоры: D.T, D.motion, D.signal, D.t,
+//   feat/viewer.js (D.viewer.rightPanelWidth, D.viewer.wantLeft, D.viewer.ICON_FULL +3),
 //   feat/viewer-8.js (D.viewer.numPlace, D.viewer.numBadge), feat/video-feed.js (D.vfeed.vfCardAt),
 //   kit/overlay.js (D.overlay.closeOtherViewers), core/store-2.js (D.store.lookSet).
 // Зовут: feat/attach-menu.js ×5, feat/viewer-8.js ×4, feat/files.js ×3, feat/video-feed.js ×3, feat/annot-panel.js ×1,
@@ -84,7 +85,7 @@
     vid = null;
     off.abort();
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch {}
-    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in' }).finished.finally(() => box.remove());
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D.motion().duration, easing: 'ease-in' }).finished.finally(() => box.remove());
   }
   function vidOpen({ src, name, n, from }) {
     vidClose();
@@ -131,7 +132,7 @@
     document.body.append(box);
     video.focus({ preventScroll: true }); // стандарт плеера: пробел — пауза, ←→ — перемотка (родные клавиши <video>)
     vidPlace();
-    box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D.motion(160).duration, easing: 'ease-out' });
   }
   const vidNum = (t) => t.closest?.('[data-eo-n]')?.getAttribute('data-eo-n') || null; // номер плитки (раздел номеров)
   // Свой ролик ловим раньше claude.ai: и нажатие (он мог бы открыть просмотр на pointerdown), и сам клик.

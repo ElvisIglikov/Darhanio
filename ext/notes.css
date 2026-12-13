@@ -20,7 +20,7 @@
 .eo-notes-qi { all: unset; flex: 1; min-width: 0; font-size: 12.5px; color: inherit; }
 .eo-notes-qi::placeholder { color: inherit; opacity: 0.4; }
 .eo-notes-qi::-webkit-search-cancel-button { display: none; }
-.eo-notes-q:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--notes-acc) 70%, transparent); }
+.eo-notes-q:focus-within { box-shadow: inset 0 0 0 var(--eo-focus-w) var(--eo-focus-c); }
 .eo-notes-list { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
 .eo-notes-it { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 7px; cursor: pointer; }
 .eo-notes-it:hover { background: rgba(255, 255, 255, 0.06); }
@@ -51,7 +51,7 @@
   cursor: pointer; opacity: 0; transition: opacity 0.12s; }
 .eo-notes-main:hover .eo-notes-del, .eo-notes-del:focus-visible { opacity: 0.55; }
 .eo-notes-del:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.08); }
-.eo-notes-del:focus-visible { outline: 2px solid var(--notes-acc); outline-offset: -2px; }
+.eo-notes-del:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
 @media (hover: none) { .eo-notes-del { opacity: 0.55; } }
 /* Светлая тема */
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-notes-side { border-right-color: rgba(0, 0, 0, 0.08); }
@@ -62,7 +62,7 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-n
 .eo-notes-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 6px; }
 .eo-notes-ib { all: unset; flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; cursor: pointer; opacity: 0.6; }
 .eo-notes-ib:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
-.eo-notes-ib:focus-visible { opacity: 1; outline: 2px solid var(--notes-acc); outline-offset: -2px; }
+.eo-notes-ib:focus-visible { opacity: 1; outline: var(--eo-focus-ring); outline-offset: -2px; }
 .eo-notes-ib[aria-pressed="true"] { opacity: 1; color: var(--notes-acc); background: color-mix(in srgb, var(--notes-acc) 16%, transparent); }
 .eo-notes[data-dock] .eo-notes-tt { flex: 1; align-self: stretch; padding: 0 6px; }
 .eo-notes[data-dock] .eo-notes-side { flex-basis: 160px; max-width: 34%; padding-top: 0; }
@@ -113,4 +113,4 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-n
 .eo-notes[data-side] .eo-notes-ib:is(:hover, :focus-visible) { opacity: 1; }
 .eo-notes[data-side] .eo-notes-main { min-height: 0; }
 .eo-notes[data-side] :is(.eo-notes-ta, .eo-notes-main[data-list] > .eo-notes-ck) { padding: 6px 10px 10px; }
-.eo-notes-it:focus-visible { outline: 2px solid var(--notes-acc); outline-offset: -2px; }
+.eo-notes-it:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }

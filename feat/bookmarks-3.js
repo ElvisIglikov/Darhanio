@@ -80,7 +80,10 @@
     const bmCol = (bmList().length > 0 || !!headEnd()) && !D.uizoom.colsOff();
     if (x != null && !html.classList.contains('eo-hv-side')) D.uizoom.feedFit(p, c.width, bmCol); else D.uizoom.feedOff();
     // Без колонки значок «добавить закладку» по наведению — на зеркале луп; правое поле уже колонки — посередине поля.
-    if (x != null && !bmCol && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
+    // r23-simmetriya (замер r23-bystro: «23%» в 41 px от левого края, столбик кнопок — в 18): колонки скрыты —
+    // не середина поля: оно наше (COLS_PAD, 26 px), а текст claude.ai по центру стоит дальше (в 1440 — 352 px), ось
+    // уходила к краю окна (--eo-ax-r упирался в 4 px). Лупы слева — посередине до текста; справа — их зеркало, как с колонками.
+    if (x != null && !bmCol && !D.uizoom.colsOff() && html.classList.contains('eo-feed-m') && D.uizoom.feedRpx < p.right - x + c.width / 2) x = p.right - D.uizoom.feedRpx / 2;
     if (x == null) { x = ((D.uizoom.uzMidR ?? p.right - 2 * c.width) + p.right) / 2; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — как было
     else if (!bmCol) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); }
     else {
