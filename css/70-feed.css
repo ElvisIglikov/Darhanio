@@ -49,6 +49,7 @@ html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-messa
 /* Пустые поля ленты (r26-polya, feat/feed-polya.js): «Вниз по щелчку» включён — над полем указатель сразу, подложка поля —
    после задержки наведения и плавно, заливкой наведения наших пунктов (--eo-focus-fill); мышь не ловит. */
 html.eo-polya-tap [data-epitaxy-behind-title-bar="scroller"] { cursor: pointer; }
-.eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 12px; background: var(--eo-focus-fill);
+/* углы острые. */
+.eo-polya { position: fixed; z-index: var(--eo-z-raise); pointer-events: none; border-radius: 0; background: var(--eo-focus-fill);
   opacity: 0; transition: opacity var(--eo-dur-fade) ease; }
 .eo-polya.eo-on { opacity: 1; transition: opacity var(--eo-dur-fade) ease var(--eo-hover-delay); }

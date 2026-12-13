@@ -56,7 +56,7 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-b
    Полоса под значками (z 24 < 25 слоя значков), мышь не ловит: колесо и правая кнопка идут в ленту и поле под ней. */
 /* подложка тусклая (0,07), загорается за 0,35 с, гаснет за 0,5 с (display
    с allow-discrete — [hidden] ждёт конца затухания), значки не чисто белые, ленточки по центру оси (без сдвига svg). */
-.eo-bmz { position: fixed; z-index: 24; pointer-events: none; border-radius: 12px; background: rgba(255, 255, 255, 0.07);
+.eo-bmz { position: fixed; z-index: 24; pointer-events: none; border-radius: 0; /* углы острые, как у полос ленты */ background: rgba(255, 255, 255, 0.07);
   opacity: 1; transition: opacity 0.35s ease, display 0.5s allow-discrete; }
 @starting-style { .eo-bmz { opacity: 0; } }
 .eo-bmz[hidden] { display: none; opacity: 0; transition: opacity 0.5s ease, display 0.5s allow-discrete; }

@@ -58,7 +58,9 @@
     const tr = t.getBoundingClientRect();
     if (side === 'left' ? tr.right <= L : tr.left >= R) return null;
     const box = D.bm.bmBox(s);
-    return side === 'left' ? { s, side, l: sr.left, r: L - GAP, t: box.t, b: box.b } : { s, side, l: R + GAP, r: inR, t: box.t, b: box.b };
+    /* правая подложка — до края ленты, поверх дорожки прокрутки (была на 8 px короче — щель до правой панели,
+       41 px против 48 слева). Попадание мыши — по-прежнему до дорожки (inR выше). */
+    return side === 'left' ? { s, side, l: sr.left, r: L - GAP, t: box.t, b: box.b } : { s, side, l: R + GAP, r: sr.right, t: box.t, b: box.b };
   }
 
   // Наведение: указатель — классом на <html> (css/70-feed.css), подложка поля — своим слоем на сторону.

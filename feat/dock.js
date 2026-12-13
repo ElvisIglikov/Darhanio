@@ -374,6 +374,10 @@
        claude.ai ставит панель под колонку чата, за низ окна (top 693 при высоте 692). Ширина ≥ 240 — раскладка шла: низ
        поля не догонял строку «Opus 5.5» (верх поля прибит, высота 0), --eo-p-b рос на каждом кадре (за 30 с — сотни тысяч
        px) и после расширения окна стекал десятки секунд. Панель за низом окна — как закрытая. */
+    /* r40-uzko: панель под колонкой чата (не сбоку) — её верх на долю пикселя выше низа окна, проверка выше не ловила, поле
+       тянулось на всю панель, --eo-p-b рос без конца. Панель не правее колонки чата — дока нет, поле родное, по содержимому. */
+    const chatSlot = virtual ? null : prompt?.closest(SEL.tileSlot)?.getBoundingClientRect();
+    if (chatSlot && pr && pr.left < chatSlot.right - 2) return off();
     if (!enabled() || !pr || pr.width < 240 || pr.top >= html.clientHeight || !title || !prompt || chatHidden()) return off();
     // Панель бывает шире видимой области на пару пикселей: берём то, что реально видно.
     const p = { left: pr.left, top: pr.top, right: Math.min(pr.right, html.clientWidth), bottom: Math.min(pr.bottom, html.clientHeight) };
