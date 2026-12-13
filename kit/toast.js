@@ -9,10 +9,10 @@
 //   feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/viewer-7.js ×1, feat/viewer-8.js ×1,
 //   feat/theme-menu.js ×1, feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/html-panel.js ×1,
 //   feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1, feat/modes.js ×1,
-//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/files.js ×1, feat/attach-menu.js ×1,
-//   feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/feed-polya.js ×1, feat/bookmarks-2.js ×1,
-//   feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1, feat/select.js ×1,
-//   feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
+//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1, feat/files.js ×1,
+//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/feed-polya.js ×1,
+//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1,
+//   feat/select.js ×1, feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
 // Отдаёт D.ui: toast, undoToast.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

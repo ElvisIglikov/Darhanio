@@ -6,8 +6,8 @@
 // Опоры: D.SEL, D.ru, D.signal, D.t, D.unit, feat/html.js (D.hv.hvCwd), feat/header.js (D.header.folderNow),
 //   kit/toast.js (D.ui.toast), feat/glass.js (D.glass.promptInsert), feat/sync.js (D.sync.SYNC_ATT),
 //   feat/tiles.js (D.tiles.domSid), feat/dock-4.js (D.dock.SEND_BTN).
-// Зовут: core/ns.js ×2.
-// Отдаёт D.ovf: ovfTake, ovfSent.
+// Зовут: core/ns.js ×2, feat/shot-dubl.js ×1.
+// Отдаёт D.ovf: ovfTake, ovfSent, queued.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - больше 20 вложений — отправка частями: claude.ai
@@ -258,5 +258,6 @@
   });
   D.ovf = {
     ovfTake, ovfSent,
+    queued: () => ovf.files.slice(), // файлы в очереди — feat/shot-dubl.js сверяет повтор и с ними
   };
 })();

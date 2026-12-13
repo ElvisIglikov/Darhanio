@@ -6,7 +6,8 @@
 // Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.signal, D.t, feat/sync.js (D.sync.syncName, D.sync.syncWantN),
 //   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.attachFile),
 //   feat/viewer-2.js (D.viewer.sess), feat/file-nums.js (D.cn.scrollRowEnd).
-// Зовут: feat/file-nums.js ×2, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1, feat/sync-prompt.js ×1.
+// Зовут: feat/file-nums.js ×2, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1,
+//   feat/sync-prompt.js ×1.
 // Отдаёт D.tiles: tileShapes, shotStore, domSid, shotUndoArm, attachOrder, shotNum.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:

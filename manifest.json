@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Darhanio",
-  "version": "0.8.480",
+  "version": "0.8.481",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -150,6 +150,7 @@
         "feat/dock-6.js",
         "feat/dock-tablet.js",
         "feat/ovf.js",
+        "feat/shot-dubl.js",
         "feat/sync.js",
         "feat/sync-scroll.js",
         "feat/sync-prompt.js",
