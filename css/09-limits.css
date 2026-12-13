@@ -21,14 +21,13 @@ html[data-eo-wm-off] [data-app-wordmark] > :is(span.font-voice[data-eo-week], sp
 /* 9б (снова с):
    в значке боковой панели (оба состояния) вместо полоски — число недели (data-eo-wpct ставит content.js, weekCorner).
    Глиф прячем, место и подложка наведения — родные. r21-nomera2: число со знаком «%», как «19% week» в шапке, — «12» в рамке читалось счётчиком, не долей лимита; «100%»
-   ужато, чтобы рамка не вылезала за кнопку 28 px. */
+   ужато, чтобы рамка не вылезала за кнопку 28 px. п.6: снова число без «%» в рамке 19×15, как до r21-nomera2 (0.8.384) и в ночной noch-1213 (r27). */
 button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"]) [data-cds="Icon"] { visibility: hidden; }
 button[data-eo-wpct]:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"], [aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"])::after {
-  content: attr(data-eo-wpct) "%"; position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box;
+  content: attr(data-eo-wpct); position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box;
   min-width: 19px; height: 15px; padding: 0 2px; border: 1.5px solid currentColor; border-radius: 4px; display: grid; place-items: center;
   font: 600 9px/1 var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums; letter-spacing: -0.2px; pointer-events: none;
 }
-button[data-eo-wpct="100"][aria-label]::after { padding: 0 1px; letter-spacing: -0.5px; }
 /* 7 чёрточек-дней под надписью (content.js, раздел 13): ширина ряда = ширина надписи, top ставит content.js.
    --f у каждого дня — доля прошедшего: 1 — светлый, 0 — тусклый, между — сегодняшний. */
 [data-app-wordmark]:has(> .eo-days) { position: relative; cursor: pointer; }
