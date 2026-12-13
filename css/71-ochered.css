@@ -1,0 +1,38 @@
+/* ── Плашка «Claude Code в терминале не отвечает» (feat/ochered.js) ──
+   Вид — как карточка «Продолжить» (css/63-chatday.css): поверхность всплывающего, тень плавающего окна; заметность —
+   кольцо акцентного цвета и крупный заголовок. left, width, top — из JS:
+   по ширине поля, над очередью или под полем — где есть место. Крестик — вид крестика «Продолжить» (63-chatday), своё правило: чужое не трогаем. */
+.eo-ocher {
+  position: fixed; z-index: var(--eo-z-bar); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px;
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
+  box-shadow: 0 0 0 1.5px var(--eo-accent-fill), var(--eo-shadow-win);
+  font: 14px/1.35 var(--cds-font-sans, system-ui, -apple-system, sans-serif);
+}
+.eo-ocher-x {
+  position: absolute; top: -10px; right: -10px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--cds-surface-popover, #262626); color: inherit; opacity: 0.8; cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.eo-ocher-x:is(:hover, :focus-visible) { opacity: 1; outline: none; }
+.eo-ocher-ico {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+  background: color-mix(in srgb, var(--eo-accent-fill) 18%, transparent); color: var(--eo-accent-fill);
+  font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.eo-ocher-txt { flex: 1 1 220px; min-width: 0; overflow-y: auto; } /* max-height — из JS, когда плашка не влезает в окно */
+.eo-ocher-h { font-size: 17px; line-height: 23px; font-weight: 600; }
+.eo-ocher-p { margin-top: 2px; opacity: 0.75; }
+/* Пара кнопок не влезает в строку (узкий правый док: поле 216 px) — группа не шире плашки, кнопки встают столбиком
+   во всю ширину; длинная подпись переносится внутри кнопки. */
+.eo-ocher-btns { flex: 0 1 auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.eo-ocher-btns button {
+  flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere;
+  padding: 8px 16px; border: 0; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; outline: none;
+}
+/* Главная — «Открыть терминал» (с Dictator) или «Понятно», если она одна; при двух «Понятно» — вторичная. */
+.eo-ocher-btns button:first-child { background: var(--eo-accent-fill); color: var(--eo-media-ink); }
+.eo-ocher-btns button:first-child:is(:hover, :focus-visible) { filter: brightness(0.92); }
+.eo-ocher-btns button + button { background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; }
+.eo-ocher-btns button + button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 15%, transparent); }

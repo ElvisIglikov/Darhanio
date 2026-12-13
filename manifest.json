@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Darhanio",
-  "version": "0.8.512",
+  "version": "0.8.513",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -149,6 +149,7 @@
         "feat/fullview.js",
         "feat/dock-6.js",
         "feat/dock-tablet.js",
+        "feat/ochered.js",
         "feat/ovf.js",
         "feat/shot-dubl.js",
         "feat/sync.js",
@@ -295,6 +296,7 @@
         "css/68-dock.css",
         "css/69-win.css",
         "css/70-feed.css",
+        "css/71-ochered.css",
         "folds.css",
         "viewer.html",
         "copy.html",

@@ -4,11 +4,13 @@
 // Разделы: 48. Режим Manual — предложить Auto; 48а. Режим в меню модели; 50. Bypass в меню режима;
 //   48. «Не засыпать» — чашка кофе.
 // Стили: css/47-modes.css, css/49-feed.css.
-// Опоры: D.SEL, D.ru, D.signal, D.t, D.wait, D.shown, D.menu.inject, feat/dock-2.js (D.dock.ownText),
-//   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled), core/loop.js (D.loop.schedule).
+// Опоры: D.SEL, D.menu, D.ru, D.shown, D.signal, D.t, D.wait, feat/dock-2.js (D.dock.ownText),
+//   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled),
+//   core/loop.js (D.loop.schedule).
 // Зовут: feat/theme-menu.js ×3, feat/modes-2.js ×3, feat/themes-menu.js ×2, core/loop-2.js ×1, feat/fullview.js ×1,
-//   feat/dock-tablet.js ×1.
-// Отдаёт D.modes: mh, manualHint, bypassMenuItem, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend, setAwake.
+//   feat/dock-tablet.js ×1, feat/ochered.js ×1.
+// Отдаёт D.modes: mh, manualHint, bypassMenuItem, modeInfo, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend,
+//   setAwake.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - Bypass — коротким английским словом, как Auto:
@@ -420,6 +422,6 @@
     });
   }
   D.modes = {
-    get mh() { return mh; }, manualHint, bypassMenuItem, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend, setAwake,
+    get mh() { return mh; }, manualHint, bypassMenuItem, modeInfo, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend, setAwake,
   };
 })();

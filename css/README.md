@@ -6,7 +6,7 @@
 
 <!-- karta-papok: начало (пишет tools/karta-papok.js — руками не править) -->
 
-Файлов: 71. Порядок строк — порядок загрузки.
+Файлов: 72. Порядок строк — порядок загрузки.
 
 | Файл | Зона | Разделы | Код (JS) |
 |---|---|---|---|
@@ -81,5 +81,6 @@
 | `68-dock.css` | dock | 71. Линия правой панели — как у левой. Панель скрыта —… | `feat/dock.js`, `feat/dock-2.js`, `feat/dock-3.js`, `feat/dock-4.js`, `feat/dock-5.js`, `feat/dock-6.js` |
 | `69-win.css` | win | — (токены, заглушка) | `kit/win.js` |
 | `70-feed.css` | feed | — (токены, заглушка) | `feat/feed.js`, `feat/feed-2.js`, `feat/feed-3.js`, `feat/feed-align.js`, `feat/feed-links.js`, `feat/feed-polya.js` |
+| `71-ochered.css` | ochered | — (токены, заглушка) | `feat/ochered.js` |
 
 <!-- karta-papok: конец -->
