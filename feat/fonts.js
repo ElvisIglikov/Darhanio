@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
+// Опоры: D.KEYS, D.emit (событие fonts), D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
 //   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon).
 // Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×6, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
 //   feat/ext-api.js ×2, feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
@@ -81,6 +81,7 @@
         document.fonts.add(face);
         pfFace = face;
         pfFaceState = 'ready';
+        D.emit('fonts'); // загруженная гарнитура в наборе — loadingdone не гарантирован
       } catch { pfFaceState = 'failed'; } // getURL бросает, если расширение перезагружено; вид — запасной стек
       document.querySelector('.eo-folder-ctx')?.eoRefresh?.();
       D.loop.schedule(); // буквы сменились — строку модели перемерить (fitSig берёт состояние)
@@ -206,7 +207,11 @@
     return lookSet(kind, area, n + d * s.step);
   }
   const lookText = (kind, area, n) => (LOOK[kind][area].px ? `${n}${D.t(' пкс', ' px')}` : D.pct(n));
+  // Шрифт или размер ленты (или всего интерфейса) сменился, своя гарнитура догрузилась — событие fonts: свои замеры по
+  // шрифту ленты (плашки свёрток, feat/folds-paint.js) перемеряют; поле ввода и левая — мимо (Astra plashka-stroka12, важно 1, 3).
+  const fontSig = () => ['ui', 'chat'].map((id) => `${html.getAttribute(`data-eo-font-${id}`)}|${html.getAttribute(`data-eo-fs-${id}`)}`).join();
   function applyFonts() {
+    const sig0 = fontSig();
     for (const { id } of FONT_AREAS) {
       const n = sizeOf(id);
       const sa = `data-eo-fs-${id}`;
@@ -220,6 +225,7 @@
       if (f.file) panelFontLoad();
       if (html.getAttribute(attr) !== f.id || html.style.getPropertyValue(v) !== f.css) { html.setAttribute(attr, f.id); html.style.setProperty(v, f.css); }
     }
+    if (fontSig() !== sig0) D.emit('fonts');
     for (const kind of ['pad', 'bright']) {
       for (const id of LOOK_AREAS) {
         const s = LOOK[kind][id], n = lookOf(kind, id);

@@ -28,7 +28,7 @@
 [data-eo-fold-head="open"] { margin-bottom: 2px; }
 
 /* Крупная голова «💬 …» и «❗ ЖДЁТ ТЕБЯ — N»: кегль в полтора раза, ▸/▾ своим ::before вне
-   плашки, плашка — ::after по ширине подписи; цвет текста свой, не меняется.
+   плашки, плашка — свой span по ширине подписи (folds-paint.js pillPaint); цвет текста свой, не меняется.
    все
    блоки («❓ ЖДЁТ ТЕБЯ», «💬 ОТВЕЧАЮ», «🔨 ДЕЛАЮ», с 11.12 и «⏸ ВИСИТ» — folds-paint.js BIG_WORDS) — в одной спокойной
    рамке цвета текста, не акцента темы (у Полночи акцент терракотовый — рамка выходила красной). */
@@ -45,8 +45,9 @@
 }
 [data-eo-fold-head][data-eo-fold-big]::before { content: "▸"; flex: none; }
 [data-eo-fold-head="open"][data-eo-fold-big]::before { content: "▾"; }
-[data-eo-fold-head][data-eo-fold-big]::after {
-  min-width: 0;
+[data-eo-fold-head][data-eo-fold-big]::after,
+[data-eo-fold-head][data-eo-fold-big] > [data-eo-fold-pill] {
+  min-width: min-content; /* значок, «…» и весь «— N из M» видны всегда: не влезает — плашка шире колонки, цифры не режутся (Astra 6, блокер) */
   margin-left: 0.25em;
   padding: 8px 12px;
   border-radius: 10px;
@@ -54,13 +55,29 @@
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 22%, transparent);
   transition: background-color 0.15s;
 }
+/* Плашка — span из значка, текста и «— N» (folds-paint.js pillPaint), ::after головы тогда пустой. Всегда одной строкой
+   при любой ширине: значок и «— N» целиком, текст режется «…» («❓ Ждёт… — 12», главный чат 04:0a; перенос с 01:3a
+   отменён); полный текст — в подсказке. */
+[data-eo-fold-head][data-eo-fold-big]:has(> [data-eo-fold-pill])::after { content: none; }
+[data-eo-fold-big] > [data-eo-fold-pill] > [data-eo-fold-t]::before { content: attr(data-eo-fold-t); }
+[data-eo-fold-big] > [data-eo-fold-pill] > :not([data-eo-fold-t]) { display: none; } /* пустой сдвигал плашку по базовой линии */
+/* сетка, не flex: минимум плашки = значок + «Ж…» (min-width ячейки из pillFit) + весь «— N из M» — в min-content не входит вся подпись
+   (ревью Astra круга 7: flex с nowrap растил плашку до всей подписи, «…» и подсказка пропадали) */
+[data-eo-fold-head][data-eo-fold-big] > [data-eo-fold-pill] { display: grid; grid-template-columns: max-content minmax(auto, max-content) max-content; white-space: nowrap; overflow: hidden; }
+[data-eo-fold-big] > [data-eo-fold-pill] > :is(.eo-fold-pill-ic, .eo-fold-pill-n) { white-space: pre; }
+[data-eo-fold-big] > [data-eo-fold-pill] > .eo-fold-pill-ic { grid-column: 1; }
+[data-eo-fold-big] > [data-eo-fold-pill] > .eo-fold-pill-n { grid-column: 3; }
+[data-eo-fold-big] > [data-eo-fold-pill] > .eo-fold-pill-tx { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 [data-eo-fold-head][data-eo-fold-big]:is(:hover, :active) { background: none; }
-[data-eo-fold-head][data-eo-fold-big]:hover::after { background-color: color-mix(in srgb, currentColor 11%, transparent); }
-[data-eo-fold-head][data-eo-fold-big]:active::after { background-color: color-mix(in srgb, currentColor 15%, transparent); }
+[data-eo-fold-head][data-eo-fold-big]:hover::after,
+[data-eo-fold-head][data-eo-fold-big]:hover > [data-eo-fold-pill] { background-color: color-mix(in srgb, currentColor 11%, transparent); }
+[data-eo-fold-head][data-eo-fold-big]:active::after,
+[data-eo-fold-head][data-eo-fold-big]:active > [data-eo-fold-pill] { background-color: color-mix(in srgb, currentColor 15%, transparent); }
 /* («нужна какая-то эмоция, которая иллюстрирует, что работа прямо сейчас делается»):
    «🔨 ДЕЛАЮ» последнего ответа (folds.js WORK) — молоток стучит: картинка SVG с эмодзи и своей анимацией слева в плашке,
    в подписи значка нет. Анимация внутри картинки — главный поток не будит; «уменьшить движение» — молоток стоит. */
-[data-eo-fold-head][data-eo-fold-big][data-eo-fold-work]::after {
+[data-eo-fold-head][data-eo-fold-big][data-eo-fold-work]::after,
+[data-eo-fold-head][data-eo-fold-big][data-eo-fold-work] > [data-eo-fold-pill] {
   padding-left: calc(14px + 1.2em);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cstyle%3Etext%7Btransform-origin:31px 33px%3Banimation:k 1.2s ease-in-out infinite%7D%40keyframes k%7B0%25,62%25,100%25%7Btransform:rotate(0)%7D26%25%7Btransform:rotate(-30deg)%7D44%25%7Btransform:rotate(5deg)%7D52%25%7Btransform:rotate(-2deg)%7D%7D%40media (prefers-reduced-motion:reduce)%7Btext%7Banimation:none%7D%7D%3C/style%3E%3Ctext x='3' y='33' font-size='31'%3E%F0%9F%94%A8%3C/text%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -73,7 +90,8 @@
 [data-eo-fold-head][data-eo-fold-empty] { cursor: default; }
 [data-eo-fold-head][data-eo-fold-empty]:is(:hover, :active) { background: none; }
 [data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]::before { visibility: hidden; }
-[data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]:is(:hover, :active)::after { background-color: color-mix(in srgb, currentColor 7%, transparent); }
+[data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]:is(:hover, :active)::after,
+[data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]:is(:hover, :active) > [data-eo-fold-pill] { background-color: color-mix(in srgb, currentColor 7%, transparent); }
 
 /* Строка «Развернуть» ⇄ «Свернуть» сверху ответа (одна кнопка, снизу нет);
    подписи — из атрибута, лишняя кнопка — hidden (folds.js barPaint). */

@@ -88,12 +88,12 @@
      и «Файлы чата»: снизу и сверху кнопки, слева меню — подсказка ложилась на номер, r19-znachki2). role="tooltip" не
      ставим: feat/fullview.js двигает родные подсказки по этому признаку. */
   const TIP_HIT = 'a, button, [role="tab"], [role="button"], input, textarea, [contenteditable="true"]';
-  let tipEl = null, tipOwn = null, tipT = 0, tipOff = 0;
+  let tipEl = null, tipOwn = null, tipBy = null, tipT = 0, tipOff = 0; // tipBy — чья подсказка открыта сейчас
   function tipHide() {
     clearTimeout(tipT);
     if (tipEl) tipOff = performance.now();
     tipEl?.remove();
-    tipEl = null;
+    tipEl = tipBy = null;
   }
   function tipShow(own) {
     const text = own.getAttribute('data-eo-tip');
@@ -103,6 +103,11 @@
     tipEl.className = 'eo-tip';
     tipEl.textContent = text;
     document.body.append(tipEl);
+    tipBy = own;
+    tipPlace(own, a);
+  }
+  // Место открытой подсказки — от кнопки (tipShow; tipMove — хозяин сдвинулся, а подсказка та же: без нового появления)
+  function tipPlace(own, a) {
     const w = tipEl.offsetWidth, h = tipEl.offsetHeight, cx = a.left + a.width / 2;
     // спрятанное (visibility: hidden, opacity: 0 — свёрнутый список номеров, превью номера в запасе) место не занимает;
     // кроме своего выпадающего (aria-controls — список номеров «Файлов чата»): выедет через миг под подсказку (r21-hvosty2)
@@ -120,6 +125,10 @@
     tipEl.style.left = `${Math.round(x)}px`;
     tipEl.style.top = `${Math.round(y)}px`;
   }
+  // Та же подсказка по фокусу с клавиатуры (свёртки: обрезанная подпись плашки, feat/folds-paint.js); гаснет на blur.
+  // под мышью — она и хозяин указателя: уход мыши гасит подсказку, как у обычной (folds-paint автопоказ, Astra 6, важно 1)
+  function tipMove(own) { const a = tipBy === own && tipEl && own.isConnected ? own.getBoundingClientRect() : null; if (a?.width) tipPlace(own, a); }
+  function tipFocus(own) { tipHide(); if (!own) return; if (own.matches(':hover')) tipOwn = own; tipShow(own); }
   addEventListener('pointerover', (e) => {
     const own = e.target instanceof Element ? e.target.closest('[data-eo-tip]') : null;
     if (own === tipOwn) return;
@@ -132,6 +141,6 @@
   for (const t of ['pointerdown', 'keydown', 'wheel', 'blur']) addEventListener(t, tipHide, { capture: true, signal });
   signal.addEventListener('abort', () => document.querySelectorAll('.eo-toast, .eo-tip, .eo-chat-veil, .eo-switch-veil').forEach((x) => x.remove()));
   D.ui = {
-    toast, undoToast,
+    toast, undoToast, tipFocus, tipMove, tipOf: () => tipBy,
   };
 })();

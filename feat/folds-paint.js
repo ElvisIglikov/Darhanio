@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +28),
+// Опоры: D.on (fonts), D.ui (tipOf, tipFocus, tipMove), folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +28),
 //   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet),
 //   feat/folds-whole.js (D.folds.barPlace).
 // Зовут: feat/folds-start.js ×3.
@@ -26,7 +26,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
-    st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL_MIN,
+    signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL_MIN,
     WAIT_RE, ANS_ITEM, ANS_OPT, LINE, load, save, remember, known, chosen, own, set, valueOf, rawOf, bareOf, edgesOf, within,
     answers, liveOf, find, makeHead, place,
   } = D.folds;
@@ -44,8 +44,8 @@
   const BIG_WORDS = ['Отвечаю', 'Делаю', 'В\\s+работе', 'Висит'];
   const BIG_RE = new RegExp(`^(?:💬|[^\\p{L}\\p{N}]*Жд[её]т\\s+тебя(?![\\p{L}])|[^\\p{L}\\p{N}]*(?:${BIG_WORDS.join('|')})(?:\\s*[—–-]\\s*\\d+)?$)`, 'iu');
   /* Подпись крупной головы — в одном виде, что бы ни написал старый ответ: «❗ ЖДЁТ ТЕБЯ» → «❓ ЖДЁТ ТЕБЯ» (вопрос красный,
-     не восклицательный), «⚙️ В РАБОТЕ» → «🔨 ДЕЛАЮ». Текст ответа не трогаем — только подпись (::after, в копию не идёт).
-     WORK — голова «🔨 ДЕЛАЮ» в последнем ответе ленты: молоток в подписи стучит (картинка ::after, css), значок из текста
+     не восклицательный), «⚙️ В РАБОТЕ» → «🔨 ДЕЛАЮ». Текст ответа не трогаем — только подпись (плашка pillPaint, в копию
+     не идёт). WORK — голова «🔨 ДЕЛАЮ» в последнем ответе ленты: молоток в плашке стучит (картинка фоном, css), значок из текста
      подписи тогда убран, чтобы молотков не было два.
      «⏸» пишет без U+FE0F — на плашке он выходил серым значком-текстом рядом с цветными ❓/💬/🔨 (r7-visit, живой
      кадр 11.12): в подписи — цветной «⏸️». */
@@ -59,6 +59,164 @@
     if (!WORK_HEAD_RE.test(t)) return t;
     return t.replace(WORK_HEAD_RE, (_, w) => `${work ? '' : '🔨 '}${w === w.toUpperCase() ? 'ДЕЛАЮ' : 'Делаю'}`);
   };
+  /* Плашка крупной головы (главный чат 14.12, узкая лента) — свой span из частей: значок, текст, «— N» (или «— N из M»);
+     слова — в атрибуте data-eo-fold-t (::before), подпись как есть, textContent головы пустой, как был. Части — head.eoPill.
+     Всегда одной строкой при любой ширине (главный чат 04:0a, перенос с 01:3a отменён): значок и «— N» целиком, текст —
+     многоточие («❓ Ждёт… — 12»); полный текст — в подсказке (kit/toast.js data-eo-tip; пустая не встаёт) при наведении и
+     при фокусе с клавиатуры; замер — только тогда и при смене подписи у активной плашки. */
+  const PILL = 'data-eo-fold-pill';
+  const PILL_T = 'data-eo-fold-t';
+  // «— N» / «– N» — и без пробела перед тире после буквы («Ждёт тебя—0», как пропускает BIG_RE); дефис — только после
+  // пробела; диапазоны «1-2», «1–2», «0.8-132» остаются текстом (ревью Astra R-cl-plashka-stroka3 блокер, 4 важно 4)
+  const PILL_RE = /^([^\p{L}\p{N}\s]*\s*)(\S.*?)(?:(\s+(?=[—–-])|(?<=\p{L})(?=[—–]))([—–-]\s*\d+(?:\s+из\s+\d+)?))?$/u;
+  // Текст режется по содержимому (главный чат 04:7a: «❓ Ж…   — 2» — дыра после «…»): «…» CSS режет по символу внутри
+  // ячейки шириной «сколько осталось», и число отъезжает. Режем сами: самая длинная голова подписи с «…», что влезает в
+  // место ячейки при полном тексте; ячейка — по содержимому, «— N» сразу за «…». Не меньше первой буквы с «…» (min-width
+  // ячейки: значок, «Ж…» и весь «— N из M» видны всегда; короткая «Я» — по себе, без запаса под «…»). Замер — при смене
+  // подписи, ширины родителя головы (голова — fit-content, её ширина сама от плашки) и ширины самой плашки не от нашего
+  // замера (шрифт и его догрузка, сужение головы), не каждый проход; голова — раз за уведомление. Canvas не знает
+  // вариативных настроек шрифта — обрезка сверяется по самой ячейке (Astra R-cl-plashka-stroka9 и 10, важно 1–5).
+  const pillCut = (s, room, w) => {
+    if (w(s) <= room) return null;
+    const g = [...new Intl.Segmenter().segment(s)].map((x) => x.segment);
+    let lo = 1, hi = g.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (w(g.slice(0, mid).join('').trimEnd() + '…') <= room) lo = mid; else hi = mid - 1; }
+    return g.slice(0, lo).join('').trimEnd() + '…';
+  };
+  let pillCtx = null;
+  const pillFit = (p) => {
+    set(p.tx, PILL_T, p.full);
+    p.cut = false;
+    const cs = getComputedStyle(p.tx, '::before');
+    pillCtx ??= document.createElement('canvas').getContext('2d');
+    pillCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const w = (t) => pillCtx.measureText(t).width;
+    const g0 = [...new Intl.Segmenter().segment(p.full)][0]?.segment || '';
+    p.tx.style.minWidth = `${Math.ceil(Math.min(w(p.full), w(`${g0}…`))) + 1}px`;
+    const room = p.tx.clientWidth;
+    if (room && p.tx.scrollWidth > room) {
+      // переполнение есть по ячейке: canvas недомерил (вариативный шрифт, кернинг) — без голой «…» CSS, укоротить по ячейке
+      const g = [...new Intl.Segmenter().segment(p.full)].map((x) => x.segment);
+      let cut = pillCut(p.full, room - 1, w) ?? (g.length > 1 ? `${g.slice(0, -1).join('').trimEnd()}…` : null);
+      if (cut) {
+        set(p.tx, PILL_T, cut);
+        p.cut = true;
+        for (let k = [...new Intl.Segmenter().segment(cut.slice(0, -1))].length; k > 1 && p.tx.scrollWidth > p.tx.clientWidth;) {
+          k -= 1;
+          cut = `${g.slice(0, k).join('').trimEnd()}…`;
+          set(p.tx, PILL_T, cut);
+        }
+      }
+    }
+    p.w = p.pill.offsetWidth;
+  };
+  // Ширина сменилась — та же сверка подсказки, что при смене подписи: под мышью или в фокусе обрезка могла появиться или
+  // уйти без нового входа (ревью Astra R-cl-plashka-stroka8, важно 1: широкая → 170 px → широкая без повторного Tab)
+  // Голова ушла вместе с обёрткой (родитель снят — уведомление с нулём) — плашку снять сразу, не ждать прохода.
+  // Открытая подсказка этой плашки при той же обрезке — на новое место без нового появления (kit/toast.js tipMove).
+  // Голова снята (обёртка ответа ушла без вставок) — и проход: st.heads/st.marked не держат снятое (Astra 11, важно 1).
+  const pillRefit = (h) => {
+    if (!h.isConnected) { pillPaint(h, null); pillGone = true; return; }
+    const c0 = h.eoPill.cut;
+    pillFit(h.eoPill);
+    if (c0 !== h.eoPill.cut) pillTipSync(h);
+    else if (D.ui?.tipOf?.() === h) D.ui.tipMove?.(h);
+  };
+  // Перемер — в кадре после уведомления, не в нём: своя смена ширины плашки внутри доставки давала «ResizeObserver loop
+  // completed with undelivered notifications» (Astra 11, важно 3). Шрифт ленты сменился или догрузился (feat/fonts.js
+  // событие fonts, document.fonts) — перемер всех: минимум ячейки «Д…» в пикселях от прежнего шрифта (Astra 11, важно 2).
+  const pillBoxW = new WeakMap();
+  const fit = new Set(), move = new Set();
+  let pillRaf = 0, pillGone = false;
+  const pillRun = () => {
+    pillRaf = 0;
+    for (const h of fit) if (h.eoPill) pillRefit(h);
+    for (const h of move) if (!fit.has(h) && h.eoPill && D.ui?.tipOf?.() === h) D.ui.tipMove?.(h);
+    fit.clear(); move.clear();
+    if (pillGone) { pillGone = false; safePaint(); }
+  };
+  const pillLater = () => { pillRaf ||= requestAnimationFrame(pillRun); };
+  const pillAll = () => { for (const h of st.heads.values()) if (h.eoPill) fit.add(h); pillLater(); };
+  signal.addEventListener('abort', D.on('fonts', pillAll));
+  document.fonts?.addEventListener('loadingdone', pillAll, { signal });
+  const pillRo = new ResizeObserver((es) => {
+    for (const e of es) {
+      const t = e.target;
+      if (t.parentElement?.eoPill?.pill === t) { if (t.offsetWidth !== t.parentElement.eoPill.w || !t.isConnected) fit.add(t.parentElement); continue; }
+      const wd = e.contentRect.width;
+      const heads = [...t.children].filter((h) => h.eoPill);
+      if (pillBoxW.get(t) === wd && t.isConnected) { for (const h of heads) if (D.ui?.tipOf?.() === h) move.add(h); continue; } // одна высота: текст выше вырос
+      pillBoxW.set(t, wd);
+      for (const h of heads) fit.add(h);
+    }
+    if (fit.size || move.size) pillLater();
+  });
+  signal.addEventListener('abort', () => { // стоп свёрток свой (darhanio:folds-stop), не D.signal; подсказка плашки — с ним
+    pillRo.disconnect();
+    cancelAnimationFrame(pillRaf);
+    if (D.ui?.tipOf?.()?.eoPill) D.ui.tipFocus(null);
+  });
+  const pillTip = (e) => {
+    const head = e.currentTarget, p = head.eoPill;
+    if (!p) return;
+    set(head, 'data-eo-tip', p.cut ? head.getAttribute(LABEL) : '');
+    if (e.type === 'focus' && head.matches(':focus-visible') && head.getAttribute('data-eo-tip')) D.ui?.tipFocus?.(head);
+  };
+  const pillPaint = (head, label) => {
+    const m = label ? PILL_RE.exec(label) : null;
+    if (!m) {
+      if (D.ui?.tipOf?.() === head) D.ui.tipFocus(null); // открытая подсказка этой плашки — с ней
+      if (head.eoPill) {
+        const { box, pill } = head.eoPill;
+        pillRo.unobserve(pill);
+        pill.remove(); head.eoPill = null; set(head, 'data-eo-tip', null);
+        if (box && ![...box.children].some((h) => h.eoPill)) pillRo.unobserve(box);
+      }
+      return;
+    }
+    if (!head.eoPill) {
+      const pill = document.createElement('span');
+      const [ic, tx, n] = ['ic', 'tx', 'n'].map((part) => Object.assign(document.createElement('span'), { className: `eo-fold-pill-${part}` }));
+      pill.append(ic, tx, n);
+      head.append(pill);
+      head.eoPill = { pill, ic, tx, n };
+      pillRo.observe(pill);
+      head.addEventListener('pointerenter', pillTip);
+      head.addEventListener('focus', pillTip);
+    }
+    const p = head.eoPill;
+    const box = head.parentElement;
+    if (p.box !== box) {
+      const old = p.box;
+      p.box = box;
+      if (old && ![...old.children].some((h) => h.eoPill)) { pillRo.unobserve(old); pillBoxW.delete(old); }
+      if (box) pillRo.observe(box);
+    }
+    p.num = Boolean(m[4]);
+    set(p.pill, PILL, p.num ? 'n' : '');
+    set(p.ic, PILL_T, m[1] || null);
+    // пробел перед тире — с числом: текст режется «…», «— N» целиком («❓ Ждёт… — 12», главный чат 04:0a)
+    p.full = m[2];
+    set(p.n, PILL_T, m[4] ? (m[3] || '') + m[4] : null);
+    // Подпись сменилась: замер — только у плашки под мышью или в фокусе (остальные — пусто, замер при входе);
+    // открытая подсказка — её владельца (kit/toast.js tipOf), чужую не трогать; ничьей нет, а плашка активна и
+    // стала обрезанной — показать (ревью Astra R-cl-plashka-stroka4, важно 1–3)
+    const label0 = p.label;
+    p.label = label;
+    if (label0 !== label) { pillFit(p); pillTipSync(head); }
+    else if (!head.hasAttribute('data-eo-tip')) set(head, 'data-eo-tip', '');
+  };
+  function pillTipSync(head) {
+    const p = head.eoPill;
+    const act = head.matches(':hover, :focus-visible');
+    const tip = act && p.cut ? p.label : '';
+    set(head, 'data-eo-tip', tip);
+    const by = D.ui?.tipOf?.();
+    // ничьей нет: показать, только если мышь не на другой кнопке с подсказкой — её ожидание не сбивать (Astra 5, важно 3);
+    // поиск по документу — только у активной обрезанной, не на каждой плашке при загрузке ленты (Astra 6, важно 2)
+    if (by === head) D.ui.tipFocus(tip ? head : null);
+    else if (act && !by && tip) { const hov = document.querySelector('[data-eo-tip]:hover'); if (!hov || hov === head) D.ui.tipFocus(head); }
+  }
 
   // Разметка ровно по тому, что сейчас в ленте; ушедшее снято.
   function paint() {
@@ -133,11 +291,14 @@
         set(head, EMPTY, empty ? '' : null);
         // Крупная — стрелка своим ::before (вне плашки), в подписи её нет.
         const big = BIG_RE.test(f.title);
+        set(head, BIG, big ? '' : null); // до pillPaint: замер подписи — уже в виде крупной (Astra 5, важно 2)
         // «🔨 ДЕЛАЮ» (не пустая) — подпись и молоток после прохода: живой — только последний в ленте (works ниже).
         if (big && !empty && WORK_HEAD_RE.test(f.title)) works.push([head, f]);
-        else { set(head, WORK, null); set(head, LABEL, big ? bigLabel(f.title) : empty ? f.title : `${open ? '▾' : '▸'} ${f.title}`); }
+        else { set(head, WORK, null); set(head, LABEL, big ? bigLabel(f.title) : empty ? f.title : `${open ? '▾' : '▸'} ${f.title}`); pillPaint(head, big && head.getAttribute(LABEL)); }
+        // пустая свёртка без числа: подпись обрезается «…» — фокус с клавиатуры ради подсказки с полным текстом
+        // (действия нет, от переключения бережёт folds-start.js:67–69; ревью Astra R-cl-plashka-stroka3, важно 2)
+        if (empty) set(head, 'tabindex', head.eoPill ? '0' : null);
         set(head, 'aria-label', f.title);
-        set(head, BIG, big ? '' : null);
         if (open && !empty) opened += 1;
         head.eoFold = f;
         for (const n of f.hide) if (n.nodeType === 3) blanks.add(n); else mark(n, RAW, '');
@@ -165,8 +326,10 @@
       const now = i === works.length - 1;
       set(head, WORK, now ? '' : null);
       set(head, LABEL, bigLabel(f.title, now));
+      pillPaint(head, head.getAttribute(LABEL));
     });
-    for (const [open, head] of st.heads) if (heads.get(open) !== head) head.remove();
+    // голова ушла целиком — сперва её плашка: подсказка закрыта, родитель снят с наблюдения после последней (Astra 9, важно 1)
+    for (const [open, head] of st.heads) if (heads.get(open) !== head) { pillPaint(head, null); head.remove(); }
     st.heads = heads;
     for (const [at, wrap] of st.ans) if (ans.get(at) !== wrap) { wrap.remove(); if (!ans.has(at)) set(at, ANS_ITEM, null); }
     for (const li of st.ansOpt) if (!ansOpts.has(li)) { set(li, ANS_OPT, null); set(li, 'tabindex', null); }
@@ -221,6 +384,8 @@
       if (st.pending && r.removedNodes.length) return true;
       // Подгрузка пунктов меняет границу между плашками.
       for (const n of r.removedNodes) if (!own(n) && n.hasAttribute?.(BODY)) return true;
+      // снята обёртка с нашей головой внутри (ответ скрыли, потом убрали) — проход: st.heads не держит снятое (Astra 12, важно 2)
+      for (const n of r.removedNodes) if (n.nodeType === 1 && !own(n) && n.firstElementChild) for (const h of st.heads.values()) if (n.contains(h)) return true;
       if ((target.tagName === 'OL' || target.tagName === 'UL') && [...r.addedNodes, ...r.removedNodes].some((n) => n.tagName === 'LI')) {
         for (const k of target.parentElement?.children ?? []) if (k.hasAttribute(HEAD)) return true;
       }
