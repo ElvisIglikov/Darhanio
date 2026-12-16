@@ -2,7 +2,8 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: folds.js (D.folds.st, D.folds.HEAD, D.folds.RAW +11).
+// Опоры: D.signal, D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.RAW +11),
+//   kit/prompt.js (D.prompt.field, D.prompt.insert), kit/toast.js (D.ui.toast).
 // Зовут: feat/folds-start.js ×4, feat/folds-paint.js ×3.
 // Отдаёт D.folds: ansPaint, wordsPaint, ansWordAt, ansHotSet, ansOf, ansDo.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -159,28 +160,19 @@
     if (!/[\p{L}\p{N}]/u.test(s) && parts[1]) s = `${s} ${parts[1]}`.trim();
     return s.length > 60 ? `${s.slice(0, 59).replace(/\s+\S*$/u, '')}…` : s;
   };
-  // Поле ввода claude.ai (ProseMirror): тем же способом, что «Свой» в content.js (promptInsert) — execCommand
-  // insertText (⌘Z снимает), не лёг — событием paste.
+  // Поле ввода claude.ai (ProseMirror): общая вставка, как у «Свой».
   const ansLines = new Map(); // номер пункта → вставленная строка (пока не правлена — щелчок её заменяет)
   const ansPut = async (num, line) => {
-    const ed = document.querySelector('.epitaxy-chat-panel .epitaxy-prompt [contenteditable="true"]') ?? document.querySelector('.epitaxy-prompt [contenteditable="true"]');
+    const ed = D.prompt.field();
     if (!ed) return false;
-    ed.focus();
     const was = ansLines.get(num);
     const block = was ? [...ed.querySelectorAll('p')].find((p) => norm(p.textContent) === was) : null;
-    const r = document.createRange();
-    if (block) r.selectNodeContents(block); else { r.selectNodeContents(ed); r.collapse(false); }
-    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    const before = ed.textContent;
-    const text = block || !norm(before) ? line : `\n${line}`;
-    try { document.execCommand('insertText', false, text); } catch {}
-    if (ed.textContent === before) {
-      try { const d = new DataTransfer(); d.setData('text/plain', text); ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); } catch {}
-      await new Promise((done) => setTimeout(done, 80));
-    }
-    if (ed.textContent === before) return false;
+    if (block && was === line) { ed.focus({ preventScroll: true }); return true; }
+    const text = block || !norm(ed.textContent) ? line : `\n${line}`;
+    if (!await D.prompt.insert(text, { at: block || 'end' })) return false;
     ansLines.set(num, line);
     const end = document.createRange(); end.selectNodeContents(ed); end.collapse(false);
+    const s = getSelection();
     s.removeAllRanges(); s.addRange(end);
     return true;
   };
@@ -194,7 +186,8 @@
   };
   const ansDo = async (a) => {
     const ok = await ansPut(a.num, a.line);
-    if (ok) return;
+    if (ok || D.signal.aborted) return;
+    D.ui.toast(D.t('Ответ не вставился. Введите его в поле вручную', 'Couldn’t insert the answer. Type it manually'), 3500);
     a.el.setAttribute('data-eo-ans-fail', '');
     setTimeout(() => a.el.removeAttribute('data-eo-ans-fail'), 1400);
   };

@@ -3,21 +3,22 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.menu, D.motion, D.ru, D.signal, D.t,
+// Опоры: D.KEYS, D.SEL, D.el, D.feedFresh, D.feedN, D.feedRows, D.html, D.motion, D.ru, D.signal, D.t,
 //   feat/html.js (D.hv.HV_TEXT, D.hv.hvIcon, D.hv.hvExt +4),
 //   feat/html-tiles-view.js (D.hv.hvTileTip, D.hv.hvtCur, D.hv.hvtCurT +1),
 //   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvPost),
 //   feat/html-monitor.js (D.hvMon.label, D.hvMon.put, D.hvMon.show), feat/html-win.js (D.hvw.hvTear, D.hvw.hvOpenWin),
-//   feat/html-tiles.js (D.hv.hvTileAdd, D.hv.hvTileList), feat/dock.js (D.dock.onCode, D.dock.paneBox),
-//   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR), feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW),
-//   feat/html-menu.js (D.hv.hvMenu), feat/uizoom.js (D.uizoom.uz), feat/bookmarks.js (D.bm.bmBox),
-//   feat/viewer.js (D.viewer.until), kit/toast.js (D.ui.toast).
-// Зовут: feat/html-win.js ×10, feat/html-tiles-view.js ×9, feat/html-panel.js ×6, feat/html-menu.js ×2,
+//   feat/html-tiles.js (D.hv.hvTileAdd, D.hv.hvTileList), core/store.js (D.store.get, D.store.set),
+//   feat/dock.js (D.dock.onCode, D.dock.paneBox), feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR),
+//   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/html-menu.js (D.hv.hvMenu),
+//   feat/files.js (D.files.fileDlGo), feat/uizoom.js (D.uizoom.uz), feat/bookmarks.js (D.bm.bmBox),
+//   feat/viewer.js (D.viewer.until), kit/menu.js (D.menu.open), kit/toast.js (D.ui.toast).
+// Зовут: feat/html-win.js ×11, feat/html-tiles-view.js ×10, feat/html-panel.js ×6, feat/html-menu.js ×2,
 //   feat/html-3.js ×1, feat/bookmarks-4.js ×1.
-// Отдаёт D.hv: HVP_W, HVP_W_TALL, HVP_LIVE_MAX, HV_COLS_KEY, hvIsHtml, hvViewerSrc, hvLoadCount, hvSend, hvpLives,
-//   hvpBad, hvpIdUrl, hvpOk, hvpTitles, hvLive, hvpDrop, hvCards, hvpRO, hvpTitle, hvpIO, hvpSync, hvpMarkBad,
-//   HV_PV_MODE_KEY, hvpOpenBig, hvpPop, hvpPopT, hvpWarmOnce, hvpCan, hvpPopCol, hvpPopOpen, hvpPopClose, hvpWarm,
-//   hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle.
+// Отдаёт D.hv: HV_COLS_KEY, hvIsHtml, hvViewerSrc, hvLoadCount, hvSend, hvpLives, hvpBad, hvpIdUrl, hvCards, hvpIO,
+//   hvpSync, hvpMarkBad, HV_PV_MODE_KEY, hvpPop, hvpPopT, hvpWarmOnce, hvpCan, hvpPopCol, hvpPopSize, hvpPopOpen,
+//   hvpPopClose, hvpLastAt, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle.
+// Пишет в чужое: D.hv.hv.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - раздел 42б превью — в одном файле (распил-2): живая карточка в ленте (hvLive, hvpScan, hvpTile, hvpBar,
@@ -33,6 +34,7 @@
 //   - превью — целиком в окне: нижние пределы 120 и 160 px в узком или низком окне выводили его за край.
 //   - ширину крупного превью задают uzMidL / uzMidR из feat/uizoom-2.js (с отступом bmPadV); от feat/bookmarks.js —
 //     только D.bm.bmBox (верх и низ): сменится формула колонки — превью наедет на закладки.
+//   - для проверок, не мёртвое: D.hv.hvpSync — его читает только юнит; модули не читают — не убирать.
 // Проверка: tools/test/zones/html/; подробно — docs/resheniya/html.md.
 (() => {
   const D = globalThis.Darhanio;
@@ -68,7 +70,7 @@
       if (o.stacks.length < 3) o.stacks.push(String(new Error().stack).split('\n').slice(2, 6).map((x) => x.trim()).join(' < '));
     } catch {}
   }
-  const hvSend = (frame, id, m) => { try { frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id, ...m }, hvExt || '*'); } catch {} };
+  const hvSend = (frame, id, m) => { try { if (hvExt) frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id, ...m }, hvExt); } catch {} };
   const hvpLives = new Map(); // id → живое превью
   const hvpBad = new Map();   // адрес → код ошибки (missing, noaccess): на этой вкладке больше не пробуем
   const hvpIdUrl = new Map(); // ид рамки превью → адрес: ошибка, пришедшая после того, как превью убрали, тоже в hvpBad
@@ -167,17 +169,28 @@
      подписью «заголовок · имя». Карточку claude.ai не трогаем — только прячем атрибутом, когда файл открылся (ok);
      нет файла на Маке или нет доступа — плитку убираем, карточка на месте. */
   const hvpRows = new WeakMap(); // строка ленты → { key, el }
+  /* Карточки, спрятанные атрибутом data-eo-hvp-src (круг 2): hvpScan проверял их поиском по всему документу —
+     на lenta-4000 обход всей ленты раз в 0,4 с. Помним сами; первый проход ищет по документу — метки прежней копии. */
+  const hvpSrc = new Set();
+  let hvpSrcSeen = false;
+  const hvpSrcOn = (card) => { card.setAttribute('data-eo-hvp-src', ''); hvpSrc.add(card); };
   let hvpT = 0;
   function hvCards() {
     if (!hvpT) hvpT = setTimeout(() => { hvpT = 0; try { hvpScan(); } catch {} }, 400);
   }
   function hvpScan() {
     // Карточка спрятана, а нашей плитки при ней уже нет (лента перерисовалась) — вернуть.
-    for (const c of document.querySelectorAll('[data-eo-hvp-src]')) if (!c.eoHvpTile?.isConnected) c.removeAttribute('data-eo-hvp-src');
+    if (!hvpSrcSeen) { hvpSrcSeen = true; for (const c of document.querySelectorAll('[data-eo-hvp-src]')) hvpSrc.add(c); }
+    for (const c of hvpSrc) if (!c.eoHvpTile?.isConnected) { c.removeAttribute('data-eo-hvp-src'); hvpSrc.delete(c); }
     for (const row of feedRows()) {
       const was0 = hvpRows.get(row); // строка не менялась с разбора — её плитка на месте, разбирать нечего
       if (feedFresh(row, was0) && (!was0.el || row.contains(was0.el))) continue;
-      if (row.matches('[data-is-streaming="true"]') || row.querySelector('[data-is-streaming="true"], .epitaxy-user-turn, .epitaxy-prompt, [contenteditable="true"]') || row.closest('.epitaxy-user-turn')) continue;
+      // Пропуск тоже помним до перемены строки (круг 2): иначе каждая строка человека на каждом проходе заново
+      // искала в себе эти узлы — на lenta-4000 ~1 мс раз в 0,4 с. Плитку прежнего разбора (была до пишется) не теряем.
+      if (row.matches('[data-is-streaming="true"]') || row.querySelector('[data-is-streaming="true"], .epitaxy-user-turn, .epitaxy-prompt, [contenteditable="true"]') || row.closest('.epitaxy-user-turn')) {
+        hvpRows.set(row, { key: was0?.key, el: was0?.el || null, n: D.feedN });
+        continue;
+      }
       const cands = row.querySelectorAll('a[href], [data-testid="file-ref-link"], [data-cds="CardLink"], code');
       const key = `${cands.length}|${row.textContent.length - (row.querySelector('.eo-hvp-row')?.textContent.length || 0)}`;
       const was = hvpRows.get(row);
@@ -238,7 +251,7 @@
     if (card) {
       fig.eoCard = card;
       card.eoHvpTile = fig;
-      if (hvpOk.has(f.url)) card.setAttribute('data-eo-hvp-src', '');
+      if (hvpOk.has(f.url)) hvpSrcOn(card);
     }
     if (hvpOk.has(f.url)) fig.dataset.state = 'ok';
     hvpIO.observe(fig);
@@ -259,6 +272,7 @@
       b.append(hvIcon(icon, 14), label);
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
       bar.append(b);
+      return b;
     };
     btn('full', D.t('Раскрыть', 'Expand'), () => { // как клик по превью — окно на месте превью
       const lv = fig.eoLive;
@@ -270,10 +284,33 @@
     const nb = () => (f.dlBtn?.isConnected ? f.dlBtn : fig.eoCard?.querySelector(':scope > button[data-cds="Button"]'));
     if (f.dl || nb()) {
       btn('download', HV_TEXT.download, () => {
-        if (f.dl) { const a = document.createElement('a'); a.href = f.dl; a.download = f.dlName; a.click(); } else nb()?.click();
+        if (f.dl) D.files.fileDlGo(f.dl, f.dlName); else nb()?.click();
       });
     }
+    // «Вид» — как стоят несколько HTML ответа (у одиночной карточки её прячет CSS 42б).
+    const lay = btn('two', D.t('Вид', 'View'), () => hvpLayMenu(lay));
+    lay.dataset.eoHvp = 'lay';
+    lay.setAttribute('aria-haspopup', 'menu');
     return bar;
+  }
+  /* несколько HTML в одном ответе — «Две колонки» (по умолчанию; в узкой
+     ленте мельче) или «Столбиком». Выбор — меню-радио под кнопкой «Вид» панели карточки (движок D.menu, как «Колонки»
+     просмотра), один на все чаты и вкладки (localStorage); вид — html[data-eo-hvp-lay] (CSS 42б), сразу у всех рядов. */
+  const HVP_LAY_KEY = 'darhanio.hv.feedlay';
+  D.KEYS.add('html', { [HVP_LAY_KEY]: { where: 'local' } }); // опись ключей (core/sel.js)
+  const hvpLay = () => (D.store.get(HVP_LAY_KEY) === 'col' ? 'col' : 'two'); // core/store.js: по описи, ошибку чтения глотает он
+  const hvpLaySync = () => { if (hvpLay() === 'col') html.dataset.eoHvpLay = 'col'; else delete html.dataset.eoHvpLay; };
+  hvpLaySync();
+  addEventListener('storage', (e) => { if (e.key === HVP_LAY_KEY || e.key === null) hvpLaySync(); }, { signal });
+  function hvpLayMenu(btn) {
+    const cur = hvpLay();
+    hvMenu(btn, D.t('Вид', 'View'), [['col', 'stack', D.t('Столбиком', 'Stacked')], ['two', 'two', D.t('Две колонки', 'Two columns')]].map(([id, icon, label]) => ({
+      id, icon: hvIcon(icon, 16), label, check: id === cur,
+      run: () => {
+        D.store.set(HVP_LAY_KEY, id === 'col' ? 'col' : null); // «Две колонки» — по умолчанию: ключ снят
+        hvpLaySync();
+      },
+    })));
   }
   // Ширина карточки идёт от ширины колонки (сетка CSS 42б): поменялась — та же рамка под новый размер.
   const hvpRO = new ResizeObserver((es) => {
@@ -323,7 +360,7 @@
       for (const t of document.querySelectorAll('.eo-hvp')) {
         if (t.dataset.url !== url) continue;
         t.dataset.state = 'ok';
-        t.eoCard?.setAttribute('data-eo-hvp-src', '');
+        if (t.eoCard) hvpSrcOn(t.eoCard);
       }
       return;
     }
@@ -518,10 +555,16 @@
       });
     });
   }
+  let hvpLast = null; // { url, at: { r, k }, t } — последнее погашенное превью номера
+  // Место превью этого файла, погашенного меньше 1 с назад (щелчок по номеру): окно встаёт на нём (feat/html-win.js hvOpenWin).
+  const hvpLastAt = (url) => (hvpLast && hvpLast.url === url && Date.now() - hvpLast.t < 1000 ? hvpLast.at : null);
   // Ушла мышь, Esc, клик — превью прячется, рамка остаётся в кэше.
   function hvpPopClose() {
     clearTimeout(hvpPopT);
     if (!hvpPop) return;
+    // щелчок по номеру гасит превью до открытия окна — место и масштаб превью помним на миг (hvpLastAt).
+    const r = hvpPop.box.getBoundingClientRect();
+    hvpLast = r.width > 0 ? { url: hvpPop.c.url, at: { r, k: hvpPop.live.k }, t: Date.now() } : null;
     for (const x of hvpCache.values()) x.box.classList.remove('eo-on', 'eo-under', 'eo-wait');
     hvpPop = null;
     hvpSeen = null;
@@ -608,11 +651,11 @@
     hvMenu(btn, HV_TEXT.more, items, (m) => { for (const b of m.querySelectorAll('.eo-ctx-item')) b.dataset.eoHv = b.dataset.eoItem; });
   }
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
-     HVP_W, HVP_W_TALL, HVP_LIVE_MAX, HV_COLS_KEY, hvIsHtml, hvViewerSrc, hvLoadCount, hvSend, hvpLives, hvpBad,
-    hvpIdUrl, hvpOk, hvpTitles, hvLive, hvpDrop, hvCards,
-    hvpRO, hvpTitle, hvpIO, hvpSync, hvpMarkBad, HV_PV_MODE_KEY, hvpOpenBig, get hvpPop() { return hvpPop; },
+     HV_COLS_KEY, hvIsHtml, hvViewerSrc, hvLoadCount, hvSend, hvpLives, hvpBad,
+    hvpIdUrl, hvCards,
+    hvpIO, hvpSync, hvpMarkBad, HV_PV_MODE_KEY, get hvpPop() { return hvpPop; },
     get hvpPopT() { return hvpPopT; },
-    get hvpWarmOnce() { return hvpWarmOnce; }, set hvpWarmOnce(v$) { hvpWarmOnce = v$; }, hvpCan, hvpPopCol,
-    hvpPopOpen, hvpPopClose, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle,
+    get hvpWarmOnce() { return hvpWarmOnce; }, set hvpWarmOnce(v$) { hvpWarmOnce = v$; }, hvpCan, hvpPopCol, hvpPopSize,
+    hvpPopOpen, hvpPopClose, hvpLastAt, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle,
   }));
 })();

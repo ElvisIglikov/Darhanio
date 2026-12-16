@@ -13,7 +13,7 @@ html[data-eo-font-input] .epitaxy-prompt, html[data-eo-font-input] .epitaxy-prom
 
 /* ── Первое открытие: окно «Выберите тему» (feat/themes-first.js). Вид — как окно закладок (css/62-bookmarks.css):
    затемнение, скругление 12 px, шапка 34 px; плитки — кружок темы как в меню «Темы» и имя; выбранная — рамкой акцента. ── */
-.eo-first-veil { position: fixed; inset: 0; z-index: var(--eo-z-top); display: grid; place-items: center; background: color-mix(in srgb, var(--eo-media-bg) 30%, transparent); } /* слабее, чем у закладок: тема видна за окном */
+.eo-first-veil { position: fixed; inset: 0; z-index: var(--eo-z-top); display: grid; place-items: center; background: transparent; } /* без затемнения — за окном тема ровно как без него; щелчок мимо ловит сам слой */
 .eo-first {
   display: flex; flex-direction: column; width: min(460px, calc(100vw - 48px)); max-height: calc(100vh - 64px);
   border-radius: 12px; overflow: hidden; background: var(--cds-surface-popover, #262626); color: var(--cds-text-primary, #eee);
@@ -58,10 +58,25 @@ html:is([data-eo-fs-ui], [data-eo-fs-left]) aside.dframe-sidebar.dframe-sidebar 
   --df-group-font: calc(.75rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   line-height: calc(1.25rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
 }
-html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-chat)); }
+/* Подсказка «Улучшено» живёт в body. Ей и ленте нужен один множитель, без масштаба вкладки. */
+html[data-eo-fs-chat] :is([data-epitaxy-behind-title-bar="scroller"], .eo-imp-tip) { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-chat)); }
 html[data-eo-fs-input] .epitaxy-prompt { --eo-fs-k: calc(var(--eo-fs-ui, 1) * var(--eo-fs-input)); }
+/* Подписи Darhanio в ленте. Вложенные строки берут готовый размер, чтобы не умножать его ещё раз. */
+[data-epitaxy-behind-title-bar="scroller"], .eo-imp-tip {
+  --eo-feed-label: calc(13px * var(--eo-fs-k, 1));
+  --eo-feed-caption: calc(12px * var(--eo-fs-k, 1));
+}
+/* Меняем только размеры подписей. Цвета и переносы остаются у самих карточек и кнопок. */
+[data-epitaxy-behind-title-bar="scroller"] :is(.eo-tema-add, .eo-hvp-ph, .eo-hvp-cap, .eo-lk) { font-size: var(--eo-feed-label); }
+[data-epitaxy-behind-title-bar="scroller"] :is(.eo-hvp-cap span, .eo-hvp-btn, .eo-lk-site, .eo-lk-desc),
+.eo-imp-tip { font-size: var(--eo-feed-caption); }
+[data-epitaxy-behind-title-bar="scroller"] .eo-hvp-btn { height: auto; min-height: 24px; padding-block: 4px; }
+/* Локальная настройка меняет переменные только своей области и её вложенных .cds-root. */
 html[data-eo-fs-ui],
-html:is([data-eo-fs-ui], [data-eo-fs-left], [data-eo-fs-chat], [data-eo-fs-input]) :is(.cds-root, aside.dframe-sidebar, [data-epitaxy-behind-title-bar="scroller"], .epitaxy-prompt) {
+html[data-eo-fs-ui] :is(.cds-root, aside.dframe-sidebar, [data-epitaxy-behind-title-bar="scroller"], .epitaxy-prompt),
+html[data-eo-fs-left] aside.dframe-sidebar, html[data-eo-fs-left] aside.dframe-sidebar .cds-root,
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"], html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] .cds-root,
+html[data-eo-fs-input] .epitaxy-prompt, html[data-eo-fs-input] .epitaxy-prompt .cds-root {
   --cds-font-size-caption: calc(.75rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   --cds-font-size-footnote: calc(.8125rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
   --cds-font-size-body: calc(.875rem * var(--cds-rem-scale, 1) * var(--eo-fs-k, 1));
@@ -87,6 +102,15 @@ html:is([data-eo-fs-ui], [data-eo-fs-left], [data-eo-fs-chat], [data-eo-fs-input
 /* Лента: размер текста claude.ai ставит выше прокрутки (--chat-body у .epitaxy-transcript-typography) — тут только
    множитель ленты (общий уже внутри --chat-body). */
 html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { font-size: calc(var(--chat-body, 1em) * var(--eo-fs-chat)); }
+/* r25-shrift: компоненты claude.ai с плотностью ([data-size]: строка «Сейчас» с кнопками под сообщением —
+   MessageActions, кнопки Button — «Показать ещё» и др.) объявляют свои размеры заново — шрифт calc(.6875rem *
+   var(--cds-rem-scale)), высота --cds-h-control (24 px), мимо множителя выше: в 130 % оставались 11 px и 24 px. В ленте
+   растим такой компонент целиком (шрифт, значки, высота, промежутки — × множитель ленты, каждый в своей доле: подпись
+   мельче текста); вложенные — уже внутри, второй раз не множим. Вне ленты и без выбора размера — как у claude.ai. */
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] [data-size]:not([data-epitaxy-behind-title-bar="scroller"] [data-size] *) { zoom: var(--eo-fs-k, 1); }
+/* Карточка файла в ленте (Card max-w-60 = 15rem): значок типа и «Скачать» внутри растут (правило выше), имя — с текстом;
+   предел ширины — тем же множителем, иначе в 130 % имя «zametka.txt» сокращалось до «zam….txt». */
+html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] [data-cds="Card"].max-w-60 { max-width: calc(15rem * var(--eo-fs-k, 1)); }
 /* Отступ и яркость текста ленты и поля ввода (r20-pole, ~09:25; feat/fonts.js — lookOf, applyFonts; меню —
    «Дополнительно → Шрифты» и правая кнопка в поле → «Шрифт ›»). Нет атрибута — вид claude.ai как был.
    Поле: отступ — padding самого ProseMirror и подсказки-заглушки (обе лежат в одной точке), рамка и кнопки поля на месте.
@@ -98,8 +122,8 @@ html[data-eo-fs-chat] [data-epitaxy-behind-title-bar="scroller"] { font-size: ca
 html[data-eo-fpad-input] .epitaxy-prompt :is(.ProseMirror, [data-composer-placeholder]) { padding: var(--eo-fpad-input); }
 /* r40-pole-otstupy: отступы текста поля от рамки слева и справа (правая кнопка в поле → «Отступы ›»,
    feat/pole-menu.js polePads) — отступы прокрутки поля по замеру; подсказка-заглушка — слева тот же (лежит от того же
-   края) плюс «Отступ» шрифта. :not(#eo-pole) — сильнее классов claude.ai (ps-[8px]) и «Отступа» шрифта; у высокого поля
-   отступ справа ставит растяжка прокрутки (CSS 22) — той же переменной --eo-pole-pe. Не в строке (eo-pline; полный
+   края) плюс «Отступ» шрифта. :not(#eo-pole) — сильнее классов claude.ai (ps-[8px]) и «Отступа» шрифта; у поля
+   отступ справа ставит растяжка прокрутки (CSS 22, --eo-sb-pe) — той же переменной --eo-pole-pe. Не в строке (eo-pline; полный
    просмотр без раскрытия) — там текст между кнопками, по нему меряют ширину строки (fullview.js pminView), — и не на
    этажах 2 и 3 (бока ставит этаж, CSS 52): условием здесь, а не только снятием в polePads — замер этого же кадра их не видит. */
 html[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt .epitaxy-prompt-input:not(#eo-pole):not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) { padding-inline: var(--eo-pole-ps) var(--eo-pole-pe); }

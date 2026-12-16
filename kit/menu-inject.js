@@ -2,13 +2,15 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/25-menu.css.
-// Опоры: D.SEL, D.early, D.el, D.icon, D.menu, D.signal.
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Опоры: D.SEL, D.early, D.el, D.icon, D.signal.
+// Зовут: core/loop-2.js ×1, feat/nav-newtab.js ×1, feat/header-2.js ×1, feat/uizoom-2.js ×1, feat/modes.js ×1,
+//   feat/files.js ×1, feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/bookmarks-2.js ×1,
+//   feat/mods-chat.js ×1.
+// Отдаёт D.menu.inject: add, sep, aim, isChev, fit.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - наши пункты в системных меню — всегда сверху, с иконкой, отделены разделителем. Раньше семь функций вставляли каждая по-своему
-//     (miTop, ownTop, rowMenuItem, chevMenuItems, extMenuItems …); здесь — одна вставка, зоны переходят в волне 3.
+//     (miTop, ownTop, rowMenuItem, chevMenuItems, extMenuItems …); здесь — одна вставка, её зовут 11 файлов зон.
 //   - пункт — копия родного пункта этого меню (вид, отступы, наведение — как у claude.ai), значок — в .eo-mi-icon на
 //     месте родного, подпись — на месте текста; так делали miClone (feat/files.js) и bmCtxItem.
 //   - метки блока — прежние data-eo-mi-top и data-eo-mi-topsep (плюс свои data-eo-inject): старый miTop ставит свои
@@ -25,7 +27,8 @@
 //     пунктов не знает и прошло бы мимо них. Enter и пробел на нашем пункте — выбор. D.early('keydown', …, 3001) — только
 //     пока такое меню открыто (полоса «открытые меню», 3000 — у kit/menu.js). Так же — меню с пунктами старых зон (MINE:
 //     «In new tab» у «⋯» строки чата, «Скачать» карточки, закладка…): ↓ с открытия пропускал наш пункт (r7-melochi2);
-//     и меню с «Ещё ›» (data-eo-rare-more, его подменю — feat/nav-newtab.js): по видимым строкам, мимо спрятанных.
+//     и меню с «Ещё ›» (data-eo-rare-more, его подменю — feat/nav-newtab.js): по видимым строкам, мимо спрятанных; и родное
+//     подменю «Еще ›» с копиями редких строк (data-eo-rare-copy, feat/nav-newtab.js rareInto).
 //   - наше меню, присоединённое к родному (.eo-ctx-joined: «Оформление чата ›» у «⌄», feat/header-2.js), — с родным один
 //     список (r7-chev): ↑↓ через стык в обе стороны, Home End — по всему, Enter — кнопка строки. Его строке с клавиатуры —
 //     метка claude.ai data-cds-list-focus="fill": синяя, как у родных.
@@ -57,8 +60,10 @@
 //   off();
 // c в match: { menu, trig, src } — меню, его кнопка, кнопка или цель правой кнопки. match → ctx | true | null (без
 //   match — ctx = c). Пункт — простой пункт D.menu: { id, icon (узел или имя из D.icon.add), label, tip, disabled, run(e, ctx) };
-//   sep, check, sub в родном меню не ставятся, value — только с after; more: true — пункт открывает своё меню (на месте родного): стрелка
-//   «›» справа, как у строк подменю, и → тоже открывает (r21-lenta-menu: «Шрифт ленты ›», «Масштаб ›»).
+//   sep, check, sub в родном меню не ставятся, value — только с after; more: true — пункт открывает своё меню сбоку, как
+//   подменю (r25-shrift; до него — на месте родного): стрелка «›» справа, наведение, щелчок, → и Enter; run(e, ctx,
+//   { anchor, kb, onClose }) → D.menu.open({ anchor, place: 'side', focus: kb, onClose, … }) («Шрифт ленты ›», «Масштаб ›»,
+//   «Размер ›» скрина). У more с after run сам открывает своё меню (на месте родного, «Режим ›», feat/modes.js).
 //   after: строка родной настройки — копия её вида сразу за ней, вне верхнего блока: label слева, value справа, её стрелка,
 //   без значка («Режим · Авто ›» под «Уровень усилий»).
 // Полоса для своей вставки в родное меню (старые зоны): D.menu.inject.sep(menu) — копия видимой родной полосы или запасная.
@@ -71,6 +76,7 @@
     menuGroupLabel: '[data-cds-part="menu-group-label"]',
     menuGroup: '[role="group"]',
     menuIcon: 'svg, [data-cds="Icon"]',
+    menuPartId: '[id]', // id внутри образца пункта оставляем только у оригинала
     menuClosed: '[data-closed]',
     menuRow: '[role^="menuitem"], [role="separator"]', // пункт или полоса — что сверху меню
     menuChecked: '[aria-checked="true"], [data-checked]', // отмеченный радио-пункт или флажок
@@ -78,11 +84,15 @@
     menuHighlighted: '[data-highlighted]', // подсвеченный пункт (base-ui)
     navSessionRow: '[data-row-key^="code:session_"]',
     titleCaret: '[data-title-caret], [data-eo-tb-chev]',
+    menuOpen: '[role="menu"][data-open]', // открытое родное меню (base-ui)
+    menuOpening: '[role="menu"][aria-labelledby]:not([data-closed])', // меню с кнопкой, открытое или ещё открывается
   });
-  // Пункты и полосы старых зон в родных меню (переходят в волне 3): образцом не берём, их блок сверху — наш над ним.
+  // Пункты и полосы, что зоны ставят в родные меню сами, мимо D.menu.inject (feat/nav-newtab.js — newtab, chev-item;
+  // feat/files.js — mi-top, dl-item; ext-item не ставит никто — след старого меню расширений): образцом не берём, их
+  // блок сверху — наш над ним.
   const LEGACY = '[data-eo-newtab], [data-eo-newtab-sep], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top]';
   // Наш пункт в родном меню — свой (D.menu.inject) или старой зоны: стрелки и Enter ведём сами, родное меню о нём не знает.
-  const MINE = '[data-eo-inject], [data-eo-newtab], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top], [data-eo-bm-item]';
+  const MINE = '[data-eo-inject], [data-eo-newtab], [data-eo-chev-item], [data-eo-ext-item], [data-eo-dl-item], [data-eo-mi-top], [data-eo-bm-item], [data-eo-rare-copy]';
   // Меню, где стрелки ведём мы: с нашими пунктами и с «Ещё ›» (feat/nav-newtab.js прячет редкие строки — ход claude.ai попал бы на них).
   const KEYED = `${MINE}, [data-eo-rare-more]`;
   // Строка нашего меню, присоединённого к родному (.eo-ctx-joined, feat/header-2.js: «Оформление чата ›» у «⌄»), — с родным один список.
@@ -109,7 +119,11 @@
   let want = null, guardOn = false; // { menu, next, all, until } — куда ведёт последнее нажатие стрелки с нашим пунктом
   let rc = null; // { el, t } — цель последней правой кнопки
 
-  const ours = (menu) => menu.closest('.eo-ctx, .eo-pf-sub'); // наши меню тоже role="menu"
+  // наши меню тоже role="menu".: «Оформление»
+  // (.eo-theme-menu, правой кнопкой по палитре в шапке колонки чата) не узнавалось своим — «Шрифт ленты» и «Масштаб»
+  // (menu 'any', цель в колонке чата) вставлялись в него копией строки «Цвета» вместе с её кружком-градиентом. Своё меню —
+  // любое с собственным классом eo-* (родным меню мы ставим только метки data-eo-*).
+  const ours = (menu) => [...menu.classList].some((c) => c.startsWith('eo-')) || menu.closest('.eo-ctx, .eo-pf-sub');
   const items = (menu) => [...menu.querySelectorAll(SEL.menuItem)].filter((x) => x.closest(SEL.nativeMenu) === menu);
   function iconOf(it, key) {
     const x = it.icon;
@@ -127,7 +141,8 @@
       for (const a of ['disabled', 'aria-label', 'aria-labelledby', 'aria-keyshortcuts', 'data-cds-shortcut', 'data-testid', 'data-popup-open']) item.removeAttribute(a);
     }
     item.style.removeProperty('display'); // образец мог спрятать сосед (родной «Скачать» плашки) — копия видна
-    for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-checked', 'data-checked', 'data-unchecked', 'data-state']) item.removeAttribute(a);
+    for (const a of ['id', 'aria-label', 'aria-labelledby', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls', 'aria-checked', 'data-checked', 'data-unchecked', 'data-state']) item.removeAttribute(a);
+    item.querySelectorAll(SEL.menuPartId).forEach((x) => x.removeAttribute('id')); // aria-labelledby родной команды должен указывать на её подпись
     item.querySelectorAll(SEL.menuCheckMark).forEach((x) => x.remove()); // индикатор ✓ радио-пункта
     item.setAttribute('role', 'menuitem');
     if (!it.after) item.setAttribute('data-eo-mi-top', '');
@@ -155,20 +170,79 @@
       'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, D.el('path', { d: 'M9.5 5.5L16 12l-6.5 6.5' })));
     const hi = (on) => (on ? item.setAttribute('data-highlighted', '') : item.removeAttribute('data-highlighted'));
     item.addEventListener('pointerenter', () => { hi(true); item.focus({ preventScroll: true }); });
-    item.addEventListener('pointerleave', () => hi(false));
+    const open = () => sub?.item === item; // «›» с открытым подменю — подсвечен, пока подменю открыто (как у claude.ai)
+    item.addEventListener('pointerleave', () => { if (!open()) hi(false); });
     item.addEventListener('focus', () => hi(true));
-    item.addEventListener('blur', () => hi(false));
+    item.addEventListener('blur', () => { if (!open()) hi(false); });
+    const side = it.more && !it.after; // «›» нашего пункта — подменю сбоку (moreOpen); у after — своё (feat/modes.js)
+    if (side) item.addEventListener('pointerenter', () => { if (!it.disabled) moreOpen(menu, item, it, ctx, false); });
     item.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (it.disabled) return;
       if (it.after && (!item.isConnected || !menu.contains(item) || menu.hidden || menu.matches(SEL.menuClosed))) return;
+      if (side) { moreOpen(menu, item, it, ctx, !e.detail); return; } // «›» — подменю сбоку, родное меню остаётся
       menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
       try { it.run?.(e, ctx); } catch (err) { reportError(err); }
     });
     // нажатие по нашему пункту — не «мимо» и не выбор родного пункта
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) item.addEventListener(t, (e) => e.stopPropagation());
     return item;
+  }
+  /* r25-shrift: пункт «›» (more) открывает своё меню сбоку от строки, вплотную к краю родного меню,
+     выезжая от него (D.menu.open place 'side', kit/menu.js) — как подменю claude.ai, наши (subRow) и «Ещё ›»
+     (feat/nav-newtab.js). Родное меню остаётся. Мышью (наведение, щелчок) фокус остаётся в родном меню (focus: false):
+     фокус из его пункта наружу закрывает его меню (замер r7-chev); нажатие в нашем подменю до claude.ai не доходит
+     (иначе «мимо» — родное закрылось бы), mousedown без фокуса. С клавиатуры (→, Enter) фокус — в подменю: родное
+     закрывается само (уход фокуса), наше остаётся на месте подменю и ведётся стрелками. Наведение на другую строку
+     родного меню закрывает подменю; родное ушло (выбор, Esc, щелчок мимо) — и подменю, если фокус не в нём; выбор в
+     подменю закрывает и родное. run(e, ctx, { anchor, kb, onClose }) возвращает { el, close } от D.menu.open. */
+  let sub = null; // { menu, item, el, close }
+  function moreClose() { const s = sub; sub = null; s?.close?.(); }
+  function moreOpen(menu, item, it, ctx, kb) {
+    if (sub?.item === item && sub.el?.isConnected) { if (kb) moreClose(); else return; } // уже открыто мышью
+    moreClose();
+    const s = { menu, item, el: null, close: null };
+    sub = s;
+    let o = null;
+    const onClose = (why) => {
+      if (sub === s) sub = null;
+      if (why === 'pick' && menu.isConnected && !menu.matches(SEL.menuClosed)) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      // Esc в подменю, открытом с клавиатуры, — фокус назад на его строку в родном меню (стандарт: Esc закрывает уровень
+      // и возвращает фокус; было — на body, родное оставалось без фокуса и стрелок)
+      else if (item.isConnected && menu.isConnected && !menu.matches(SEL.menuClosed)
+        && (!document.activeElement || document.activeElement === document.body)) item.focus({ preventScroll: true });
+    };
+    try { o = it.run?.(null, ctx, { anchor: item, kb, onClose }); } catch (err) { reportError(err); }
+    if (sub !== s) return;
+    if (!o?.el) { sub = null; return; }
+    s.el = o.el; s.close = o.close;
+    item.setAttribute('aria-expanded', 'true');
+    const off = new AbortController(), so = { capture: true, signal: off.signal };
+    const end = () => {
+      off.abort(); item.removeAttribute('aria-expanded'); if (sub === s) sub = null;
+      if (document.activeElement !== item && !item.matches(':hover')) item.removeAttribute('data-highlighted');
+    };
+    // нажатие в подменю — не «мимо» родного меню (оно слушает документ); фокус не уходит из него
+    for (const t of ['pointerdown', 'mousedown', 'touchstart']) addEventListener(t, (e) => {
+      if (!s.el.contains(e.target)) return;
+      e.stopPropagation();
+      if (t === 'mousedown' && menu.contains(document.activeElement) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+    }, so);
+    // стрелкой ушли на другую строку родного меню — тоже закрыть
+    addEventListener('focusin', (e) => { const r = e.target.closest?.(SEL.menuRow); if (r && r !== item && r.closest(SEL.nativeMenu) === menu) moreClose(); }, so);
+    // наведение на другую строку родного меню — подменю закрыть (как у claude.ai)
+    addEventListener('pointerover', (e) => {
+      const r = e.target.closest?.(SEL.menuRow);
+      if (r && r !== item && !item.contains(r) && r.closest(SEL.nativeMenu) === menu) moreClose();
+    }, so);
+    const watch = () => {
+      if (off.signal.aborted) return;
+      if (!s.el.isConnected) { end(); return; }
+      if ((!menu.isConnected || menu.matches(SEL.menuClosed)) && !s.el.contains(document.activeElement)) { moreClose(); end(); return; }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
   }
   function clear(menu) {
     const nodes = shown.get(menu);
@@ -436,5 +510,125 @@
     aim(w);
     hold(w);
   }
-  D.menu.inject = { add, sep: sepOf, aim: aimOpen, isChev };
+  /* ── Родное меню — целиком в окне ── base-ui ставит меню claude.ai под кнопкой или над ней; не влезло ни туда, ни туда — ужимает
+     до места (--available-height позиционера) и прячет нижние пункты под прокрутку внутри меню. Сбоку от кнопки base-ui
+     его не ставит. С нашими строками (+1 пункт и полоса, папка) и при крупном масштабе вкладки так прятались
+     «Архивировать» и «Удалить» у «⋯» чата. Здесь: пункты спрятаны, а меню целиком влезло бы в окно — ставим его сбоку от
+     кнопки (справа, нет места — слева), по высоте сдвигаем в окно; выше окна — высота окна и прокрутка. Сдвиг — свойством
+     translate позиционера (css/25-menu.css, [data-eo-menu-fit]): его base-ui не пишет, свой transform он пересчитывает на
+     каждую перемену размера — тогда пересчитываем сдвиг и мы (наблюдатель атрибута style позиционера, до отрисовки).
+     Метка — только когда меню ужал сам base-ui: пункты спрятаны (прокрутка > 1 px) И высота меню ≈ --available-height
+     (≥ avail − 1). Меню и списки с потолком высоты по дизайну (max-h-[300px], min(var(--available-height), 24rem),
+     потолок у внутреннего списка) при большом --available-height ниже места — их не трогаем: наша max-height сняла бы
+     потолок, и метка качалась бы ставим → снимаем → ставим через fitMo (ревью «вернуть», вкладка висла). Снимаем по той
+     же мере: полная высота ≤ --available-height + 1 (окно выросло, под или над кнопкой влезает) — меню на месте base-ui;
+     постановка — точная противоположность снятия (полная > avail + 1 — тоже условие постановки), так что на границе
+     (avail < полная ≤ avail + 1, ревью: 412 / 411 / 413) качелей нет. По «спрятано ли» снимать нельзя: прятанное
+     обнуляет сама метка.
+     Только [role=menu] с кнопкой (aria-labelledby): списки [role=listbox] (выбор модели, папки) и меню без кнопки — как
+     у base-ui. Узкое окно (сбоку не влезает ни справа, ни слева) — тоже base-ui: иначе меню легло бы на кнопку.
+     Меряем offsetWidth / offsetHeight, не getBoundingClientRect: в том transform анимации появления (scale 0.95), и
+     высота вышла бы меньше — часть пунктов осталась бы под прокруткой.
+     Закрыли — метку держим, пока base-ui доигрывает уход (data-ending-style; позиционер он держит до конца анимации):
+     снимем, когда меню ушло из DOM или анимация ухода кончилась, — иначе меню прыгало на место base-ui на закрытии.
+     Зовут: главный наблюдатель после пунктов в меню (core/loop-2.js), ResizeObserver меню (ужатие base-ui приходит после
+     его расчёта), наблюдатель style позиционера и свой наблюдатель data-open / data-closed / data-ending-style на body.
+     Меню base-ui бывает вставлено раньше, чем открыто (data-open, --available-height приходят следующими переменами —
+     ревью Astra R-cl-menyu-chata): его позиционер слушаем с вставки, открылось — меряем. Ничего не поменялось (место,
+     окно, размеры, кнопка) — меню не меряем заново. */
+  const FIT_EDGE = 5, FIT_GAP = 6; // отступ от края окна и зазор до кнопки — как у base-ui (collisionPadding, sideOffset)
+  const FIT_VARS = ['--eo-menu-fit-x', '--eo-menu-fit-y', '--eo-menu-fit-h'];
+  const FIT_STYLE = { attributes: true, attributeFilter: ['style'] };
+  let fitRo = null, fitMo = null, fitOpen = null;
+  const fitSeen = new Set(); // меню под ResizeObserver, их позиционеры — под fitMo; закрытые и ушедшие — снимаем
+  const fitPos = new Map(); // позиционер с меткой → его меню
+  const fitKey = new WeakMap(); // меню → снимок мер прошлого прохода: тот же — не меряем
+  const fitSc = new WeakMap(); // меню → его прокрутка (само меню или ребёнок)
+  const scrollerOf = (menu) => {
+    const c = fitSc.get(menu);
+    if (c !== undefined && (c === null || c === menu || c.parentElement === menu)) return c;
+    const x = [menu, ...menu.children].find((y) => /auto|scroll/.test(getComputedStyle(y).overflowY)) || null;
+    fitSc.set(menu, x);
+    return x;
+  };
+  const fitAnchor = (menu) => { const by = menu.getAttribute('aria-labelledby'); return (by && document.getElementById(by)) || null; };
+  // Позиционер base-ui — обёртка меню; меню прямо в body (наши, макеты) или без кнопки — не наше дело.
+  const fitHost = (menu) => {
+    const p = menu.parentElement;
+    if (!p || p === document.body || ours(menu) || !fitAnchor(menu)) return null;
+    return p;
+  };
+  function fitOff(pos) {
+    fitPos.delete(pos);
+    pos.removeAttribute('data-eo-menu-fit');
+    FIT_VARS.forEach((k) => pos.style.removeProperty(k));
+  }
+  // Метку держим: меню открыто в своём позиционере или доигрывает уход (data-ending-style — base-ui ставит его тем же
+  // кадром, что data-closed). Снимаем: ушло из позиционера или DOM, нет ни data-open, ни data-ending-style (уход кончился
+  // или закрыто без анимации), спрятано (hidden).
+  function fitKeep(pos, m) {
+    if (!m || m.parentElement !== pos || !pos.isConnected || m.hidden) return false;
+    return m.matches(SEL.menuOpen) || m.hasAttribute('data-ending-style');
+  }
+  function fitOne(menu, pos, vw, vh) {
+    const avail = parseFloat(pos.style.getPropertyValue('--available-height'));
+    if (!(avail > 0) || !menu.matches(SEL.menuOpen)) return; // ещё открывается — придём по fitMo или fitOpen
+    const t = fitAnchor(menu);
+    const a = t?.isConnected ? t.getBoundingClientRect() : null;
+    if (!a?.width) return;
+    const sc = scrollerOf(menu);
+    const w = menu.offsetWidth, mh = menu.offsetHeight; // без transform анимации появления (scale 0.95)
+    const key = [avail, vw, vh, w, mh, sc?.scrollHeight, sc?.clientHeight, a.left, a.top, a.right, pos.style.cssText].join('|');
+    if (fitKey.get(menu) === key) return;
+    fitKey.set(menu, key);
+    if (!w || !mh) return;
+    const hidden = sc ? Math.max(0, sc.scrollHeight - sc.clientHeight) : 0;
+    const on = pos.hasAttribute('data-eo-menu-fit');
+    const full = Math.ceil(mh + hidden);
+    // Ставим — только ужатое base-ui (высота ≈ его места) и не влезшее в его место; снимаем по той же мере: полная
+    // влезает в его место. Постановка — точная противоположность снятия: иначе на границе качели.
+    if (full <= avail + 1 || (!on && (hidden <= 1 || mh < avail - 1))) { if (on) fitOff(pos); return; }
+    // Сбоку: справа от кнопки, нет места — слева; ни там, ни там (узкое окно) — место base-ui, не на кнопку.
+    let x = a.right + FIT_GAP;
+    if (x + w > vw - FIT_EDGE) x = a.left - FIT_GAP - w;
+    if (x < FIT_EDGE) { if (on) fitOff(pos); return; }
+    const h = Math.min(full, vh - 2 * FIT_EDGE);
+    // Место base-ui без нашего сдвига — из раскладки (left/top и transform позиционера, место меню в нём), не из
+    // getBoundingClientRect: тот уже со сдвигом, и пересчёт от него гонялся бы сам за собой.
+    const m = new DOMMatrixReadOnly(getComputedStyle(pos).transform);
+    const bx = pos.offsetLeft + m.e + menu.offsetLeft, byy = pos.offsetTop + m.f + menu.offsetTop;
+    const y = Math.max(FIT_EDGE, Math.min(a.top, vh - FIT_EDGE - h));
+    const v = [`${Math.round(x - bx)}px`, `${Math.round(y - byy)}px`, `${h}px`];
+    FIT_VARS.forEach((k, i) => { if (pos.style.getPropertyValue(k) !== v[i]) pos.style.setProperty(k, v[i]); });
+    if (!on) { fitPos.set(pos, menu); pos.setAttribute('data-eo-menu-fit', ''); }
+  }
+  function fit() {
+    if (signal.aborted) return;
+    // Открытие атрибутом (data-open после вставки, data-closed снят) и конец ухода — главный наблюдатель их не видит.
+    if (!fitOpen) {
+      fitOpen = new MutationObserver((list) => { if (list.some((x) => x.target.matches?.(SEL.nativeMenu))) fit(); });
+      fitOpen.observe(document.body || document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-open', 'data-closed', 'data-ending-style', 'hidden'] });
+    }
+    for (const [p, m] of fitPos) if (!fitKeep(p, m)) fitOff(p);
+    const live = new Map(); // меню → позиционер
+    for (const m of document.querySelectorAll(SEL.menuOpening)) { const p = fitHost(m); if (p) live.set(m, p); }
+    let gone = false;
+    for (const m of fitSeen) if (!live.has(m)) { fitRo.unobserve(m); fitSeen.delete(m); gone = true; }
+    if (gone) { fitMo.disconnect(); for (const m of fitSeen) fitMo.observe(m.parentElement, FIT_STYLE); } // по одному узлу не снять
+    if (!live.size) return;
+    fitRo ||= new ResizeObserver(() => fit());
+    fitMo ||= new MutationObserver(() => fit());
+    const vw = document.documentElement.clientWidth || innerWidth, vh = innerHeight;
+    for (const [m, p] of live) {
+      // с вставки, даже без data-open и --available-height: base-ui допишет их следующими переменами
+      if (!fitSeen.has(m)) { fitSeen.add(m); fitRo.observe(m); fitMo.observe(p, FIT_STYLE); }
+      fitOne(m, p, vw, vh);
+    }
+  }
+  addEventListener('resize', () => { if (fitSeen.size) fit(); }, { signal });
+  signal.addEventListener('abort', () => {
+    fitRo?.disconnect(); fitMo?.disconnect(); fitOpen?.disconnect();
+    for (const p of [...fitPos.keys()]) fitOff(p); // старая копия уходит — меню на месте base-ui, без наших переменных
+  });
+  D.menu.inject = { add, sep: sepOf, aim: aimOpen, isChev, fit };
 })();

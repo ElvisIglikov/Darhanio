@@ -3,9 +3,10 @@
 //
 // Разделы: 17. Кнопка тем на месте «Панели активности».
 // Стили: css/27-themes.css.
-// Опоры: D.t, feat/modes.js (D.modes.awakeOn, D.modes.CUP_ICON, D.modes.setAwake),
-//   core/store-2.js (D.store.lookGet, D.store.lookPut), feat/context.js (D.context.activityButton),
-//   feat/themes-menu.js (D.svoy.toggleThemeMenu), core/loop.js (D.loop.schedule), kit/toast.js (D.ui.undoToast).
+// Опоры: D.el, D.t, core/store-2.js (D.store.lookGet, D.store.lookPut, D.store.lookFresh),
+//   feat/modes.js (D.modes.awakeOn, D.modes.CUP_ICON, D.modes.setAwake),
+//   feat/context.js (D.context.activityButton, D.context.sessionId), feat/themes-menu.js (D.svoy.toggleThemeMenu),
+//   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.undoToast).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт D.themeMenu: themeButton.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -14,8 +15,8 @@
 //     палитра из шрифта значков claude.ai, кнопка — копия соседней, своё — того же вида, что родное.
 //   - «Оформление» на виду; значок оформления не меняется и при «Не
 //     засыпать».
-//   - палитра — «Тема вперёд», кружок у её угла — «назад», меню «Оформление» — правой кнопкой (r24-tema-vpered):
-//     игровое «тык-тык»; классика — строка «Оформление» слева.
+//   - палитра — «Тема вперёд», серая стрелка у её угла — «Тема назад» (только при наведении и фокусе), меню
+//     «Оформление» — правой кнопкой (r24-tema-vpered): игровое «тык-тык»; классика — строка «Оформление» слева.
 // Камни:
 //   - место держится на кнопке «Панель активности» claude.ai: уберёт или переименует её — кнопка тем потеряет место.
 // Проверка: tools/test/zones/temy/; подробно — docs/resheniya/temy.md.
@@ -62,19 +63,42 @@
      темы… нажимаю… следующая, следующая… могу нажать назад… вернуться к первой… правой кнопкой по… этой кнопке… вызывает
      оформление»): игровое «тык-тык» — палитра в шапке справа (и в столбике полного просмотра) — «Тема вперёд»: следующая
      по порядку меню «Цвета» (Градиенты, потом Однотонные; за последней — первая), как выбор там (lookPut вкладки). У её
-     левого верхнего угла — кружок цвета предыдущей темы (.eo-theme-back), «назад»: шаг по прощёлканным до первой;
-     прощёлканных нет или тему сменили не здесь (меню, другой чат) — кружка нет (ниже). Правая кнопка по обеим — меню
-     «Оформление» (то же, что строка слева — «серьёзное, по классике»; с Shift или Alt — меню Chrome). Кружок — вне потока
+     левого верхнего угла — стрелка (.eo-theme-back; был кружок цвета предыдущей темы), «назад»: шаг по прощёлканным до первой;
+     прощёлканных нет или тему сменили не здесь (меню, другой чат) — стрелки нет (ниже). Правая кнопка по обеим — меню
+     «Оформление» (то же, что строка слева — «серьёзное, по классике»; с Shift или Alt — меню Chrome). Стрелка — вне потока
      (якорь CSS, css/27-themes.css): ряд и столбик шапки не сдвигаются, прячется и проявляется вместе с группой. */
   const T = () => D.themes;
   const ORDER = () => [...T().THEMES.filter((t) => T().isGrad(t.id)), ...T().THEMES.filter((t) => !T().isGrad(t.id))];
-  const lookNow = () => ({ t: D.store.lookGet(T().THEME_KEY) ?? null, c: D.store.lookGet(T().CUSTOM_ACTIVE) ?? null });
+  // у чата своя тема — палитра щёлкает её (D.themes.setChatTheme), а не тему вкладки, иначе щелчок не виден.
+  /* Круг 3 (ревью Astra, важно 1 и 2): a — тона областей (чата или вкладки): правка панели сбрасывает историю, «Назад»
+     не вернёт галочку образца к чужим тонам; c — только существующий образец (activeCustom, baseCustom): id удалённого в
+     историю не попадает. */
+  const lookNow = () => {
+    const sid = D.context.sessionId(), own = T().chatOwn(sid), a = T().AREAS.map(({ id }) => T().areaColor(id)).join();
+    return own ? { t: T().chatTheme(sid), c: T().activeCustom() || null, a, chat: sid } : { t: D.store.lookGet(T().THEME_KEY) ?? null, c: T().baseCustom() || null, a };
+  };
   let hist = [], mine = null; // прощёлканные темы вкладки (прежние значения); mine — что поставил последний щелчок
-  const histOk = () => { const v = lookNow(); if (!mine || v.t !== mine.t || v.c !== mine.c) hist = []; };
+  const histOk = () => { const v = lookNow(); if (!mine || v.t !== mine.t || v.c !== mine.c || v.a !== mine.a || v.chat !== mine.chat) hist = []; };
   const stepTo = (k) => { const l = ORDER(), i = l.findIndex((t) => t.id === T().theme()); return l[(i + k + l.length) % l.length].id; };
-  const put = (v) => { D.store.lookPut({ [T().THEME_KEY]: v.t, [T().CUSTOM_ACTIVE]: v.c }); T().applyTheme(); mine = lookNow(); D.loop.schedule(); };
-  /* кружок «назад» — со стрелкой, только пока есть куда вернуться (прощёлканные
-     палитрой темы) и 10 минут после последнего щелчка; назад — строго по прощёлканным, вернулся к первой — кружок гаснет. */
+  // → false: тема чата не записалась (хранилище полно, плашку даёт setChatTheme) — история палитры не меняется (ревью Astra, важно 5)
+  // Образец из истории удалили (в этом или другом окне) — возвращаем только основу, без его id (важно 2; c, удалённый в
+  // другом окне до события, отсекает и запись чата — setChatTheme сверяет его со свежим списком).
+  // Круг 5 (ревью Astra круга 4, блокер 2): at — чат, где щёлкнули; пока ждали записи, вкладка ушла в другой чат — запись
+  // легла в чат щелчка (v.chat), а mine и история не трогаются (→ false, остальное действие щелчка пропускается).
+  const put = async (v, at) => {
+    const c = v.c && T().customThemes.some((x) => x.id === v.c) ? v.c : null;
+    if (v.chat) { if (!await T().setChatTheme(v.t, v.chat, c ? { c } : {})) return false; } else D.store.lookPut({ [T().THEME_KEY]: v.t, [T().CUSTOM_ACTIVE]: c });
+    if (D.context.sessionId() !== at) return D.loop.schedule(), false;
+    T().applyTheme(); mine = lookNow(); D.loop.schedule(); return true;
+  };
+  /* Круг 4: запись темы чата — под замком (асинхронно): щелчки — по очереди, следующий считает шаг от записанного.
+     Адрес сменился, а снимок ещё прошлого чата (D.store.lookFresh, ревью Astra круга 3, блокер 3) — щелчок только
+     синхронизирует снимок и ничего не пишет: иначе снимок чата А ушёл бы в А и следующим кадром в Б. Круг 5 (блокер 2):
+     щелчок помнит чат, где его нажали (at); дошла очередь, а адрес другой — щелчок ничего не делает. */
+  let queue = Promise.resolve();
+  const inTurn = (f) => { const at = D.context.sessionId(); return (queue = queue.then(() => (D.context.sessionId() === at && D.store.lookFresh() ? f(at) : D.loop.schedule())).catch(() => {})); };
+  /* «назад» (с — серая стрелка без кружка) — только пока есть куда вернуться
+     (прощёлканные палитрой темы) и 10 минут после последнего щелчка; назад — строго по прощёлканным, вернулся к первой — стрелка гаснет. */
   const BACK_MS = 10 * 60 * 1000;
   let backUntil = 0, backTimer = 0;
   const backKeep = (on) => {
@@ -82,12 +106,12 @@
     backUntil = on ? Date.now() + BACK_MS : 0;
     if (on) backTimer = setTimeout(() => D.loop.schedule(), BACK_MS + 50);
   };
-  function themeNext() { histOk(); hist.push(lookNow()); put({ t: stepTo(1), c: null }); backKeep(true); }
-  function themeBack() { histOk(); const v = hist.pop(); if (!v) return backKeep(false), D.loop.schedule(); put(v); backKeep(hist.length > 0); }
+  const themeNext = () => inTurn(async (at) => { histOk(); const v = lookNow(); if (!await put({ t: stepTo(1), c: null, chat: v.chat }, at)) return; hist.push(v); backKeep(true); });
+  const themeBack = () => inTurn(async (at) => { histOk(); const v = hist.at(-1); if (!v) return backKeep(false), D.loop.schedule(); if (!await put(v, at)) return; hist.pop(); backKeep(hist.length > 0); });
   function themeBackBtn(b) {
     let x = b.parentElement.querySelector(':scope > .eo-theme-back');
     for (const y of document.querySelectorAll('.eo-theme-back')) if (y !== x) y.remove();
-    histOk(); // тему сменили не палитрой (меню, другой чат) — прощёлканных нет, кружка нет
+    histOk(); // тему сменили не палитрой (меню, другой чат) — прощёлканных нет, стрелки нет
     if (!hist.length || Date.now() >= backUntil) { x?.remove(); return; }
     if (!x) {
       x = document.createElement('button');
@@ -104,12 +128,11 @@
         const fw = document.querySelector('.eo-theme');
         if (fw) D.svoy.toggleThemeMenu(fw);
       });
-      b.before(x); // порядок в группе не держим: кружок вне потока, перед палитрой встают и ✕ вкладки, и кнопки расширений
+      b.before(x); // порядок в группе не держим: стрелка вне потока, перед палитрой встают и ✕ вкладки, и кнопки расширений
     }
-    const v = hist[hist.length - 1], id = T().themeId(v.t);
-    const t = T().THEMES.find((y) => y.id === id) || T().THEMES.find((y) => y.id === T().DEFAULT_THEME);
-    const sw = T().themeSwatch(t), tip = D.t(`Назад: ${t.name}`, `Back: ${t.name}`);
-    if (x.dataset.sw !== sw) { x.dataset.sw = sw; x.firstChild.style.background = sw; }
+    // без кружка цвета
+    // прошлой темы — серая стрелка (css/27-themes.css), подсказка — пара к палитре «Тема вперёд».
+    const tip = D.t('Тема назад', 'Previous theme');
     if (x.dataset.eoTip !== tip) { x.dataset.eoTip = tip; x.setAttribute('aria-label', tip); }
   }
   /* →. Палитра — всегда; включено «Не засыпать» (раздел 48) — сразу за ней своя

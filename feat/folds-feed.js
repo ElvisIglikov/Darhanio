@@ -2,10 +2,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +25).
-// Зовут: feat/folds-start.js ×15.
+// Опоры: D.SEL, D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +25).
+// Зовут: feat/folds-start.js ×20.
 // Отдаёт D.folds: scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap,
-//   tablePaint, tableNeeds, safeTables, waveRows, waveIdx.
+//   tablePaint, tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR, waveRows, waveIdx.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - три прохода одного устройства — xxxPaint (разметка), xxxNeeds (нужен ли проход по записям наблюдателя),
@@ -134,6 +134,7 @@
   // Нужен ли проход точек: тронута строка-кандидат (короткая, с «·»), спрятанная или её соседка; пришла новая строка.
   const dotNeeds = (records) => {
     const seen = new Set();
+    let removed = false;
     for (const r of records) {
       if (r.type === 'attributes') continue;
       const row = assistantRow(r.target?.nodeType === 1 ? r.target : r.target?.parentElement);
@@ -146,8 +147,14 @@
         if (n.nodeType !== 1 || own(n)) continue;
         if (n.matches(ROW) || n.querySelector(ROW)) return true;
       }
-      for (const n of r.removedNodes) if (n.nodeType === 1 && (st.dots.has(n) || n.querySelector?.(`[${DOT}]`))) return true;
+      for (const n of r.removedNodes) {
+        if (n.nodeType !== 1) continue;
+        removed = true;
+        if (st.dots.has(n) || n.querySelector?.(`[${DOT}]`)) return true;
+      }
     }
+    // Под замером и обычные строки с «·» внутри текста. Метки DOT у них нет.
+    if (removed) for (const row of dotWatch) if (!row.isConnected) return true;
     return false;
   };
   const safeDots = () => { try { dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); } };
@@ -161,6 +168,9 @@
   const WAVE_KEEP = 5000;
   const waveTimes = new Map(); // id ряда → время конца хода (ISO)
   const amIds = new WeakMap(); // узел сообщения → id ряда: повторно мостик не спрашиваем
+  // узел сообщения законченного хода, не хвост (линии нет, мостик не спрашиваем; WF3) → строка ленты ниже в тот момент
+  const amNone = new WeakMap();
+  const rowNext = (row) => { const i = waveIdx.get(row); return i === undefined ? null : waveRows?.[i + 1] ?? null; };
   const keep = (map, key, value) => {
     map.delete(key);
     map.set(key, value);
@@ -169,9 +179,10 @@
   const turnTime = (row, live) => {
     const am = row.querySelector('[data-cds="AssistantMessage"]');
     if (!am) return '';
-    if (live) amIds.delete(am); // пишется — после конца спросим заново: время конца хода сдвинется
+    if (live) { amIds.delete(am); amNone.delete(am); } // пишется — после конца спросим заново: время конца хода сдвинется
     const known = amIds.get(am);
     if (known && waveTimes.has(known)) return waveTimes.get(known);
+    if (amNone.has(am) && amNone.get(am) === rowNext(row)) return '';
     let v = null;
     try {
       am.dispatchEvent(new CustomEvent('darhanio:fiber-time', { bubbles: true }));
@@ -183,7 +194,14 @@
     const id = v?.id || (v?.ts ? `${turnOf(row)}|${v.ts}` : '');
     if (!id) return '';
     if (!live) amIds.set(am, id);
+    /* WF3 13.12: у законченного хода запоминаем и пустой ответ ряда не-хвоста (линии нет) — на узле (amNone): раньше
+       его не помнили, и каждый полный проход заново спрашивал мостик у всех таких рядов. Не в waveTimes: там предел
+       WAVE_KEEP, пустые ответы вытесняли бы время хвостов. Запомненное время id (ход продолжился) проверяется
+       раньше amNone — линия остаётся. Хвост без времени не запоминаем: время может прийти следующим проходом.
+       Ревью WF3, п. 5: вместе с ответом помним строку ниже — ряды хода ниже сняты (правка, перегенерация), и ряд мог
+       стать хвостом: строка ниже другая — мостик спрашиваем заново. */
     if (v.ended && v.tail && v.ts) keep(waveTimes, id, v.ts);
+    else if (v.ended && !v.tail && !live) amNone.set(am, rowNext(row));
     return waveTimes.get(id) ?? '';
   };
   const two = (n) => String(n).padStart(2, '0');
@@ -256,7 +274,7 @@
     return out;
   };
   let waveStrayHits = [];
-  const waveOf = (row) => {
+  const waveOf = (row, dateLabel) => {
     if (row.hasAttribute(DOT)) return null; // ответ-точка «·» целиком — без линии
     // A: абзац-заготовка главного чата — время из его текста.
     if ((row.textContent ?? '').includes(WAVE_CHAR) || (st.waveLines && row.querySelector(`br[${RAW}]`))) {
@@ -280,7 +298,7 @@
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return null;
     let label = `${two(d.getHours())}:${two(d.getMinutes())}`;
-    try { label = d.toLocaleString(D.t('ru-RU', 'en-US'), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch {}
+    try { label = dateLabel(d); } catch {}
     // Хвост-точка — коробки нет (box null): раньше здесь читался box.children, ход падал TypeError и с ним весь проход —
     // заготовки всех ходов оставались сырой строкой, пока ряд-точка в ленте (жалоба 09.12, снимки 110–111).
     if (dotTail) return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, dotTail: true };
@@ -307,6 +325,12 @@
   function wavePaint(only = null) {
     if (!only) waveRows = null; // весь проход — список строк заново, как до памяти: устаревший список дальше не живёт
     const rows = waveRowsNow();
+    // Догрузка будит весь проход. У тысяч подписей один язык и часовой пояс на проход.
+    let fmt;
+    const dateLabel = (d) => {
+      fmt ||= new Intl.DateTimeFormat(D.t('ru-RU', 'en-US'), { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return fmt.format(d);
+    };
     const want = new Map();
     const turns = st.waveTurns;
     const previous = st.waveWant;
@@ -318,7 +342,7 @@
       if (only && !waveIdx.has(row)) return wavePaint();
       // Сбой одного ряда — без линии только у него, проход идёт дальше (иначе одна ошибка гасит все линии ленты).
       let w = null;
-      try { w = waveOf(row); } catch (e) { console.warn('Darhanio folds (〰 ряд):', e); }
+      try { w = waveOf(row, dateLabel); } catch (e) { console.warn('Darhanio folds (〰 ряд):', e); }
       // React заменил заготовку обычным ответом на том же месте. При снятии ряда
       // из ленты сюда не заходим — память хода при прокрутке остаётся.
       if (w?.rule !== 'A' && (previous.get(row)?.rule === 'A' || w?.rule === 'B')) {
@@ -358,7 +382,7 @@
     if (!changed) {
       for (const [row, w] of want) {
         const n = st.waves.get(row);
-        if (!n || !n.isConnected || n.parentNode !== w.parent || n.nextElementSibling !== w.before || n.getAttribute('aria-label') !== w.label) { changed = true; break; }
+        if (!n || !n.isConnected || n.parentNode !== w.parent || n.nextElementSibling !== w.before || n.eoLabel !== w.label) { changed = true; break; } // подпись — исходная: «Новые, …» ставит newMark
       }
     }
     if (!changed) for (const n of raws) if (!st.waveRaw.has(n) || !n.hasAttribute(WAVE_RAW)) { changed = true; break; }
@@ -376,16 +400,169 @@
         n.setAttribute('role', 'separator');
         n.append(document.createElement('span'));
       }
-      set(n, 'aria-label', w.label);
-      set(n.firstElementChild, 'data-eo-wave-time', w.time);
+      // подпись и время без «Новые» — newPaint возвращает их, когда родная черта ушла
+      n.eoTime = w.time;
+      n.eoLabel = w.label;
+      newMark(n, st.newLines?.get(n) ?? null);
       if (place(n, w.parent, w.before)) nodes.set(row, n); else n.remove();
     }
     for (const n of st.waveRaw) if (!raws.has(n)) set(n, WAVE_RAW, null);
     for (const n of raws) set(n, WAVE_RAW, '');
     st.waves = nodes;
     st.waveRaw = raws;
+    newPaint();
     if (pinned) feed.scrollTop = feed.scrollHeight;
   }
+  /* родная
+     черта claude.ai «Новые» (непрочитанное) вставала прямо над нашей линией ответа — две волны подряд. Когда между ними
+     нет ничего видимого, это одна черта: наша линия с подписью «Новые · 02:01» (и «Новые, …» для читалки), родная
+     спрятана (NEW_ATTR, folds.css; при выключенных волнах — видна она, наша скрыта). Классов родной черты не знаем и на
+     них не опираемся: узнаём по тексту — узел, весь видимый текст которого «Новые» / «New», вне реплики человека, ответа
+     Claude, кнопки и поля. Прячем только саму черту: вверх по дереву — пока у обёртки нет ничего, кроме неё (картинка,
+     звук, значок рядом — обёртку не трогаем). Сообщение между ними (ход без линии, реплика, картинка, звук, значок) или
+     спрятанная сторона — черты разные, как были. Круг 2 (ревью Astra и Claude): соседство пересчитывается при любом
+     изменении промежутка — вставка, уход, текст, видимость (newNeeds, newSeg). */
+  const NEW_RE = /^(?:Новые|New)$/;
+  const NEW_ATTR = 'data-eo-wave-new';
+  const NEW_XP = ".//text()[normalize-space()='Новые' or normalize-space()='New']";
+  const NEW_BREAK = 'img, picture, video, audio, canvas, iframe, object, embed, hr, [role="separator"], [role="img"], svg[aria-label], '
+    + 'button, [role="button"], a[href], input, select, textarea';
+  D.SEL.add('lenta', {
+    newHidden: '[hidden]', // спрятанный узел (запасной путь без checkVisibility)
+    // внутри этого текст «Новые» — не родная черта: реплика человека (все три вида рядов), ответ Claude, наша линия,
+    // кнопка, ссылка, пункт меню, вкладка, поле
+    newNotLine: `${USER_TURN},${CLAUDE_MSG},${PROSE},[${WAVE}],[data-perf-row="user"],[data-perf-row="human"],button,a[href],`
+      + '[role="button"],[role="menuitem"],[role="tab"],[role="option"],[role="textbox"],[contenteditable],textarea,input,label',
+    // не текст между чертами: спрятанная заготовка волны и текст для читалок — заголовок «Ответ Claude» (h3.sr-only) в
+    // начале каждого ответа: стоит между родной чертой и нашей линией, глазу не виден (стенд 14.12)
+    newUnseen: `[${WAVE_RAW}], .sr-only, .visually-hidden, [style*="clip: rect(0"], [style*="clip-path: inset(50%)"]`,
+    // видимая вещь между чертами — черты разные: картинка, звук, видео, рамка, черта, значок без текста (кнопка, значок с
+    // именем); у обёртки черты — та же причина не подниматься выше (её прятать нельзя)
+    newBreak: NEW_BREAK,
+    newStuff: `${NEW_BREAK}, svg`, // то же и любой svg (значок или волна-украшение — решает iconSvg)
+    newWave: `[${WAVE}]`, // наша линия
+  });
+  const { SEL } = D;
+  // Видим ли узел. display: contents — без коробки, checkVisibility у него всегда false (стенд 14.12: обёртка Prose линии —
+  // div.contents) — спрашиваем ближайшего предка с коробкой. Запасной путь (jsdom, старый Chrome) — [hidden] и
+  // display: none по цепочке предков.
+  const shownEl = (el) => {
+    while (el.parentElement && getComputedStyle(el).display === 'contents') el = el.parentElement;
+    if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+    if (el.closest(SEL.newHidden)) return false;
+    for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    return true;
+  };
+  // svg без имени: значок (квадратный, от 10 px) — вещь; волна-украшение черты (широкая и низкая) — нет.
+  const iconSvg = (n) => {
+    if (n.localName !== 'svg') return false;
+    const r = n.getBoundingClientRect();
+    return r.height >= 10 && r.width <= r.height * 3;
+  };
+  const isBreak = (n) => (n.matches(SEL.newBreak) || iconSvg(n)) && shownEl(n);
+  // Есть ли в box вне el видимая вещь (картинка, звук, значок) — тогда box не только черта.
+  const hasStuff = (box, el) => [...box.querySelectorAll(SEL.newStuff)].some((n) => !el.contains(n) && isBreak(n));
+  // Узел родной черты «Новые» для текстового узла t (или null): от подписи вверх, пока у обёртки тот же текст и нет
+  // ничего видимого, кроме черты.
+  const newLineOf = (t) => {
+    const v = norm(t.nodeValue);
+    let el = t.parentElement;
+    if (!NEW_RE.test(v) || !el || el.closest(SEL.newNotLine)) return null;
+    for (let up = el.parentElement; up && !up.matches(WAVE_AREA) && norm(up.textContent) === v && !hasStuff(up, el); up = up.parentElement) el = up;
+    return el;
+  };
+  // Первая видимая вещь после родной черты: наша линия (её обёртка видна) — она; текст, картинка, значок — null.
+  const waveAfter = (line, area) => {
+    const it = document.createTreeWalker(area, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    it.currentNode = line;
+    for (let n = it.nextNode(), k = 0; n && k < 400; n = it.nextNode(), k += 1) {
+      if (line.contains(n)) continue;
+      if (n.nodeType === 3) {
+        if (norm(n.nodeValue) && n.parentElement && !n.parentElement.closest(SEL.newUnseen) && shownEl(n.parentElement)) return null;
+        continue;
+      }
+      if (n.hasAttribute(WAVE)) return n.parentElement && shownEl(n.parentElement) ? n : null; // волны выключены — CSS, не здесь
+      if (isBreak(n)) return null;
+    }
+    return null;
+  };
+  // Наша линия: подпись и время — с «Новые», когда рядом родная черта line, иначе исходные (wavePaint: eoTime, eoLabel).
+  const newMark = (w, line) => {
+    const word = line ? norm(line.textContent) : '';
+    if (w.firstElementChild && w.eoTime != null) set(w.firstElementChild, 'data-eo-wave-time', word ? `${word} · ${w.eoTime}` : w.eoTime);
+    if (w.eoLabel != null) set(w, 'aria-label', word ? `${word}, ${w.eoLabel}` : w.eoLabel);
+  };
+  // Снять слияние со всех пар (стоп свёрток, уборка): метка с родной черты, подпись линии — исходная.
+  const newClear = () => {
+    for (const [w, line] of st.newLines ?? []) { line.removeAttribute(NEW_ATTR); newMark(w, null); }
+    st.newLines = new Map();
+    st.newCand = [];
+  };
+  function newPaint() {
+    const was = st.newLines ?? new Map();
+    // своя метка прячет родную — без неё видимость черты честная (атрибут вне фильтра наблюдателя: петли нет)
+    for (const line of was.values()) line.removeAttribute(NEW_ATTR);
+    const want = new Map(); // наша линия → родная черта
+    const cand = []; // все родные черты (и спрятанные): промежуток до линии — newNeeds
+    for (const area of document.querySelectorAll(WAVE_AREA)) {
+      if (area.parentElement?.closest(WAVE_AREA)) continue; // вложенная область — уже во внешней
+      const it = document.evaluate(NEW_XP, area, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      let waves = null;
+      for (let i = 0; i < it.snapshotLength; i++) {
+        const line = newLineOf(it.snapshotItem(i));
+        if (!line || cand.some((c) => c.line === line)) continue;
+        const w = shownEl(line) ? waveAfter(line, area) : null;
+        waves ??= [...area.querySelectorAll(SEL.newWave)];
+        const stop = w ?? waves.find((x) => line.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) ?? null;
+        cand.push({ line, area, stop });
+        if (w && !want.has(w)) want.set(w, line);
+      }
+    }
+    for (const [w, line] of was) if (want.get(w) !== line) newMark(w, null);
+    for (const [w, line] of want) { line.setAttribute(NEW_ATTR, ''); newMark(w, line); }
+    st.newLines = want;
+    st.newCand = cand;
+  }
+  // Промежуток родной черты: от неё до её линии (или следующей линии области, нет — до конца области).
+  const newSeg = (c) => {
+    const r = document.createRange();
+    r.setStartAfter(c.line);
+    if (c.stop?.isConnected) r.setEndBefore(c.stop); else r.setEnd(c.area, c.area.childNodes.length);
+    return r;
+  };
+  const newHas = (n) => (n.nodeType === 3 ? NEW_RE.test(norm(n.nodeValue))
+    : n.nodeType === 1 && !own(n) && /Новые|New/.test(n.textContent ?? '')
+      && Boolean(document.evaluate(NEW_XP, n, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue));
+  // Нужен ли проход newPaint: пришла черта «Новые» (и внутри большого узла), ушла черта или её линия, в промежутке между
+  // ними что-то появилось, ушло, сменило текст или видимость (hidden, style, class — их наблюдатель шлёт, пока черты
+  // есть: newWatch, feat/folds-start.js).
+  const newNeeds = (records) => {
+    const cand = st.newCand ?? [];
+    if (cand.some((c) => !c.line.isConnected || (c.stop && !c.stop.isConnected))) return true;
+    let segs = null;
+    const inSeg = (n) => (segs ??= cand.map((c) => [c, newSeg(c)])).some(([c, r]) => c.line.contains(n) || r.intersectsNode(n));
+    const atSeg = (parent, next) => (segs ??= cand.map((c) => [c, newSeg(c)])).some(([, r]) => {
+      try { return r.isPointInRange(parent, next ? [...parent.childNodes].indexOf(next) : parent.childNodes.length); } catch { return false; }
+    });
+    for (const r of records) {
+      const t = r.target;
+      if (!t || own(t.nodeType === 1 ? t : t.parentElement)) continue;
+      if (r.type === 'characterData') {
+        if (NEW_RE.test(norm(t.nodeValue)) || (cand.length && inSeg(t))) return true;
+        continue;
+      }
+      if (r.type === 'attributes') {
+        if (cand.length && t.isConnected && cand.some((c) => c.area.contains(t) && c.area !== t) && inSeg(t)) return true;
+        continue;
+      }
+      for (const n of r.addedNodes) if (newHas(n) || (cand.length && n.isConnected && !own(n) && inSeg(n))) return true;
+      for (const n of r.removedNodes) if (n.nodeType === 1 && n.hasAttribute(NEW_ATTR)) return true;
+      if (cand.length && r.removedNodes.length && t.isConnected && atSeg(t, r.nextSibling?.parentNode === t ? r.nextSibling : null)) return true;
+    }
+    return false;
+  };
+  // Есть ли родные черты — наблюдатель слушает видимость (hidden, style, class) только тогда (feat/folds-start.js).
+  const newWatch = () => (st.newCand?.length ?? 0) > 0;
   // Нужен ли проход линий: пришёл или ушёл ряд или узел в ряду Claude (свои вставки — мимо, иначе петля; ушедший свой —
   // да: React перерисовал коробку), изменился текст с «〰» или спрятанного абзаца, ход закончился (data-is-streaming).
   // Ответ: null — не нужен, true — весь проход, Set — только эти ряды. Пришла или ушла строка — ещё и список строк
@@ -471,6 +648,7 @@
     for (const cell of nowrap.marked) if (!cell.isConnected) nowrap.marked.delete(cell);
   }
   // Нужен ли проход таблиц: тронута таблица, пришла таблица или строка, снялась метка потока, ушла кнопка «Стоп».
+  const NOWRAP_SEL = `[${NOWRAP}]`;
   const tableNeeds = (records) => {
     for (const r of records) {
       if (r.type === 'attributes') { if (r.attributeName === 'data-is-streaming') return true; continue; }
@@ -478,7 +656,8 @@
       if (target?.closest('table')) return true;
       if (r.type !== 'childList') continue;
       for (const n of r.addedNodes) if (n.nodeType === 1 && (n.tagName === 'TABLE' || n.tagName === 'TR' || n.querySelector('table'))) return true;
-      for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches(STOP) || n.querySelector(STOP))) return true;
+      for (const n of r.removedNodes) if (n.nodeType === 1 && (n.matches(STOP) || n.querySelector(STOP) ||
+          (nowrap.marked.size && !n.isConnected && n.querySelector(NOWRAP_SEL)))) return true;
     }
     return false;
   };
@@ -486,7 +665,7 @@
 
   Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
     scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap, tablePaint,
-    tableNeeds, safeTables,
+    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR,
     get waveRows() { return waveRows; }, set waveRows(v) { waveRows = v; },
     get waveIdx() { return waveIdx; }, set waveIdx(v) { waveIdx = v; },
   }));

@@ -13,6 +13,9 @@
   height: 20px;
   transform: rotate(-90deg);
   pointer-events: none;
+  /* (kosyaki «Обрезанная тень или свечение»): svg в HTML режет всё за своей рамкой 20×20 — свечение дуги в
+     градиентной теме (css/31-themes.css) обрывалось квадратом в 1–2 px от кольца. Проверка — tools/test/zones/limity/krug-ten.js. */
+  overflow: visible;
 }
 .eo-ring circle { fill: none; stroke-width: 2.4; }
 .eo-ring .eo-ring-track { stroke: rgba(255, 255, 255, 0.14); }

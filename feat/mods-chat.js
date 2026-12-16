@@ -2,10 +2,11 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.menu, D.signal, D.t, feat/mods.js (D.mods.parse, D.mods.list, D.mods.API +1),
-//   feat/ext.js (D.ext.extRu, D.ext.extFloat), feat/glass.js (D.glass.REPO, D.glass.promptInsert),
+// Опоры: D.SEL, D.on, D.signal, D.t, feat/mods.js (D.mods.parse, D.mods.list, D.mods.API +1),
+//   feat/glass.js (D.glass.REPO, D.glass.promptInsert, D.glass.promptFallback),
+//   feat/ext.js (D.ext.extRu, D.ext.extFloat), feat/html.js (D.hv.hvIcon, D.hv.HV_COPY),
 //   kit/prompt.js (D.prompt.field, D.prompt.attach), kit/toast.js (D.ui.toast), feat/html-win.js (D.hvw.extWins),
-//   feat/html.js (D.hv.hvIcon), feat/html-panel.js (D.hv.hv).
+//   kit/api.js (D.api.chatFile), kit/menu-inject.js (D.menu.inject), feat/html-panel.js (D.hv.hv).
 // Зовут: feat/mods-okno.js ×3, feat/html-panel.js ×1, feat/html-menu.js ×1, feat/ext-api.js ×1.
 // Отдаёт D.modsChat: confirm, fromUrl, menuItems, viewSync, askClaude, howUpdate, doc.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -24,6 +25,7 @@
 //   - файл карточки берём fetch с claude.ai (/files/<id>/contents) — запрос со страницы, куки те же; в просмотре текст
 //     уже есть (hv.copyText) — второй раз не качаем.
 //   - окно подтверждения — extFloat с id 'mods-install' (не в EXT_LIST): после F5 не поднимается (extLoad его не знает).
+//   - для проверок, не мёртвое: D.modsChat.fromUrl — его читает только юнит; модули не читают — не убирать.
 // Проверка: сценарий стенда plans/shots/r6-moduli2/zones/r6m/ (kartochka.js — меню карточки, просмотр, окно).
 // Образец вызова:
 //   D.modsChat.confirm(code);     // окно «Установить модуль» по коду с шапкой darhanio-module
@@ -35,19 +37,25 @@
   const WIN = 'mods-install';
   const FILE = /\.darhanio\.js$/i;
   const doc = () => `https://${D.glass.REPO}/blob/main/docs/X-API.md`;
-  const T = () => (extRu()
-    ? { install: 'Установить модуль', update: 'Обновить модуль', go: 'Установить', upTo: (v) => (v ? D.t(`Обновить до v${v}`, `Update to v${v}`) : D.t('Обновить', 'Update')), cancel: 'Отмена',
-      was: (a, b) => D.t(`Сейчас ${a ? `v${a}` : 'без версии'} → станет ${b ? `v${b}` : 'без версии'}`, `Now ${a ? `v${a}` : 'no version'} → will be ${b ? `v${b}` : 'no version'}`), can: 'Модуль сможет:',
-      list: ['показывать своё окно, меню и плашки Darhanio', 'видеть и менять страницу claude.ai — чаты и поле ввода', 'отправлять запросы с claude.ai от вашего имени', 'хранить свои данные в Darhanio'],
-      not: 'Не сможет: настройки Chrome, другие вкладки, файлы компьютера.', neu: (a) => D.t(`Есть Darhanio новее: модулю нужен api ${a}`, `Needs a newer Darhanio: module requires api ${a}`), how: 'Как обновить',
-      net: 'Файл модуля не скачался', asked: 'Просьба уже в поле ввода', put: 'Просьба в поле ввода, файл модуля — вложением. Допишите и отправьте',
-      copied: 'Просьба скопирована — вставьте в поле ввода ⌘V', nofield: 'Не получилось вставить просьбу: поле ввода не найдено' }
-    : { install: 'Install module', update: 'Update module', go: 'Install', upTo: (v) => (v ? `Update to v${v}` : 'Update'), cancel: 'Cancel',
-      was: (a, b) => `Now ${a ? `v${a}` : 'no version'} → will be ${b ? `v${b}` : 'no version'}`, can: 'The module can:',
-      list: ['show its window, menus and toasts in Darhanio', 'see and change the claude.ai page — chats and the message box', 'send requests from claude.ai as you', 'keep its own data in Darhanio'],
-      not: 'It can’t: Chrome settings, other tabs, your computer’s files.', neu: (a) => `Newer Darhanio is out: the module needs api ${a}`, how: 'How to update',
-      net: 'Could not download the module file', asked: 'Already in the message box', put: 'Request added, module file attached. Add details and send',
-      copied: 'Copied: paste into the message box ⌘V', nofield: 'Message box not found' });
+  const T = () => ({
+    install: D.t('Установить модуль', 'Install module'), update: D.t('Обновить модуль', 'Update module'),
+    go: D.t('Установить', 'Install'), cancel: D.t('Отмена', 'Cancel'),
+    upTo: (v) => (v ? D.t(`Обновить до v${v}`, `Update to v${v}`) : D.t('Обновить', 'Update')),
+    was: (a, b) => D.t(`Сейчас ${a ? `v${a}` : 'без версии'} → станет ${b ? `v${b}` : 'без версии'}`, `Now ${a ? `v${a}` : 'no version'} → will be ${b ? `v${b}` : 'no version'}`),
+    can: D.t('Модуль сможет:', 'The module can:'),
+    list: [
+      D.t('показывать своё окно, меню и плашки Darhanio', 'show its window, menus and notifications in Darhanio'),
+      D.t('видеть и менять страницу claude.ai — чаты и поле ввода', 'see and change the claude.ai page, including chats and the message box'),
+      D.t('отправлять запросы с claude.ai от вашего имени', 'send requests from claude.ai on your behalf'),
+      D.t('хранить свои данные в Darhanio', 'store its own data in Darhanio'),
+    ],
+    not: D.t('Не сможет: настройки Chrome, другие вкладки, файлы компьютера.', 'It can’t access Chrome settings, other tabs or files on your computer.'),
+    neu: (a) => D.t(`Есть Darhanio новее: модулю нужен api ${a}`, `Update Darhanio: this module requires API ${a}`),
+    how: D.t('Как обновить', 'How to update'), net: D.t('Файл модуля не скачался', 'Could not download the module file'),
+    asked: D.t('Просьба уже в поле ввода', 'Already in the message box'),
+    put: D.t('Просьба в поле ввода. Перед отправкой проверьте вложение', 'Request added. Check the attachment before sending'),
+    manual: D.t('Модуль не прикрепился. В его меню выберите «Сохранить файл» и прикрепите файл вручную.', 'Couldn’t attach the module. Choose “Save file” in its menu and attach the file manually.'),
+  });
 
   function howUpdate() { window.open(`https://${D.glass.REPO}#${extRu() ? 'установить' : 'install'}`, '_blank', 'noopener'); }
 
@@ -58,13 +66,16 @@
     const m = p.mod, t = T(), was = D.mods.list().find((x) => x.id === m.id), neu = m.api > D.mods.API;
     D.hvw.extWins.get(WIN)?.close();
     const W = 380, H = 330;
-    const w = extFloat({ id: WIN, title: was ? t.update : t.install, noMax: true, lim: { w: 320, h: 260 },
+    const w = extFloat({ id: WIN, title: was ? t.update : t.install, noMax: true, lim: { w: 320, h: 260 }, onClose: () => offLang(),
       rect: { l: Math.round((innerWidth - W) / 2), t: Math.max(56, Math.round((innerHeight - H) / 2)), w: W, h: H } });
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
     const root = el('div', 'eo-modi');
     const head = el('div', 'eo-modi-head');
     const txt = el('div');
-    txt.append(el('div', 'eo-modi-name', extRu() ? m.ru : m.en), el('div', 'eo-modi-sub', [m.ver && `v${m.ver}`, `api ${m.api || '—'}`, m.id].filter(Boolean).join(' · ')));
+    const name = el('div', 'eo-modi-name', extRu() ? m.ru : m.en);
+    name.translate = false; // имя модуля задаёт автор
+    const offLang = D.on('lang', () => { name.textContent = extRu() ? m.ru : m.en; });
+    txt.append(name, el('div', 'eo-modi-sub', [m.ver && `v${m.ver}`, `api ${m.api || '—'}`, m.id].filter(Boolean).join(' · ')));
     head.append(D.hv.hvIcon(m.icon, 24), txt);
     root.append(head);
     if (was) root.append(el('div', 'eo-modi-sub', t.was(was.ver, m.ver)));
@@ -85,7 +96,8 @@
     no.type = go.type = 'button';
     go.disabled = neu;
     no.addEventListener('click', () => w.close());
-    go.addEventListener('click', async () => { go.disabled = true; w.close(); await D.mods.install(code); });
+    // DOM окна общий со страницей. Синтетический щелчок не подтверждает установку кода.
+    go.addEventListener('click', async (e) => { if (!e.isTrusted || neu || go.disabled) return; go.disabled = true; w.close(); await D.mods.install(code); });
     btns.append(no, go);
     root.append(btns);
     w.body.append(root);
@@ -99,17 +111,21 @@
 
   // Файл из чата: адрес копии на claude.ai → текст → окно.
   async function fromUrl(url) {
-    let code = null;
-    try { const r = await fetch(url, { credentials: 'include' }); if (r.ok) code = await r.text(); } catch (e) { console.warn('Darhanio: файл модуля', e); }
-    if (signal.aborted) return;
-    if (code == null) { D.ui.toast(T().net, 3500); return; }
-    confirm(code);
+    if (!D.hv.HV_COPY.test(url)) return D.ui.toast(T().net, 3500);
+    // 0.8.457: срок ожидания и причина отказа (401/403/408/429) — из D.api.chatFile.
+    let code;
+    try { code = await D.api.chatFile(url); }
+    catch (e) {
+      if (!signal.aborted) D.ui.toast(e?.why ? `${T().net} — ${e.why}` : T().net, 4500);
+      return;
+    }
+    if (!signal.aborted) confirm(code);
   }
   const cardFile = (src) => {
     const card = src?.closest?.(SEL.fileCard);
     const a = src?.closest?.(SEL.dlA) || card?.querySelector(SEL.dlA);
     const name = a?.getAttribute('download') || '';
-    return FILE.test(name) && a.href ? { url: a.href, name } : null;
+    return FILE.test(name) && D.hv.HV_COPY.test(a.href) ? { url: a.href, name } : null;
   };
   D.menu.inject.add({
     id: 'mods-card', menu: 'card', prio: 1, // после «Скачать» ролика (0)
@@ -151,19 +167,20 @@
 
   // «Попросить Claude обновить»: просьба в поле ввода (в конец, черновик цел), файл модуля — вложением.
   async function askClaude(m) {
-    const t = T(), file = `${m.id}.darhanio.js`;
+    const file = `${m.id}.darhanio.js`;
     const ed = D.prompt.field();
-    if (ed?.textContent.includes(file)) { ed.focus(); D.ui.toast(t.asked); return; }
+    if (ed?.textContent.includes(file)) { ed.focus(); D.ui.toast(T().asked); return; }
     const text = extRu()
-      ? `Модуль Darhanio «${m.ru}» (${file}, во вложении) выключился: ${m.err || 'ошибка'}. Поправь его по контракту DarhanioExt api ${D.mods.API} — ${doc()} — и пришли один файл ${file} целиком: первой строкой шапка darhanio-module с тем же id, "api":${D.mods.API} и новой "version". Что ещё: `
-      : `My Darhanio module "${m.en}" (${file}, attached) was turned off: ${m.err || 'error'}. Fix it against the DarhanioExt api ${D.mods.API} contract — ${doc()} — and send one whole file ${file}: the darhanio-module header first, same id, "api":${D.mods.API} and a new "version". Also: `;
-    D.prompt.attach(new Blob([m.code], { type: 'text/javascript' }), file);
+      ? `Модуль Darhanio «${m.ru}» (${file}) выключился: ${m.err || 'ошибка'}. Поправь его по контракту DarhanioExt api ${D.mods.API} — ${doc()} — и пришли один файл ${file} целиком: первой строкой шапка darhanio-module с тем же id, "api":${D.mods.API} и новой "version". Что ещё: `
+      : `My Darhanio module "${m.en}" (${file}) was turned off: ${m.err || 'error'}. Fix it against the DarhanioExt api ${D.mods.API} contract — ${doc()} — and send one whole file ${file}: the darhanio-module header first, same id, "api":${D.mods.API} and a new "version". Also: `;
+    const attached = ed && D.prompt.attach(new Blob([m.code], { type: 'text/javascript' }), file);
     if (await D.glass.promptInsert(text)) {
-      D.ui.toast(t.put, 4200);
+      if (!attached) return D.ui.toast(T().manual, 7000);
+      D.ui.toast(T().put, 4200);
       document.querySelector('.eo-toast')?.setAttribute('data-eo-toast-dot', '');
       return;
     }
-    try { await navigator.clipboard.writeText(text); D.ui.toast(t.copied, 4000); } catch { D.ui.toast(t.nofield, 4000); }
+    return D.glass.promptFallback(text, attached ? D.t('Проверьте вложение перед отправкой.', 'Check the attachment before sending.') : T().manual);
   }
 
   D.modsChat = { confirm, fromUrl, menuItems, viewSync, askClaude, howUpdate, doc };

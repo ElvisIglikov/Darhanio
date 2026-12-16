@@ -9,6 +9,7 @@
 //   feat/dock.js (D.dock.setVar).
 // Зовут: feat/dock-4.js ×1.
 // Отдаёт D.dock: fitRow, navPath.
+// Пишет в чужое: D.dock.fitSig.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - плавная подгонка строки: раскладка и шрифт — в
@@ -77,6 +78,27 @@
      (первый вызов один раз снимает метки, оставленные прежней копией). */
   const ROW_VARS = ['--eo-row-fs', '--eo-row-base'];
   let fitEl;
+  /* noch-kacheli2 (kosyaki п.32, капсула поля шире-уже на ~5 px, «87 тыс.» прыгает): в полном
+     просмотре «строкой» правый край поля — по кольцу строки модели (kit/cols.js promptAlign, по чернилам svg), а отступ
+     кольца от края строки зависит от её шрифта; шрифт подбирает fitRow по ширине поля. Петля ширина → шрифт → ширина:
+     окно 788 (pole-rod) — поле 427 px, влезает 9,5 px → кольцо сдвинулось, поле 425,5 → 9,5 не влезает, 9 → поле 427 → …
+     каждый кадр (рамка 258 ↔ 263). Решение с памятью, как uzkoStep (feat/dock-tablet.js) и tabMin: шрифт, ужатый на
+     ширине w (больший там не влез), не растёт обратно, пока поле не станет шире w на FIT_H — окно раздвинули; другое
+     содержимое строки (текст, слова, шрифт панели) или другая строка — память снимаем. Ужимать — всегда сразу.
+     Память — своя у каждого вида поля (vid: «строка» / раскрытое, html.eo-open; kosyaki п.32, вторая петля): ширина
+     поля в двух видах разная (382 ↔ 402 px), и шрифт, ужатый «строкой» на 384, раскрытое держало 8 px, хотя там влезает
+     13, — а следующим кадром отпускало (402 > 384 + FIT_H): шрифт строки менялся, и uzkoStep (dock-tablet.js) снимал
+     «узко» — раскрытое ↔ «строка» по кругу (окно 768 после прохода шагом 4 px; прямой переход 1440 → 768 — смен 0).
+     Смена вида — подбор с чистого листа. */
+  const FIT_H = 8;
+  const fitMem = { el: null, key: '', vid: false, w: 0, fs: 0 };
+  // fs — шрифт, подобранный замером этого кадра (base — не ужимали), pw — ширина поля, vid — поле раскрыто. Возвращает шрифт строки.
+  const fitStep = (mem, el, key, vid, pw, fs, base) => {
+    if (mem.el === el && mem.key === key && mem.vid === vid && fs > mem.fs && pw < mem.w + FIT_H) return mem.fs;
+    if (fs < base) Object.assign(mem, { el, key, vid, w: pw, fs });
+    else mem.el = null;
+    return fs;
+  };
   const unfit = (e) => { e.removeAttribute('data-eo-fitrow'); e.removeAttribute('data-eo-fit'); for (const n of ROW_VARS) e.style.removeProperty(n); };
   function fitRow() {
     const prompt = document.querySelector(SEL.prompt);
@@ -106,7 +128,8 @@
     const waves = D.dock.rowWaves(row); // волна диктовки — вне замера
     const k = dock ? D.fonts.panelScale() : 1; // размер текста правой панели — только в доке
     // Ширина самой строки — тоже: место у строки меняется и при той же ширине поля (соседи в подвале поля).
-    const sig = Math.round(prompt.getBoundingClientRect().width) + ':' + Math.round(row.getBoundingClientRect().width) + '|' + row.textContent + '|' + row.getElementsByTagName('*').length + '|' +
+    const pw = prompt.getBoundingClientRect().width;
+    const sig = Math.round(pw) + ':' + Math.round(row.getBoundingClientRect().width) + '|' + row.textContent + '|' + row.getElementsByTagName('*').length + '|' +
       [...row.querySelectorAll('[data-eo-en]')].map((e) => e.getAttribute('data-eo-en')).join(',') + '|' + D.fonts.panelFont().id + D.fonts.pfFaceState + '|' + k; // состояние файла шрифта: догрузился — перемерить
     /* у него
        «Opus …» и «Aut» на 0.8.56 и на большом мониторе, а подбор шёл только при смене подписи (sig) — ширина поля, текст,
@@ -135,11 +158,15 @@
     const fitOn = () => { if (!row.hasAttribute('data-eo-fit')) row.setAttribute('data-eo-fit', ''); };
     if (k !== 1) { D.dock.setVar('--eo-row-fs', base, row); fitOn(); } // при 100 % режим подгона не включаем
     // Подбор сразу, в этом же кадре (раньше по 0,5 px за кадр — строка заметно «ужималась»).
-    for (let fs = base; D.dock.rowCut(row) && fs > 8; ) {
+    let fs = base;
+    while (D.dock.rowCut(row) && fs > 8) {
       fs -= 0.5;
       row.style.setProperty('--eo-row-fs', `${fs}px`);
       fitOn();
     }
+    // Больший шрифт влез, а поле — в пределах FIT_H от ширины, где он не влезал: держим прежний (петля с promptAlign, выше).
+    const keep = fitStep(fitMem, row, sig.slice(sig.indexOf('|')), html.classList.contains('eo-open'), pw, fs, base);
+    if (keep !== fs) { row.style.setProperty('--eo-row-fs', `${keep}px`); fitOn(); }
     // Мельче нельзя, а всё равно не влезло — пусть claude.ai сам ужмёт колонку с «…», чем строка наедет на кнопки.
     if (D.dock.rowCut(row)) row.setAttribute('data-eo-fitrow', 'min');
     // волне диктовки — только то, что осталось после строки (с промежутком у её родителя).

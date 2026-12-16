@@ -2,13 +2,20 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.icon, D.signal.
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Опоры: D.signal.
+// Зовут: kit/win.js ×4, kit/menu.js ×3, feat/themes-first.js ×3, kit/menu-inject.js ×2, feat/nav-newtab.js ×2,
+//   feat/html-2.js ×2, feat/pole-menu.js ×2, feat/video-feed.js ×2, feat/ext.js ×2, feat/uizoom.js ×1,
+//   feat/annot-panel.js ×1, kit/toast.js ×1, feat/viewer-6.js ×1, feat/viewer-8.js ×1, feat/theme-menu.js ×1,
+//   feat/themes-menu.js ×1, feat/html.js ×1, feat/html-panel.js ×1, feat/html-tiles-view.js ×1, feat/html-menu.js ×1,
+//   feat/html-win.js ×1, feat/html-monitor.js ×1, feat/fonts.js ×1, feat/video.js ×1, feat/uizoom-2.js ×1,
+//   feat/modes.js ×1, feat/mic.js ×1, feat/ochered.js ×1, feat/shot-dubl.js ×1, feat/feed-3.js ×1,
+//   feat/feed-polya.js ×1, feat/bookmarks-2.js ×1, feat/bookmarks-4.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1,
+//   feat/select-2.js ×1, feat/select-3.js ×1.
+// Отдаёт D: el, q, wait, esc, staticFragment, icon, motion, popIn.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
-//   - одна сборка элемента вместо десятка своих `mk`/`el` по файлам (план распила, п. 3.3); существующих потребителей
-//     Р2.2 не переводит — переходят зоны в волне 3.
+//   - одна сборка элемента вместо десятка своих `mk`/`el` по файлам (план распила, п. 3.3); своих `mk` у зон не
+//     осталось, D.el и соседей зовут 39 модулей (поимённо — «Зовут» выше).
 //   - слушатели из D.el (`onclick: fn`) — с D.signal: после автообновления старая копия молчит (правило модуля 6).
 //   - D.wait по истечении срока или при отмене копии отвечает null, а не ошибкой: ждущему не нужен catch.
 //   - значок — всегда новый узел: один узел в двух местах DOM переехал бы из первого во второе.
@@ -17,7 +24,7 @@
 //   - D.icon.add списком — один <path> (D.icon.pathD, r22-ikonki): части отдельными путями при полупрозрачном цвете
 //     ярче на пересечениях; svg строкой — тоже одним path, если части одного вида (обводка без заливки).
 //   - svg строкой разбирает DOMParser (без innerHTML); строка — только своя, не текст страницы.
-//   - D.wait держит свой MutationObserver до ответа: ждать долго — через D.step/D.onMutate (r2-cikl), не D.wait.
+//   - D.wait держит свой MutationObserver до ответа: ждать долго — шагом цикла D.step (r2-cikl), не D.wait.
 // Проверка: tools/test/kit/yadro/.
 // Образец вызова:
 //   const b = D.el('button', { class: 'eo-x', 'aria-label': D.T.close, onclick: close }, D.icon('close'));
@@ -59,6 +66,33 @@
     signal.addEventListener('abort', onAbort);
   });
   const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  // Копии ленты и панелей из хранилища. В template скрипты, рамки и картинки ещё не активны.
+  // Теневое дерево кода восстанавливаем только после той же очистки, что прошла сама строка.
+  function staticFragment(markup) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = markup;
+    const clean = (root) => {
+      for (const x of root.querySelectorAll('*')) {
+        if (/^(?:script|iframe|object|embed|link|meta|base|form|foreignObject|animate\w*|set)$/i.test(x.localName)) { x.remove(); continue; }
+        if (x.localName === 'template') {
+          const host = x.parentElement;
+          if (x.content && host && !host.shadowRoot && x.getAttribute('shadowrootmode') === 'open') {
+            clean(x.content);
+            try { host.attachShadow({ mode: 'open' }).append(x.content); } catch { x.replaceWith(x.content.textContent); continue; }
+          }
+          x.remove();
+          continue;
+        }
+        if (x.localName === 'style' && root === tpl.content) { x.remove(); continue; }
+        for (const a of [...x.attributes]) {
+          if (/^on|^(id|name|is|href|xlink:href|srcset|srcdoc|action|formaction|form|autofocus|poster|background|ping)$/i.test(a.name)) x.removeAttributeNode(a);
+          if (a.name === 'src' && !(x.localName === 'img' && /^(?:\/(?![\/\\])|(?:blob:)?https:\/\/claude\.ai\/|data:image\/)/i.test(a.value.replace(/[\t\n\r]/g, '')))) x.removeAttributeNode(a);
+        }
+      }
+    };
+    clean(tpl.content);
+    return tpl.content;
+  }
   const icons = new Map(); // имя → образец <svg>
   const icon = (name) => {
     const s = icons.get(name);
@@ -76,8 +110,10 @@
         el('path', { d: icon.pathD(svg) }));
     } else if (svg instanceof Element) s = svg.cloneNode(true);
     else if (typeof svg === 'string') {
-      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      if (doc.documentElement?.localName === 'svg' && !doc.getElementsByTagName('parsererror').length) s = document.importNode(doc.documentElement, true);
+      /* строка без xmlns (набор D.menu.SVG) в разборе XML — <svg> вне пространства SVG: значок 0×0, «Удалить» в
+         меню своей темы выходил без корзины. xmlns дописываем; не SVG после разбора — ошибка, как у битой строки. */
+      const doc = new DOMParser().parseFromString(/^\s*<svg\b[^>]*\sxmlns=/.test(svg) ? svg : svg.replace(/^\s*<svg\b/, `<svg xmlns="${SVG_NS}"`), 'image/svg+xml');
+      if (doc.documentElement?.localName === 'svg' && doc.documentElement.namespaceURI === SVG_NS && !doc.getElementsByTagName('parsererror').length) s = document.importNode(doc.documentElement, true);
     }
     if (!s) { console.error(`Darhanio: D.icon.add('${name}') — нужен <svg>: строкой, узлом или списком путей`); return; }
     icons.set(name, s);
@@ -97,5 +133,5 @@
       : `scale(${parseFloat(cs.getPropertyValue(kind === 'win' ? '--eo-win-scale' : '--eo-pop-scale')) || 1})`;
     return el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], motion(kind === 'win' ? 'win' : 'pop'));
   };
-  Object.assign(D, { el, q, wait, esc, icon, motion, popIn });
+  Object.assign(D, { el, q, wait, esc, staticFragment, icon, motion, popIn });
 })();

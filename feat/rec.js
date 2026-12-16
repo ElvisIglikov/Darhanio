@@ -3,7 +3,8 @@
 //
 // Разделы: 47. Запись экрана — кнопка правее «⌄».
 // Стили: css/46-rec.css.
-// Опоры: D.html, D.menu, D.ru, D.sidePane, D.signal, D.t, D.unit, kit/toast.js (D.ui.toast).
+// Опоры: D.html, D.ru, D.sidePane, D.signal, D.t, D.unit, kit/menu.js (D.menu.shut, D.menu.open),
+//   kit/toast.js (D.ui.toast), kit/prompt.js (D.prompt.attach), kit/download.js (D.download.save).
 // Зовут: feat/viewer-8.js ×1.
 // Отдаёт D.rec: fmtMB, recButton.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -314,20 +315,12 @@
     const hms = [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, '0')).join('.');
     const file = new File([blob], D.t(`Запись экрана ${hms}.${mp4 ? 'mp4' : 'webm'}`, `Screen recording ${hms}.${mp4 ? 'mp4' : 'webm'}`), { type });
     const size = [`${fmtMB(blob.size, true)} · ${r.silent ? 'без звука' : 'со звуком'}`, `${fmtMB(blob.size, false)} · ${r.silent ? 'no sound' : 'with sound'}`];
-    const input = document.querySelector('.epitaxy-prompt input[type="file"]');
-    if (input) {
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      input.files = dt.files;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
+    if (D.prompt.attach(file)) { // поле основного чата, не бокового claude.ai (⌘;) раньше в DOM
       D.ui.toast(D.t(`${why[0]}Ролик ${recLen(ms)} · ${size[0]} — в поле ввода`, `${why[1]}Video ${recLen(ms)} · ${size[1]} — added to the message`), r.broke ? 6000 : 3500);
     } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      // Одно скачивание для всех — kit/download.js (шаг 6д): a[download] по blob: с именем File, адрес живёт
+      // минуту, как было; ссылка жмётся сразу, в этом вызове — промис не ждём, плашка та же.
+      D.download.save(file);
       D.ui.toast(D.t(`${why[0]}Поля ввода нет — ролик ${recLen(ms)} · ${size[0]} сохранён в Загрузки`, `${why[1]}No message box — video ${recLen(ms)} · ${size[1]} saved to Downloads`), r.broke ? 6000 : 5000);
     }
   }
@@ -358,7 +351,7 @@
   function recButton() {
     if (!REC_SHOWN && !recNow) { if (rec && !rec.hidden) rec.hidden = true; return; }
     const plus = (html.classList.contains('eo-dock') && sidePane()?.querySelector('button[aria-label="Новая вкладка"], button[aria-label="New tab"]')) || null;
-    const chev = document.querySelector('[data-eo-tb-chev]');
+    const chev = document.querySelector('[data-eo-tb-chev]:not([data-eo-fold-trig])'); // спрятанная под плашкой «•••» — не граница
     const p = plus?.getBoundingClientRect();
     const c = chev?.getBoundingClientRect();
     const g = document.querySelector('[data-eo-tb-end]');

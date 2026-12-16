@@ -6,6 +6,7 @@
 // Опоры: D.html, D.signal, feat/html-2.js (D.hv.hvpIO), feat/html-panel.js (D.hv.hv).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
+// Пишет в чужое: D.hv.hv.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - уборка HTML-просмотра при выключении копии: панели, превью, окна и классы снимаются по abort — новая копия
@@ -18,7 +19,7 @@
   const { html, signal } = D;
   signal.addEventListener('abort', () => {
     D.hv.hvpIO.disconnect();
-    document.querySelectorAll('.eo-hvp-row, .eo-hvp-pop, .eo-hvw').forEach((x) => x.remove());
+    document.querySelectorAll('.eo-hvp-row, .eo-hvp-pop, .eo-hvt-card, .eo-hvw').forEach((x) => x.remove());
     document.querySelectorAll('[data-eo-hvp-src]').forEach((x) => x.removeAttribute('data-eo-hvp-src'));
     html.classList.remove('eo-hvw-drag');
   });

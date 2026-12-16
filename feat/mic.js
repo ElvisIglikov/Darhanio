@@ -3,9 +3,10 @@
 //
 // Разделы: 47б. Микрофон поля ввода — 🟢 Dictator или встроенная диктовка.
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.menu, D.signal, D.t, D.early, D.SEL, D.KEYS, D.wait, core/store.js (D.store.get, D.store.set),
-//   kit/voice.js (D.voice.start, D.voice.busy), kit/toast.js (D.ui.toast), feat/sync.js (D.sync.syncSt).
-// Зовут: feat/annot-mark.js ×2.
+// Опоры: D.KEYS, D.SEL, D.early, D.qsAll, D.signal, D.t, D.wait, core/store.js (D.store.get, D.store.set),
+//   kit/voice.js (D.voice.start, D.voice.busy), feat/sync.js (D.sync.syncSt), kit/menu.js (D.menu.open),
+//   kit/toast.js (D.ui.toast).
+// Зовут: feat/annot-mark.js ×2, feat/ochered.js ×2.
 // Отдаёт D.mic: micView, micMode, dictHave.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -29,6 +30,7 @@
   // dictation»…); соседняя [data-action="microphone"] — меню устройства и языка claude.ai, её не трогаем. Новая разметка
   // claude.ai: data-action нет, кнопка одна — нажатие пишет, правая кнопка (Shift+F10) — её настройки (язык, удержание).
   const MIC_SEL = 'button[data-action="dictate"], button[aria-pressed][aria-keyshortcuts="Shift+F10"]';
+  const MIC_ANY = 'button[data-action="dictate"], button[aria-keyshortcuts="Shift+F10"]'; // data-action, aria-keyshortcuts — в QS_ATTR
   let micPass = false; // «Настройки микрофона…» нашего меню — правую кнопку отдаём claude.ai
   // По умолчанию: своя сборка — Dictator; пакет магазина — встроенная диктовка (r7-store): у людей Dictator нет, а режим
   // Dictator гасит родной микрофон claude.ai и зовёт dictator:// — кнопка ничего бы не делала. Выбор в меню — запомнен.
@@ -148,7 +150,9 @@
   // Подсказка у кнопки — в ней и режим (постоянной зелёной точки «режим Dictator» больше нет).
   function micView() {
     const on = micMode() === 'dictator';
-    for (const b of document.querySelectorAll(MIC_SEL)) {
+    // кнопки — из памяти узлов вне ленты (D.qsAll, core/ns.js), не поиск по всему документу на каждый кадр
+    // (1,4 мс, lenta-4000); aria-pressed память не видит — отбор тем же MIC_SEL.
+    for (const b of D.qsAll(MIC_ANY).filter((e) => e.isConnected && e.matches(MIC_SEL))) {
       const tip = on ? D.t('Диктовка (Dictator)', 'Dictation (Dictator)') : D.t('Диктовка', 'Dictation'); // подсказка 1–3 слова; выбор микрофона — правой кнопкой
       // вид — как у родных (kit/toast.js); родная подсказка claude.ai в две строки над нашей прячется (css/38-toast.css)
       if (b.dataset.eoTip !== tip) b.dataset.eoTip = tip;

@@ -1,10 +1,15 @@
 /* Меню по правой кнопке на картинке поля (content.js, раздел 16) — как родные меню claude.ai. */
 .eo-ctx, .eo-pf-sub, .eo-rare-sub {
   position: fixed; z-index: 2147483100; min-width: 190px; padding: 5px; border-radius: 12px;
+  box-sizing: border-box; max-width: calc(100vw - 16px);
   background: var(--cds-surface-popover, #2a2a2a); color: var(--cds-text-primary, #eee);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.35); font: 14px/1.2 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), var(--eo-shadow-pop); font: 14px/1.2 system-ui, -apple-system, sans-serif;
 }
-.eo-ctx-head { padding: 6px 10px 5px; font-size: 12px; opacity: 0.55; }
+/* Только длинный список получает прокрутку (D.menu.rect). В обычном меню оставляем
+   видимыми подменю и обводку фокуса. У журнала и пристыкованного меню свои размеры. */
+:is(.eo-ctx, .eo-pf-sub):where(:not(.eo-ctx-joined, .eo-dl-log)) { max-height: calc(100vh - 16px); }
+:is(.eo-ctx, .eo-pf-sub)[data-eo-scroll] { overflow-y: auto; overscroll-behavior: contain; }
+.eo-ctx-head { padding: 6px 10px 5px; font-size: 12px; opacity: 0.55; overflow-wrap: anywhere; }
 /* меню шапки вплотную под меню claude.ai (⌄ у названия, «Новая вкладка») — одно меню: стык без скруглений,
    тонкая линия стыка — от нашей рамки; места снизу нет — над ним (eo-ctx-joined-up). */
 .eo-ctx.eo-ctx-joined { border-top-left-radius: 0; border-top-right-radius: 0; }
@@ -18,14 +23,24 @@
 /* место значка — 20 px, как .eo-mi-icon наших пунктов ниже (значок 16 по центру): подпись в одну линию с ними */
 .eo-ctx-joined-top > .eo-sub-row > svg:not(.eo-ctx-mark, .eo-ctx-go) { margin: 0 2px; }
 .eo-ctx-joined-top > .eo-sub-row > span:not(.eo-ctx-val) { flex: 1; min-width: 0; }
-/* r21-lenta-menu: наш пункт в родном меню, открывающий своё меню (D.menu.inject more) — стрелка «›» у правого края, как у строк подменю */
-[data-eo-inject] > svg.eo-ctx-go { flex: none; margin: 0 -3px 0 auto; padding-left: 12px; box-sizing: content-box; opacity: 0.45; }
+/* astra/paneli-1213: подпись строки с подменю сжимается с многоточием (тесное «Оформление чата», узкое окно);
+   стрелку к краю ставит правило r30 ниже. */
+.eo-pf-row > span:not(.eo-ctx-val) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* r30-menu-hvosty: стрелка «›» строки с подменю — одна на все наши меню (движок, «Оформление» и его панели, наш пункт в
+   родном меню, r21-lenta-menu): рисунок движка (GO, 14 px, бледный) у правого края строки, значение перед ней — вплотную
+   (6 px). Коробка заходит в поле строки на 3 px (в ней справа 4 px пустоты): рисунок стоит на отступе текста слева, как у
+   claude.ai (шеврон с -me-1; замер по пикселям: подпись 16–17 px от левого края, шеврон 17 px от правого). Было: у
+   «Масштаб ›» без значения — стрелка сразу за словом, в «Оформлении» — своя стрелка 16 px на 5 px левее. */
+svg:is(.eo-ctx-go, .eo-input-arrow) { flex: none; width: 14px; height: 14px; margin: 0 -3px 0 auto; opacity: 0.45; }
+:is(.eo-ctx-val, .eo-theme-ver) + svg:is(.eo-ctx-go, .eo-input-arrow) { margin-left: -4px; }
+[data-eo-inject] > svg.eo-ctx-go { padding-left: 12px; box-sizing: content-box; }
 /* Папка файла под именем в шапке меню HTML. */
 .eo-ctx-dir { max-width: 280px; margin-top: 2px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .eo-ctx-item {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 10px; border: 0; border-radius: 8px;
   background: transparent; color: inherit; font: inherit; line-height: 20px; text-align: left; cursor: pointer;
-  /* строка 28 px — как у родных пунктов меню claude.ai (4px 10px, строка 20px) */
+  /* Одна строка — 28 px, с подписью — по содержимому. Сбрасываем высоту [role^=menuitem] страницы. */
+  height: auto; min-height: 28px;
   /* строка-div (поле «Мой текст» надписи, размер шрифта) — как кнопка: отступы внутри 100 %, не за краем меню (glaza-C) */
   box-sizing: border-box;
 }
@@ -49,6 +64,11 @@
 /* часть 2: редкие пункты меню сессии спрятаны (content.js, chevRareItems) — их копии в подменю «Ещё ›»;
    подсветка строки подменю стрелками — data-highlighted (фокус остаётся в меню claude.ai). */
 [role="menu"] [data-eo-rare] { display: none !important; }
+/* родное меню не влезло ни под кнопкой, ни над ней — сбоку от кнопки и во всю свою высоту (kit/menu-inject.js,
+   fit). Сдвиг — translate: его base-ui не пишет (свой transform пишет в style позиционера); высота — поверх
+   max-h-[var(--available-height)] меню. */
+[data-eo-menu-fit] { translate: var(--eo-menu-fit-x) var(--eo-menu-fit-y); }
+[data-eo-menu-fit] > [role] { max-height: var(--eo-menu-fit-h); }
 .eo-rare-sub .eo-ctx-item[data-highlighted] { background: rgba(255, 255, 255, 0.08); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-rare-sub .eo-ctx-item[data-highlighted] { background: rgba(0, 0, 0, 0.06); }
 

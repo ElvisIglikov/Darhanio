@@ -9,12 +9,12 @@
 // Зовут: feat/html-panel.js ×17, feat/html-menu.js ×14, feat/html-tiles.js ×8, feat/html-monitor.js ×8,
 //   feat/html-2.js ×7, feat/files.js ×7, feat/html-win.js ×6, feat/video-feed.js ×6, feat/html-tiles-view.js ×5,
 //   feat/viewer-8.js ×4, feat/header.js ×3, feat/uizoom-2.js ×3, feat/pdf.js ×3, feat/themes-menu.js ×2,
-//   feat/pole-menu.js ×2, feat/feed-links.js ×2, feat/feed-polya.js ×2, feat/ext.js ×2, feat/mods-okno.js ×2,
-//   feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1, feat/themes-first.js ×1, feat/nav-newtab.js ×1,
-//   feat/feed.js ×1, feat/header-2.js ×1, feat/fonts.js ×1, feat/feed-2.js ×1, feat/ovf.js ×1, feat/feed-align.js ×1,
-//   feat/bookmarks-3.js ×1, feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/select.js ×1,
-//   feat/select-2.js ×1, feat/mods.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1,
-//   feat/nav-edit.js ×1.
+//   feat/ovf.js ×2, feat/pole-menu.js ×2, feat/feed-links.js ×2, feat/feed-polya.js ×2, feat/ext.js ×2,
+//   feat/mods-okno.js ×2, feat/mods-chat.js ×2, feat/limits.js ×1, feat/uizoom.js ×1, feat/viewer-7.js ×1,
+//   feat/themes-first.js ×1, feat/nav-newtab.js ×1, feat/feed.js ×1, feat/header-2.js ×1, feat/fonts.js ×1,
+//   feat/feed-2.js ×1, feat/ochered.js ×1, feat/attach-menu.js ×1, feat/feed-align.js ×1, feat/bookmarks-3.js ×1,
+//   feat/ext-api.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/select.js ×1, feat/select-2.js ×1,
+//   feat/mods.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1, feat/nav-notes.js ×1, feat/nav-edit.js ×1.
 // Отдаёт D.hv: HV_MODES, HV_Z_KEY, HV_MD, HV_SCOPE, HV_TEXT, HV_ERR, HV_ICONS, hvIcon, hvPathD, hvExt, hvBase, hvCwd,
 //   hvFileUrl, hvOnMac, HV_COPY, hvRel, hvAskFolder, hvFind, HV_MODE_KEY, HV_W_KEY, HV_WIDE, HV_CHAT_MIN,
 //   HV_TILES_KEY, HV_TILES_OFF, HV_TILES_MAX, hvMode, hvFrac, hvCwdAny, hvPdfCopy, hvAtt.
@@ -89,7 +89,7 @@
   const HV_TEXT = {
     get side() { return D.t('Рядом с чатом', 'Beside chat'); }, get wide() { return D.t('Рядом — шире', 'Beside — wider'); }, get chat() { return D.t('Весь чат', 'Over chat'); }, get full() { return D.t('Всё окно', 'Full window'); }, get tab() { return D.t('Новая вкладка', 'New tab'); }, get copy() { return D.t('Копировать ссылку', 'Copy link'); },
     get edit() { return D.t('Править текст', 'Edit text'); }, get save() { return D.t('Сохранить (⌘S)', 'Save (⌘S)'); }, get cancel() { return D.t('Выйти из правки (Esc)', 'Stop editing (Esc)'); }, get unsaved() { return D.t('Правка не сохранена', 'Edit not saved'); },
-    get saved() { return D.t('Сохранено', 'Saved'); }, get untile() { return D.t('Убрать с полосы', 'Remove from bar'); },
+    get saved() { return D.t('Сохранено', 'Saved'); }, get untile() { return D.t('Убрать из списка', 'Remove from list'); },
     get close() { return D.t('Закрыть (Esc)', 'Close (Esc)'); }, get loading() { return D.t('Открываю…', 'Opening…'); }, nopath: (n) => D.t(`Не знаю, в какой папке лежит «${n}».`, `Don’t know which folder “${n}” is in.`),
     get noext() { return D.t('Darhanio обновился — обнови страницу.', 'Darhanio updated — reload the page.'); }, get code() { return D.t('Показать страницу справа', 'Show page on the right'); }, get download() { return D.t('Скачать', 'Download'); },
     get open() { return D.t('Открыть', 'Open'); }, get folder() { return D.t('Показать в папке', 'Show in folder'); }, get copyPath() { return D.t('Копировать путь', 'Copy path'); },
@@ -162,6 +162,9 @@
     minus: ['M6 12h12'],
     tune: ['m15 4 5 5', 'M17.5 6.5 5 19', 'M8 3v3', 'M6.5 4.5h3', 'M19 13v3', 'M17.5 14.5h3'], // «Настроить под себя» — палочка с искрой, как в меню оформления
     fold: ['m7 20 5-5 5 5', 'm7 4 5 5 5-5'], // «Сворачивать» в меню панели HTML — две стрелки к середине
+    // «Вид» нескольких HTML в ленте — две карточки рядом / друг под другом
+    two: ['M4 5h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M15 5h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z'],
+    stack: ['M7 3h10a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M7 14h10a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z'],
     plusS: ['M12 6v12', 'M6 12h12'],
   };
   HV_ICONS.copyPath = HV_ICONS.copy;
@@ -333,7 +336,7 @@
   const hvOnMac = (url) => /^file:\/\//.test(String(url || '')) && !/^file:\/\/\/home\//.test(String(url));
   /* Копия файла на claude.ai (адрес родной иконки «Download»): просмотр показывает по ней PDF, которого нет на этом
      Маке (облачная сессия), а раздел 56 рисует по ней листы в ленте. Только этого вида — viewer.js и pdfthumb.js проверяют так же. */
-  const HV_COPY = /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/([^/]+)\/contents$/;
+  const HV_COPY = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/([\w-]+)\/contents(?=[?#]|$)/;
   const hvPdfCopy = (f) => (f?.dl && HV_COPY.test(f.dl) && /\.pdf$/i.test(f.dlName || f.name || '') ? f.dl : '');
   // Относительный путь, а папки сессии не знаем: спросить папку из событий сессии (раздел 43) и разрешить заново.
   const hvRel = (f) => f?.kind === 'file' && !f.url && !!f.raw && !f.raw.startsWith('/');
@@ -419,7 +422,7 @@
       // файл только в среде сессии — у карточки родная кнопка «Download» без адреса (качает сам claude.ai).
       const dlBtn = dl ? null : wrap?.querySelector(':scope > button[data-cds="Button"]');
       return { node, kind: 'file', name: hvBase(raw), raw, path, url: path ? hvFileUrl(path) : '',
-        dl: dl?.href || '', dlName: dl?.getAttribute('download') || hvBase(raw), dlBtn: dlBtn || null };
+        dl: HV_COPY.test(dl?.href) ? dl.href : '', dlName: dl?.getAttribute('download') || hvBase(raw), dlBtn: dlBtn || null };
     };
     // Путь из React-пропсов узла (fiber.js); нет — ''.
     const fiberOf = (n) => {
@@ -440,7 +443,7 @@
     const card = a?.matches('[data-cds="CardLink"][download]') ? a.closest('[data-cds="Card"]') : null;
     if (!card && a?.hasAttribute('download') && cardOf(a)) {
       const f = hvFind(cardOf(a), menu);
-      return f && { ...f, dl: a.href, dlName: a.getAttribute('download') || f.name };
+      return f && HV_COPY.test(a.href) ? { ...f, dl: a.href, dlName: a.getAttribute('download') || f.name } : f;
     }
     /* карточка-ссылка HTML (a[data-cds="CardLink"][download], href …/files/<id>/contents) — панель файлов claude.ai
        её не откроет, а клик качал файл. Путь — из её пропсов, если имя совпало; нет — открываем по копии на claude.ai (dl).
@@ -452,7 +455,7 @@
       // .darhanio.js — модуль Darhanio: текстом, в шапке просмотра «Установить модуль» (feat/mods-chat.js, r6-moduli2).
       // .md из облачной сессии — копией, разметкой (viewer.js).
       if (!/\.(?:html?|pdf|txt|log|csv|tsv|json|md|markdown|darhanio\.js)$/i.test(dlName)) return null;
-      if (/\.pdf$/i.test(dlName) && !HV_COPY.test(x.href)) return null; // копию PDF показывает только viewer.js — иначе байты текстом
+      if (!HV_COPY.test(x.href)) return null; // по этому адресу берём копию с куками, в меню он же идёт в a[download]
       // .csv и .tsv по file:// Chrome не показывает, а качает — их всегда копией (copy.js, текстом), без пути.
       const fp = /\.(?:csv|tsv)$/i.test(dlName) ? '' : hvPathFrom(fiberOf(x));
       const f = fp && hvBase(fp) === dlName ? file(x, fp) : { node: x, kind: 'file', name: dlName, raw: dlName, path: '', url: '' };
@@ -504,14 +507,17 @@
   function hvAtt(target, all) {
     const el = target instanceof Element ? target : target?.parentElement;
     if (!el || el.closest(all ? '.eo-hv, .eo-ctx, .eo-dl' : `.eo-hv, .eo-ctx, .eo-dl, ${HV_SCOPE}`)) return null;
-    const a = el.closest('a[download][href]');
+    const a = el.closest(SEL.dlA);
     if (a) {
       const name = a.getAttribute('download') || '';
-      return /\.html?$/i.test(name) && /^https:\/\/claude\.ai\//.test(a.href)
-        ? { node: a, kind: 'file', name, raw: name, path: '', url: '', dl: a.href, dlName: name, att: true } : null;
+      // HTML вне ленты и любое вложение для «Файлов чата» (all) — только копия claude.ai (HV_COPY, 0.8.458)
+      if (all ? name && HV_COPY.test(a.href) : /\.html?$/i.test(name) && HV_COPY.test(a.href)) {
+        return { node: a, kind: 'file', name, raw: name, path: '', url: '', dl: a.href, dlName: name, att: true };
+      }
+      if (!all) return null;
     }
     const node = el.closest(HV_ATT);
-    if (!node || el.closest('button')) return null;
+    if (!node || (!all && el.closest('button'))) return null;
     let d = null;
     try {
       node.dispatchEvent(new CustomEvent('darhanio:fiber-file', { bubbles: true }));

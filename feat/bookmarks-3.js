@@ -3,19 +3,20 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.SEL, D.feedRows, D.html, D.qsAll, D.signal, D.t,
+// Опоры: D.SEL, D.calm, D.feedRows, D.html, D.moveN, D.outN, D.qsAll, D.signal, D.t,
+//   feat/uizoom-2.js (D.uizoom.feedFit, D.uizoom.feedOff, D.uizoom.bmPadKey +13),
 //   feat/bookmarks.js (D.bm.BM_KEY, D.bm.BM_SVG, D.bm.BM_NUM +11),
-//   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.feedOff +10),
+//   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +3),
 //   feat/bookmarks-5.js (D.bm.bmGo, D.bm.bmWheelFwd, D.bm.bmZr +3),
-//   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +1),
 //   feat/bookmarks-2.js (D.bm.bmHoverPlace, D.bm.bmMenu), feat/html-panel.js (D.hv.hv, D.hv.HIDE_SB),
 //   feat/sync.js (D.sync.rowIdx, D.sync.SYNC_SCROLLER), feat/bookmarks-4.js (D.bm.bmFragSave, D.bm.bmTip),
 //   feat/file-nums.js (D.cn.NUM_KEY, D.cn.numCfg), feat/dock.js (D.dock.onCode), feat/html.js (D.hv.HV_SCOPE),
-//   feat/viewer-8.js (D.viewer.numSet).
-// Зовут: feat/bookmarks-5.js ×6, feat/bookmarks-2.js ×5, feat/uizoom.js ×2, feat/bookmarks-4.js ×2,
-//   feat/bookmarks.js ×1.
+//   feat/html-tiles-view.js (D.hv.uzShift), feat/viewer-8.js (D.viewer.numSet).
+// Зовут: feat/bookmarks-5.js ×6, feat/bookmarks-2.js ×5, feat/uizoom.js ×2, feat/feed-polya.js ×2,
+//   feat/bookmarks-4.js ×2, feat/bookmarks.js ×1.
 // Отдаёт D.bm: headEnd, bmHeadBtns, bmSync, bmPlace, bmAxis, bmBusy, bmLayerEl, bmLeft, bmSideSet, bmIcons, bmRiLive,
 //   bmPosLive, bmSide, bmFragIdx.
+// Пишет в чужое: D.bm.bmBoxMem, D.bm.bmCache, D.bm.bmZr, D.uizoom.bmPadBase, D.uizoom.bmPadKey, D.uizoom.bmPadV.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - раскладка закладок на экране — одним файлом: где ось (bmAxis), что на ней занято (столбик шапки), где значок у
@@ -42,7 +43,7 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/59-bookmarks.css, css/62-bookmarks.css.
 // Опоры: D.SEL, D.feedRows, D.html, D.qsAll, D.signal,
-//   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.uzMidR +5),
+//   feat/uizoom-2.js (D.uizoom.bmPadKey, D.uizoom.bmPadV, D.uizoom.uzMidR, D.uizoom.fieldGap, D.uizoom.fieldMid +5),
 //   feat/bookmarks-5.js (D.bm.bmGo, D.bm.bmWheelFwd, D.bm.bmZr +3),
 //   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +1),
 //   feat/html.js (D.hv.HV_SCOPE, D.hv.hv, D.hv.HIDE_SB), feat/bookmarks.js (D.bm.bmBoxMem, D.bm.bmCache),
@@ -67,9 +68,109 @@
   /* ось — всегда зеркало оси луп. Было — текст ленты заходил на зеркало, и ось уезжала к краю чата
      (посередине между текстом и краем). Теперь текст отступает сам: справа от текста до колонки — тот же зазор, что слева
      от колонки луп до текста (bmPadFit — поле справа у панели чата, как --eo-hvt-pad слева). */
+  /* (kosyaki, строка 4: наше поверх панели claude.ai): открыта «Панель активности» (в полном просмотре — карточка
+     сверху справа, 308 × 274 при 1440) или другая боковая панель claude.ai у правого края чата — ось справа (столбик
+     кнопок шапки, полоса расширений, закладки) встаёт левее её края, а не поверх; закрыта — у края, как было. Край — по
+     геометрии, не по классам claude.ai: панель — то, что у правого края чата (не далее 16 px), не наше, не уже 120 px и
+     не ниже 120 px, но уже 70 % чата (лента во всю ширину — не панель). p — рамка чата, rs — рамки найденного. */
+  /* Левее панели меньше PANE_ROOM — не режем (кадры r43-full-stolbik, окно 700 с левой панелью: левее карточки 126 px,
+     текст ленты 94 px, поле 78 px, подписи за полем): столбик, как прежде, поверх панели — лента и поле целы. */
+  const PANE_ROOM = 400;
+  function paneCut(p, rs) {
+    let edge = p.right;
+    for (const r of rs) {
+      if (r.width >= 120 && r.width <= p.width * 0.7 && r.height >= 120 && r.right >= p.right - 16 && r.left - p.left >= PANE_ROOM) edge = Math.min(edge, r.left);
+    }
+    return edge;
+  }
+  // Рамки того, что лежит у правого края чата: сверху (где столбик кнопок), на трети и двух третях высоты.
+  /* Меню, списки, окна и подсказки claude.ai (вынесены в body, [data-radix-popper-content-wrapper]) — не панель (ревью
+     блокер: «⋯» внизу столбика в полном просмотре 1440 — меню у правого края ≥ 120 × 120 ставило --eo-pane-cut,
+     лента сужалась, столбик уезжал из-под меню; закрыли — прыжок назад). Смотрим то, что под ними; список — как POP_SEL
+     сторожа (tools/storozh-kosyakov.js overlay). */
+  const PANE_POP = '[role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], [data-radix-popper-content-wrapper]';
+  /* (замер lenta-4000: bmSync 27 мс из 63 мс кадра): поиск узла в точке у Chrome перебирает все строки ленты —
+     4–9 мс на точку, первый после перемены страницы ещё дороже (~15 мс), три точки на каждый кадр, и пока пишется ответ —
+     на каждый кадр ленты. Поэтому:
+     - верхний узел — elementFromPoint (первый в стопке, у Chrome с памятью на ту же точку); вся стопка (elementsFromPoint,
+       без памяти) — только когда верхний наш или меню (их пропускает поиск);
+     - итог помним (paneMemo): та же рамка чата и окно, вне строк ленты ничего не менялось (D.outN, core/ns.js — панель,
+       меню, шапка приходят туда), найденный узел на месте и всё ещё под точкой, прошло меньше PANE_TTL — точки не
+       ищем, рамки берём у тех же узлов заново. Перемены внутри строк (пишется ответ) панель у края не двигают.
+     - PANE_TTL — на переезд без перемен (переход CSS после перемены): итог, найденный, когда ключ (окно, рамка чата,
+       outN) уже держался PANE_TTL (since — с какого мига ключ тот же), верен, пока ключ тот же. Иначе на наборе в
+       длинном чате (полный кадр раз в FIELD_GAP 1000 мс, core/loop.js) срок истекал к каждому кадру, и каждый кадр
+       набора на lenta-4000 заново искал точки (~12 мс). */
+  const paneHit = (q) => !paneOurs(q) && !q.closest(PANE_POP);
+  const PANE_TTL = 1000;
+  let paneMemo = null; // { key, at, since, hits: [{ y, e, a }] }
+  function paneRects(p) {
+    const x = Math.min(p.right, document.documentElement.clientWidth) - 12;
+    const key = [p.left, p.right, p.top, p.height, x].map(Math.round).join() + `|${D.outN}`;
+    const m = paneMemo, now = performance.now();
+    const under = (h) => { if (!h.e.isConnected) return false; const r = h.e.getBoundingClientRect(); return r.left <= x && r.right > x && r.top <= h.y && r.bottom > h.y; };
+    if (m && m.key === key && (now - m.at < PANE_TTL || m.at - m.since >= PANE_TTL || m.mv === D.moveN && D.calm()) && m.hits.every(under)) return m.hits.map((h) => h.a.getBoundingClientRect());
+    const hits = [];
+    for (const y of [p.top + 40, p.top + p.height / 3, p.top + p.height * 2 / 3]) {
+      const top = document.elementFromPoint(x, y);
+      const e = !top ? null : paneHit(top) ? top : document.elementsFromPoint(x, y).find(paneHit);
+      if (!e) continue;
+      // Вверх, пока родитель уже чата: самая широкая рамка, что ещё не весь чат, — панель (или лента — её отсечёт paneCut).
+      let a = e;
+      while (a.parentElement && a.parentElement.getBoundingClientRect().width < p.width - 2) a = a.parentElement;
+      hits.push({ y, e, a });
+    }
+    // Точка без узла (вне окна) — не помним: проверить «узел всё ещё под точкой» не по чему.
+    // mv — D.moveN, если в миг поиска ничего не ехало (D.calm, core/ns.js): тот же и через срок — второй раз не ищем.
+    paneMemo = hits.length === 3 ? { key, at: now, since: m?.key === key ? m.since : now, mv: D.calm() ? D.moveN : -1, hits } : null;
+    return hits.map((h) => h.a.getBoundingClientRect());
+  }
+  /* Место ленты в панели чата — рамка без её полей (наши: HTML «Рядом» --eo-hv-pad, номера HTML --eo-hvt-pad, CSS 39).
+     Сценарий shapka/rejka-sprava (0.8.547: рейка на 712 px, справа 699 вместо 6): при HTML рядом лента — правая часть
+     панели (740…1439 при 1440, уже 70 % чата и в 482 px от его левого края) — paneCut принимал её за «Панель активности».
+     Панель ищем и меряем в месте ленты: лента во всю его ширину — не панель. r — рамка панели, cs — её стиль. */
+  const paneArea = (r, cs) => {
+    const l = parseFloat(cs.paddingLeft) || 0, rr = parseFloat(cs.paddingRight) || 0;
+    return { left: r.left + l, right: r.right - rr, top: r.top, bottom: r.bottom, width: r.width - l - rr, height: r.height };
+  };
+  function paneVar(k, v) { if (html.style.getPropertyValue(k) !== v) { if (v) html.style.setProperty(k, v); else html.style.removeProperty(k); } }
+  // Наш узел (класс eo-… или id eo-…, darhanio… у него или у предка до body, как ours() сторожа; у html свои eo-full и
+  // прочие — не в счёт).
+  function paneOurs(q) {
+    for (let a = q; a && a !== document.body && a !== html; a = a.parentElement) {
+      if (a.id && /^(eo-|darhanio)/.test(a.id)) return true;
+      for (const k of a.classList) if (k.startsWith('eo-')) return true;
+    }
+    return false;
+  }
+  let bmReLay = ''; // раскладка и поле под закладки, при которых замер текста повторяли в bmAxis (раз на перемену)
   function bmAxis() {
-    if (!D.uizoom.uz || D.uizoom.uz.box.hidden || !D.dock.onCode()) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); D.uizoom.feedOff(); return null; }
-    const p = document.querySelector(D.hv.HV_SCOPE)?.getBoundingClientRect(), c = D.uizoom.uz.in.getBoundingClientRect();
+    /* колонки луп нет (ещё не
+       встала при загрузке, спрятана под выехавшим меню) — поля ленты всё равно наши, свои у режима (feedFit без колонки,
+       uizoom-2 feedModeAt); снимаем — только вне /code и при HTML рядом, как с колонкой. */
+    if (!D.uizoom.uz || D.uizoom.uz.box.hidden || !D.dock.onCode()) {
+      const pr = D.dock.onCode() && !html.classList.contains('eo-hv-side') ? document.querySelector(D.hv.HV_SCOPE)?.getBoundingClientRect() : null;
+      if (pr?.width) D.uizoom.feedFit(pr, 0, false); else D.uizoom.feedOff();
+      D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); paneVar('--eo-pane-cut', ''); paneVar('--eo-pane-pc', ''); paneVar('--eo-pane-pm', ''); if (html.classList.contains('eo-pane-pm')) html.classList.remove('eo-pane-pm'); return null; }
+    const pe = document.querySelector(D.hv.HV_SCOPE), p0 = pe?.getBoundingClientRect(), c = D.uizoom.uz.in.getBoundingClientRect();
+    const pa = p0?.width ? paneArea(p0, getComputedStyle(pe)) : null;
+    const cut = pa?.width > 0 ? Math.min(p0.right, paneCut(pa, paneRects(pa))) : 0;
+    const p = cut && cut < p0.right ? new DOMRect(p0.left, p0.top, cut - p0.left, p0.height) : p0;
+    // Лента в полном просмотре — во всю ширину чата (CSS 52): её правый край — на край панели (--eo-pane-cut), как в окне
+    // той же ширины, иначе текст по-прежнему уходит под панель и на столбик.
+    const pc = p !== p0 && html.classList.contains('eo-full') ? `${Math.round(p0.right - cut)}px` : '';
+    paneVar('--eo-pane-cut', pc);
+    // Колонка поля ввода (и плашки над полем в ней) — по середине места левее панели, не левее края чата (--eo-pane-pc).
+    const pcol = pc ? document.querySelector(`${D.hv.HV_SCOPE} ${SEL.promptCol}`) : null, pr = pcol?.getBoundingClientRect();
+    const was = parseFloat(html.style.getPropertyValue('--eo-pane-pc')) || 0, nl = pr?.width ? pr.left - was : 0;
+    // Колонка во всю ширину чата (поле — по середине внутри неё; макет tools/test/mocks): сдвиг упирается в край чата, и
+    // поле стояло под текстом шире его на ширину панели (kosyaki, строка 2). Такой колонке — правый край на край панели
+    // (--eo-pane-pm, CSS 52): поле встаёт по середине места левее панели, как лента. Уже чата — сдвиг, как было.
+    const wasM = parseFloat(html.style.getPropertyValue('--eo-pane-pm')) || 0, wide = !!pr?.width && pr.width + wasM >= p0.width - 2;
+    const pv = pr?.width && !wide ? `${Math.round(Math.min(0, Math.max(p0.left - nl, (p0.left + cut - pr.width) / 2 - nl)))}px` : '';
+    paneVar('--eo-pane-pc', pv === '0px' ? '' : pv);
+    paneVar('--eo-pane-pm', wide ? `${Math.round(p0.right - cut)}px` : '');
+    if (html.classList.contains('eo-pane-pm') !== wide) html.classList.toggle('eo-pane-pm', wide); // только при перемене (WF1 09.12, Г2)
     if (!p?.width || !c.width) return null;
     const cx = c.left + c.width / 2;
     let x = cx >= p.left ? p.right - (cx - p.left) : null;
@@ -77,9 +178,20 @@
     // поля ленты (feedFit) справа без неё, текст шире, поле под закладки (bmPadFit) не ставим.
     // r20-masshtab: колонки скрыты (масштаб от 140 % или выбор человека, D.uizoom.colsOff) — колонки закладок в поле нет:
     // плитки плавают поверх края посередине узкого поля (как значок «добавить закладку» без колонки), поле под них не ставим.
+    // колонка луп не в чате (x нет: меню открыто, лупы в его шапке) — поля ленты всё равно наши (было — снимались,
+    // «Отступы» в режиме с меню и с панелями не действовали); ось закладок тогда — середина правого поля (ниже).
     const bmCol = (bmList().length > 0 || !!headEnd()) && !D.uizoom.colsOff();
-    if (x != null && !html.classList.contains('eo-hv-side')) D.uizoom.feedFit(p, c.width, bmCol); else D.uizoom.feedOff();
-    // Без колонки значок «добавить закладку» по наведению — на зеркале луп; правое поле уже колонки — посередине поля.
+    if (!html.classList.contains('eo-hv-side')) D.uizoom.feedFit(p, c.width, bmCol); else D.uizoom.feedOff();
+    /* круг 4 (ревью Astra 1: смена только левого отступа 54/152 → 68/152 — плитка в 17 px от края вместо 50 до
+       следующего прохода, замер стенда): колонка луп меряет текст раньше (uiZoomButtons), а feedFit выше и bmPadFit ниже в
+       этом же проходе меняют поля — замер прежней раскладки: bmPadFit ждал нового, ось вставала на просимое поле. Меряем
+       заново сразу после перемены полей (раз на перемену, bmReLay) — поле под закладки и ось в том же проходе. */
+    // Раскладка — по рамке всей панели чата p0 (её меряет uzMid), не по месту левее «Панели активности» p: иначе ключи
+    // никогда не равны — замер текста «не свежий», ось вставала по просимому полю (кнопки в 4 px от панели, у текста 22).
+    const lay = D.uizoom.uzLay(p0), fresh = () => D.uizoom.uzMidR != null && D.uizoom.uzMidLay === lay && D.uizoom.uzMidPad === D.uizoom.bmPadV;
+    const reMid = () => { if (!fresh() && bmReLay !== `${lay},${D.uizoom.bmPadV}`) { bmReLay = `${lay},${D.uizoom.bmPadV}`; D.uizoom.uzMid(); } };
+    reMid();
+    // Без колонки значок «добавить закладку» по наведению — на зеркале луп (место под поле, bmPadFit); сама ось — середина полосы (ниже).
     // r23-simmetriya (замер r23-bystro: «23%» в 41 px от левого края, столбик кнопок — в 18): колонки скрыты —
     // не середина поля: оно наше (COLS_PAD, 26 px), а текст claude.ai по центру стоит дальше (в 1440 — 352 px), ось
     // уходила к краю окна (--eo-ax-r упирался в 4 px). Лупы слева — посередине до текста; справа — их зеркало, как с колонками.
@@ -88,7 +200,8 @@
     // Правило — после ветвей ниже: с колонками поле под закладки (bmPadFit) не шире текста BM_PAD_TEXT и не всегда
     // отодвигает текст от зеркала (круг 3: 664 px, 250/54 — кнопка на тексте на 25 px).
     const mirror = x != null;
-    if (x == null) { x = ((D.uizoom.uzMidR ?? p.right - 2 * c.width) + p.right) / 2; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — как было
+    let padWait = false; // поле под закладки ещё не поставлено при этой раскладке — ось по просимому полю (ниже)
+    if (x == null) { x = D.uizoom.uzMidR != null ? D.uizoom.fieldMid('right', p.right, D.uizoom.uzMidR) : p.right - c.width; D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); } // колонка луп не в чате (меню открыто) — середина правой полосы
     else if (!bmCol) { D.uizoom.bmPadKey = ''; if (D.uizoom.bmPadV) bmPadSet(0); }
     else {
       /* зазор слева — от того, что стоит левее текста. При просмотре HTML рядом это край
@@ -102,14 +215,41 @@
       // глубже зеркала луп — при просмотре слева лупы у края окна (12 px), а ось стояла на зазоре панель–текст (54 px):
       // пустая полоса справа от рейки. Зеркало ближе к краю — ось на нём, отступы слева и справа одинаковые.
       if (edge === hr) x = Math.max(x, p.right - gap - c.width / 2);
-      bmPadFit(x - c.width / 2 - gap, p);
+      /* круг 3 (ревью Claude: «правый отступ должен действовать»):
+         зеркало луп при левом поле шире правого (152/54) просило поле до ~170 px справа — заданный правый отступ не
+         действовал. Просим не больше плитки и двух зазоров (с масштабом луп); правое поле уже шире — не трогаем (bmPadFit:
+         want < 2). x — середина полосы при этом поле: по ней ось до нового замера текста (ниже). */
+      const fit = Math.max(x - c.width / 2 - gap, p.right - c.width - 2 * D.uizoom.fieldGap());
+      bmPadFit(fit, p0);
+      if (!D.uizoom.bmPadV && D.uizoom.bmPadKey !== lay) { reMid(); bmPadFit(fit, p0); } // поле сняли под замер без него — ставим в том же проходе
+      x = D.uizoom.fieldMid('right', p.right, fit);
+      padWait = !D.uizoom.bmPadV && D.uizoom.bmPadKey !== lay; // поля так и нет (ленты нет) — ось по просимому полю
     }
-    // Кнопка не влезает в правое поле (наше feedRpx и поле под закладки bmPadV) с зазором 6 px до текста (наименьший, как
-    // у поля под закладки) — посередине поля. Колонки видны или скрыты — одинаково.
+    // Кнопка не влезает в правое поле (наше feedRpx и поле под закладки bmPadV) с зазором fieldGap до текста (наименьший,
+    // как у поля под закладки; с масштабом луп) — посередине поля. Колонки видны или скрыты — одинаково.
     if (mirror && html.classList.contains('eo-feed-m')) {
       const fr = D.uizoom.feedRpx + D.uizoom.bmPadV;
-      if (fr < p.right - x + c.width / 2 + 6) x = p.right - fr / 2;
+      if (fr < p.right - x + c.width / 2 + D.uizoom.fieldGap()) x = p.right - fr / 2;
     }
+    reMid(); // поле под закладки сменилось выше — замер с ним
+    /* x выше — место, под которое просим поле (bmPadFit); сама ось — середина фактической
+       правой полосы поля (от текста отступив FIELD_GAP до края чата, как подсветка feat/feed-polya.js fieldAt) при любом
+       «Отступе», с колонкой и без, при скрытых колонках и при HTML рядом. Было — зеркало луп: правое поле шире левого —
+       плитки у края (+46 px при 54/152), без колонки значок мимо (−24 px при 152/110), узкая панель (поле не доросло до
+       зеркала из-за минимума текста) и скрытые колонки при разных отступах — плитка над текстом. Замер текста не той
+       раскладки или не с тем полем под закладки (кадр после смены поля: bmPadV уже новое, uzMidR — ещё при прежнем;
+       ревью Claude круг 2 — ось мигала на кадр) — по середине полосы при просимом поле (x выше) до нового замера. */
+    if (!padWait && fresh()) x = D.uizoom.fieldMid('right', p.right, D.uizoom.uzMidR);
+    /* круг 5 (rebase на; замер masshtab-kraya: 54/54 — лупа 12 px от края, кнопка шапки 10; 150 % — 12 и 7):
+       лупа не левее своего места (feat/uizoom.js, место — до сдвига D.hv.uzShift), при узком левом поле она правее середины
+       своей полосы на d. Кнопка справа — на столько же к тексту, но не ближе зазора поля: отступы у краёв равны. Место
+       лупы — из того же прохода, что и uzShift, не её нынешний край: смена полей в этом проходе без прыжка оси. */
+    if (!padWait && fresh() && mirror && D.uizoom.uzMidL != null && !html.classList.contains('eo-hv-side')) {
+      const d = c.left - (D.hv.uzShift || 0) + c.width / 2 - D.uizoom.fieldMid('left', p.left, D.uizoom.uzMidL);
+      if (d > 0) x = Math.max(x - d, Math.min(x, D.uizoom.uzMidR + D.uizoom.fieldGap() + c.width / 2));
+    }
+    // Круг 4: правое поле 26 без закладок — полоса 20 px уже значка «Добавить закладку» (26): значок у края чата, не за ним.
+    x = Math.min(x, p.right - (13 * c.width) / 28);
     let t = c.top;
     // кнопка панели с числом недели стоит над «+» — верх ленточки первой плитки
     // (тень пути 1.95 из 16 у значка 18 в плитке высотой с лупу) — по верху рамки числа (15 px по центру кнопки, CSS 9б)
@@ -161,7 +301,7 @@
     }
     return out;
   }
-  signal.addEventListener('abort', () => { html.style.removeProperty('--eo-ax-r'); bmPadSet(0); });
+  signal.addEventListener('abort', () => { html.style.removeProperty('--eo-ax-r'); html.style.removeProperty('--eo-pane-cut'); html.style.removeProperty('--eo-pane-pc'); html.style.removeProperty('--eo-pane-pm'); html.classList.remove('eo-pane-pm'); bmPadSet(0); });
   const BM_PAD_TEXT = 300; // bmPadFit: текст ленты с полем под закладки — не уже, px
   /* Поле справа у ленты и колонки поля ввода (CSS 42, html.eo-bm-pad; не у панели — полоса прокрутки у края):
      правый край текста (uzMidR) — не правее limit. Нужное поле —
@@ -261,12 +401,16 @@
     return b;
   }
   function bmPlace() {
+    if (signal.aborted) return;
+    if (bmScrollRaf != null) { cancelAnimationFrame(bmScrollRaf); bmScrollRaf = null; }
     D.bm.bmBoxMem = null; // кадр обновления и прокрутки — рамку ленты меряем заново (bmBox)
     const list = bmList();
-    if (bmNumFix(list)) { bmSave(list); return; } // старые закладки — постоянные номера; bmSave зовёт bmPlace снова
+    if (bmNumFix(list) && bmSave(list)) return; // при отказе записи рисуем номера из памяти
     const sorted = [...list].sort(bmCmp);
     const num = new Map(sorted.map((b) => [b.id, b.k])); // номер — свой у закладки, не место в порядке
     const ax = bmAxis();
+    // круг 2: рамку левой панели — до записей прохода (колонка слева ниже её сверяет); при прокрутке — свежая.
+    if (list.length) D.uizoom.sideBox();
     const seen = new Set();
     const at = new Map(); // id → y места, что в кадре и не под кнопками шапки
     if (ax && list.length) {
@@ -277,24 +421,28 @@
       const head = bmHeadBusy();
       const rows = D.feedRows(); // WF2 (Г5а): строки лент из памяти core/ns.js, а не поиск по документу каждый кадр
       for (const bm of list) {
-        const f = bmFind(bm, rows);
+        const f = bmFind(bm, rows); // строки по ключу — из индекса bmRowsFor (0.8.451), без своего перебора
         if (!f?.s) continue; // строка вне прокрутчика (строки теперь из D.feedRows) — места нет
         // Номер строки сдвигается, когда claude.ai догружает старую историю сверху, — держим свежим (в памяти вкладки:
         // у других вкладок своя догрузка): по нему переход выбирает сторону поиска.
         bmRiLive.set(bm.id, D.sync.rowIdx(f.row));
         // И место блока в ленте — переход прыгает сразу туда, не дожидаясь, пока строку отрисуют.
-        const er = f.el.getBoundingClientRect(), fr = f.s.getBoundingClientRect();
-        bmPosLive.set(bm.id, { y: f.s.scrollTop + er.top - fr.top, h: er.height, sh: f.s.scrollHeight });
-        if (bmFragIdx && !bmFragIdx.has(bm.id)) { bmFragIdx.add(bm.id); D.bm.bmFragSave(bm.id, f.row, f.el); }
+        const er = f.el.getBoundingClientRect(), box = bmBox(f.s);
+        bmPosLive.set(bm.id, { y: f.s.scrollTop + er.top - box.sTop, h: er.height, sh: f.s.scrollHeight });
+        const y = bmY(f.el, er);
         let btn = bmIcons.get(bm.id);
         if (!btn) { btn = bmMark(bm.id); bmIcons.set(bm.id, btn); }
+        // Раз за появление места. Если строк с закладками больше 150, сохранение одной вытесняет другую —
+        // без этой отметки следующий кадр сохранял её обратно и так по кругу.
+        if (bmFragIdx && !btn.eoFragChecked) {
+          btn.eoFragChecked = true;
+          if (!bmFragIdx.has(bm.id)) { bmFragIdx.add(bm.id); D.bm.bmFragSave(bm.id, f.row, f.el); }
+        }
         // значок у места — того же размера, что плитка (18): «Верхняя четвёрка маленькая, нижняя большая».
         const n = String(num.get(bm.id));
         if (btn.dataset.n !== n) { btn.dataset.n = n; btn.firstChild.outerHTML = BM_NUM(+n, 18); }
         const tip = D.t(`Закладка: ${bm.name}`, `Bookmark: ${bm.name}`);
         if (btn.dataset.eoTip !== tip) { btn.dataset.eoTip = tip; btn.setAttribute('aria-label', tip); }
-        const y = bmY(f.el);
-        const box = bmBox(f.s);
         if (y >= box.t + 12 && y <= box.b - 32 && !head.some((r) => r.height && y + 14 > r.top && y - 14 < r.bottom && x + 14 > r.left && x - 14 < r.right)) at.set(bm.id, y);
         seen.add(bm.id);
       }
@@ -307,6 +455,7 @@
     for (const [id, y] of [...at].sort((a, b) => a[1] - b[1])) if (y - last >= 26) { vis.add(id); last = y; }
     for (let i = 0; i <= list.length; i++) {
       bmTiles(sorted.filter((b) => !vis.has(b.id)), ax, num);
+      if (!vis.size) break;
       const tr = bmSide && !bmSide.hidden ? [...bmSide.children].map((t) => t.getBoundingClientRect()) : [];
       let moved = false;
       // колонка слева значки у мест на оси справа не накрывает — по x тоже
@@ -322,16 +471,20 @@
         const l = `${Math.round(ax.x / k - 13)}px`, t = `${Math.round(at.get(id) / k - 13)}px`;
         if (btn.style.left !== l) btn.style.left = l;
         if (btn.style.top !== t) btn.style.top = t;
+        // круг 4: значок у строки под выехавшей левой панелью — не виден и не ловит щелчок, как колонка плиток
+        // (обе границы значка 26 px); выбор «значок или плитка» не меняется.
+        const y = at.get(id), under = D.uizoom.sideOver(ax.x - 13 * k, y - 13 * k, y + 13 * k, ax.x + 13 * k);
+        if (btn.classList.contains('eo-uz-under') !== under) btn.classList.toggle('eo-uz-under', under);
       }
     }
     for (const [id, btn] of bmIcons) if (!seen.has(id)) { btn.remove(); bmIcons.delete(id); }
-    const fs = D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER); // первая лента со строками (память core/ns.js)
-    D.bm.bmZr = list.length ? D.bm.bmZone(fs, ax) : null; // r11-lenta: без закладок полосы и приглашений справа нет
+    D.bm.bmZr = list.length ? D.bm.bmZone(D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER), ax) : null; // без закладок полосы и приглашений справа нет
     if (D.bm.bmZon) D.bm.bmZdraw();
     bmHoverPlace();
   }
-  let bmScrollRaf = 0;
-  addEventListener('scroll', () => { if (!bmScrollRaf) bmScrollRaf = requestAnimationFrame(() => { bmScrollRaf = 0; bmPlace(); }); }, { capture: true, passive: true, signal });
+  let bmScrollRaf = null;
+  addEventListener('scroll', () => { bmScrollRaf ??= requestAnimationFrame(() => { bmScrollRaf = null; bmPlace(); }); }, { capture: true, passive: true, signal });
+  signal.addEventListener('abort', () => { if (bmScrollRaf != null) cancelAnimationFrame(bmScrollRaf); });
   addEventListener('storage', (e) => { if (e.key === BM_KEY || e.key === D.cn.NUM_KEY) { D.bm.bmCache = null; bmPlace(); } }, { signal }); // NUM_KEY — сторона колонки
 
   /* колонка справа (по умолчанию) или слева под колонкой луп — пункты
@@ -363,31 +516,47 @@
     // справа — под столбиком кнопок шапки (ax.t; без него — по верху числа недели), слева — под колонкой луп и
     // номерами HTML. Вниз — до поля ввода, если оно под колонкой, и до низа окна: плиток, что легли бы на поле
     // («пересечение и наложение», снимок 104), нет — все закладки есть в «Все закладки…».
-    let cx = 0, top = 0;
+    let cx = 0, top = 0, under = 0, gap = 0;
     if (side.length) {
-      const gap = (parseFloat(D.uizoom.uz.box.style.getPropertyValue('--eo-uz-g')) || 6) * k;
+      gap = (parseFloat(D.uizoom.uz.box.style.getPropertyValue('--eo-uz-g')) || 6) * k;
       cx = ax.x; top = ax.t;
       if (bmLeft()) {
         const u = D.uizoom.uz.box.getBoundingClientRect(), c = D.uizoom.uz.in.getBoundingClientRect();
         cx = c.left + c.width / 2;
         let bot = u.bottom;
+        // круг 5 (стенд, макет lenta-300: «Закладки слева» — 0 плиток): номера HTML с — подменю, закрытое
+        // невидимо (css/57-themes.css), но рамкой во всю высоту (28 номеров: 104…882 px) — плиткам не оставалось места.
+        // Ревью круга 5: место плиток не зависит от мыши. Закреплённый список (.eo-pin) — плитки под ним; открытый
+        // наведением — перекрывает плитки (under: низ списка, плитки выше него прячет CSS, пока список открыт); закрытый
+        // невидим — не мешает. Низ — по style.top (цель), не по рамке: у открытия и закрытия переход translate и top.
         for (const h of document.querySelectorAll('.eo-hvt')) {
           const q = h.getBoundingClientRect();
-          if (q.height > 4 && q.left < cx && q.right > cx && q.top >= u.top) bot = Math.max(bot, q.bottom);
+          if (!(q.height > 4 && q.left < cx && q.right > cx)) continue;
+          const t = ((parseFloat(h.style.top) || 0) + (parseFloat(getComputedStyle(h).marginTop) || 0)) * k;
+          if (t < u.top) continue;
+          if (h.matches('.eo-pin.eo-open')) bot = Math.max(bot, t + q.height); else under = Math.max(under, t + q.height);
         }
         top = bot + gap;
       }
-      const pr = document.querySelector(SEL.prompt)?.getBoundingClientRect();
+      const pr = (D.qsAll(SEL.prompt).find((el) => el.isConnected && el.matches(SEL.prompt)) || document.querySelector(SEL.prompt))?.getBoundingClientRect();
       let lim = innerHeight - 8;
       if (pr?.height && pr.bottom > top && pr.left < cx + ax.w / 2 && pr.right > cx - ax.w / 2) lim = Math.min(lim, pr.top - gap);
       side = side.slice(0, Math.max(0, Math.floor((lim - top + gap) / (ax.h + gap))));
     }
     bmTileRow(bmSideEls, side, null, bmSide, num);
     if (bmSide.hidden !== !side.length) bmSide.hidden = !side.length;
+    side.forEach((bm, i) => { // плитка под списком номеров, открытым наведением (css/59-bookmarks.css)
+      const b = bmSideEls.get(bm.id);
+      if (b && b.hasAttribute('data-eo-under') !== (top + i * (ax.h + gap) < under)) b.toggleAttribute('data-eo-under');
+    });
     if (!side.length) return;
     const v = { left: `${Math.round(((cx - ax.w / 2) / k) * 10) / 10}px`, top: `${Math.round((top / k) * 10) / 10}px` };
     for (const k of ['--eo-uz-w', '--eo-uz-h', '--eo-uz-c', '--eo-uz-g', '--eo-uz-i']) v[k] = D.uizoom.uz.box.style.getPropertyValue(k);
     for (const [k, x] of Object.entries(v)) if (st.getPropertyValue(k) !== x) { if (x) st.setProperty(k, x); else st.removeProperty(k); }
+    // колонку закладок (слева — под лупами; справа в узком окне — под шторкой) закрыла выехавшая левая панель
+    // claude.ai — её не видно вовсе, как колонку луп (CSS 45-nav).
+    const sideUnder = D.uizoom.sideOver(cx - ax.w / 2, top, innerHeight, cx + ax.w / 2); // обе границы плитки, не середина (круг 3)
+    if (bmSide.classList.contains('eo-uz-under') !== sideUnder) bmSide.classList.toggle('eo-uz-under', sideUnder);
   }
   // Плитки одного места: лишние убрать, нужные — по порядку после after (колонка луп) или в box (своя колонка).
   function bmTileRow(map, sorted, after, box, num) {

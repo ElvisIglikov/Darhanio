@@ -2,13 +2,15 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/70-feed.css.
-// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.menu, D.onStart, D.signal, D.step, D.t,
-//   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR, D.uizoom.padsVal +2),
+// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.onStart, D.signal, D.step, D.t,
+//   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR, D.uizoom.fieldGap +4),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.waveAt, D.feed.waveRawAt), core/store.js (D.store.get, D.store.set),
-//   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), feat/bookmarks.js (D.bm.bmFeed, D.bm.bmBox), kit/toast.js (D.ui.toast),
-//   feat/bookmarks-5.js (D.bm.bmBottom).
+//   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), feat/bookmarks-3.js (D.bm.bmBusy, D.bm.bmLayerEl),
+//   feat/bookmarks.js (D.bm.bmFeed, D.bm.bmBox), kit/toast.js (D.ui.toast), feat/bookmarks-5.js (D.bm.bmBottom),
+//   kit/menu-context.js (D.menu.context).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
+// Пишет в чужое: D.hv.HV_ICONS.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - r26-polya
@@ -43,7 +45,6 @@
   // Не пусто: ссылки, кнопки, поля, медиа, колонка сообщения (ряд картинок шире текста), меню и окна claude.ai.
   D.SEL.add('lenta', { polyaBusy: 'a, button, input, textarea, select, label, img, video, canvas, iframe, [role="button"], [role="link"], [role="menu"], [role="dialog"], [contenteditable]:not([contenteditable="false"]), [class~="group/message-row"]', polyaMenu: '[role="menu"]', polyaNotes: '.eo-xw[data-eo-ext="notes"], .eo-wdock[data-eo-wdock="notes"]' });
   Object.assign(D.hv.HV_ICONS, { feedEnd: ['m7 6 5 5 5-5', 'm7 13 5 5 5-5'] }); // «Вниз по щелчку» — две галки вниз
-  const GAP = 6; // от края текста, px: ближе — уже текст (протяжка выделения с края строки)
 
   /* Конвейер: серые стрелки в подложке поля едут вниз. Вид и ход — с листа docs/konveyer/«Конвейер — выбор
      анимации» (варианты 2, 1, 4, 3 его порядком): шаг узора, период, пауза до хода (после задержки наведения), яркость,
@@ -92,6 +93,48 @@
     const v = `${Math.max(0, Math.round(skip))}px`;
     if (el.style.getPropertyValue('--eo-konv-skip') !== v) el.style.setProperty('--eo-konv-skip', v);
   }
+  /* (ревью Astra): ось закладок справа — середина полосы поля, стрелки идут по ней же и шли сквозь значки у сообщений
+     (у .eo-bm прозрачный фон): под значками на строках, «Добавить закладку» (.eo-bmh) и приглашениями (.eo-bmz-add) — все в
+     слое .eo-bm-ui (D.bm.bmLayerEl) — окна в маске стрелок (--eo-konv-holes, css/70-feed.css), с запасом 3 px. Только справа
+     (значки всегда там). Круг 3 (ревью Astra 1, 2, 4, 5; Claude 3): считаем раз — при входе в поле и по наблюдателю слоя
+     значков (сдвиг на прокрутке в bmPlace, показ и скрытие .eo-bmh и приглашений под неподвижной мышью), не на каждый кадр
+     мыши. Наблюдатель срабатывает микрозадачей сразу после расстановки в том же кадре — без отставания на кадр, как было
+     у своего слушателя прокрутки (стоял раньше слушателя bookmarks-3 и читал прежние места). Рамка поля — числа (holesG),
+     не узел ленты: ушла мышь или сменился чат — обнуляем. Заодно — отступ окна под плитками (--eo-konv-skip): значок мог
+     уйти в верхнюю плитку. */
+  let holesG = null, holesL = null; // { l, r, t, b } — правое поле со стрелками и левое, px окна
+  /* Круг 4 (ревью Astra 2): при «Закладках слева» значок у строки ушёл за верх — плитка встаёт слева под лупами; отступ
+     окна под плитками — обеим сторонам по одному замеру, окна под значками — только справа. Ревью Astra 3: приглашение
+     после скрытия ещё 0,5 с гаснет (css/59-bookmarks.css, display allow-discrete) — окно держим, пока у него есть рамка,
+     и пересчитываем по концу или отмене перехода. */
+  function holesUpd() {
+    if (!holesG || !hl.right?.classList.contains('eo-on')) return;
+    const rs = busyRects();
+    if (holesL && hl.left?.classList.contains('eo-on')) konvSkip(hl.left, holesL, rs);
+    konvSkip(hl.right, holesG, rs);
+    konvHoles(hl.right, holesG);
+  }
+  const holesMo = new MutationObserver(holesUpd);
+  function holesOn(g) {
+    if (!holesG) {
+      const ly = D.bm.bmLayerEl(), o = { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'hidden'] };
+      holesMo.observe(ly, o);
+      const col = document.querySelector('.eo-bmc'); // колонка плиток (feat/bookmarks-3.js bmTiles) — если уже есть
+      if (col) holesMo.observe(col, o);
+      for (const ev of ['transitionend', 'transitioncancel']) ly.addEventListener(ev, holesUpd, { signal }); // один и тот же — не копится
+    }
+    holesG = { l: g.l, r: g.r, t: g.t, b: g.b };
+  }
+  function holesOff() { if (!holesG) return; holesG = holesL = null; holesMo.disconnect(); }
+  function konvHoles(el, g) {
+    const top = g.t + (parseFloat(el.style.getPropertyValue('--eo-konv-skip')) || 0);
+    const rs = [...D.bm.bmLayerEl().children].filter((b) => (!b.hidden || b.matches('.eo-bmz-add')) && b.matches('.eo-bm, .eo-bmh, .eo-bmz-add')).map((b) => b.getBoundingClientRect()) // гаснущее приглашение — рамка до конца перехода, потом display: none
+      .filter((r) => r.height && r.left < g.r && r.right > g.l && r.bottom > top && r.top < g.b)
+      .map((r) => [Math.round(r.top - top - 3), Math.round(r.bottom - top + 3)]).sort((a, b) => a[0] - b[0]);
+    const v = rs.length ? `linear-gradient(to bottom, ${rs.map(([a, b]) => `black ${a}px, transparent ${a}px, transparent ${b}px, black ${b}px`).join(', ')})` : '';
+    if (el.style.getPropertyValue('--eo-konv-holes') === v) return;
+    if (v) el.style.setProperty('--eo-konv-holes', v); else el.style.removeProperty('--eo-konv-holes');
+  }
   // Уход: стрелки тормозят с того же места — кривая, зеркальная разгону (скорость p от рабочей гасится за p × период/4, путь
   // p² × шаг/8), и гаснут вместе с подложкой (css/70-feed.css); торможение кончилось — анимаций нет, покой ничего не крутит.
   function konvStop(el) {
@@ -122,7 +165,11 @@
     if (L == null || R == null || !(t instanceof Element)) return null;
     const s = D.bm.bmFeed(x, y, t);
     if (!s) return null;
-    const sr = s.getBoundingClientRect(), inR = sr.left + s.clientLeft + s.clientWidth; // правее — полоса прокрутки
+    // открыта панель claude.ai справа (--eo-pane-cut, feat/bookmarks-3.js) — правое поле до её края, не под ней.
+    const cut = parseFloat(html.style.getPropertyValue('--eo-pane-cut')) || 0;
+    const sr = s.getBoundingClientRect(), inR = sr.left + s.clientLeft + s.clientWidth - cut; // правее — полоса прокрутки
+    // От края текста, px: ближе — уже текст (протяжка выделения с края строки); один с лупами и закладками, с масштабом луп.
+    const GAP = D.uizoom.fieldGap();
     const side = x >= sr.left && x < L - GAP ? 'left' : x > R + GAP && x < inR ? 'right' : null;
     if (!side || t.closest(D.SEL.polyaBusy)) return null;
     // Пусто — под обёрткой, что заходит за край текста; узел целиком в поле — чужой значок.
@@ -132,7 +179,7 @@
     /* правая подложка — до края ленты, поверх дорожки прокрутки (была на 8 px короче — щель до правой панели,
        41 px против 48 слева). Попадание мыши — по-прежнему до дорожки (inR выше). */
     // o — рамка второго поля: стрелки идут на обоих
-    const lf = { l: sr.left, r: L - GAP }, rt = { l: R + GAP, r: sr.right };
+    const lf = { l: sr.left, r: L - GAP }, rt = { l: R + GAP, r: sr.right - cut };
     return side === 'left' ? { s, side, ...lf, t: box.t, b: box.b, o: rt } : { s, side, ...rt, t: box.t, b: box.b, o: lf };
   }
 
@@ -145,7 +192,7 @@
     document.body.append(el);
     return el;
   }
-  signal.addEventListener('abort', () => { reset(); for (const el of Object.values(hl)) el.remove(); html.classList.remove('eo-polya-tap', 'eo-polya-col'); });
+  signal.addEventListener('abort', () => { reset(); holesOff(); for (const el of Object.values(hl)) el.remove(); html.classList.remove('eo-polya-tap', 'eo-polya-col'); });
   /* колонка закладок лежит
      в правом поле, у неё своя подложка (.eo-bmz, feat/bookmarks-5.js) — горели обе. Одна подсветка на зону: поле горит —
      подложка колонки прозрачна (css/70-feed.css); над плиткой, значком или приглашением колонки поле гаснет, как над лупами
@@ -168,11 +215,16 @@
     let rs = null;
     for (const side of ['left', 'right']) {
       const el = hl[side], g = f?.side === side ? f : both ? { side, ...f.o, t: f.t, b: f.b } : null;
-      if (!g) { if (el?.classList.contains('eo-on')) konvStop(el); el?.classList.remove('eo-on', 'eo-bg'); continue; }
+      if (!g) { if (side === 'right') holesOff(); if (el?.classList.contains('eo-on')) konvStop(el); el?.classList.remove('eo-on', 'eo-bg'); continue; }
       const st = { left: `${Math.round(g.l)}px`, top: `${Math.round(g.t)}px`, width: `${Math.max(0, Math.round(g.r - g.l))}px`, height: `${Math.max(0, Math.round(g.b - g.t))}px` };
       const e2 = layer(side);
       for (const [k, v] of Object.entries(st)) if (e2.style[k] !== v) e2.style[k] = v;
       if (!e2.classList.contains('eo-on')) { konvPut(e2, side, kv); if (both) konvSkip(e2, g, rs ||= busyRects()); e2.classList.add('eo-on'); }
+      if (side === 'left') holesL = both ? { l: g.l, r: g.r, t: g.t, b: g.b } : null;
+      if (side === 'right') {
+        if (!both) holesOff();
+        else if (holesG?.l !== g.l || holesG.r !== g.r || holesG.t !== g.t || holesG.b !== g.b) { holesOn(g); konvHoles(e2, holesG); } // вход или другая рамка
+      }
       if (e2.classList.contains('eo-bg') !== (g === f)) e2.classList.toggle('eo-bg', g === f);
       const k = both && e2.firstChild;
       if (k && k.style.getPropertyValue('--eo-konv-y') !== ky) k.style.setProperty('--eo-konv-y', ky);
@@ -253,7 +305,7 @@
           const v = sub.parentElement?.querySelector(':scope > [data-eo-sub="pads"] > .eo-ctx-val');
           if (v) v.textContent = D.uizoom.padsVal();
         })) },
-      { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
+      { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems(), build: D.uizoom.zoomBuild },
       { sep: true },
       { id: 'tap', icon: D.hv.hvIcon('feedEnd', 16), label: D.t('Вниз по щелчку', 'Click to bottom'),
         tip: D.t('К последнему ответу', 'To latest reply'), // подсказка 1–3 слова (docs/STANDART.md, п. 1)

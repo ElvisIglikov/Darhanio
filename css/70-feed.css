@@ -27,6 +27,8 @@ html.eo-justify :is([data-cds="AssistantMessage"], [data-testid="assistant-messa
   font: 13px/1.3 var(--cds-font-sans, system-ui, sans-serif); text-align: start; }
 @container (min-width: 412px) { .eo-lk { width: min(280px, calc((100cqi - var(--eo-sp-6)) / 2)); } }
 @container (min-width: 636px) { .eo-lk { width: min(280px, calc((100cqi - 2 * var(--eo-sp-6)) / 3)); } }
+/* карточка 404/410 или пустая спрятана (hidden — display: flex выше его перебил бы); спрятаны все — нет и ряда. */
+.eo-lk[hidden], .eo-lk-row:not(:has(> .eo-lk:not([hidden]))) { display: none; }
 .eo-lk:hover { box-shadow: 0 0 0 1px var(--cds-border-line, rgba(255, 255, 255, 0.2)); }
 .eo-lk:has(.eo-lk-a:focus-visible) { outline: var(--eo-focus-ring); outline-offset: 2px; }
 .eo-lk-media { position: relative; display: grid; place-items: center; aspect-ratio: 1.91 / 1; overflow: hidden;
@@ -72,7 +74,8 @@ html:is(.eo-polya-tap, .eo-polya-col) .eo-bmz { opacity: 0; }
   mask-image: linear-gradient(to bottom, transparent, black var(--eo-konv-top), black calc(100% - var(--eo-konv-bottom)), transparent),
     linear-gradient(to bottom, var(--eo-konv-far) calc(var(--eo-konv-ky) - 240px), var(--eo-konv-mid) calc(var(--eo-konv-ky) - 160px),
       var(--eo-konv-near) calc(var(--eo-konv-ky) - 80px), black var(--eo-konv-ky), var(--eo-konv-near) calc(var(--eo-konv-ky) + 80px),
-      var(--eo-konv-mid) calc(var(--eo-konv-ky) + 160px), var(--eo-konv-far) calc(var(--eo-konv-ky) + 240px));
+      var(--eo-konv-mid) calc(var(--eo-konv-ky) + 160px), var(--eo-konv-far) calc(var(--eo-konv-ky) + 240px)),
+    var(--eo-konv-holes, linear-gradient(black, black)); /* окна под значками закладок у строк (feat/feed-polya.js konvHoles) */
   mask-composite: intersect; }
 .eo-polya.eo-on .eo-konv { opacity: var(--eo-konv-lit); transition: opacity var(--eo-dur-konv-in) ease-in-out var(--eo-hover-delay); }
 @starting-style { .eo-polya.eo-on .eo-konv { opacity: 0; } }

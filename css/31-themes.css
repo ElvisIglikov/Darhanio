@@ -1,28 +1,29 @@
 /* ── 34. Темы (content.js, раздел 18) ──
    Цвета сняты со скриншотов прошлого проекта человека: фон (центр), карточки, поле ввода и меню (приподнятый),
-   левое меню (самый тёмный), акцент. [data-mode] — у всплывающих окон claude.ai свои переменные, перебиваем и там. */
+   левое меню (самый тёмный), акцент. [data-mode] — у всплывающих окон claude.ai свои переменные, перебиваем и там.
+   токен панели --cds-surface-sidebar — тон «Левой» (= «Правой», --eo-lp-bg, раздел 28), без него — surface-1. */
 html[data-eo-theme="green"], html[data-eo-theme="green"] [data-mode] {
-  --cds-surface-0: #102019 !important; --cds-surface-1: #172d23 !important; --cds-page-bg: #172d23 !important; --cds-surface-sidebar: #172d23 !important;
+  --cds-surface-0: #102019 !important; --cds-surface-1: #172d23 !important; --cds-page-bg: #172d23 !important; --cds-surface-sidebar: var(--eo-lp-bg, #172d23) !important;
   --cds-surface-2: #1c3228 !important; --cds-surface-3: #1c3228 !important; --cds-surface-panel: #1c3228 !important; --cds-surface-popover: #293c33 !important;
   --cds-bg-editor-canvas: #172d23 !important; --cds-text-accent: #9dc3ad !important;
 }
 html[data-eo-theme="blue"], html[data-eo-theme="blue"] [data-mode] {
-  --cds-surface-0: #0f1a31 !important; --cds-surface-1: #162444 !important; --cds-page-bg: #162444 !important; --cds-surface-sidebar: #162444 !important;
+  --cds-surface-0: #0f1a31 !important; --cds-surface-1: #162444 !important; --cds-page-bg: #162444 !important; --cds-surface-sidebar: var(--eo-lp-bg, #162444) !important;
   --cds-surface-2: #1b2948 !important; --cds-surface-3: #1b2948 !important; --cds-surface-panel: #1b2948 !important; --cds-surface-popover: #28344f !important;
   --cds-bg-editor-canvas: #162444 !important; --cds-text-accent: #a1b0d3 !important;
 }
 html[data-eo-theme="violet"], html[data-eo-theme="violet"] [data-mode] {
-  --cds-surface-0: #170f2c !important; --cds-surface-1: #20163e !important; --cds-page-bg: #20163e !important; --cds-surface-sidebar: #20163e !important;
+  --cds-surface-0: #170f2c !important; --cds-surface-1: #20163e !important; --cds-page-bg: #20163e !important; --cds-surface-sidebar: var(--eo-lp-bg, #20163e) !important;
   --cds-surface-2: #251b43 !important; --cds-surface-3: #251b43 !important; --cds-surface-panel: #251b43 !important; --cds-surface-popover: #30284a !important;
   --cds-bg-editor-canvas: #20163e !important; --cds-text-accent: #b0a3d2 !important;
 }
 html[data-eo-theme="red"], html[data-eo-theme="red"] [data-mode] {
-  --cds-surface-0: #1f0c12 !important; --cds-surface-1: #2a1219 !important; --cds-page-bg: #2a1219 !important; --cds-surface-sidebar: #2a1219 !important;
+  --cds-surface-0: #1f0c12 !important; --cds-surface-1: #2a1219 !important; --cds-page-bg: #2a1219 !important; --cds-surface-sidebar: var(--eo-lp-bg, #2a1219) !important;
   --cds-surface-2: #2f181e !important; --cds-surface-3: #2f181e !important; --cds-surface-panel: #2f181e !important; --cds-surface-popover: #39242a !important;
   --cds-bg-editor-canvas: #2a1219 !important; --cds-text-accent: #c79ea8 !important;
 }
 html[data-eo-theme="black"], html[data-eo-theme="black"] [data-mode] {
-  --cds-surface-0: #0e1013 !important; --cds-surface-1: #131518 !important; --cds-page-bg: #131518 !important; --cds-surface-sidebar: #131518 !important;
+  --cds-surface-0: #0e1013 !important; --cds-surface-1: #131518 !important; --cds-page-bg: #131518 !important; --cds-surface-sidebar: var(--eo-lp-bg, #131518) !important;
   --cds-surface-2: #191b1d !important; --cds-surface-3: #191b1d !important; --cds-surface-panel: #191b1d !important; --cds-surface-popover: #25272a !important;
   --cds-bg-editor-canvas: #131518 !important; --cds-text-accent: #91969f !important;
 }
@@ -38,7 +39,7 @@ html[data-eo-theme="black"], html[data-eo-theme="black"] [data-mode] {
 html:is([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"], [data-eo-theme="t-ocean"], [data-eo-theme="t-sunset"], [data-eo-theme="t-dusk"], [data-eo-theme="t-amethyst"], [data-eo-theme="t-sakura"], [data-eo-theme="t-amber"], [data-eo-theme="t-emerald"], [data-eo-theme="t-aurora"], [data-eo-theme="t-arctic"], [data-eo-theme="t-neon"], [data-eo-theme="t-copper"]),
 html:is([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"], [data-eo-theme="t-ocean"], [data-eo-theme="t-sunset"], [data-eo-theme="t-dusk"], [data-eo-theme="t-amethyst"], [data-eo-theme="t-sakura"], [data-eo-theme="t-amber"], [data-eo-theme="t-emerald"], [data-eo-theme="t-aurora"], [data-eo-theme="t-arctic"], [data-eo-theme="t-neon"], [data-eo-theme="t-copper"]) [data-mode] {
   --cds-surface-0: var(--eo-g-s0) !important; --cds-surface-1: var(--eo-g-s1) !important; --cds-page-bg: var(--eo-g-s1) !important;
-  --cds-surface-sidebar: var(--eo-g-s1) !important; --cds-surface-2: var(--eo-g-s2) !important; --cds-surface-3: var(--eo-g-s2) !important;
+  --cds-surface-sidebar: var(--eo-lp-bg, var(--eo-g-s1)) !important; --cds-surface-2: var(--eo-g-s2) !important; --cds-surface-3: var(--eo-g-s2) !important;
   --cds-surface-panel: var(--eo-g-s2) !important; --cds-surface-popover: var(--eo-g-pop) !important;
   --cds-bg-editor-canvas: var(--eo-g-s1) !important; --cds-text-accent: var(--eo-g-acc) !important;
 }
@@ -86,13 +87,17 @@ html[data-eo-theme^="t-"][data-eo-chat="medium"] body [data-eo-chatbg] {
 /* WF1 09.12 (п. 7 «одна линия», слово человека; — и новые градиентные, кроме Тёмного графита): у левой панели было две линии подряд — рамка claude.ai (border-right 1px, серая)
    и на соседнем пикселе наша градиентная кромка туннеля (слой --eo-tun-rim в --eo-tun-img, x = --eo-tun-x). Пока туннель
    рисуется (Океан и Полночь, «Чат» в тоне по умолчанию — medium), рамку claude.ai прячем: остаётся одна, градиентная.
-   Ширину рамки не трогаем — колонка чата и --eo-tun-x не сдвигаются. «Тёмный графит» не трогаем (у него своя
-   белая кромка и рамка задумана); выбрал человек свой тон «Чата» — туннеля нет, рамка claude.ai нужна и остаётся.
+   Ширину рамки не трогаем — колонка чата и --eo-tun-x не сдвигаются. Выбрал человек свой тон «Чата» — туннеля нет,
+   рамка claude.ai нужна и остаётся.
    Ловушка (снимок linia-posle): картинки фона панели (затемнение и свечение, правило ниже) кладутся от края padding и
    повторяются — под прозрачной рамкой вставал их левый край, чёрная полоса .32 рядом с нашей кромкой. background-origin:
-   border-box — картинка на всю панель вместе с рамкой, под рамкой её правый край, шва нет. */
-html[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] aside.dframe-sidebar:not([data-eo-rail]) {
-  border-right-color: transparent; background-origin: border-box;
+   border-box — картинка на всю панель вместе с рамкой, под рамкой её правый край, шва нет.
+   у живой панели claude.ai background-clip: padding-box — фон панели под рамку не заходит, и под прозрачной
+   рамкой просвечивал фон окна за панелью: полоса цвета чата 1 CSS px между тёмной панелью и кромкой (на Retina 2–3
+   пикселя) — вторая линия. background-clip: border-box — под рамкой фон самой панели. «Тёмный графит» — тем же правилом:
+   его белая рамка вплотную к кромке давала две светлые черты подряд; теперь у всех градиентных одна кромка. */
+html[data-eo-theme^="t-"][data-eo-chat="medium"] :is(aside.dframe-sidebar, [data-eo-lp]):not([data-eo-rail]) {
+  border-right-color: transparent; background-origin: border-box; background-clip: border-box;
 }
 /* То же справа (замер линии на макете, WF1 09.12): в доке туннель кончается у правой панели (tunnelSync → tunLine), его
    правая кромка — на пикселе перед рамкой плитки правой колонки (border-left 1px). Прячем рамку плитки за колонкой чата
@@ -104,23 +109,25 @@ html[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium
    → div > .tiles-slot). Её пиксель вставал за нашей кромкой второй линией (снимок e20). Прячем рамку первой плитки справа
    от чата: под прозрачной рамкой — фон плитки, та же закреплённая картина туннеля (правило «Чат» выше). Поверх этого
    пикселя ещё родная черта ручки (.tiles-handle::before, border-inline-start 1px --cds-border-line-muted — тот же токен,
-   что у рамки левой панели, её прячем выше) — светлила кромку; прячем и её, ручка тянется как прежде. */
-html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] ~ .tiles-slot,
-html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle + * > .tiles-slot:first-of-type > .tiles-shell[data-after-line-x],
-html.eo-dock[data-eo-theme^="t-"]:not([data-eo-theme="t-graphite"])[data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle::before {
+   что у рамки левой панели, её прячем выше) — светлила кромку; прячем и её, ручка тянется как прежде.: и в «Тёмном
+   графите» (рамка и кромка были двумя светлыми чертами подряд). */
+html.eo-dock[data-eo-theme^="t-"][data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] ~ .tiles-slot,
+html.eo-dock[data-eo-theme^="t-"][data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle + * > .tiles-slot:first-of-type > .tiles-shell[data-after-line-x],
+html.eo-dock[data-eo-theme^="t-"][data-eo-chat="medium"] .tiles-slot[data-eo-chatslot] + .tiles-handle::before {
   border-left-color: transparent;
 }
-html[data-eo-theme^="t-"][data-eo-left="darkest"] aside.dframe-sidebar {
-  background-image: radial-gradient(95% 62% at 100% 0%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-sp)), transparent 72%),
-    linear-gradient(90deg, rgb(0 0 0 / var(--eo-tun-dim)), rgb(0 0 0 / 0) 78%) !important;
+/* свечение левой панели — переменной правила цвета панели (раздел 28): одно правило в обеих сборках claude.ai. */
+html[data-eo-theme^="t-"][data-eo-left="darkest"] {
+  --eo-lp-img: radial-gradient(95% 62% at 100% 0%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-sp)), transparent 72%),
+    linear-gradient(90deg, rgb(0 0 0 / var(--eo-tun-dim)), rgb(0 0 0 / 0) 78%);
 }
-html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"],
+html:is(.eo-dock, .eo-side-sheet)[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"],
 html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] .epitaxy-chat-panel .epitaxy-titlebar,
 /* строка вкладок панели ([data-pane-strip-ground],
    45 px сверху — под значками «⌄ ▢ … палитра, панель») красится своим плоским --pane-tabs-ground. Пока название чата
    видно, её накрывает шапка с той же картиной; название скрыто — плоская полоса над свечением давала шов по её низу.
    Даём ей ту же закреплённую за окном картину: Океан и Полночь (у Тёмного графита свечения нет — шва и не было). */
-html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"] [data-pane-strip-ground] {
+html:is(.eo-dock, .eo-side-sheet)[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="side_pane"] [data-pane-strip-ground] {
   background-image: radial-gradient(95% 62% at 0% 0%, rgb(from var(--eo-tun-glow) r g b / var(--eo-tun-sp)), transparent 72%),
     linear-gradient(270deg, rgb(0 0 0 / var(--eo-tun-dim)), rgb(0 0 0 / 0) 78%) !important;
   background-size: var(--eo-w, 100%) 100vh !important; background-position: right top !important;
@@ -130,18 +137,18 @@ html.eo-dock[data-eo-theme^="t-"][data-eo-right="darkest"] [data-perf-region="si
    тема 6 (glass-sdk-a .l-rec > div.sel): фон — акцент 8 % в «приподнятом» тоне края, тонкая рамка, полоса акцента 3×20
    со свечением; Океан и новые градиентные — как temy-2: акцент 17 % → 7 %, рамка акцентом. Элемент с фоном строки метит content.js
    (data-eo-sel, tunnelSel); не нашёл — остаётся один фон через --df-selected. */
-html[data-eo-theme="t-midnight"] aside.dframe-sidebar { --df-selected: color-mix(in oklab, var(--cds-text-accent) 8%, color-mix(in oklab, var(--eo-tun-text) 11%, var(--cds-surface-0))) !important; }
-html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) aside.dframe-sidebar { --df-selected: rgb(from var(--cds-text-accent) r g b / .12) !important; }
-html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel] {
+html[data-eo-theme="t-midnight"] :is(aside.dframe-sidebar, [data-eo-lp]) { --df-selected: color-mix(in oklab, var(--cds-text-accent) 8%, color-mix(in oklab, var(--eo-tun-text) 11%, var(--cds-surface-0))) !important; }
+html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) :is(aside.dframe-sidebar, [data-eo-lp]) { --df-selected: rgb(from var(--cds-text-accent) r g b / .12) !important; }
+html[data-eo-theme="t-midnight"] :is(aside.dframe-sidebar, [data-eo-lp]) [data-eo-sel] {
   box-shadow: inset 0 0 0 1px rgb(from var(--eo-tun-text) r g b / .07), inset 0 1px 0 rgb(from var(--eo-tun-text) r g b / .05) !important;
 }
-html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel="s"] { position: relative !important; }
-html[data-eo-theme="t-midnight"] aside.dframe-sidebar [data-eo-sel]::before {
+html[data-eo-theme="t-midnight"] :is(aside.dframe-sidebar, [data-eo-lp]) [data-eo-sel="s"] { position: relative !important; }
+html[data-eo-theme="t-midnight"] :is(aside.dframe-sidebar, [data-eo-lp]) [data-eo-sel]::before {
   content: '' !important; position: absolute !important; left: 0 !important; top: 50% !important; right: auto !important; bottom: auto !important;
   width: 3px !important; height: 20px !important; margin: -10px 0 0 !important; border-radius: 0 3px 3px 0 !important; pointer-events: none;
   background: var(--cds-text-accent) !important; box-shadow: 0 0 12px rgb(from var(--cds-text-accent) r g b / .65) !important;
 }
-html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) aside.dframe-sidebar [data-eo-sel] {
+html[data-eo-theme^="t-"]:not([data-eo-theme="t-midnight"], [data-eo-theme="t-graphite"]) :is(aside.dframe-sidebar, [data-eo-lp]) [data-eo-sel] {
   background: linear-gradient(90deg, rgb(from var(--cds-text-accent) r g b / .17), rgb(from var(--cds-text-accent) r g b / .07)) !important;
   box-shadow: inset 0 0 0 1px rgb(from var(--cds-text-accent) r g b / .16) !important;
 }
@@ -155,17 +162,17 @@ html[data-eo-theme^="t-"] .eo-ring:not([data-eo-level]) .eo-ring-fill { stroke: 
 /* Графит, Пурпурная, Ягодная — выбраны человеком из тестовых (03.12.2026); «Кофейная» убрана (WF1 09.12, п. 6 человека).
    Тема «Стекло» (34б) убрана тогда же: id обеих читает D.themes.themeId. */
 html[data-eo-theme="purple"], html[data-eo-theme="purple"] [data-mode] {
-  --cds-surface-0: #1e0e23 !important; --cds-surface-1: #2b1633 !important; --cds-page-bg: #2b1633 !important; --cds-surface-sidebar: #2b1633 !important;
+  --cds-surface-0: #1e0e23 !important; --cds-surface-1: #2b1633 !important; --cds-page-bg: #2b1633 !important; --cds-surface-sidebar: var(--eo-lp-bg, #2b1633) !important;
   --cds-surface-2: #311b39 !important; --cds-surface-3: #311b39 !important; --cds-surface-panel: #311b39 !important; --cds-surface-popover: #3c2843 !important;
   --cds-bg-editor-canvas: #2b1633 !important; --cds-text-accent: #bfa0ca !important;
 }
 html[data-eo-theme="berry"], html[data-eo-theme="berry"] [data-mode] {
-  --cds-surface-0: #230f1d !important; --cds-surface-1: #32162a !important; --cds-page-bg: #32162a !important; --cds-surface-sidebar: #32162a !important;
+  --cds-surface-0: #230f1d !important; --cds-surface-1: #32162a !important; --cds-page-bg: #32162a !important; --cds-surface-sidebar: var(--eo-lp-bg, #32162a) !important;
   --cds-surface-2: #381c2f !important; --cds-surface-3: #381c2f !important; --cds-surface-panel: #381c2f !important; --cds-surface-popover: #42293b !important;
   --cds-bg-editor-canvas: #32162a !important; --cds-text-accent: #c9a1bd !important;
 }
 html[data-eo-theme="graphite"], html[data-eo-theme="graphite"] [data-mode] {
-  --cds-surface-0: #1b1917 !important; --cds-surface-1: #272421 !important; --cds-page-bg: #272421 !important; --cds-surface-sidebar: #272421 !important;
+  --cds-surface-0: #1b1917 !important; --cds-surface-1: #272421 !important; --cds-page-bg: #272421 !important; --cds-surface-sidebar: var(--eo-lp-bg, #272421) !important;
   --cds-surface-2: #2d2a27 !important; --cds-surface-3: #2d2a27 !important; --cds-surface-panel: #2d2a27 !important; --cds-surface-popover: #383633 !important;
   --cds-bg-editor-canvas: #272421 !important; --cds-text-accent: #b9b5b1 !important;
 }
@@ -179,7 +186,7 @@ html[data-mode="light"]:not([data-eo-theme]) { --eo-tone-darkest: #e6e6e3; --eo-
    убыванию темноты, как у остальных: фон панели (surface-0) темнее чата (surface-1), сообщение светлее чата, поле
    ввода (surface-popover claude.ai, белое) — самое светлое. Раньше брались тона светлого режима claude.ai как есть. */
 html[data-eo-theme="light"], html[data-eo-theme="light"] [data-mode] {
-  --cds-surface-0: #e6e6e3 !important; --cds-surface-1: #f1f1ef !important; --cds-page-bg: #f1f1ef !important; --cds-surface-sidebar: #f1f1ef !important;
+  --cds-surface-0: #e6e6e3 !important; --cds-surface-1: #f1f1ef !important; --cds-page-bg: #f1f1ef !important; --cds-surface-sidebar: var(--eo-lp-bg, #f1f1ef) !important;
   --cds-bg-user-message: rgba(255, 255, 255, 0.55) !important;
 }
 /* Меню тем — как меню claude.ai (⌄ у названия): тёмная подложка, скруглённые строки, галочка у выбранной. */
@@ -187,12 +194,13 @@ html[data-eo-theme="light"], html[data-eo-theme="light"] [data-mode] {
   position: fixed; z-index: 2147483000; min-width: 200px; padding: 6px;
   background: var(--cds-surface-popover, #303030); color: var(--cds-text-primary, #fff);
   border: 0.5px solid var(--cds-border-line-muted, rgba(255, 255, 255, 0.1)); border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--eo-shadow-pop);
   font: 400 14px/20px var(--cds-font-sans, system-ui, sans-serif);
   animation: eo-pop-in var(--eo-pop-dur) var(--eo-pop-ease); /* как меню движка (kit/menu.js) */
 }
 .eo-theme-item {
   display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 4px 10px; border: 0; border-radius: 9px; /* 28 px — как родные пункты */
+  box-sizing: border-box; /* у строк-div и ссылок (не кнопок) поля шли сверх width: 100% — строка вылезала из панели на 16 px */
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
 /* height: auto — чужое правило высоты пунктов меню ([role^=menuitem] { height: 32px } у макета стенда) зажимало
@@ -210,11 +218,16 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-t
 .eo-theme-icon.eo-icon-var { width: 16px; height: 16px; opacity: 1; image-rendering: auto; }
 /* Галочка выбранного — слева, перед кружком и значком (order), svg, как у D.menu (glaza-E; был знак шрифта
    Anthropicons справа — на стенде пустой квадрат). Место под неё — у всех строк того же списка, где она есть хоть у одной:
-   значки одним столбцом, как у меню macOS и Chrome (16 px галочки + 10 px промежутка). */
-.eo-theme-check { flex: none; font-family: Anthropicons-Variable; font-size: 16px; opacity: 0; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
-.eo-theme-item > .eo-theme-check { order: -1; display: flex; width: 16px; height: 16px; } /* у меню записи (feat/mic.js) — прежняя, справа */
-.eo-theme-check > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-:has(> .eo-theme-item > .eo-theme-check) > .eo-theme-item:not(:has(> .eo-theme-check)) { padding-inline-start: 36px; }
+   значки одним столбцом, как у меню macOS и Chrome (16 px галочки + 10 px промежутка). Цвет и яркость — как у D.menu
+   (цвет текста строки, 0.8: была серой — «три вида галочки»). */
+.eo-theme-check { flex: none; font-family: Anthropicons-Variable; font-size: 16px; opacity: 0; color: inherit; }
+.eo-theme-item > .eo-theme-check { order: -1; display: flex; width: 16px; height: 16px; } /* меню записи (feat/mic.js) теперь движком D.menu (Р4.1), этой галочки там нет */
+.eo-theme-check > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+:has(> .eo-theme-item > .eo-theme-check) > .eo-theme-item:not(:has(> .eo-theme-check), .eo-pad-row) { padding-inline-start: 36px; }
+/* строка со ступенями («Шрифт ленты ›»: Размер, Отступ…) — значок в колонке галочки, подпись с той же линии, что
+   названия шрифтов (было на 26 px правее). */
+/* круг 2 (kosyaki п. 19): панель «Цвета ›» — колонка под галочку и на главной, где переключателя «Для всех / Для этого чата» нет: строки стоят там же, где в чате */
+.eo-input-fly[data-eo-themes] > .eo-theme-item:not(:has(> .eo-theme-check)) { padding-inline-start: 36px; }
 .eo-theme-item[aria-checked="true"] .eo-theme-check { opacity: 1; }
 .eo-theme-menu { max-height: calc(100vh - 80px); overflow-y: auto; }
 .eo-switch {
@@ -306,10 +319,7 @@ html.eo-upd .eo-theme::after, html.eo-upd :is(.eo-theme-update, [data-eo-etc-row
 }
 html.eo-upd .eo-theme::after { position: absolute; right: 4px; bottom: 4px; box-shadow: 0 0 0 2px var(--cds-surface-1, #191919); }
 html.eo-upd :is(.eo-theme-update, [data-eo-etc-row]) .eo-theme-icon + .eo-theme-name::after { display: inline-block; margin-left: 7px; vertical-align: 1px; }
-.eo-input-arrow {
-  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-  color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6));
-}
+.eo-input-arrow { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } /* размер и место — css/25-menu.css (r30) */
 /* 0.6.84–0.6.85: открыт список цветов области — меню плавно уезжает с неё (content.js ставит translate),
    список — отдельной панелью .eo-input-fly сбоку, на уровне строки. */
 .eo-theme-menu { transition: translate 0.2s ease-out; }

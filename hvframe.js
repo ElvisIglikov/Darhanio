@@ -1,4 +1,5 @@
-// Darhanio: HTML-файл в просмотре рядом с чатом (content.js, раздел 42 → viewer.html → рамка file://). Работает только
+// hvframe.js — свой вид и связь листа HTML в просмотре: полосы прокрутки, ссылки, масштаб, Esc, колонки, превью.
+// Подробно: HTML-файл в просмотре рядом с чатом (content.js, раздел 42 → viewer.html → рамка file://). Работает только
 // в рамке, чей родитель — наша viewer.html; открытый отдельной вкладкой файл не трогаем.
 // • Ссылки на сайты — новой вкладкой.
 // • Полосы прокрутки — тонкие, как у ленты claude.ai.
@@ -9,6 +10,23 @@
 //   раздел 27): 8 px, бегунок 4 px со скруглением, без дорожки; у всех прокруток файла, видна, пока крутишь.
 // • превью в ленте и у плиток: {darhanio:'hv-scroll', dx, dy} — прокрутить, не открывая (колесо над превью).
 // • колонки: {darhanio:'hv-cols', n} — n > 1: файл колонками высотой в окно, листается колесом вбок по колонке.
+// Опоры: — (D.* нет: рамка файла, не claude.ai); родитель — наша viewer.html (origin расширения, проверка
+//   location.ancestorOrigins), команды — сообщениями.
+// Зовут: Chrome по манифесту — во всех рамках (all_frames, document_start; file://, http, https), работает только
+//   под viewer.html; viewer.js шлёт 'hv-zoom', 'hv-print', 'hv-pv', 'hv-scroll', 'hv-cols'.
+// Отдаёт: viewer.js — 'hv-hi' (рамка жива: сайт дал показать себя), 'hv-bg' (фон листа), 'hv-key' (⌘+ / ⌘− / ⌘0),
+//   'hv-esc', 'hv-down' (ленту чата на дно), 'hv-blank' (белая страница), 'hv-fit' (колонки).
+// Почему так:
+//   - вид полос, ссылки новой вкладкой, Esc и масштаб листа — изнутри рамки: страница claude.ai в рамку file://
+//     не достаёт, viewer.js слышит только сообщения.
+//   - размер полосы — отдельным стилем без !important, раньше авторских (document_start): спрятанная автором полоса
+//     (scrollbar-width: none, ряды чипов) остаётся спрятанной.
+// Камни:
+//   - открытый отдельной вкладкой файл и чужие рамки не трогаем: выходим, если рамка верхняя или родитель не наша
+//     viewer.html.
+//   - пока задан scrollbar-color, Chrome не берёт ::-webkit-scrollbar: его сбрасываем, thin снимаем кодом (unthin).
+//   - Esc с фокусом в самом файле viewer.js не слышит — передаём 'hv-esc' (только если файл его не погасил).
+// Проверка: юнит html-plavayushchee (цепочка hv-bg); tools/test/zones/html/ (просмотр HTML рядом с чатом).
 (() => {
   if (window.top === window) return;
   let ext = '';
@@ -47,7 +65,12 @@
     if (clear(c) && document.body) c = getComputedStyle(document.body).backgroundColor;
     // Нет фона ни у html, ни у body — холст листа: Canvas его схемы (белый у светлого), иначе сквозь дорожку видна панель (круг 5).
     bgSt.textContent = `:is(html, body)::-webkit-scrollbar, :is(html, body)::-webkit-scrollbar-corner { background: ${clear(c) ? 'Canvas' : c} !important; }`;
+    /* фон файла — просмотру (viewer.js) и окну: подложка рамки его цвета, при резком растягивании нет белой
+       полосы. Нет фона — пусто: подложка белая, как холст. */
+    const bg = clear(c) ? '' : c;
+    if (bg !== bgSent) { bgSent = bg; parent.postMessage({ darhanio: 'hv-bg', bg }, ext); } // родитель — наша viewer.html (проверено выше)
   };
+  let bgSent = null;
   const put = () => { (document.head || document.documentElement).append(st, bgSt); rootBg(); };
   put();
   // Свой CSS файла идёт после нас — встаём последними, когда страница разобрана.
@@ -317,7 +340,7 @@ h1, h2, h3, h4 { break-after: avoid !important; } }`;
     e.preventDefault();
   });
   addEventListener('message', (e) => {
-    if (e.source !== parent) return;
+    if (!e.isTrusted || e.source !== parent || e.origin !== ext) return;
     const d = e.data;
     if (d?.darhanio === 'hv-print') { window.print(); return; }
     if (d?.darhanio === 'hv-pv') { pvStart(); return; }

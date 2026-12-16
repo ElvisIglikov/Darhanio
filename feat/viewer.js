@@ -3,16 +3,18 @@
 //
 // Разделы: 16. Картинки поля ввода: просмотр = редактор.
 // Стили: css/25-menu.css, css/30-viewer.css, css/38-toast.css, css/44-viewer.css.
-// Опоры: D.html, D.menu, D.sidePane, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
-//   feat/viewer-3.js (D.viewer.relayout, D.viewer.layoutViewer), feat/context-2.js (D.context.wait),
-//   feat/dock.js (D.dock.paneBox), feat/viewer-2.js (D.viewer.sess), feat/themes-2.js (D.themes.hasChromeStore),
-//   feat/viewer-4.js (D.viewer.zoomReset), feat/viewer-8.js (D.viewer.numMenu, D.viewer.numVw), feat/viewer-5.js (D.viewer.goViewer).
+// Опоры: D.html, D.sidePane, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
+//   feat/viewer-3.js (D.viewer.relayout, D.viewer.layoutViewer), feat/viewer-8.js (D.viewer.numVw, D.viewer.numMenu),
+//   feat/context-2.js (D.context.wait), feat/dock.js (D.dock.paneBox), feat/viewer-2.js (D.viewer.sess),
+//   feat/themes-2.js (D.themes.hasChromeStore), feat/viewer-4.js (D.viewer.zoomReset), kit/menu.js (D.menu.open),
+//   feat/viewer-5.js (D.viewer.goViewer).
 // Зовут: feat/viewer-3.js ×16, feat/viewer-5.js ×6, feat/viewer-7.js ×6, feat/video.js ×6, feat/viewer-2.js ×5,
 //   feat/viewer-6.js ×5, feat/viewer-8.js ×4, feat/themes-2.js ×2, feat/viewer-4.js ×1, core/store.js ×1,
 //   feat/watchdog.js ×1, feat/html-2.js ×1.
 // Отдаёт D.viewer: TILE, ANNOTATE, until, CHEVRON, CROSS, DISK, SHARE, SLIDERS, SLIDE_MS, MODE_KEY, ICON_LEFT,
-//   ICON_FULL, wantLeft, rightPanelWidth, applyViewMode, VW_KEY, vwLayout, applyVwLayout, vwLayoutOff, vwInsets,
+//   ICON_FULL, wantLeft, rightPanelWidth, applyViewMode, VW_KEY, vwLayout, vwLayoutOff, VW_FREE, vwInsets, vwFit,
 //   vwPad, vwLayoutAt, vwMenu, STAR_KEY, starMove, galToggle, galBuild, galMark, galFit, cmpImg, cmpOff.
+// Пишет в чужое: D.viewer.sess.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - один просмотрщик для чата и поля ввода: все места
@@ -22,10 +24,11 @@
 //   - раскладка панелей — правой кнопкой (места 1–4), по умолчанию справа: там поле ввода. Копия в chrome.storage
 //     (как вид просмотра) вернёт раскладку и звёзды, если claude.ai почистит своё хранилище.
 // Камни:
-//   - картинки вложений — TILE (`.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"]`): сменит claude.ai
+//   - картинки вложений — TILE (ряд или полка вложений поля): сменит claude.ai
 //     разметку — наш просмотр по ним не откроется.
 //   - без eo-dock (панель внизу) узлов правой панели может не быть: раньше падало на getBoundingClientRect, и
 //     просмотрщик не достраивался.
+//   - для проверок, не мёртвое: D.viewer.VW_FREE — его читает только юнит; модули не читают — не убирать.
 // Проверка: tools/test/zones/prosmotr/; подробно — docs/resheniya/prosmotr.md.
 (() => {
   const D = globalThis.Darhanio;
@@ -38,8 +41,8 @@
      По центру — настоящая картинка редактора (на ней сразу рисуешь) или наша копия, если перелистнул:
      тогда первое нажатие на инструмент незаметно переоткрывает редактор с этой картинкой (сверху копии ленты и панели)
      и нажимает тот же инструмент. Затемнение — один наш слой под окнами на всё время просмотра (CSS 33), у окон claude.ai
-     своего нет, поэтому при смене окон ничего не мигает. Нарисовал (активна «Сохранить») — не листаем: рисунок пропадёт. */
-  const TILE = '.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"]';
+     своего нет, поэтому при смене окон ничего не мигает. Перед листанием сохраняем рисунок. */
+  const TILE = ':is(.epitaxy-attachment-row, .epitaxy-prompt [data-cds-composer-attachments-row]) [data-cds="MessageAttachmentsImage"]';
   const ANNOTATE = ['Аннотировать изображение', 'Annotate image'];
   const until = async (ok, ms = 1500) => { for (let t = 0; t < ms && !ok(); t += 25) await D.context.wait(25); return ok(); };
   const CHEVRON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>';
@@ -118,7 +121,7 @@
     D.viewer.zoomReset(s);
     if (s.ed) D.viewer.relayout(); else { applyViewMode(); if (s.kept) D.viewer.layoutViewer(false); }
   }
-  addEventListener('storage', (e) => { if (e.key === VW_KEY) vwRelayout(); }, { signal }); // выбор в другой вкладке
+  addEventListener('storage', (e) => { if (e.key === VW_KEY || e.key === null) vwRelayout(); }, { signal }); // выбор в другой вкладке
   function vwLayoutOff() {
     html.classList.remove('eo-vw-cmp'); // сравнение (галерея превью ниже)
     for (const k in VW_DEF) html.removeAttribute(`data-eo-vw-${k}`);
@@ -126,8 +129,9 @@
     for (const v of ['--eo-vw-bz', '--eo-vw-tz', '--eo-vw-bx']) html.style.removeProperty(v); // мельче и сдвиг панели (layoutViewer)
   }
   /* Поля картинки {t, r, b, l}: 16 у края и столько же от панели — сверху и снизу отступ одинаковый: панель рисования
-     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — её ширина и 28; углы и ‹ N из M ›
-     по центру (номер, ✕-кнопки, масштаб, счётчик — по видимому прямоугольнику) — их ряд и 16.
+     сверху и снизу — её отступ (12, узко во втором ряду — 56), высота и 16; сбоку — 16 у края, её ширина и 16 до
+     картинки (было 12 — ближе, чем к краю); углы и ‹ N из M › по центру (номер, ✕-кнопки, масштаб, счётчик —
+     по видимому прямоугольнику) — их ряд и 16.
      Те же числа — padding окна редактора (CSS 33, --eo-vw-p*) и предел сдвига (zoomLim). W × H — область просмотра. */
   const VW_FREE = 24; // px: свободная зона не меньше — иначе поля ужимаются (окно ниже ~200 px), CSS и сдвиг не в минус
   function vwInsets(tight, bar, W, H) {
@@ -136,7 +140,7 @@
     const row = bar?.width ? (tight ? 56 : 12) + Math.round(Math.min(bar.width, bar.height) || 36) + 16 : 0;
     if (!bar?.width) { /* после отправки редактора нет — и полосы панели нет */ } else if (d === 'top') p.t = row;
     else if (d === 'bottom') p.b = row;
-    else p[d[0]] = Math.round(bar.width + 28);
+    else p[d[0]] = Math.round(bar.width + 32);
     // (снимки 256 → 258): крупно, но целиком в свободной зоне — не под кнопками в углах. Ряд угла сверху
     // отнимает высоту до своего низа + 16, снизу — от своего верха + 16 (как отступ от края). Скрытые (hidden,
     // display: none — номер выключен, счётчик у одного снимка) места не берут; opacity и visibility у них — только
@@ -300,7 +304,8 @@
       lab.textContent = n || String(i + 1);
       const st = btn('eo-vw-star', '', D.t('Звёздочка', 'Star'));
       t.append(p, lab, st);
-      starKey(s.srcs[i]).then((k) => { if (k && stars.has(k) && t.isConnected) { t.setAttribute('data-star', ''); if (s.gal.only) galGrid(s); } });
+      // В чате без звёзд нечего искать (0.8.465: ключ — fetch и хеш картинки). В поле ключ ещё нужен для переноса звезды после правки (starMove).
+      if (stars.size || !s.chat) starKey(s.srcs[i]).then((k) => { if (k && stars.has(k) && t.isConnected) { t.setAttribute('data-star', ''); if (s.gal.only) galGrid(s); } });
       grid.append(t);
     });
     grid.addEventListener('click', (e) => {
@@ -452,7 +457,7 @@
   }
   D.viewer = {
     TILE, ANNOTATE, until, CHEVRON, CROSS, DISK, SHARE, SLIDERS, SLIDE_MS, MODE_KEY, ICON_LEFT, ICON_FULL, wantLeft,
-    rightPanelWidth, applyViewMode, VW_KEY, vwLayout, applyVwLayout, vwLayoutOff, VW_FREE, vwInsets, vwFit, vwPad, vwLayoutAt, vwMenu,
+    rightPanelWidth, applyViewMode, VW_KEY, vwLayout, vwLayoutOff, VW_FREE, vwInsets, vwFit, vwPad, vwLayoutAt, vwMenu,
     STAR_KEY, starMove, galToggle, galBuild, galMark, galFit, cmpImg, cmpOff,
   };
 })();

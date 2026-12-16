@@ -4,10 +4,13 @@
 //
 // Разделы: ─.
 // Стили: css/51-improve.css.
-// Опоры: D.ru, D.signal, D.t, core/store.js (D.store.get, D.store.set), feat/html-win.js (D.hvw.extWins),
-//   feat/ext.js (D.ext.extFloat), core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), kit/api.js (D.api.ask).
-// Зовут: feat/improve-2.js ×14, feat/themes-more.js ×5, feat/glass.js ×2, feat/nav-edit.js ×1.
-// Отдаёт D.improve: IMPROVE_KEY, IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart,
+// Опоры: D.ru, D.signal, D.t, core/store.js (D.store.get, D.store.set),
+//   kit/prompt.js (D.prompt.aimed, D.prompt.field), core/loop.js (D.loop.schedule, D.loop.guard),
+//   feat/html-win.js (D.hvw.extWins), feat/ext.js (D.ext.extFloat), core/store-2.js (D.store.jsonGet),
+//   feat/improve-2.js (D.improve.improveFeed), kit/toast.js (D.ui.toast), kit/api.js (D.api.ask).
+// Зовут: feat/improve-2.js ×14, feat/themes-more.js ×5, feat/glass.js ×2, feat/themes-first.js ×1,
+//   feat/nav-edit.js ×1.
+// Отдаёт D.improve: IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart, consentPending,
 //   IMP_MSG, impList, impRun, impProg, impSig, impSave, improveRun, improveCancel, impFlip, impTotal, impDur, impWhy.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -41,7 +44,7 @@
      Поэтому отправку больше не держим (раньше Enter ждал ответа под плашкой
      «Улучшаю текст…», поле было заперто до 60 с):
        • Enter (или кнопка отправки) уходит сразу — модель Claude получает исходный текст, страница отправляет сама;
-       • текст поля читаем только в этот момент и только при включённой настройке (по умолчанию выключена); ушёл ли он —
+       • текст поля читаем только в этот момент и только при включённой настройке (умолчания ниже); ушёл ли он —
          смотрим через IMPROVE_SENT мс (поле опустело); не ушёл — ничего не начинаем;
        • переписка — только на claude.ai, отдельным временным чатом в аккаунте самого человека (его куки, как раздел 4),
          чат сразу удаляем; нам и третьим лицам — ничего;
@@ -74,14 +77,19 @@
   // не приняли (имена стареют, нет доступа) — запрос без модели.
   const IMPROVE_MODEL = 'claude-opus-5-5';
   const improveOn = () => D.store.get(IMPROVE_KEY) !== '0'; // D.store — ниже по манифесту: звать только при работе
-  const setImproveOn = (on) => D.store.set(IMPROVE_KEY, on ? '1' : '0');
+  const setImproveOn = (on) => {
+    const saved = D.store.set(IMPROVE_KEY, on ? '1' : '0');
+    if (IMPROVE_ASK) closeConsent(); // выбор в меню, пока открыто окно
+    return saved;
+  };
   const improveMin = () => { let n = NaN; try { n = parseInt(localStorage.getItem(IMPROVE_MIN_KEY), 10); } catch {} return n >= 100 && n <= 5000 ? n : 300; };
-  const IMP_STORE = 'darhanio.improved'; // chrome.storage.local: { v: 1, list: [запись] }, запись — { id, sig, orig, better, st, why, show, tab, at, up } (improveGate)
+  const IMP_STORE = 'darhanio.improved'; // chrome.storage.local: { v: 1, list: [запись] }, запись — { id, sig, orig, better, partial, st, why, show, tab, at, up } (improveGate)
   const IMP_CAP = 200;
   const IMP_CHARS = 1.5e6; // всех текстов вместе, знаков
   const IMPROVE_SENT = 700; // мс после Enter: поле опустело — сообщение ушло
   const IMP_MSG = '[data-perf-region="transcript"] [data-cds="UserMessage"]';
   let impList = [];          // записи всех чатов, новые в конце
+  let impLoading = null, impRetry = false; // первая запись ждёт переноса и чтения прежних записей
   const impRun = new Map();  // id → AbortController: запросы этой копии скрипта
   const impProg = new Map(); // id → { t0, n }: ход запроса этой копии для значка (n — тем написано), в хранилище не пишем
   // Вкладка — из sessionStorage (общий у старой и новой копии скрипта в одной вкладке): «Улучшаю…» этой вкладки без
@@ -131,14 +139,20 @@
   }
   // Отправку не держим: страница отправляет исходный текст сама. Через IMPROVE_SENT мс смотрим, ушёл ли он (поле
   // опустело, в т. ч. в очередь); ушёл — переписываем фоном и ставим значок на сообщение в ленте.
+  let pending = 0;
   function improveGate(e, ed) {
     if (!improveOn() || !ed || improveSuggest(ed)) return;
     const t = improveText(ed);
     if (!t) return;
-    setTimeout(() => {
-      if (signal.aborted) return;
-      const now = document.querySelector('.epitaxy-prompt [contenteditable="true"]');
-      if (now && improveText(now) === t) return; // не ушло
+    // K2 (0.8.459): поле на миг пропало — смотрим ещё раз; ушло — только если поле опустело (не «тот же текст»).
+    // pending — ждём проверки: окно «Выберите тему» не встаёт, пока может появиться вопрос о разборе (0.8.444).
+    const chat = D.prompt.aimed(ed); // поле того же чата: первое на странице бывает боковым claude.ai (⌘)
+    const check = (retry) => {
+      pending--;
+      if (signal.aborted || !improveOn() || t.length < improveMin()) return; // за 700 мс могли изменить настройку
+      const now = D.prompt.field(chat);
+      if (!now && retry) { pending++; setTimeout(() => check(false), IMPROVE_SENT); return; }
+      if (!now || edText(now).trim()) return;
       const start = () => {
         const sig = impSig(t);
         const old = impList.find((x) => x.sig === sig && x.st !== 'off');
@@ -147,39 +161,53 @@
         if (!old) impList.push(it);
         improveRun(it);
       };
-      if (IMPROVE_ASK && D.store.get(IMPROVE_KEY) == null) improveConsent(start); else start();
-    }, IMPROVE_SENT);
+      if (needsConsent()) improveConsent(start); else start();
+    };
+    pending++;
+    setTimeout(() => check(true), IMPROVE_SENT);
   }
   // Согласие перед первым разбором — только в магазинной сборке (r7-magazin2, решение 3): разбор шлёт текст во временный
   // чат Claude и тратит лимит подписки, а у новых он вкл по умолчанию. Своя сборка — без окна. Решение — тот же ключ:
   // «Включить» — '1' и разбор этого сообщения; «Не сейчас», Esc, кружок — '0' (выкл, больше не спрашиваем; вернуть — меню
-  // «Оформление» → «Дополнительно»). Окно — как «Установить модуль» (feat/mods-chat.js).
+  // «Оформление» → «Ещё» → «Дополнительно»). Окно — как «Установить модуль» (feat/mods-chat.js).
   // ── dev:start
   const IMPROVE_ASK = false;
   // ── dev:end
   // ── store: const IMPROVE_ASK = true;
+  const needsConsent = () => IMPROVE_ASK && D.store.get(IMPROVE_KEY) !== '1';
+  const closeConsent = () => D.hvw.extWins.get('improve-ask')?.close('choice');
+  if (IMPROVE_ASK) addEventListener('storage', (e) => {
+    if (e.key === IMPROVE_KEY && (e.newValue === '0' || e.newValue === '1')) closeConsent();
+  }, { signal });
   function improveConsent(go) {
     if (D.hvw.extWins.has('improve-ask')) return; // окно уже спрашивает
     const W = 380, H = 300;
-    let yes = false;
-    const w = D.ext.extFloat({ id: 'improve-ask', title: D.t('Разбирать мои сообщения', 'Organize my messages'), noMax: true, lim: { w: 320, h: 240 },
+    const w = D.ext.extFloat({ id: 'improve-ask', title: D.t('Разбирать мои сообщения', 'Organize my messages'), noMax: true, noMin: true, lim: { w: 320, h: 240 },
       rect: { l: Math.round((innerWidth - W) / 2), t: Math.max(56, Math.round((innerHeight - H) / 2)), w: W, h: H },
-      onClose: (why) => { if (why !== 'stop' && !yes) setImproveOn(false); } });
+      onClose: (why) => {
+        w.box.inert = true;
+        if (why === 'user' && D.store.get(IMPROVE_KEY) !== '1') setImproveOn(false);
+      } });
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
     const root = el('div', 'eo-modi');
-    root.append(el('div', 'eo-modi-name', D.t('Разобрать длинное сообщение по пунктам?', 'Organize long messages into points?')),
-      el('div', '', D.t(`Сообщение длиннее ${improveMin()} знаков Darhanio разберёт по пунктам — суть с первого взгляда, ваш текст рядом.`,
-        `Darhanio will turn messages longer than ${improveMin()} characters into points — the gist at a glance, your text next to it.`)));
+    root.append(el('div', 'eo-modi-name', D.t('Разбирать длинные сообщения по пунктам?', 'Organize long messages into points?')),
+      el('div', '', D.t(`Darhanio разберёт сообщения от ${improveMin()} знаков по пунктам. Нажмите на список, чтобы увидеть исходный текст.`,
+        `Darhanio will organize messages of ${improveMin()} characters or more into a list. Click the list to see the original text.`)));
     const ul = el('ul', 'eo-modi-can');
-    for (const s of [D.t('Текст сообщения уходит во временный чат Claude — потом он удаляется', 'Your message goes to a temporary Claude chat, deleted afterwards'),
-      D.t('Каждый разбор тратит лимит вашей подписки Claude', 'Each one uses your Claude plan’s usage limit')]) ul.append(el('li', '', s));
-    root.append(ul, el('div', 'eo-modi-not', D.t('Выключить и выбрать длину — «Оформление» → «Ещё» → «Дополнительно».', 'Turn off or set the length: Appearance → More → Advanced.')));
+    for (const s of [D.t('Darhanio отправляет текст в отдельный чат Claude и затем запрашивает удаление чата', 'Darhanio sends the text to a separate Claude chat, then requests its deletion'),
+      D.t('Каждый разбор расходует лимит подписки Claude', 'Each request counts toward your Claude plan limit')]) ul.append(el('li', '', s));
+    root.append(ul, el('div', 'eo-modi-not', D.t('«Не сейчас» отключит разбор. Изменить выбор и порог можно в «Оформление» → «Ещё» → «Дополнительно».',
+      '“Not now” turns this off. Change this setting and the minimum length in Appearance → More → Advanced.')));
     const btns = el('div', 'eo-modi-btns');
     const no = el('button', 'eo-mods-bar-btn', D.t('Не сейчас', 'Not now'));
     const ok = el('button', 'eo-mods-bar-btn eo-modi-go', D.t('Включить', 'Turn on'));
     no.type = ok.type = 'button';
     no.addEventListener('click', () => w.close());
-    ok.addEventListener('click', () => { yes = true; setImproveOn(true); w.close(); go(); });
+    ok.addEventListener('click', () => {
+      if (w.box.inert || signal.aborted || !improveOn()) return;
+      setImproveOn(true);
+      go();
+    });
     btns.append(no, ok);
     root.append(btns);
     w.body.append(root);
@@ -197,22 +225,27 @@
   // Только кнопка «Отправить» по подписи: под button[type="submit"] может попасть «Стоп».
   addEventListener('click', (e) => {
     if (e.isTrusted && e.target.closest?.('.epitaxy-prompt button[aria-label*="Отправ"], .epitaxy-prompt button[aria-label*="Send"]')) {
-      improveGate(e, document.querySelector('.epitaxy-prompt [contenteditable="true"]'));
+      improveGate(e, e.target.closest('.epitaxy-prompt').querySelector('[contenteditable="true"]')); // поле этой кнопки
     }
   }, { capture: true, signal });
-  // Буквы текста — по ним узнаём сообщение в ленте (лента рисует разметку: «1.», «**», «- » и переводы строк пропадают).
-  const impSig = (s) => String(s || '').toLowerCase().replace(/[^\p{L}]/gu, '');
+  // В ленте номер пункта рисует список. Пропускаем только начальный маркер, сохраняем суммы и даты.
+  const impSig = (s) => String(s || '').replace(/^\s*\d+[.)]\s+/, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const impStore = () => { try { return chrome.storage?.local || null; } catch { return null; } };
-  function impSave() {
+  async function impSave() {
+    if (impLoading) await impLoading;
+    if (signal.aborted) return;
+    if (impRetry) {
+      if (!impLoading) impRead();
+      await impLoading;
+      if (impRetry || signal.aborted) return false; // новые улучшения остаются в памяти до следующей попытки
+    }
     if (impList.length > IMP_CAP) impList = impList.slice(-IMP_CAP);
-    // Не больше IMP_CHARS знаков: в сборке для магазина chrome.storage нет — пишем в localStorage claude.ai, он общий со страницей.
+    // Не больше IMP_CHARS знаков. Если chrome.storage недоступен, localStorage claude.ai общий со страницей.
     for (let i = impList.length - 1, n = 0; i >= 0; i--) {
       n += impList[i].orig.length + (impList[i].better || '').length;
       if (n > IMP_CHARS) { impList = impList.slice(i + 1); break; }
     }
-    const st = impStore();
-    if (st) { try { st.set({ [IMP_STORE]: { v: 1, list: impList } }).catch(() => {}); } catch {} return; }
-    try { localStorage.setItem(IMP_STORE, JSON.stringify({ v: 1, list: impList })); } catch {}
+    if (!impStore() || chrome.runtime?.id) return D.store.set(IMP_STORE, { v: 1, list: impList });
   }
   // Записи из хранилища (загрузка, другая вкладка): по id, новее — по up.
   function impMerge(list) {
@@ -220,6 +253,7 @@
     const by = new Map(impList.map((x) => [x.id, x]));
     for (const x of list) {
       if (!x?.id || typeof x.orig !== 'string' || typeof x.sig !== 'string') continue;
+      x.sig = impSig(x.orig); // в прежних записях не было цифр
       const cur = by.get(x.id);
       if (!cur) { impList.push(x); by.set(x.id, x); } else if ((x.up || 0) > (cur.up || 0)) Object.assign(cur, x);
     }
@@ -227,9 +261,24 @@
     D.loop.schedule();
   }
   function impLoad(list) {
+    if (signal.aborted) return;
     impMerge(list);
-    // «Улучшаю…» этой вкладки без своего запроса: прежнюю копию скрипта сменили посреди запроса — повторить здесь.
-    for (const x of impList) if (x.st === 'load' && x.tab === IMP_TAB && !impRun.has(x.id) && Date.now() - (x.at || 0) < 10 * 60e3) improveRun(x);
+    // Прежнюю копию сменили посреди запроса. Разрешение с тех пор могли отозвать или стереть с данными сайта.
+    for (const x of impList) if (x.st === 'load' && x.tab === IMP_TAB && !impRun.has(x.id) && Date.now() - (x.at || 0) < 10 * 60e3) {
+      if (improveOn() && !needsConsent()) improveRun(x);
+      else { Object.assign(x, { st: 'off', up: Date.now() }); impSave(); }
+    }
+  }
+  function impRead() {
+    impLoading = D.store.get(IMP_STORE, { strict: true }).then((v) => {
+      impLoading = null;
+      impRetry = false;
+      if (signal.aborted) return;
+      // После неудачного переноса часть записей могла остаться только на странице.
+      const old = D.store.jsonGet(localStorage, IMP_STORE)?.list;
+      if (old) impMerge(old);
+      impLoad(v?.list);
+    }, () => { impLoading = null; impRetry = true; });
   }
   // После первого прохода скрипта (schedule и сроки объявлены ниже): зовёт конец файла перед watch() — так же
   // ведёт себя D.onStart после распила (п. 2.4, пункт 5). Не микрозадачей: в модулях она срабатывала сразу после
@@ -242,7 +291,7 @@
       return;
     }
     try {
-      st.get(IMP_STORE).then((o) => impLoad(o?.[IMP_STORE]?.list), () => {});
+      impRead();
       const onCh = (ch, area) => { if (area === 'local' && ch[IMP_STORE]?.newValue) impMerge(ch[IMP_STORE].newValue.list); };
       chrome.storage.onChanged.addListener(onCh);
       signal.addEventListener('abort', () => { try { chrome.storage.onChanged.removeListener(onCh); } catch {} });
@@ -254,10 +303,12 @@
     impRun.set(it.id, ctl);
     Object.assign(it, { st: 'load', why: '', tab: IMP_TAB, up: Date.now() });
     impSave(); D.loop.schedule();
-    let out = '', why = '', hard = 0;
+    let out, why = '', hard = 0;
     const pr = { t0: Date.now(), n: 0 };
     impProg.set(it.id, pr);
-    const tick = setInterval(D.loop.schedule, 1000); // секунды на значке
+    // Секунды на значке — свой проход improveFeed раз в секунду, без полного кадра update() (прежде — D.loop.schedule:
+    // кадр всей ленты каждую секунду, пока идёт запрос).
+    const tick = setInterval(() => D.loop.guard('improveFeed', () => D.improve.improveFeed?.()), 1000);
     try {
       // Потолок поверх сроков improveAsk: что бы ни повисло внутри, «Улучшаю…» дольше не висит.
       const cap = impTotal(it.orig.length) + 5e3;
@@ -270,9 +321,14 @@
     if (impRun.get(it.id) !== ctl) return; // отменили или запустили заново
     impRun.delete(it.id);
     if (signal.aborted || impLeaving || it.st === 'off') return; // копию скрипта сменили или страница ушла (новая повторит); отменили в другой вкладке
-    Object.assign(it, out ? { st: 'ready', better: out, why: '', show: 'better' } : { st: 'err', why }, { up: Date.now() });
+    Object.assign(it, out ? { st: 'ready', better: out.text, partial: out.partial, why: '', show: 'better' } : { st: 'err', why }, { up: Date.now() });
     impSave(); D.loop.schedule();
-    if (!out) D.ui.toast(D.t(`Улучшить текст не вышло: ${impWhy(why)}. Модель получила ваш исходный текст.`, `Couldn’t improve the text: ${impWhy(why)}. The model got your original text.`), 6000);
+    if (!out) {
+      // Опустевшее поле не подтверждает доставку сообщения. Повторяем только улучшение.
+      const [ru, en] = Array.isArray(why) ? why : [why, why];
+      D.ui.toast(D.t(`Улучшить текст не вышло — ${ru}. Проверьте сообщение в чате. Чтобы повторить улучшение, нажмите «Не улучшилось».`,
+        `Couldn’t improve the text — ${en}. Check your message in the chat. Click “Not improved” to retry the improvement.`), 6000);
+    }
   }
   function improveCancel(it) {
     impRun.get(it.id)?.abort();
@@ -288,9 +344,7 @@
   // Причина ошибки — пара [ru, en] (r21-yazyk5): it.why хранится и показывается в «Повторить (…)» на языке страницы
   // в момент показа; impWhy — строка на нём (у записи прежних версий why — строка, как есть).
   const impWhy = (w) => (Array.isArray(w) ? D.t(w[0], w[1]) : w || '');
-  const improveErr = (x) => Object.assign(new Error('improve'), {
-    why: typeof x !== 'number' ? x : x === 429 ? ['лимит claude.ai исчерпан', 'claude.ai limit reached'] : x === 401 || x === 403 ? ['нет входа в claude.ai', 'not signed in to claude.ai'] : [`ошибка claude.ai (код ${x})`, `claude.ai error (code ${x})`],
-  });
+  const improveErr = (why) => Object.assign(new Error('improve'), { why });
   // Сроки (проверка W6: 20 с на всё — поток живой, но текст не начался): этапы «создать чат» и «заголовки ответа»,
   // простой потока (сброс на каждом куске, в т. ч. ping и дельты размышления) и общий потолок от Enter.
   // Общий потолок растёт с длиной: perK на каждую тысячу знаков сверх 2000 (60 тыс. знаков — 6 мин; замер — в шапке раздела).
@@ -357,7 +411,7 @@
         } });
       out = out.replace(/^```[^\n]*\n([\s\S]*?)\n?```$/, '$1').trim();
       if (!out) throw improveErr(['пустой ответ', 'empty answer']);
-      return out;
+      return { text: out, partial: stat.stop === 'max_tokens' };
     } catch (err) {
       if (err?.code === 'cancel' || !err?.why) throw improveErr(['нет связи с claude.ai', 'no connection to claude.ai']);
       throw err.code ? improveErr(err.pair || err.why) : err;
@@ -373,7 +427,8 @@
     }
   }
   D.improve = {
-    IMPROVE_KEY, IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart,
+    IMPROVE_MIN_KEY, IMPROVE_MINS, improveOn, setImproveOn, improveMin, impStart,
+    get consentPending() { return IMPROVE_ASK && (pending > 0 || D.hvw.extWins.has('improve-ask')); },
     // для вида в ленте (feat/improve-2.js); improveFeed дописывает он сам
     IMP_MSG, get impList() { return impList; }, impRun, impProg, impSig, impSave, improveRun, improveCancel, impFlip,
     impTotal, impDur, impWhy,

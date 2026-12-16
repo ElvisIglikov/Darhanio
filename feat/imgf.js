@@ -7,6 +7,7 @@
 //   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.startChatSession).
 // Зовут: feat/pdf.js ×3, feat/attach-menu.js ×1.
 // Отдаёт D.imgf: IMGF_NAME, imgfSeen, imgfRows, imgfAt.
+// Пишет в чужое: D.pdf.pdfQueue.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - картинку, которую claude.ai показал плашкой файла «PNG · имя · размер», показываем превью под плашкой:

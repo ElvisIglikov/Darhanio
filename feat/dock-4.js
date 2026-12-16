@@ -5,10 +5,12 @@
 // Стили: css/02-dock.css, css/04-dock.css, css/10-dock.css, css/12-dock.css, css/16-dock.css, css/29-dock.css,
 //   css/32-dock.css, css/34-dock.css, css/48-dock.css, css/53-dock.css, css/68-dock.css.
 // Опоры: D.SEL, D.html, D.qsAll, D.sidePane, D.signal,
-//   feat/dock.js (D.dock.predock, D.dock.lastSide, D.dock.sideButton), feat/dock-3.js (D.dock.navPath).
-// Зовут: feat/sync-prompt.js ×2, feat/bookmarks-send.js ×2, core/ns.js ×1, feat/viewer-2.js ×1, feat/ovf.js ×1,
-//   feat/chatday.js ×1.
+//   feat/dock.js (D.dock.predock, D.dock.lastSide, D.dock.sideButton), kit/prompt.js (D.prompt.aimed, D.prompt.field),
+//   core/loop.js (D.loop.chatSlot), feat/dock-3.js (D.dock.navPath).
+// Зовут: feat/sync-prompt.js ×2, feat/bookmarks-send.js ×2, core/ns.js ×1, feat/viewer-2.js ×1,
+//   feat/themes-first.js ×1, feat/ovf.js ×1, feat/chatday.js ×1.
 // Отдаёт D.dock: SEND_BTN, promptHasContent, navWatch.
+// Пишет в чужое: D.dock.lastSide, D.dock.navPath.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - новая сессия — правая панель открывается сразу, без паузы 3 с от прошлого щелчка.
@@ -28,9 +30,11 @@
      из блока чтений navRecord). Слот чата — closest от первой колонки чата, а не «.tiles-slot:has(…)» по документу;
      «:side» — из памяти D.qsAll(SEL.panel) (ключ уже есть), «:chat» — первая колонка внутри соседа (getElementsByClassName
      [0] останавливается на первой: в слоте чата она сверху); число узлов — живым getElementsByTagName('*').length,
-     без списка на 80 тыс. узлов. Поля и их вид — прежние. */
-  function tilesRowFind() {
-    const chat = document.getElementsByClassName(SEL.chatPanel)[0];
+     без списка на 80 тыс. узлов. Поля и их вид — прежние.
+     WF3 13.12: «:k» (число узлов плитки) — только в последнем замере записи: живой .length обходит всю плитку
+     (80 тыс. узлов на lenta-4000; с поисками плитки — 42 мс на смену чата). */
+  function tilesRowFind(withK) {
+    const chat = D.loop.chatSlot()?.[1] || document.getElementsByClassName(SEL.chatPanel)[0]; // видимая колонка, не первая
     const slot = chat?.closest(SEL.tileSlot) || document.querySelector(SEL.tileSlot);
     const row = slot?.parentElement;
     if (!row) return null;
@@ -38,7 +42,7 @@
     return [...row.children].map((c) => {
       const host = c.querySelector('[data-tile-host]')?.getAttribute('data-tile-host');
       return { c, head: c.className.split(' ')[0] || c.tagName.toLowerCase(),
-        tail: `${panes.some((p) => c.contains(p)) ? ':side' : ''}${host ? `:${host}` : ''}${c.getElementsByClassName(SEL.chatPanel)[0] ? ':chat' : ''}:k${c.getElementsByTagName('*').length}` };
+        tail: `${panes.some((p) => c.contains(p)) ? ':side' : ''}${host ? `:${host}` : ''}${c.getElementsByClassName(SEL.chatPanel)[0] ? ':chat' : ''}${withK ? `:k${c.getElementsByTagName('*').length}` : ''}` };
     });
   }
   function tilesRowText(kids) {
@@ -46,24 +50,25 @@
     return kids.map(({ c, head, tail }) => { const r = c.getBoundingClientRect(); return `${head}:${Math.round(r.left)}+${Math.round(r.width)}${tail}`; }).join(' ');
   }
   // ── dev:end
-  // Отправка с «Новой сессии»: Enter в поле или кнопка отправки на /code.
+  // Отправка с «Новой сессии»: Enter в поле или кнопка отправки на /code. Боковой чат (⌘;) — не она.
   addEventListener('keydown', (e) => {
-    if (e.isTrusted && e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && location.pathname === '/code' && e.target.closest?.('.epitaxy-prompt')) {
+    if (e.isTrusted && e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && location.pathname === '/code' && e.target.closest?.('.epitaxy-prompt') && D.prompt.aimed(e.target) === 'main') {
       navRecord('/code', '/code (отправка)');
       if (promptHasContent()) D.dock.predock(); // раздел 1: поле сразу на место правой панели
     }
   }, { capture: true, signal });
   const SEND_BTN = '.epitaxy-prompt button[aria-label*="Отправ"], .epitaxy-prompt button[aria-label*="Send"], .epitaxy-prompt button[type="submit"]'; // и раздел 57
   addEventListener('click', (e) => {
-    if (e.isTrusted && location.pathname === '/code' && e.target.closest?.(SEND_BTN)) {
+    if (e.isTrusted && location.pathname === '/code' && e.target.closest?.(SEND_BTN) && D.prompt.aimed(e.target) === 'main') {
       navRecord('/code', '/code (отправка)');
       if (promptHasContent()) D.dock.predock();
     }
   }, { capture: true, signal });
   // Пустое поле Enter не отправляет — тогда и раскладку не трогаем. Читаем только «есть ли что-то», не текст.
+  // Поле основного чата (D.prompt.field): текст и плитки бокового чата claude.ai (⌘;) — не его.
   const promptHasContent = () => {
-    const pm = document.querySelector('.epitaxy-prompt .ProseMirror, .epitaxy-prompt [contenteditable="true"]');
-    return !!(pm?.textContent.trim() || document.querySelector('.epitaxy-prompt [data-cds="MessageAttachmentsImage"], .epitaxy-prompt .epitaxy-attachment-shelf [aria-label]'));
+    const pm = D.prompt.field();
+    return !!(pm?.textContent.trim() || pm?.closest('.epitaxy-prompt')?.querySelector('[data-cds="MessageAttachmentsImage"], .epitaxy-attachment-shelf [aria-label]'));
   };
   // Для проверки без отправки: window.dispatchEvent(new Event('darhanio:predock')) на /code.
   addEventListener('darhanio:predock', () => D.dock.predock(), { signal });
@@ -79,6 +84,7 @@
     const rec = { from, to, at: new Date().toISOString(), frames: [] };
     const t0 = performance.now();
     let done = false;
+    let hitGeo = '', hitWas = null; // WF3: прошлая раскладка замера и что было в середине панели
     /* WF2 09.12: замер — сперва поиски (без геометрии), потом все чтения геометрии одним блоком: видимость панели
        (checkVisibility в sidePane — это стили), её прямоугольник, elementFromPoint, соседи. И сам замер — после
        отрисовки кадра (rAF → setTimeout 0), когда стили и раскладка уже посчитаны: раньше тик таймера попадал между
@@ -90,12 +96,24 @@
       const live = (sel) => D.qsAll(sel).some((e) => e.isConnected && e.matches(sel));
       const title = live(SEL.title), prompt = live(SEL.prompt);
       const side = D.dock.sideButton()?.getAttribute('aria-expanded') ?? null;
-      const kids = tilesRowFind();
+      const last = signal.aborted || rec.frames.length >= 79;
+      const kids = tilesRowFind(last); // :k — в последнем замере (WF3)
       // ── чтения геометрии
       const pane = sidePane();
       const pr = pane?.getBoundingClientRect();
-      const hit = pr && pr.width > 0 ? document.elementFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2) : null;
       const row = tilesRowText(kids);
+      /* WF3 13.12: elementFromPoint — проверка попадания по всему документу, на lenta-4000 ~6 мс; 80 замеров
+         давали 525 из 583 мс записи на смену чата. Спрашиваем, только когда раскладка замера сменилась (класс, панель,
+         строка плиток, адрес), и в первом и последнем замере; иначе — прежний ответ. Ревью WF3, п. 4: прежний ответ
+         отсоединён или уже не в панели (слой поверх, React перерисовал её содержимое) — спрашиваем заново; и каждый 10-й
+         замер — слой поверх панели запись ловит не позже 10 замеров. */
+      const geo = `${html.className}|${pr ? `${pr.left},${pr.top},${pr.width},${pr.height}` : ''}|${row}|${location.pathname}`;
+      const stale = hitWas && (!hitWas.isConnected || !pane?.contains(hitWas));
+      if (geo !== hitGeo || last || stale || rec.frames.length % 10 === 0) {
+        hitGeo = geo;
+        hitWas = pr && pr.width > 0 ? document.elementFromPoint(pr.left + pr.width / 2, pr.top + pr.height / 2) : null;
+      }
+      const hit = hitWas;
       rec.frames.push({
         t: Math.round(performance.now() - t0),
         dock: html.classList.contains('eo-dock'), tall: html.classList.contains('eo-tall'),

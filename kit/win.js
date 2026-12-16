@@ -4,7 +4,7 @@
 // Стили: css/69-win.css.
 // Опоры: D.KEYS, D.T, D.el, D.html, D.icon, D.motion, D.on, D.popIn, D.signal, D.t,
 //   core/store.js (D.store.set, D.store.get), kit/overlay.js (D.overlay.add), kit/toast.js (D.ui.toast).
-// Зовут: feat/html-win.js ×2.
+// Зовут: feat/html-win.js ×2, feat/html-tiles-view.js ×1.
 // Отдаёт D.win: open, layer.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова (числа — docs/STANDART.md, «Полосы чисел»: Esc окна — оверлей 2005, жест окна — 2006):

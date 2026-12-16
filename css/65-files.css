@@ -34,7 +34,7 @@ html[data-eo-selmode] [data-perf-region="transcript"] [data-cds^="MessageAttachm
 .eo-sel-ui { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 60; }
 .eo-selg, .eo-selbar {
   position: fixed; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px;
-  background: rgba(32, 32, 32, 0.94); color: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  background: rgba(32, 32, 32, 0.94); color: rgba(255, 255, 255, 0.92); box-shadow: var(--eo-shadow-s);
   font: 500 12.5px/16px var(--cds-font-sans, system-ui, sans-serif); white-space: nowrap;
 }
 .eo-selbar { translate: -50% 0; padding: 4px 4px 4px 12px; gap: 4px; z-index: 61; }
@@ -80,16 +80,15 @@ html[data-eo-selmode] [data-perf-region="transcript"] [data-cds^="MessageAttachm
 .eo-dl-acts button { padding: 3px 6px; font-size: 12px; }
 
 /* ── 69. Больше 20 вложений — отправка частями (content.js, раздел 69) ──
-   Очередь — плитками справа в ряду вложений поля: размер как у родных (раздел 29: высота 120 px, в режиме 40 px,
+   Очередь — плитками справа в ряду вложений поля: размер как у родных (раздел 29: высота по меню «Размер»,
    ширина = высота × --eo-ar), углы — как у плиток, ✕ — как родная «Удалить»: угол справа сверху, при наведении.
    У родных плиток style.order = номер скрина (раздел 15) — наши после всех: order выше любого номера. */
 .eo-ovf { display: contents; }
 .eo-ovf-tile { position: relative; flex: none; order: 999999; box-sizing: border-box; height: calc(var(--eo-tile-h, 7.5rem) * var(--cds-rem-scale, 1));
-  width: calc(var(--eo-tile-h, 7.5rem) * var(--cds-rem-scale, 1) * var(--eo-ar, 1)); border-radius: var(--eo-tile-r);
+  width: max(16px, calc(var(--eo-tile-h, 7.5rem) * var(--cds-rem-scale, 1) * var(--eo-ar, 1))); border-radius: var(--eo-tile-r);
   background: color-mix(in srgb, var(--cds-text-primary, #eee) 6%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cds-text-primary, #eee) 14%, transparent); }
-html.eo-full .epitaxy-prompt .eo-ovf-tile { height: calc(2.5rem * var(--cds-rem-scale, 1)); width: max(16px, calc(2.5rem * var(--cds-rem-scale, 1) * var(--eo-ar, 1))); }
-.eo-ovf-tile > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.eo-ovf-tile > img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; } /* узкая — не уже 16 px, как родные; расширили — края снимка видны */
 .eo-ovf-name { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; font: 600 11px/1 var(--cds-font-sans, system-ui, sans-serif);
   color: var(--cds-text-secondary, #b8b6ae); }
 .eo-ovf-x { position: absolute; top: -8px; right: -8px; z-index: 1; display: grid; place-items: center; width: 20px; height: 20px; padding: 0;

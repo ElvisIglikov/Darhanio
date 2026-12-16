@@ -2,13 +2,15 @@
 //
 // Разделы: 68. Расширения Darhanio: «Калькулятор» и «Добавить своё расширение».
 // Стили: css/64-ext.css, css/67-ext.css.
-// Опоры: D.T, D.html, D.menu, D.motion, D.on, D.popIn, D.ru, D.signal, D.t,
+// Опоры: D.T, D.html, D.motion, D.on, D.popIn, D.ru, D.signal, D.t,
 //   feat/html-win.js (D.hvw.hvwRaise, D.hvw.hvwPlace, D.hvw.hvwArea +4),
 //   feat/nav-own.js (D.navOrder.railBtns, D.navOrder.pinRows, D.navOrder.extWinsChanged),
-//   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), kit/toast.js (D.ui.toast).
+//   kit/menu.js (D.menu.shut, D.menu.open, D.menu.subRow), feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon),
+//   kit/toast.js (D.ui.toast).
 // Зовут: feat/ext-api.js ×5, feat/mods.js ×5, feat/mods-okno.js ×4, feat/ext-wbar.js ×2, feat/mods-chat.js ×2,
 //   feat/nav-order.js ×2, feat/nav-own.js ×2, feat/improve.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1.
 // Отдаёт D.ext: EXT_LIST, EXT_OPEN_KEY, extRu, extFloat, extMenu.
+// Пишет в чужое: D.hv.HV_ICONS.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вход в подсистему расширений (своих модулей ext/<id>.js). Части ниже по манифесту, подряд: feat/ext-api.js —
@@ -42,10 +44,9 @@
      • EXT_LIST — реестр: новое расширение — одна строка здесь и файл ext/<id>.js (стили — ext/<id>.css, его — в
        web_accessible_resources манифеста). Файл грузит фон по требованию (background.js, darhanio:ext) в мир этого
        скрипта (ISOLATED): странице claude.ai globalThis.DarhanioExt не виден.
-     • extMenuItems() — пункты в начале меню «…» правой полосы шапки (кнопка с меню в .epitaxy-titlebar-end; нет её —
-       в меню ⌄ сессии, под нашими пунктами ⌄): расширения, затем «Моё расширение» (пазл, feat/ext-api.js), под чертой — родные.
-       Сверху — по правилу Darhanio о системных меню (решение 08.12; раньше были внизу, по слову выше). Пункт — копия родного (вид, высота,
-       подсветка), как в chevMenuItems; свой атрибут data-eo-ext-item — чужие правки меню не задевает.
+     • вход человека — левая панель (feat/nav-own.js): «Калькулятор», «Календарь» — в карточке на месте заметок
+       (feat/nav-vidzhet.js), «Мои модули», «Моё расширение», «Расширения» (весь реестр). Пунктов в меню «…» правой полосы
+       больше нет.
      • DarhanioExt — что модулю дано: register, float (плавающее окно той же механикой, что окна HTML: шапка с кружками,
        перетаскивание, края, слой, Esc, место помнится), menu (наше меню правой кнопкой с подменю), ask (самая быстрая
        модель через claude.ai: временный служебный чат, живой чат не трогаем), fonts, toast, signal (новая копия
@@ -122,12 +123,12 @@
   let nameSeq = 0;
   D.on('lang', () => {
     for (const w of D.hvw.extWins.values()) {
-      for (const b of w.lights.children) { const t = XW_LIGHT[b.dataset.eoHvw]?.(); if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); } }
+      for (const b of w.lights.children) { const t = !b.disabled && XW_LIGHT[b.dataset.eoHvw]?.(); if (t) { b.dataset.eoTip = t; b.setAttribute('aria-label', t); } }
       if (!w.maxBtn.disabled) D.hvw.hvwMaxSync(w);
     }
   });
   // titleData — заголовок не наша подпись, а данные (имя своего модуля): translate="no", смена языка его не переводит.
-  function extFloat({ id, title, titleData = false, rect, lim, onClose, onMenu, buttons = [], noMax = false }) {
+  function extFloat({ id, title, titleData = false, rect, lim, onClose, onMenu, buttons = [], noMax = false, noMin = false }) {
     const old = D.hvw.extWins.get(id);
     if (old) { D.hvw.hvwRaise(old); return old.api; }
     const box = document.createElement('div');
@@ -167,10 +168,14 @@
       return b;
     };
     light('close', XW_LIGHT.close(), '×', () => w.close());
-    light('min', XW_LIGHT.min(), '−', () => extMin(w, true));
+    const minBtn = light('min', XW_LIGHT.min(), '−', () => extMin(w, true));
     w.maxBtn = light('max', '', '+', () => extMax(w));
     /* noMax — окно не разворачивается (калькулятор): зелёный кружок серый и не нажимается — как у окон macOS без «развернуть»; двойной щелчок по шапке — тоже. */
-    if (noMax) { w.maxBtn.disabled = true; w.maxBtn.dataset.off = ''; delete w.maxBtn.dataset.eoTip; w.maxBtn.setAttribute('aria-hidden', 'true'); } else D.hvw.hvwMaxSync(w);
+    // noMin — у вопроса перед первым разбором нет пункта в «Расширениях», чтобы вернуть его после сворачивания.
+    for (const b of [noMin && minBtn, noMax && w.maxBtn]) if (b) {
+      b.disabled = true; b.dataset.off = ''; delete b.dataset.eoTip; b.setAttribute('aria-hidden', 'true');
+    }
+    if (!noMax) D.hvw.hvwMaxSync(w);
     for (const bt of buttons) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -254,82 +259,81 @@
   // { label, row: [[v, 'S', 'подсказка'], …], on: (v) => bool, pick: (v) } — ряд кнопок, как «Размер» в меню номера и
   // миниатюр: меняет сразу, меню не закрывается.
   const ic = (name) => D.hv.hvIcon(name, 16); // значки — узлами hvIcon: в реестре D.icon их нет; '' — пустое место 16 px
+  /* Шаг 8в: оболочка — движок D.menu.open (посадка у точки, фокус, стрелки, Esc, щелчок мимо), строки — те же.
+     Якорь прокрутки — m.eoAnchor (модуль: корень заметок, плитка файла), кнопка-переключатель — m.eoToggle (ставят
+     кнопка окна и feat/mods.js после открытия): движок их читает, как старые закрывалки. */
   function extMenu(x, y, items, anchor) {
-    D.menu.shut();
-    const m = document.createElement('div');
-    m.className = 'eo-ctx eo-cols-ctx eo-xw-ctx';
-    m.setAttribute('role', 'menu');
-    for (const it of items) {
-      if (it.sep) { const d = document.createElement('div'); d.className = 'eo-ctx-sep'; m.append(d); continue; }
-      if (it.head) { const h = document.createElement('div'); h.className = 'eo-ctx-head'; h.textContent = it.head; m.append(h); continue; }
-      if (it.row) {
-        const r = document.createElement('div');
-        r.className = 'eo-ctx-row';
-        const lab = document.createElement('span');
-        lab.textContent = it.label;
-        r.append(lab);
-        const bs = it.row.map(([v, txt, tip]) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'eo-ctx-opt';
-          b.setAttribute('role', 'menuitemradio');
-          b.setAttribute('aria-label', tip);
-          b.dataset.eoTip = tip;
-          b.textContent = txt;
-          b.setAttribute('aria-checked', String(!!it.on(v)));
-          b.addEventListener('click', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            it.pick(v);
-            bs.forEach((o, i) => o.setAttribute('aria-checked', String(!!it.on(it.row[i][0]))));
-          });
-          return b;
-        });
-        r.append(...bs);
-        m.append(r);
-        continue;
-      }
-      if (it.items) {
-        D.menu.subRow(m, { id: it.id, icon: ic(it.icon || ''), label: it.label, value: it.value || (() => ''),
-          sub: it.items.map((s) => {
-            let label = s.label;
-            if (s.font) { label = document.createElement('span'); label.className = 'eo-pf-name'; label.textContent = s.label; label.style.fontFamily = s.font; }
-            return { icon: ic(s.icon || ''), label, check: s.on, run: () => s.pick() };
-          }) });
-        continue;
-      }
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'eo-ctx-item';
-      const check = typeof it.checked === 'boolean';
-      b.setAttribute('role', check ? 'menuitemcheckbox' : 'menuitem');
-      const mark = D.hv.hvIcon('check', 16);
-      mark.classList.add('eo-ctx-mark');
-      if (check) b.setAttribute('aria-checked', String(it.checked));
-      b.append(mark, D.hv.hvIcon(it.icon || '', 16), it.label);
-      if (it.disabled) b.disabled = true;
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.menu.shut(); it.fn(); });
-      m.append(b);
-    }
-    m.eoAnchor = anchor || null;
-    document.body.append(m);
+    // Пустой пункт (X.pinItem у модуля со своей строкой — null) — пропуск; черта в начале, в конце и вторая подряд — тоже.
+    items = items.filter(Boolean).filter((it, i, a) => !it.sep || (i > 0 && i < a.length - 1 && !a[i - 1].sep));
     /* Меню закрылось (выбор, Esc, щелчок мимо) — фокус туда, где был (строка окна), иначе набор уйдёт в поле чата. */
-    const back = document.activeElement;
-    const mo = new MutationObserver(() => {
-      if (m.isConnected) return;
-      mo.disconnect();
+    let back = document.activeElement;
+    const { el: m } = D.menu.open({ id: 'ext', at: { x, y }, cls: 'eo-cols-ctx eo-xw-ctx eo-ctx-vetka', items: [], build, onClose });
+    function onClose() {
       try { m.eoOnClose?.(); } catch {}
       setTimeout(() => {
         const a = document.activeElement;
         if (back?.isConnected && back !== document.body && (!a || a === document.body || a === document.documentElement)) back.focus({ preventScroll: true });
       }, 0);
-    });
-    mo.observe(document.body, { childList: true });
-    const r = m.getBoundingClientRect();
-    m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
-    m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
-    D.popIn(m);
-    { const l = [...m.children].filter((x) => x.classList.contains('eo-ctx-item') && !x.disabled && x.checkVisibility()); (l.find((x) => x.getAttribute('aria-checked') === 'true') || l[0])?.focus({ preventScroll: true }); } // как у движка: пункты своего уровня (не закрытых подменю) — выбранный, иначе первый
+    }
     return m;
+    function build(m) {
+      for (const it of items) {
+        if (it.sep) { const d = document.createElement('div'); d.className = 'eo-ctx-sep'; m.append(d); continue; }
+        if (it.head) { const h = document.createElement('div'); h.className = 'eo-ctx-head'; h.textContent = it.head; m.append(h); continue; }
+        if (it.row) {
+          const r = document.createElement('div');
+          r.className = 'eo-ctx-row';
+          const lab = document.createElement('span');
+          lab.textContent = it.label;
+          r.append(lab);
+          const bs = it.row.map(([v, txt, tip]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'eo-ctx-opt';
+            b.setAttribute('role', 'menuitemradio');
+            b.setAttribute('aria-label', tip);
+            b.dataset.eoTip = tip;
+            b.textContent = txt;
+            b.setAttribute('aria-checked', String(!!it.on(v)));
+            b.addEventListener('click', (e) => {
+              e.preventDefault(); e.stopPropagation();
+              it.pick(v);
+              bs.forEach((o, i) => o.setAttribute('aria-checked', String(!!it.on(it.row[i][0]))));
+              // Меню открыто, а модуль увёл фокус в своё поле (заметки: «Вид: Список» — в пункт). Esc в поле меню не
+              // берёт (feat/viewer-8.js) — меню висело над заметкой. Фокус — на кнопку, поле — возврат после закрытия.
+              const a = document.activeElement;
+              if (m.isConnected && a && a !== document.body && !m.contains(a)) { m.eoPrev = back = a; b.focus({ preventScroll: true }); }
+            });
+            return b;
+          });
+          r.append(...bs);
+          m.append(r);
+          continue;
+        }
+        if (it.items) {
+          D.menu.subRow(m, { id: it.id, icon: ic(it.icon || ''), label: it.label, value: it.value || (() => ''),
+            sub: it.items.map((s) => {
+              let label = s.label;
+              if (s.font) { label = document.createElement('span'); label.className = 'eo-pf-name'; label.textContent = s.label; label.style.fontFamily = s.font; }
+              return { icon: ic(s.icon || ''), label, check: s.on, run: () => s.pick() };
+            }) });
+          continue;
+        }
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'eo-ctx-item';
+        const check = typeof it.checked === 'boolean';
+        b.setAttribute('role', check ? 'menuitemcheckbox' : 'menuitem');
+        const mark = D.hv.hvIcon('check', 16);
+        mark.classList.add('eo-ctx-mark');
+        if (check) b.setAttribute('aria-checked', String(it.checked));
+        b.append(mark, D.hv.hvIcon(it.icon || '', 16), it.label);
+        if (it.disabled) b.disabled = true;
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); D.menu.shut(); it.fn(); });
+        m.append(b);
+      }
+      m.eoAnchor = anchor || null;
+    }
   }
 
   Object.defineProperties(D.ext, Object.getOwnPropertyDescriptors({

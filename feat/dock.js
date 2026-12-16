@@ -6,16 +6,17 @@
 //   css/28-header.css, css/29-dock.css, css/32-dock.css, css/34-dock.css, css/48-dock.css, css/53-dock.css,
 //   css/68-dock.css.
 // Опоры: D.SEL, D.html, D.on, D.onStart, D.qsAll, D.shown, D.sidePane, D.signal, D.t,
-//   core/store-2.js (D.store.lookGet, D.store.lookSet), feat/fullview.js (D.fullview.pmin, D.fullview.setPmin),
-//   core/loop.js (D.loop.schedule), feat/ext-dock.js (D.ext.wdockRoom).
-// Зовут: feat/fullview.js ×8, feat/dock-6.js ×7, feat/themes.js ×5, feat/watchdog.js ×5, feat/header.js ×4,
+//   core/loop.js (D.loop.chatSlot, D.loop.schedule), core/store-2.js (D.store.lookGet, D.store.lookSet),
+//   feat/fullview.js (D.fullview.pmin, D.fullview.setPmin), kit/api.js (D.api.sessionId),
+//   feat/dock-6.js (D.dock.sheetSync), feat/ext-dock.js (D.ext.wdockRoom).
+// Зовут: feat/dock-6.js ×9, feat/fullview.js ×8, feat/themes.js ×5, feat/watchdog.js ×5, feat/header.js ×4,
 //   core/store.js ×4, feat/html-panel.js ×4, feat/dock-2.js ×3, feat/dock-4.js ×3, core/loop-2.js ×2,
 //   feat/html-2.js ×2, feat/ext-dock.js ×2, feat/limits-days.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1,
-//   feat/dock-3.js ×1, feat/viewer.js ×1, feat/html-tiles-view.js ×1, kit/cols.js ×1, feat/modes.js ×1,
-//   feat/bookmarks.js ×1, feat/bookmarks-3.js ×1, feat/bookmarks-send.js ×1, feat/select.js ×1.
+//   feat/dock-3.js ×1, feat/viewer.js ×1, feat/html-tiles-view.js ×1, kit/cols.js ×1, feat/header-2.js ×1,
+//   feat/modes.js ×1, feat/bookmarks.js ×1, feat/bookmarks-3.js ×1, feat/bookmarks-send.js ×1, feat/select.js ×1.
 // Отдаёт D.dock: KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY, gripAt,
 //   gripPoleOff, drop, LOW_KEY, wdTop, wdMax, dropNow, lowH, layout, paneSlot, paneBox, SIDE_KEY, sideButton,
-//   sideOpen, lastSide, keepSideOpen, userToggledSide, sideAuto.
+//   sideOpen, sideUp, sideCol, lastSide, keepSideOpen, userToggledSide, sideAuto.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - обычное поле ввода со «Свернуть»:
@@ -41,7 +42,24 @@
   const KEY = 'darhanio.layout';
   /* (зеркало 0.6.80): «Expand» у файла во вкладке панели — claude.ai делает невидимой колонку чата, файл на всю
      ширину. Шапки и поля на экране нет — переноса быть не должно (иначе у файла пустые полосы сверху и снизу). */
-  const chatHidden = () => { const c = document.querySelector('.epitaxy-chat-panel'); return !!c && !shown(c); };
+  // колонка — видимая (D.loop.chatSlot), не первая в документе: claude.ai держит скрытые колонки, первая скрытая
+  // давала «чат скрыт» при видимом чате. Видимых нет — chatSlot отдаёт первую, она и скрыта.
+  const chatHidden = () => { const c = D.loop.chatSlot()?.[1] || document.querySelector('.epitaxy-chat-panel'); return !!c && !shown(c); };
+  /* r-oflajn (живой стенд 15.12, сессии Remote Control не в сети): claude.ai рисует поле такой сессии на 0,1–0,5 с и ставит
+     на его место карточку «Ваш компьютер больше не подключен к этой сессии» (SEL.promptOffline). Перенос успевал включиться:
+     шапка и высокое поле на 3–5 кадров уезжали в правую панель и назад (eo-dock на миг после перехода — мигание). Что сессия
+     не в сети, видно раньше карточки — по подписи её ряда в левом списке (« Remote Control · Не в сети», SEL.rowNote): поле
+     такой сессии не переносим. Подпись устарела (компьютер вернулся, список ещё нет) — поле живёт дольше OFFLINE_HOLD и
+     переносится как обычно. */
+  const OFFLINE_HOLD = 3000;
+  let offPrompt = null, offSince = 0;
+  function offlineHold(prompt) {
+    const sid = D.api?.sessionId?.();
+    const note = sid && D.qsAll(SEL.rowNote).find((n) => n.closest(SEL.rowLink)?.getAttribute('href')?.endsWith(`/${sid}`));
+    if (!note || !/не в сети|offline/i.test(note.textContent)) { offPrompt = null; return false; }
+    if (offPrompt !== prompt) { offPrompt = prompt; offSince = performance.now(); setTimeout(D.loop.schedule, OFFLINE_HOLD + 50); }
+    return performance.now() - offSince < OFFLINE_HOLD;
+  }
   // В строке вкладок панели есть открытая вкладка («📁 Файлы», файл…), а не только «+»: видимый текст вне «+».
   const stripHasTab = (pane) => {
     const strip = pane?.querySelector('[data-side-panel-strip]');
@@ -165,7 +183,7 @@
     setTimeout(D.loop.schedule, 10100); // сессия так и не открылась — снять (layout сам по таймеру не идёт)
     html.classList.add('eo-predock');
     setVar('--eo-pre-gap', sd.w + sd.gap);
-    const slot = document.querySelector('.tiles-slot:has(.epitaxy-chat-panel)');
+    const slot = D.loop.chatSlot()?.[0] || document.querySelector('.tiles-slot:has(.epitaxy-chat-panel)'); // слот видимой колонки
     if (slot) slot.setAttribute('data-eo-chat-slot', '');
     layout();
   }
@@ -283,7 +301,7 @@
 
   /* Плитка правой панели в строке плиток с колонкой чата (вкладки внутри панели — свои плитки, их не берём); null — нет. */
   function paneSlot(pane = sidePane()) {
-    const chat = document.getElementsByClassName(SEL.chatPanel)[0]?.closest(SEL.tileSlot);
+    const chat = D.loop.chatSlot()?.[0] || document.getElementsByClassName(SEL.chatPanel)[0]?.closest(SEL.tileSlot); // видимой колонки
     if (!chat || !pane) return null;
     for (let s = pane.closest(SEL.tileSlot); s; s = s.parentElement?.closest(SEL.tileSlot)) if (s.parentElement === chat.parentElement) return s === chat ? null : s;
     return null;
@@ -345,9 +363,12 @@
   }
 
   function layout(pass = 0) {
+    D.dock.sheetSync?.(); // выдвижение панели — до замера (feat/dock-6.js, 71в): шире 600 px класс снят в этом же кадре
     // Полный просмотр (раздел 53) спрятал правую панель — поле и шапка в колонке чата (поле видно, в фокусе, Dictator
     // вставит); она возвращается — раскладку не трогаем: шапка и поле ждут на местах.
-    if (html.classList.contains('eo-full')) return off();
+    // r29-ves-ekran: заготовку панели (predock) в режиме снимаем сразу — раскладки нет, снять её больше некому:
+    // ⌥⇧E в режиме (keepSideOpen → predock) оставлял eo-predock — колонка чата уже на --eo-pre-gap, ручки «Свернуть» нет.
+    if (html.classList.contains('eo-full')) { endPredock(); return off(); }
     if (html.classList.contains('eo-dock') && html.classList.contains('eo-full-back')) return phKeep();
     const panel = sidePane();
     const title = document.querySelector(SEL.title);
@@ -356,9 +377,9 @@
     let virtual = null;
     // Перемерить после снятия: с eo-predock настоящая панель сжата отступом --eo-pre-gap.
     // r7-dergane: панель пришла — узнаём по её
-    // собственной ширине (sideOpen), не по видимой: наш же отступ --eo-pre-gap выталкивал её за край окна (280 px, видно
+    // собственной ширине (sideUp), не по видимой: наш же отступ --eo-pre-gap выталкивал её за край окна (280 px, видно
     // 231), видимая была < 240, и заморозка стояла до срока 10 с — колонка чата сжата, потом прыжок всей раскладки.
-    if (panel && sideOpen() && html.classList.contains('eo-predock')) { endPredock(); pr = paneBox(panel); }
+    if (panel && sideUp() && html.classList.contains('eo-predock')) { endPredock(); pr = paneBox(panel); }
     else if (html.classList.contains('eo-predock')) {
       const sd = savedDock();
       // Снятие по сроку — тоже перемерить: старый замер (сжатая панель) гасил перенос на кадр — поле прыгало вниз и обратно.
@@ -376,6 +397,7 @@
        px) и после расширения окна стекал десятки секунд. Панель за низом окна — как закрытая. */
     /* r40-uzko: панель под колонкой чата (не сбоку) — её верх на долю пикселя выше низа окна, проверка выше не ловила, поле
        тянулось на всю панель, --eo-p-b рос без конца. Панель не правее колонки чата — дока нет, поле родное, по содержимому. */
+    if (prompt && offlineHold(prompt)) return off(); // r-oflajn: поле сессии не в сети — на миг, до карточки claude.ai
     const chatSlot = virtual ? null : prompt?.closest(SEL.tileSlot)?.getBoundingClientRect();
     if (chatSlot && pr && pr.left < chatSlot.right - 2) return off();
     if (!enabled() || !pr || pr.width < 240 || pr.top >= html.clientHeight || !title || !prompt || chatHidden()) return off();
@@ -411,14 +433,20 @@
     let titleInk = G !== null ? inkBox(titleText) : null;
     // Плашка папки над или под названием (раздел 43) — отступы считаем от неё тоже.
     // r20-papka: плашка «Сверху» стоит в строке кнопок (data-eo-fold-row) — не в шапке, шапку не держит.
-    const chipR = titleInk || G !== null ? title.querySelector('.eo-folder:not([data-eo-fold-row])')?.getBoundingClientRect() : null;
+    // (Astra по)
+    // Без строки модели отдельная папка всё равно держит шапку. Старый сдвиг по G вынес бы её за край шапки на вкладку.
+    const chipR = title.querySelector('.eo-folder:not([data-eo-fold-row])')?.getBoundingClientRect();
     if (chipR?.height && titleInk) titleInk = { top: Math.min(titleInk.top, chipR.top), bottom: Math.max(titleInk.bottom, chipR.bottom) };
     /* название скрыто (раздел 43) — шапка в ноль
        (html.eo-tnone, CSS 1), строка «+» с кнопками шапки встаёт на отступ G от верха панели, верх высокого поля и
        предел тянулки — за ней (поле тянется вверх на освободившееся место; вытянутое — DROP_KEY, как всегда). Плашка
        папки в шапке — она и есть «название». */
     const tNone = html.hasAttribute('data-eo-title-off');
-    if (tNone && !titleInk) titleInk = chipR?.height ? { top: chipR.top, bottom: chipR.bottom } : G !== null ? { top: p.top, bottom: p.top } : null;
+    if (G === null && chipR?.height && v.tty) {
+      v.tty = 0;
+      setVar('--eo-tt-y', v.tty);
+    }
+    if (tNone && !titleInk && G !== null) titleInk = chipR?.height ? chipR : { top: p.top, bottom: p.top };
     const tZero = tNone && !chipR?.height;
     if (html.classList.contains('eo-tnone') !== tZero) { html.classList.toggle('eo-tnone', tZero); D.loop.schedule(); }
     let plus = G !== null ? (plusBtn?.querySelector('[data-cds="Icon"], svg') || plusBtn)?.getBoundingClientRect() : null;
@@ -543,12 +571,50 @@
      Только claude.ai/code: в обычном чате (/new, /chat) у кнопки с тем же именем другая панель — её не трогаем. */
   const SIDE_KEY = 'darhanio.sideHidden';
   const sideButton = () => document.querySelector('button[aria-label="Боковая панель"], button[aria-label="Side panel"]');
-  const sideOpen = () => (sidePane()?.getBoundingClientRect().width ?? 0) >= 240;
+  /* уже 600 px claude.ai ставит панель под колонку чата (плитки столбиком), за обрез (css/10-dock.css, 11а) — там
+     она не видна; видна только выдвинутой поверх чата (feat/dock-6.js, 71в, html.eo-side-sheet). sideCol — ветка
+     столбика с панелью (сосед слота чата), null — панель рядом с чатом или её нет. */
+  function sideCol(pane = sidePane()) {
+    const chat = pane && document.querySelector('[data-eo-chatslot]');
+    const row = chat?.parentElement;
+    if (!row || chat.contains(pane) || !row.contains(pane) || getComputedStyle(row).flexDirection !== 'column') return null;
+    for (const k of row.children) if (k.contains(pane)) return k;
+    return null;
+  }
+  // sideUp — родная панель пришла (своя ширина ≥ 240), где бы ни стояла: конец предварительной раскладки (predock) по ней,
+  // не по sideOpen — в столбике sideOpen ложна до выдвижения, и узкий чат стоял сжатым до срока 10 с (ревью Astra).
+  const sideUp = () => (sidePane()?.getBoundingClientRect().width ?? 0) >= 240;
+  const sideOpen = () => sideUp() && (html.classList.contains('eo-side-sheet') || !sideCol());
   let lastSide = 0;
   let sideAuto = false; // панель свернул просмотр HTML рядом (feat/html.js, hvPaneFit) — не открывать, он вернёт сам
 
+  /* claude.ai ставит панель рядом с чатом уже с 600 px окна, а левое меню съедает ещё 288. Панель сбоку уступает
+     ленте: колонка чата уже LENTA_MIN — сворачиваем её сами (щелчок не isTrusted — «скрыл» не пишется, dock-2.js) и держим
+     sideAuto, как просмотр HTML рядом (feat/html-panel.js, hvPaneFit); стало шире на ширину панели с запасом 40 — раскрываем.
+     Открыл её человек при узком окне — его воля, пока окно не станет шире. Столбик < 600 px — раздел 11а/11б, не здесь. */
+  const LENTA_MIN = 400; // как HV_CHAT_MIN (feat/html.js) — уже 400 строки ленты рвутся по слогам
+  let fitW = 0, fitT = 0, fitUser = false, fitIw = innerWidth, fitIwT = 0;
+  function sideFit() {
+    const now = performance.now();
+    if (innerWidth !== fitIw) { fitIw = innerWidth; fitIwT = now; }
+    // Панель сворачивается и раскрывается кадрами — 800 мс после своего щелчка не судим; окно тянут — ждём 200 мс.
+    if (now < Math.max(fitT + 800, fitIwT + 200)) return;
+    if (!enabled() || document.hidden || html.classList.contains('eo-full') || (sideAuto && !fitW)) return;
+    const slot = document.querySelector('[data-eo-chatslot]')?.getBoundingClientRect().width || 0;
+    if (!slot) return;
+    const pane = sidePane(), pw = pane && !sideCol(pane) ? Math.round(pane.getBoundingClientRect().width) : 0;
+    const click = () => { fitT = now; sideButton()?.click(); D.loop.schedule(); };
+    if (pw >= 240) {
+      if (fitW) { fitW = 0; sideAuto = false; fitUser = true; } // раскрыли не мы — человек
+      if (fitUser) { if (slot >= LENTA_MIN + 40) fitUser = false; return; }
+      if (slot >= LENTA_MIN || pane.contains(document.activeElement)) return;
+      fitW = pw; sideAuto = true; click();
+    } else if (fitW && slot - fitW >= LENTA_MIN + 40) { fitW = 0; sideAuto = false; click(); }
+  }
+
   function keepSideOpen() {
     if (!onCode()) return;
+    sideFit();
     /*
        адрес уже /code, а разметка ещё от обычного чата — кнопка «Боковая панель» та, чужая, и клик открывал её панель.
        Нет колонки чата Code — разметка не наша, ждём следующего кадра. */
@@ -566,7 +632,7 @@
     KEY, chatHidden, stripHasTab, enabled, onCode, setVar, titleTextEl, ctx2d, predock, DROP_KEY, gripAt, gripPoleOff,
     get drop() { return drop; }, set drop(v$) { drop = v$; }, LOW_KEY,
     get wdTop() { return wdTop; }, get wdMax() { return wdMax; }, get dropNow() { return dropEff; },
-    get lowH() { return lowH; }, set lowH(v$) { lowH = v$; }, layout, paneSlot, paneBox, SIDE_KEY, sideButton, sideOpen,
+    get lowH() { return lowH; }, set lowH(v$) { lowH = v$; }, layout, paneSlot, paneBox, SIDE_KEY, sideButton, sideOpen, sideUp, sideCol,
     get lastSide() { return lastSide; }, set lastSide(v$) { lastSide = v$; }, keepSideOpen, userToggledSide,
     get sideAuto() { return sideAuto; }, set sideAuto(v$) { sideAuto = v$; },
   };

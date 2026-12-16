@@ -2,8 +2,8 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.signal, kit/overlay.js (D.overlay.add, D.overlay.ESC_BUSY).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
+// Опоры: D.SEL, D.signal, kit/overlay.js (D.overlay.add, D.overlay.ESC_BUSY).
+// Зовут: feat/html-tiles-view.js ×1.
 // Отдаёт D.drag: reorder.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова (числа — docs/STANDART.md, «Полосы чисел»: Esc перетаскивания — оверлей 2008):
@@ -12,6 +12,7 @@
 //     axis: 'y',                         // 'y' — столбик, 'x' — строка
 //     handle: '.eo-grip',                // тянуть только за ручку; нет — за всю строку (кроме полей ввода)
 //     threshold: 4,                      // px до начала: короче — обычный щелчок
+//     lock: true,                        // первый сдвиг поперёк оси — не перестановка (жест хозяина: потянул вбок — окно)
 //     mark: true,                        // линия места; false — только data-eo-drop="before|after" у соседа
 //     onDrop: (from, to) => { rows.splice(to, 0, rows.splice(from, 1)[0]); render(); },
 //     onCancel: (why) => {},             // 'esc' | 'none' (отпустили на месте) | 'lost' | 'stop'
@@ -22,8 +23,10 @@
 // Почему так:
 //   - одна перестановка вместо трёх (план распила Р2.7): менеджер закладок (feat/bm-manager.js — HTML5 drag, метка
 //     data-eo-drop before/after), «Настроить панель» (feat/nav-edit.js — указатель, порог 4 px, место по серединам
-//     строк), строки левой панели (feat/nav-2.js). Написан рядом по их образцу и пока без потребителей: закладки
-//     переводит Р3.2, левую панель Р3.3.
+//     строк), строки левой панели (feat/nav-2.js). Написан рядом по их образцу; первый потребитель — номера списка
+//     «Файлы чата» (feat/html-tiles-view.js); закладки переводит Р3.2, левую панель Р3.3.
+//   - lock: у номеров «Файлы чата» то же нажатие вбок выносит файл в плавающее окно (D.hvw.hvTear) — решает
+//     первый сдвиг дальше порога: вдоль оси — перестановка, поперёк — нажатие хозяина, без отмены и onCancel.
 //   - указатель (pointer), не HTML5 drag: у HTML5 нет порога, своей Esc и метки поверх чужого списка, а картинка
 //     перетаскивания у Chrome своя. Родной dragstart на время нажатия гасим: картинки и ссылки в строке не утащат её.
 //   - Esc — через D.overlay (docs/STANDART.md, правило 10; — одно поведение у всех): закрывает то, что открыто
@@ -148,7 +151,14 @@
         if (!g || ev.pointerId !== g.id) return;
         if (ev.buttons === 0) return finish('lost'); // отпускание потеряли (вне окна, перехватил чужой слушатель)
         if (!g.on) {
-          if (Math.abs(x ? ev.clientX - g.x0 : ev.clientY - g.y0) < th) return;
+          const along = Math.abs(x ? ev.clientX - g.x0 : ev.clientY - g.y0);
+          if (!o.lock && along < th) return;
+          if (o.lock) {
+            // решает первый сдвиг дальше порога (больший из двух): поперёк оси — нажатие не наше, молча отпускаем.
+            const across = Math.abs(x ? ev.clientY - g.y0 : ev.clientX - g.x0);
+            if (Math.max(along, across) < th) return;
+            if (across > along) return finish('none');
+          }
           begin();
         }
         if (!g.el.isConnected) return finish('lost');

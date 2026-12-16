@@ -2,10 +2,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/71-ochered.css.
-// Опоры: D.SEL, D.motion, D.onStart, D.signal, D.step, D.t, feat/mic.js (D.mic.dictHave, D.mic.micMode),
-//   feat/modes.js (D.modes.modeInfo), feat/fullview.js (D.fullview.turnBusy), feat/header.js (D.header.folderNow),
-//   feat/html.js (D.hv.hvBase), feat/context.js (D.context.sessionId), core/loop.js (D.loop.schedule),
-//   kit/overlay.js (D.overlay.add).
+// Опоры: D.SEL, D.motion, D.onStart, D.qsAll, D.signal, D.step, D.t, feat/mic.js (D.mic.dictHave, D.mic.micMode),
+//   feat/modes.js (D.modes.modeInfo), feat/context.js (D.context.sessionId), feat/fullview.js (D.fullview.turnBusy),
+//   feat/header.js (D.header.folderNow), feat/html.js (D.hv.hvBase), core/loop.js (D.loop.schedule),
+//   kit/overlay.js (D.overlay.add), feat/video.js (D.video.vid).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт D.ochered: zhdet, waitMs.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -39,6 +39,8 @@
 //     fiber молчит — вид неизвестен, плашки нет (облаку совет открыть терминал хуже, чем плашка позже); подпись
 //     «Облако» / «Cloud» в ряду под полем (как значок среды в feat/nav.js) лишь подтверждает облако, модель — не вид.
 //   - sid из fiber (sessionRef.id) — `session_01…`, 32 знака, как в адресе (стенд 14.12): сверка с D.context.sessionId.
+//   - для проверок, не мёртвое: D.ochered.zhdet (юнит, tools/test/lib/snimok.js, сценарий lenta/statusy) и
+//     D.ochered.waitMs (юнит); модули не читают — не убирать.
 // Проверка: node tools/test/unit/run.js ochered; на стенде — макет очереди и D.ochered.waitMs (plans/shots/r40-ochered/).
 (() => {
   const D = globalThis.Darhanio;
@@ -253,9 +255,13 @@
     el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: D.motion(180).duration, easing: 'ease-out' });
   };
 
+  const QUEUE_ANY = '.epitaxy-chat-panel :is([data-cds="ChatComposerQueuedMessages"] li, [data-testid="composer-foot-queued"])';
   function tick() {
     tickN += 1;
-    const rows = document.querySelectorAll(D.SEL.queueRow), row = rows[0];
+    // поиск по всему документу с «li внутри …» перебирал каждый пункт списков ленты (3 мс на кадр, lenta-4000) —
+    // кандидаты из памяти узлов вне ленты (D.qsAll, core/ns.js; без :not — смену data-fc-leaving память не видит), их
+    // отбор — тем же селектором.
+    const rows = D.qsAll(QUEUE_ANY).filter((e) => e.matches(D.SEL.queueRow)), row = rows[0];
     const busy = !!row && turnOn();
     watch(!!row);
     if (!row) otpusti();
@@ -273,7 +279,10 @@
 
   D.onStart(() => {
     D.step('ochered', tick, { after: 'fullView' });
-    D.overlay.add({ id: 'ochered', prio: 2080, el: () => box, isOpen: () => !!box?.isConnected, close: () => hide(true) });
+    // Плашка под развёрнутым плеером (слой выше, css/44-viewer.css): пока видео открыто, Esc её не выбирает (under) — меню
+    // и плеер решают порядком открытия, предупреждение не гаснет молча. Открытой и со своим номером открытия она остаётся:
+    // после видео окна, открытые поверх неё (калькулятор), закрываются раньше (ревью Astra кругов 5–7).
+    D.overlay.add({ id: 'ochered', prio: 2080, el: () => box, isOpen: () => !!box?.isConnected, under: () => !!D.video?.vid, close: () => hide(true) });
     addEventListener('resize', place, { signal });
     signal.addEventListener('abort', () => { clearTimeout(timer); wake.disconnect(); box?.remove(); });
   });

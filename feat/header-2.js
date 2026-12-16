@@ -4,14 +4,32 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/11-header.css, css/15-header.css, css/19-header.css, css/28-header.css, css/40-header.css,
 //   css/60-header.css.
-// Опоры: D.SEL, D.html, D.menu, D.onStart, D.popIn, D.sidePane, D.signal, D.step, D.t,
-//   feat/header.js (D.header.titleOff, D.header.folderNow, D.header.folderName +9),
-//   core/store-2.js (D.store.LOOK_SHARED, D.store.lookSet), core/loop.js (D.loop.schedule),
-//   feat/html.js (D.hv.hvIcon), feat/fonts.js (D.fonts.panelLookItems), feat/context.js (D.context.sessionId),
+// Опоры: D.SEL, D.html, D.onStart, D.sidePane, D.signal, D.step, D.t,
+//   feat/header.js (D.header.titleButtons, D.header.folderNow, D.header.folderName +11),
+//   kit/menu.js (D.menu.subRow, D.menu.open, D.menu.shut), core/store-2.js (D.store.LOOK_SHARED, D.store.lookSet),
+//   core/loop.js (D.loop.schedule), feat/dock.js (D.dock.layout), feat/html.js (D.hv.hvIcon),
+//   feat/fonts.js (D.fonts.panelLookItems), feat/context.js (D.context.sessionId), kit/menu-inject.js (D.menu.inject),
 //   feat/annot.js (D.annot.press).
 // Зовут: feat/header-3.js ×2, feat/header.js ×1, core/loop-2.js ×1.
 // Отдаёт D.header: folderChip, folderMenu, chevLookMenu, dockBarHit.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - плашка папки (folderChip): с правой панелью имя чата встаёт в строку кнопок на место плашки тем же видом,
+//     отдельной высокой строки названия нет; папки нет или ответа о ней ещё нет — имя сразу в ряду, высота
+//     шапки от сети не зависит.
+//   - папку чата из терминала (Remote Control, папка без git) плашка спрашивает сама из событий сессии: React не даёт ни
+//     cwd, ни repo (жалоба 10.12); пустой ответ — повтор по CHIP_RETRY, второй запрос не шлём (folderAsks).
+//   - меню шапки (folderMenu: «Шрифт», «Размер», «Папка ›», «Заголовок чата ›» —)
+//     открывается тремя путями: под меню claude.ai у ⌄ названия и «Новой вкладки» (chevLookMenu), с пустого
+//     места строки кнопок правой панели (dockBarHit) и с плашки папки — родная «•••» лежит на ней прозрачной
+//     (r25-poloska; «•••» у палитры убрана снова, как в 0.8.477).
+// Камни:
+//   - нажатие в нашей части меню не должно доходить до claude.ai: его меню закрывается по нажатию «мимо» (слушает
+//     документ) — pointerdown, mousedown, touchstart гасим у себя.
+//   - data-open меню claude.ai ставит после вставки (атрибут наблюдатель не видит) — переспрашиваем.
+//   - фокус «•••»: claude.ai отдаёт его раньше, чем снимает aria-expanded, — память ftVia/ftSeen, иначе Tab уводил бы
+//     с «•••» на плашку.
+// Проверка: юниты imya-v-ryad, papka-bez-remote; tools/test/zones/shapka/.
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, html, sidePane, signal } = D;
@@ -21,7 +39,16 @@
     // ревью Claude: поле переименования в ряду — метка и место плашки на h2 (folderChip) уходят вместе с копией
     for (const h of document.querySelectorAll('[data-eo-renaming]')) { h.removeAttribute('data-eo-renaming'); for (const v of FOLD_VARS) h.style.removeProperty(v); }
   });
-  const chipAsked = new Set(); // сессии, чью папку плашка уже спросила у событий: один запрос на сессию за жизнь копии
+  /* Сессии, чью папку плашка спрашивала у событий: sid → { n — сколько раз, at — когда (Date.now), miss — ответ пришёл
+     пустым }.: раньше — один запрос на сессию за жизнь копии. Чат AstraChat (Remote Control, у git нет
+     remote) человек открыл раньше первого вызова Bash — в событиях ещё не было cwd, ответ пустой, и папку больше не
+     спрашивали: имя навсегда в ряду вместо заголовка и плашки папки. Теперь пустой ответ — повтор через CHIP_RETRY.
+     Ревью: повторов не больше CHIP_RETRY.length (≈ час); с CHIP_LITE-го — лёгкий запрос (первая страница событий, без
+     листания и без запроса сессии); не повторяем, когда папка на вид не влияет (скрыты и папка, и название; полный
+     просмотр). */
+  const chipAsked = new Map();
+  const CHIP_RETRY = [15e3, 60e3, 300e3, 600e3, 1200e3, 1800e3]; // пауза перед n-м повтором; всего 6, последний ≈ через 66 мин
+  const CHIP_LITE = 3; // повторы 3–6 — лёгкие
   /* с правой панелью имя чата встаёт в строку кнопок на место плашки тем же видом (без значка папки),
      отдельной высокой строки названия нет. Ревью Astra (R-cl-opus-v-ryad): папка скрыта («Скрыто») — имя в ряду, если
      название не скрыто, известна папка или нет; скрыто и то и другое — ничего, что бы ни ответил сервер. Папка видна, но
@@ -41,7 +68,9 @@
        (ответ сети) — плашка папки встаёт в ряд на место имени, название остаётся спрятанным: шапка не растёт на строку
        (П-шапка-13). Сменили настройку папки или названия — память не действует, дальше по настройке.
      edit — состояние шапки на начало переименования: пока идёт ввод, оно не меняется (поздний ответ о папке поле не
-       прячет и не сдвигает); ввод кончился — пересчёт по тому, что известно теперь. */
+       прячет и не сдвигает); ввод кончился — пересчёт по тому, что известно теперь.
+     a.miss: первый ответ о папке был пустым — папка нашлась позже повтором, это новое знание, а не задержка сети:
+       вид по настройке (заголовок и плашка папки, как у чата с известной папкой), а не «поздний». */
   const chipMem = { row: null, edit: null };
   // Отдаёт { ttl, name, pos, off, show }: ttl — имя чата в плашке ('' — папка или ничего), pos — место плашки ('top' —
   // в ряду), off — прятать название, show — плашка есть. a — поля chipTitle и h2, sid, editing.
@@ -51,7 +80,7 @@
     // ушли из чата или сменили настройку папки/названия — память снята насовсем: возврат прежней настройки даёт вид по
     // настройке, а не «поздний» (ревью Astra R-cl-opus-v-ryad3, блокер)
     if (mem.row && (mem.row.sid !== a.sid || mem.row.pos !== a.pos || mem.row.tOff !== a.tOff)) mem.row = null;
-    const late = !!a.name && !!a.sid && a.dock && !a.full && a.pos !== 'off' && !!mem.row;
+    const late = !!a.name && !!a.sid && a.dock && !a.full && a.pos !== 'off' && !!mem.row && !a.miss;
     const ttl = late ? '' : chipTitle(a);
     if (ttl && !a.name && a.sid) mem.row = { sid: a.sid, pos: a.pos, tOff: a.tOff };
     const pos = ttl || late ? 'top' : a.pos;
@@ -77,12 +106,22 @@
        без git React не даёт ни cwd, ни repo, и плашка ждала кеша папок — его заполняли только ссылки на файлы
        (D.header.folderFetch по клику). Теперь папку из событий сессии спрашивает и сама плашка; нашлась — следующий кадр. */
     const sid = h2 ? D.header.sidNow() : '';
-    if (sid && !name && !chipAsked.has(sid)) {
-      chipAsked.add(sid);
-      D.header.folderFetch(sid).then(() => { if (!signal.aborted) D.loop.schedule(); }); // папка или репозиторий — в кеше
-    }
     const pos0 = D.header.folderSpot(); // 'top' — в строке кнопок (feat/header.js, раздел 11), 'bottom' / 'over' — под / над названием
     const tOff = D.header.titleOff();
+    const ask = sid ? chipAsked.get(sid) : null;
+    // повтор (n — повторов уже было): пустой ответ, пауза вышла, лимит не исчерпан, папка на вид влияет
+    const again = !!ask?.miss && ask.n <= CHIP_RETRY.length && Date.now() - ask.at >= CHIP_RETRY[ask.n - 1] &&
+      !(pos0 === 'off' && tOff) && !html.classList.contains('eo-full');
+    if (sid && !name && (!ask || again)) {
+      const a = { n: (ask?.n || 0) + 1, at: Date.now(), miss: !!ask?.miss };
+      chipAsked.set(sid, a);
+      D.header.folderFetch(sid, { lite: a.n > CHIP_LITE }).then(() => { // папка или репозиторий — в кеше
+        if (signal.aborted) return;
+        // пусто — повтор по CHIP_RETRY, отсчёт от at (одновременный второй запрос folderFetch не шлёт — folderAsks)
+        if (!D.header.folderName(D.header.folderStore()[sid])) a.miss = true;
+        D.loop.schedule();
+      });
+    }
     /* Ревью Claude, п. 4: идёт переименование — вместо текста поле ([data-eo-title-text] нет, feat/dock.js titleTextEl).
        Состояние шапки на это время замерло (chipPlan, edit); плашка в ряду, название спрятано — поле встаёт на место плашки
        (css/40-header.css, h2[data-eo-renaming]), высота шапки не прыгает. Ввод кончился — пересчёт (текст названия вернулся). */
@@ -90,7 +129,7 @@
     const editing = !!h2 && !tText && !!h2.querySelector(SEL.titleEdit);
     if (tText) chipLast = { h2, title: tText };
     const dock = html.classList.contains('eo-dock');
-    const p = h2 ? chipPlan({ h2, sid, editing, name, pos: pos0, tOff, dock, full: html.classList.contains('eo-full'),
+    const p = h2 ? chipPlan({ h2, sid, editing, name, pos: pos0, tOff, dock, full: html.classList.contains('eo-full'), miss: !!ask?.miss,
       title: tText || (editing && chipLast.h2 === h2 ? chipLast.title : '') }, chipMem) : { ttl: '', name, pos: pos0, off: tOff, show: false };
     const { ttl, pos, show } = p;
     const ren = editing && show && pos === 'top' && p.off;
@@ -144,12 +183,6 @@
   }
   const ic = (name) => D.hv.hvIcon(name, 16); // значки — узлами hvIcon: в реестре D.icon их нет
   function folderMenu(f, x, y, native, top) {
-    D.menu.shut();
-    const m = document.createElement('div');
-    m.className = 'eo-ctx eo-folder-ctx';
-    m.setAttribute('role', 'menu');
-    m.setAttribute('aria-label', D.t('Шапка чата', 'Chat header'));
-    const cur = D.header.folderPos();
     // «Шрифт» и «Размер» правой панели (как в прототипе shrifty.html).: ниже —
     // «Папка ›» (Сверху / Снизу / Скрыто; строка есть и у чата без папки) и «Заголовок чата ›» (Сверху / Снизу / Скрыть,
     // как у папки). Строки с именем папки над списком нет.
@@ -173,28 +206,27 @@
       D.fonts.panelLookItems(t);
       if (t.lastElementChild === d) d.remove(); // шрифта нет (не в режиме панелей) — и черты нет
     };
-    if (native) {
-      const d = document.createElement('div');
-      d.className = 'eo-ctx-sep eo-look-sep';
-      m.append(d);
-      D.menu.subRow(m, { id: 'look', icon: ic('palette'), label: D.t('Оформление чата', 'Chat look'), tip: D.t('Папка, название, шрифт', 'Folder, name, font'), sub: [], build: (sub) => { sub.eoReseat = () => m.eoReseat?.(); look(sub); } })
-        .sub.classList.add('eo-look-sub'); // «Оформление чата»: свои строки и подменю внутри (стрелки, css)
-    } else look(m);
-    m.eoAnchor = document.querySelector(SEL.title);
-    if (native) {
-      m.eoNative = native;
-      m.eoTop = !!top;
-      m.classList.add('eo-ctx-joined');
-      if (top) m.classList.add('eo-ctx-joined-top');
-      native.setAttribute('data-eo-joined', top ? 'top' : '');
-    }
-    document.body.append(m);
-    const r = m.getBoundingClientRect();
-    m.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
+    /* Шаг 8в: оболочка — движок D.menu.open (посадка, фокус, стрелки, Esc, щелчок мимо, уборка), строки — те же.
+       Правая кнопка по шапке — у точки, якорь — строка названия (прокрутка ленты меню не закрывает); под меню claude.ai —
+       place 'under-native' (у «Новой вкладки») и 'in-native' (у ⌄ — первой строкой внутри, как было с eoTop): движок
+       сам ставит наш блок к родному каждый кадр, пока оно открыто, фокус оставляет у него. */
+    const { el: m } = D.menu.open({
+      id: 'folder', cls: 'eo-folder-ctx eo-ctx-vetka', label: D.t('Шапка чата', 'Chat header'), items: [],
+      ...(native ? { anchor: native, place: top ? 'in-native' : 'under-native' } : { at: { x, y }, anchor: document.querySelector(SEL.title) }),
+      build: (m) => {
+        if (!native) { look(m); return; }
+        const d = document.createElement('div');
+        d.className = 'eo-ctx-sep eo-look-sep';
+        m.append(d);
+        D.menu.subRow(m, { id: 'look', icon: ic('palette'), label: D.t('Оформление чата', 'Chat look'), tip: D.t('Папка, название, шрифт', 'Folder, name, font'), sub: [], build: (sub) => { sub.eoReseat = () => m.eoReseat?.(); look(sub); } })
+          .sub.classList.add('eo-look-sub'); // «Оформление чата»: свои строки и подменю внутри (стрелки, css)
+      },
+    });
+    if (!m) return;
     // в правой панели меню встаёт под шапкой — название и папка на виду, видно, что меняется (shrifty-3).
-    // После смены шрифта или размера шапка меняет высоту — меню переставляет m.eoReseat.
+    // После смены шрифта или размера шапка меняет высоту — меню переставляет m.eoReseat. Под меню claude.ai ставит движок.
     m.eoReseat = () => {
-      if (m.eoNative) return D.menu.join(m);
+      if (native) return true;
       const t = html.classList.contains('eo-dock') && m.querySelector('.eo-pf-row') && m.eoAnchor?.isConnected ? m.eoAnchor.getBoundingClientRect() : null;
       if (!t) return false;
       const h = m.getBoundingClientRect().height;
@@ -202,11 +234,7 @@
       m.eoPlaceSub?.();
       return true;
     };
-    if (!m.eoReseat()) m.style.top = `${Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y)}px`;
-    D.popIn(m);
-    // Под меню claude.ai фокус остаётся у него (его стрелки и Esc); наш блок — мышью или Tab.
-    if (!native) (m.querySelector(':scope > [aria-checked="true"]') || m.querySelector(':scope > .eo-ctx-item'))?.focus({ preventScroll: true }); // как у движка: выбранный, иначе первый
-    else { let n = 0; const follow = () => { if (m.isConnected && D.menu.join(m) && ++n < 20) requestAnimationFrame(follow); }; requestAnimationFrame(follow); }
+    m.eoReseat();
   }
   /* открылось меню claude.ai — ⌄ у названия чата (меню сессии, data-eo-tb-chev) или «Новая вкладка»
      (Изменения / Файлы / Боковой чат / Фоновые задачи) — под ним вплотную встаёт меню шапки (folderMenu: Шрифт,
@@ -259,11 +287,13 @@
   /* r25-poloska: «•••» в полоске убрать — «пусть при нажатии на
      папку проект… будет открываться это подменю». До родная «•••» ([data-title-caret]) лежала прозрачной на плашке
      папки, меню вставало под плашкой.
-     (главный чат 14.12: «…» человек пользуется): «•••» не прячется — стоит на своём месте левее палитры и при
-     плашке папки, и при имени чата в ряду; меню claude.ai открывается от неё и встаёт под ней, наши пункты в нём
-     («Оформление чата ›», kit/menu-inject.js) — как были. Плашка — дополнительная кнопка того же меню: левый щелчок, Enter
-     и Space жмут «•••» (D.annot.press — нажатие целиком), щелчок по открытому — закрыть. Esc закрывает меню, claude.ai
-     отдаёт фокус «•••»; открыли плашкой (ftVia) — фокус переводим на плашку, открыли «•••» — остаётся на ней. */
+     0.8.515 вернул «•••» левее палитры, сославшись на — но там меню «…» строки чата в левой панели, не
+     шапки; живая проверка 15.12 (кадр 51) и оркестратор: «•••» рядом с палитрой убрать. Снова как в 0.8.477:
+     плашка видна (папка или имя чата в ряду) — родная «•••» прозрачная, без нажатий и без Tab лежит ровно на плашке
+     (data-eo-fold-trig, --eo-ft-*, CSS 40); меню claude.ai открывается от неё и встаёт под плашкой, наши пункты в нём
+     («Оформление чата ›», kit/menu-inject.js) — как были. Плашки нет (скрыты и папка, и имя) — «•••» видна на своём месте.
+     Плашка — кнопка меню: левый щелчок, Enter и Space жмут «•••» (D.annot.press — нажатие целиком), щелчок по открытому —
+     закрыть. Esc закрывает меню, claude.ai отдаёт фокус «•••» — переводим на плашку (ftVia). */
   D.SEL.add('shapka', { titleMore: '[data-title-caret]', titleEdit: 'input, textarea' }); // «•••» у названия чата; поле переименования
   /* Ревью Astra R-cl-opus-v-ryad2, важно 1: ftVia ставило любое нажатие на плашке (правая кнопка — меню настроек,
      feat/header-3.js; отпустили мимо), и Tab до «•••» потом уводил фокус назад на плашку. Теперь ftVia — только когда
@@ -272,7 +302,16 @@
   const FT_WAIT = 1000;
   let ftCaret = null, ftChip = null, ftOpen = false, ftVia = false, ftSeen = false, ftT = 0;
   function ftArm() { ftVia = true; ftSeen = false; ftT = performance.now(); }
+  const FT_VARS = ['--eo-ft-x', '--eo-ft-y', '--eo-ft-w', '--eo-ft-h'];
   function trigOff() {
+    if (ftCaret) {
+      ftCaret.removeAttribute('data-eo-fold-trig');
+      for (const v of FT_VARS) ftCaret.style.removeProperty(v);
+      if (ftCaret.dataset.eoFtTab != null) {
+        if (ftCaret.dataset.eoFtTab) ftCaret.setAttribute('tabindex', ftCaret.dataset.eoFtTab); else ftCaret.removeAttribute('tabindex');
+        delete ftCaret.dataset.eoFtTab;
+      }
+    }
     if (ftChip) for (const a of ['data-eo-fold-trig', 'tabindex', 'role', 'aria-haspopup', 'aria-expanded', 'aria-label']) ftChip.removeAttribute(a);
     ftCaret = ftChip = null;
     ftOpen = ftVia = ftSeen = false;
@@ -287,6 +326,9 @@
     if (!on) return;
     if (!ftCaret) {
       ftCaret = caret; ftChip = chip;
+      caret.dataset.eoFtTab = caret.getAttribute('tabindex') ?? '';
+      caret.setAttribute('tabindex', '-1');
+      caret.setAttribute('data-eo-fold-trig', '');
       chip.setAttribute('data-eo-fold-trig', '');
       chip.setAttribute('tabindex', '0');
       chip.setAttribute('role', 'button');
@@ -301,6 +343,17 @@
     else if (ftVia && !ftSeen && performance.now() - ftT > FT_WAIT) ftVia = false; // нажатие меню так и не открыло
     const ex = ftVia && open ? 'true' : 'false'; // открыли «•••» — плашка не горит
     if (chip.getAttribute('aria-expanded') !== ex) chip.setAttribute('aria-expanded', ex);
+    // «•••» — ровно на плашке: меню claude.ai встаёт под ней (сдвиг — от прошлого места, fixed внутри шапки)
+    const st = caret.style, kr = chip.getBoundingClientRect();
+    let x0 = parseFloat(st.getPropertyValue('--eo-ft-x')), y0 = parseFloat(st.getPropertyValue('--eo-ft-y'));
+    if (Number.isNaN(x0) || Number.isNaN(y0)) { x0 = y0 = 0; st.setProperty('--eo-ft-x', '0px'); st.setProperty('--eo-ft-y', '0px'); }
+    if (parseFloat(st.getPropertyValue('--eo-ft-w')) !== kr.width) st.setProperty('--eo-ft-w', kr.width + 'px');
+    if (parseFloat(st.getPropertyValue('--eo-ft-h')) !== kr.height) st.setProperty('--eo-ft-h', kr.height + 'px');
+    const cr = caret.getBoundingClientRect();
+    if (Math.abs(kr.left - cr.left) > 0.5 || Math.abs(kr.top - cr.top) > 0.5) {
+      st.setProperty('--eo-ft-x', (x0 + kr.left - cr.left) + 'px');
+      st.setProperty('--eo-ft-y', (y0 + kr.top - cr.top) + 'px');
+    }
   }
   const ftHit = (e) => (ftChip && e.target.closest?.('.eo-folder[data-eo-fold-trig]') === ftChip ? ftChip : null);
   // Нажатие «мимо» закрывает меню claude.ai раньше щелчка — открыто ли оно было, помним с нажатия левой кнопкой.

@@ -4,10 +4,10 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/05-nav.css, css/08-nav.css, css/21-nav.css, css/37-nav.css, css/42-nav.css, css/45-nav.css,
 //   css/50-nav.css, css/66-nav.css.
-// Опоры: D.SEL, D.html, D.menu, D.signal, feat/nav.js (D.nav.navMoreRow, D.nav.navMoreMenu, D.nav.navBox +6),
+// Опоры: D.SEL, D.html, D.signal, feat/nav.js (D.nav.navMoreRow, D.nav.navMoreMenu, D.nav.navBox +6),
 //   feat/nav-order.js (D.navOrder.navKeyOf, D.navOrder.navKids, D.navOrder.navOrderKeys +2),
 //   feat/nav-own.js (D.navOrder.navRowItems, D.navOrder.navMenuBack),
-//   feat/nav-edit.js (D.navOrder.navEd, D.navOrder.navEdKeys).
+//   feat/nav-edit.js (D.navOrder.navEd, D.navOrder.navEdKeys), kit/menu-context.js (D.menu.context).
 // Зовут: feat/nav.js ×1.
 // Отдаёт D.nav: navDragStart.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -116,7 +116,7 @@
   }
   addEventListener('dragstart', (e) => {
     // наши строки («Закладки», «Оформление», «Расширения») тоже уносятся на «Ещё» — как родные.
-    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav])');
+    const own = e.target.closest?.('[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav])');
     if (own) { navDragStart(e, D.navOrder.navKeyOf(own), true); return; }
     const el = e.target.closest?.('[data-eo-navbox] [data-nav-item]');
     const row = el && D.nav.navRows().find((r) => r.el === el);

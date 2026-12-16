@@ -1,11 +1,31 @@
-// Darhanio: копия HTML-файла из чата — страница-песочница (manifest "sandbox", CSP — умолчание Chrome):
+// copy.js — копия HTML-файла из чата в странице-песочнице: встроенные скрипты файла идут.
+// Страница-песочница (manifest "sandbox", CSP — умолчание Chrome):
 // встроенные скрипты страницы идут (в viewer.html, под CSP расширения, они молчали); скрипты по https-адресу — нет
 // (правила магазина: удалённого кода нет). Начало — пустое (opaque): к claude.ai и расширению
 // доступа нет. Текст присылает viewer.js сообщением { darhanio: 'hv-copy', text, z }; масштаб, печать — так же.
+// Опоры: — (D.* нет: песочница, к claude.ai и расширению доступа нет); viewer.js — родитель, текст и команды
+//   сообщениями (origin — chrome-extension:// этой копии).
+// Зовут: viewer.js — рамкой copy.html (copy.html?t=1 — простой текст), сообщениями 'hv-copy', 'hv-zoom', 'hv-print'.
+// Отдаёт: родителю — 'hv-copy-ready' (готова), 'hv-copy-ok' (текст записан), 'hv-esc' (Esc), 'hv-down' (Shift+↓ или
+//   двойная «/» — ленту чата на дно).
+// Почему так:
+//   - в viewer.html (CSP расширения) встроенные скрипты файла молчали; в песочнице идут, а скрипты по https — нет
+//     (правила магазина: удалённого кода нет).
+//   - простой текст (?t=1: .txt, .log, .csv, .json) — как есть, строками: разметкой HTML он слипался в абзац,
+//     а «<…» пропадали тегами.
+// Камни:
+//   - document.open снимает все обработчики окна — свои (сообщения, клавиши, щелчок по видео) ставятся заново после
+//     записи.
+//   - сообщения принимаем только от родителя и только с origin расширения: у самой песочницы origin — null.
+//   - щелчок по кадру видео — play/pause, когда рамке не дали fullscreen, копия логики hvframe.js.
+// Проверка: автотеста нет (сценарии tools/test/zones/html/ копию не открывают) — на стенде: копия .html со встроенным
+//   скриптом из чата — скрипт работает; .txt — строками; Esc закрывает.
 (() => {
+  // Открывает только viewer.html из пакета. У самой песочницы origin — null.
+  const ext = `chrome-extension://${location.host}`;
   const zoom = (z) => { document.documentElement.style.zoom = z && z !== 1 ? String(z) : ''; };
   const cmd = (e) => {
-    if (e.source !== parent) return;
+    if (e.source !== parent || e.origin !== ext) return;
     const d = e.data || {};
     if (d.darhanio === 'hv-zoom') zoom(Number(d.z) || 1);
     else if (d.darhanio === 'hv-print') print();
@@ -26,7 +46,7 @@
     });
   };
   addEventListener('message', function first(e) {
-    if (e.source !== parent || e.data?.darhanio !== 'hv-copy') return;
+    if (e.source !== parent || e.origin !== ext || e.data?.darhanio !== 'hv-copy') return;
     /* простой текст (?t=1: .txt, .log, .csv, .json) — как есть, строками: разметкой HTML он слипался в абзац,
        а «<…» пропадали тегами (и скрипты из текста шли бы). */
     const plain = new URLSearchParams(location.search).get('t') === '1';
@@ -42,13 +62,13 @@
     }
     zoom(Number(e.data.z) || 1);
     addEventListener('message', cmd);
-    addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, '*'); });
+    addEventListener('keydown', (k) => { if (k.key === 'Escape') parent.postMessage({ darhanio: 'hv-esc' }, ext); });
     // Shift+↓ — ленту чата на дно, как в hvframe.js: полям копии клавиша не доходит.
     addEventListener('keydown', (k) => {
       if (k.key !== 'ArrowDown' || !k.shiftKey || k.metaKey || k.ctrlKey || k.altKey || k.isComposing || !k.isTrusted) return;
       k.preventDefault();
       k.stopPropagation();
-      if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, '*');
+      if (!k.repeat) parent.postMessage({ darhanio: 'hv-down' }, ext);
     }, true);
     // Двойная «/» («.» в русской) за 300 мс вне полей копии — то же 'hv-down' (как hvframe.js).
     let slashT = -1;
@@ -62,10 +82,10 @@
       if (!ok || t < 0 || k.timeStamp - t > 300) return;
       k.preventDefault();
       k.stopPropagation();
-      parent.postMessage({ darhanio: 'hv-down' }, '*');
+      parent.postMessage({ darhanio: 'hv-down' }, ext);
     }, true);
     vidTap();
-    parent.postMessage({ darhanio: 'hv-copy-ok' }, '*');
+    parent.postMessage({ darhanio: 'hv-copy-ok' }, ext);
   });
-  parent.postMessage({ darhanio: 'hv-copy-ready' }, '*');
+  parent.postMessage({ darhanio: 'hv-copy-ready' }, ext);
 })();

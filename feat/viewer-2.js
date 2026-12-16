@@ -4,20 +4,24 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.SEL, D.html, D.onStart, D.signal, D.t,
+// Опоры: D.KEYS, D.SEL, D.html, D.onStart, D.signal, D.t,
 //   feat/viewer.js (D.viewer.TILE, D.viewer.ANNOTATE, D.viewer.applyViewMode +2),
 //   feat/watchdog.js (D.wd.wdRender, D.wd.wdRetried, D.wd.wdReady),
+//   feat/viewer-4.js (D.viewer.panStop, D.viewer.zoomStop, D.viewer.zoomReset),
 //   feat/viewer-3.js (D.viewer.markTile, D.viewer.layoutViewer, D.viewer.syncLane),
+//   core/store.js (D.store.get, D.store.set), kit/overlay.js (D.overlay.closeOtherViewers, D.overlay.shown),
 //   feat/viewer-6.js (D.viewer.lbFlyOut, D.viewer.chatBusy), core/css.js (D.css.cssReady), kit/toast.js (D.ui.toast),
 //   feat/bookmarks-4.js (D.bm.bmCapNo), feat/bookmarks-2.js (D.bm.bmCtxAdd), feat/select-3.js (D.select.selShare),
-//   feat/annot.js (D.annot.q), kit/overlay.js (D.overlay.closeOtherViewers), feat/viewer-4.js (D.viewer.zoomReset),
-//   feat/dock-4.js (D.dock.SEND_BTN), feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
+//   feat/annot.js (D.annot.q), kit/prompt.js (D.prompt.aimed), feat/dock-4.js (D.dock.SEND_BTN),
+//   feat/viewer-8.js (D.viewer.numClick), feat/viewer-5.js (D.viewer.goViewer).
 // Зовут: feat/viewer-3.js ×16, feat/viewer-5.js ×9, feat/viewer-6.js ×9, feat/watchdog.js ×8, feat/viewer-8.js ×5,
 //   feat/viewer-7.js ×4, feat/viewer-4.js ×2, feat/themes-menu.js ×2, feat/attach-menu.js ×2, feat/uizoom.js ×1,
-//   feat/annot.js ×1, feat/annot-panel.js ×1, feat/annot-mark.js ×1, feat/tiles.js ×1, feat/viewer.js ×1.
+//   feat/annot.js ×1, feat/annot-panel.js ×1, feat/annot-mark.js ×1, feat/tiles.js ×1, feat/viewer.js ×1,
+//   feat/sync-prompt.js ×1.
 // Отдаёт D.viewer: STORE, VERSION, updPending, updOrphan, markReload, checkUpdate, sess, editorEl, showPending,
 //   orphanPending, shareImage, toPng, tiles, tileSrcs, realImg, previewDialog, rectOf, fixedAt, drawn, toolbarRow,
 //   swiper, downSwiper, startSession, endSession, sentJust, keepAfterSend.
+// Пишет в чужое: D.bm.bmCapNo, D.wd.wdReady, D.wd.wdRetried.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - части зоны D.viewer — где что искать: viewer.js — режим «слева / весь экран», раскладка кнопок (vwLayout),
@@ -97,6 +101,7 @@
   // Сообщения фоновой части: ping — «эта копия жива» (иначе фоновая часть подключит новую), update-ready — Chrome
   // скачал новую версию. Вкладка, открытая позже события, спрашивает сама (update-state).
   const onBgMessage = (msg, sender, reply) => {
+    if (signal.aborted || sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg?.type === 'darhanio:ping') { reply({ ok: true }); return; }
     if (msg?.type === 'darhanio:update-ready') updateReady(msg.version);
     if (msg?.type === 'darhanio:bm-add') { D.bm.bmCapNo = false; D.bm.bmCtxAdd(); } // пункт «Добавить закладку» в меню Chrome (раздел 62): он даёт activeTab — снимок экрана можно
@@ -143,7 +148,7 @@
       // Имя — вложения, если есть (меню вложения); иначе «image» с расширением по типу.
       const ext = (type.split('/')[1] || 'png').split(/[;+]/)[0].replace('jpeg', 'jpg');
       const file = new File([blob], /\.\w{2,5}$/.test(name || '') ? name : `${name || 'image'}.${ext}`, { type });
-      await D.select.selShare([{ data: URL.createObjectURL(file), name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
+      await D.select.selShare([{ data: file, name: file.name, gname: file.name.replace(/\.[^.]+$/, '') }]);
     } catch (err) {
       console.warn('Darhanio: поделиться не вышло', err);
       D.ui.toast(D.t('Не вышло открыть «Поделиться…»', 'Couldn’t open “Share…”'));
@@ -211,8 +216,19 @@
       if (Math.abs(acc) > 50) {
         locked = true; firedAt = now; low = Infinity; rising = 0; dir = Math.sign(acc); acc = 0;
         go(dir);
+        edgeTip();
       }
     };
+  }
+  /* на Mac первое листание снимка
+     жестом — один раз плашка, где выключить жест «смахнуть двумя пальцами от правого края». */
+  const EDGE_TIP = 'darhanio.vw.edgeTip';
+  D.KEYS.add('prosmotr', { [EDGE_TIP]: { where: 'local' } });
+  function edgeTip() {
+    if (!/Mac/.test(navigator.platform) || D.store.get(EDGE_TIP)) return;
+    D.store.set(EDGE_TIP, '1');
+    D.ui.toast(D.t('Листать у края мешает Центр уведомлений? Выключите жест: Системные настройки → Трекпад → Другие жесты → Центр уведомлений',
+      'Notification Center opens when you swipe near the edge? Turn it off: System Settings → Trackpad → More Gestures → Notification Center'), 9000);
   }
 
   /* Жест двумя пальцами вниз закрывает просмотр — как в «Фото» Apple; вверх — ничего. «Пальцы вниз» при обычной для Mac «естественной» прокрутке — это
@@ -292,7 +308,7 @@
     // Переход из чата: под завесой (уже затемняет) затемнение сразу полное, а завеса становится прозрачной.
     const cv = document.querySelector('.eo-chat-veil');
     if (cv) cv.classList.add('eo-veil-clear');
-    else dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    else dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); // появление ≤ 120 мс
     html.classList.add('eo-viewing');
     const els = tiles();
     sess = { dim, cur: idx, edIdx: idx, edTile: els[idx] || null, els, ed: null, overlay: null, imgs: [], srcs: els.map((t) => t.querySelector('img')?.src || ''), switching: false, t0: performance.now(), token: 0 };
@@ -325,7 +341,14 @@
     sess = null;
     s.barObserver?.disconnect(); // «Кому не нравится — переставят.» Закрыли просмотр — панель больше не измеряем.
     clearTimeout(s.timer);
+    s.chatLoad?.abort();
+    D.viewer.panStop(s);
+    D.viewer.zoomStop(s);
     unmarkCatchers();
+    // просмотр чата держал фокус (или его уже нет: слой спрятан) — назад туда, откуда открыли; до перелёта:
+    // inert-слой (lbFlyOut) фокус теряет.
+    const ae = document.activeElement;
+    if (s.opener?.isConnected && (!ae || ae === document.body || s.keep?.contains(ae))) s.opener.focus({ preventScroll: true });
     if (s.veiled) fade = false; // просмотр чата ещё не показан (lbFlyIn ждёт картинку) — гасить нечего
     const fly = fade && s.chat && D.viewer.lbFlyOut(s); // WF2 (Г4а): закрытие просмотра чата — перелёт в миниатюру
     if (s.kept && !fly) { s.keep?.remove(); if (!s.chat) { s.overlay?.remove(); s.overlay = null; } } // просмотр после отправки: гаснет с затемнением; просмотр чата — лента гаснет вместе с ним
@@ -335,16 +358,17 @@
     if (!fade) { html.classList.remove('eo-vw-left', 'eo-vw-tight'); D.viewer.vwLayoutOff(); s.overlay?.remove(); return s.dim.remove(); }
     // Картинку из чата положили в поле, а рисовать не стали — убираем её из поля (раздел 16, editFromChat).
     // 0.6.61: до закрытия её в поле не видно (data-eo-pending). С рисунком (картинка
-    // в плитке сменилась после «Сохранить») — показываем; ждём до 0,8 с, пока claude.ai её подменит.
+    // в плитке сменилась) — показываем. При нажатии «Сохранить» attachOverlay уже снял метку и очистил fromChat.
     // рисовал на картинке из
     // просмотра ленты — после «Закрыть» или «Сохранить» снова открыт просмотр ленты на той же картинке («N из M»).
-    const bk = s.backTo;
-    if (bk?.isConnected && !s.kept) setTimeout(() => { if (!sess && !document.querySelector('[role="dialog"]')) (bk.closest('button, [role="button"], a') || bk).click(); }, 160);
+    if (s.backTo && !s.kept) setTimeout(() => {
+      if (!sess && ![...document.querySelectorAll('[role="dialog"]')].some(D.overlay.shown)) s.backTo();
+    }, 160);
     const fc = s.fromChat;
     if (fc?.isConnected) {
       const box = fc;
       pendingHold++; // пока решаем, показать её или убрать, — она ещё «наша» (см. orphanPending)
-      D.viewer.until(() => !fc.isConnected || fc.querySelector('img')?.src !== s.fromChatSrc, 800).then(() => {
+      D.viewer.until(() => s.discard || !fc.isConnected || fc.querySelector('img')?.src !== s.fromChatSrc, 800).then(() => {
         if (!fc.isConnected) return;
         if (fc.querySelector('img')?.src !== s.fromChatSrc) box.removeAttribute('data-eo-pending');
         else box.querySelector('button[aria-label^="Удалить"], button[aria-label^="Remove"]')?.click();
@@ -392,11 +416,12 @@
     D.viewer.layoutViewer(false);
     return true;
   }
-  const sentMark = () => { if (sess?.overlay && !sess.kept) sess.sentAt = performance.now(); };
+  // Отправил черновик в просмотре — чат его плитки (основной или боковой claude.ai, ⌘;): отправка другого чата — не его.
+  const sentMark = (t) => { if (sess?.overlay && !sess.kept && D.prompt.aimed(t) === (sess.edTile?.closest(D.SEL.sideChat) ? 'side' : 'main')) sess.sentAt = performance.now(); };
   addEventListener('keydown', (e) => {
-    if (e.isTrusted && e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) sentMark();
+    if (e.isTrusted && e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) sentMark(e.target);
   }, { capture: true, signal });
-  addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.(D.dock.SEND_BTN)) sentMark(); }, { capture: true, signal });
+  addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.(D.dock.SEND_BTN)) sentMark(e.target); }, { capture: true, signal });
   // Редактор закрыли — гасим в том же кадре, а не в следующем (иначе один кадр затемнения без картинки).
   const closeMo = new MutationObserver(() => {
     if (sess?.ed && !sess.ed.isConnected && !sess.switching && !previewDialog()) { if (!keepAfterSend()) endSession(); }
@@ -419,7 +444,7 @@
       if (sess.overlay && i >= 0) { D.viewer.syncLane(); D.viewer.goViewer(i); }
       return;
     }
-    if (!e.target.closest('[data-cds="CardLink"]')) return;
+    if (!e.target.closest(SEL.cardLink)) return;
     if (i >= 0) startSession(i);
   }, { capture: true, signal });
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({

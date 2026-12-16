@@ -21,6 +21,7 @@
 //     своим правилам; в «строке» (eo-row) правый край поля — кольцо строки модели (r24-pole-kraya).
 //   - рамку системных плашек над полем (eo-pa-n, --eo-pa-fx/-fw) меряем всегда, когда видна лента: при правой
 //     панели поле в ней, а плашки — внизу колонки чата, по её тексту.
+//     Края поля и плашек — одна функция kraya: поле под лентой в колонке текста уже 200 px не ровняем — плашки по нему.
 // Образец вызова:
 //   D.cols.wideTiles();   // шаг кадра (core/loop.js): ряды картинок шире колонки, переменная --eo-wide
 //   D.cols.promptAlign(); // шаг кадра: рамка поля по краям колонки — переменные CSS 3б
@@ -122,9 +123,22 @@
      .epitaxy-prompt (от его края до рамки) сохраняем. Сдвиг и ширину ставим переменными (CSS 3б), разница меньше
      пикселя — ничего не трогаем. */
   let paKey = '', pnV = ''; // pnV — рамка плашек над полем «fx,fw» (CSS 3б)
+  // r-d-input: внутри ответа встречаются свои .mx-auto (например, у картинки). Ищем полосу со строкой
+  // сообщения, в ленте без таких строк — первую видимую полосу вне содержимого сообщения.
+  function promptLane(reg) {
+    const lanes = reg.getElementsByClassName('mx-auto');
+    let fallback;
+    for (let i = 0, e; (e = lanes[i]); i++) {
+      const r = e.getBoundingClientRect();
+      if (r.width <= 200 || r.height <= 0 || r.bottom <= 0 || r.top >= innerHeight) continue;
+      if (e.matches(SEL.msgRow) || e.querySelector(SEL.msgRow)) return e;
+      if (!fallback && !e.closest(SEL.msg)) fallback = e;
+    }
+    return fallback;
+  }
   function promptAlign() {
     const pr = document.querySelector(SEL.prompt);
-    const reg = document.querySelector('[data-perf-region="transcript"]');
+    const reg = pr?.closest(SEL.chatPanelSel)?.querySelector(SEL.feed); // лента той же колонки, что поле (r-d-input)
     /* r24-pole-kraya: в полном просмотре поле под лентой видно «строкой» (eo-row) и раскрытым (eo-open) —
        та же ось, что у поля внизу; без неё рамка стояла по колонке поля claude.ai, шире текста ленты на её отступ строк
        и полосу прокрутки. Скрыто поле только во «Весь экран» без раскрытия — там не ровняем. */
@@ -133,7 +147,7 @@
     const base = !!pr && !!reg && D.dock.onCode();
     const on = base && !['eo-dock', 'eo-tall', 'eo-pmin', 'eo-hv-side'].some((c) => html.classList.contains(c)) &&
       (!full || html.classList.contains('eo-row') || html.classList.contains('eo-open'));
-    const lane = base && [...reg.querySelectorAll('.mx-auto')].find((e) => { const r = e.getBoundingClientRect(); return r.width > 200 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; });
+    const lane = base && promptLane(reg);
     const ls = lane && getComputedStyle(lane);
     const lr = lane && lane.getBoundingClientRect();
     const L = lane && lr.left + (parseFloat(ls.paddingLeft) || 0) + (parseFloat(ls.borderLeftWidth) || 0);
@@ -148,29 +162,41 @@
     /* п. 2: системные плашки над полем (соседи поля в его колонке,
        CSS 3б) — по краям текста ленты [L, R], и когда само поле не ровняем: при правой панели (eo-dock) поле стоит в
        ней, а плашки остаются внизу колонки чата. (ревью Astra): и в узкой колонке (правая панель, чат уже 320 px,
-       текст при 150 % ~194 px) — порог 200 px только у самого поля (ниже), у плашек — любая ширина текста. */
-    const n = lane && R > L ? `${Math.round((L - P) * 10) / 10}px,${Math.round((R - L) * 10) / 10}px` : '';
-    // Запись плашек — pnSet(n) на каждом выходе, после всех чтений кадра (шапка модуля: сначала чтения, потом записи).
-    const card = on && lane && (pr.querySelector('[data-cds-part="composer-card"]') || pr.querySelector(':scope > div > [data-cds-part]') || pr.firstElementChild);
-    if (!card) { if (html.classList.contains('eo-pa')) { paOff(); paKey = ''; } return pnSet(n); }
+       текст при 150 % ~194 px) — порог 200 px только у самого поля, у плашек — любая ширина текста.
+       kosyaki п. 2 (r42-plashki-rebase, окно 1000, правая открыта, текст 190 px): поле под лентой в узкой колонке родное,
+       а плашки шли по тексту — уже поля на 16 и 24 px. Края поля и плашек — одна функция kraya: поле под лентой (c) в
+       колонке текста уже 200 px — по краям поля, иначе по тексту [L, R]. */
+    const ramka = ([a, b]) => (lane && b > a ? `${Math.round((a - P) * 10) / 10}px,${Math.round((b - a) * 10) / 10}px` : '');
+    // Запись плашек — pnSet(…) на каждом выходе, после всех чтений кадра (шапка модуля: сначала чтения, потом записи).
+    const card = on && lane && (pr.querySelector(SEL.composerCard) || pr.querySelector(':scope > div > [data-cds-part]') || pr.firstElementChild);
+    if (!card) { if (html.classList.contains('eo-pa')) { paOff(); paKey = ''; } return pnSet(ramka(kraya(L, R))); }
     const p = pr.getBoundingClientRect(), cr = card.getBoundingClientRect();
     // «Строка»: справа от рамки — строка модели, правый край поля — её последний значок (кольцо), по чернилам svg.
-    const ink = row ? Math.max(...[...pr.querySelectorAll(SEL.chinInk)].map((s) => s.getBoundingClientRect().right)) : 0;
+    // r-d-input: пока значки не отрисованы, край — правая группа строки модели, не вся её ширина.
+    const ink = row && (Math.max(0, ...[...pr.querySelectorAll(SEL.chinInk)].map((s) => s.getBoundingClientRect().right)) ||
+      pr.querySelector(SEL.chinTrail)?.getBoundingClientRect().right || 0);
     const c = { left: cr.left, right: Math.max(cr.right, ink), width: cr.width };
-    if (!(c.width > 100) || R - L < 200) return pnSet(n);
-    const key = [L, R, p.left, p.width, c.left, c.right].map((x) => Math.round(x)).join();
+    if (!(c.width > 100)) return pnSet(ramka(kraya(L, R)));
+    /* Колонка сузилась ниже 200 px при выровненном поле (r43 pravaya-pereh: правая открыта, окно 1440 → 1000): рамка
+       поля оставалась прежней, 340…951 при тексте 340…530. Поле — родное, его края перечитываем (раз на переход). */
+    if (R - L < 200 && html.classList.contains('eo-pa')) { paOff(); paKey = ''; return promptAlign(); }
+    const [eL, eR] = kraya(L, R, c), n = ramka([eL, eR]);
+    // R - L < 200 — в ключе: на субпиксельном переходе через 200 края в целых те же, а рамка kraya другая (поле ↔ текст).
+    const key = [L, R, p.left, p.width, c.left, c.right].map((x) => Math.round(x)).join() + (R - L < 200 ? ',u' : '');
     if (key === paKey) return pnSet(n);
-    // Нужная рамка [L, R]: поле .epitaxy-prompt — на столько же шире рамки, сколько сейчас.
+    // Нужная рамка [eL, eR]: поле .epitaxy-prompt — на столько же шире рамки, сколько сейчас.
     const inL = c.left - p.left, inR = p.right - c.right;
-    if (Math.abs(c.left - L) < 1 && Math.abs(c.right - R) < 1) { paKey = key; return pnSet(n); }
-    const x = Math.round((L - inL - P) * 10) / 10;
-    const w = Math.round((R - L + inL + inR) * 10) / 10;
+    if (Math.abs(c.left - eL) < 1 && Math.abs(c.right - eR) < 1) { paKey = key; return pnSet(n); }
+    const x = Math.round((eL - inL - P) * 10) / 10;
+    const w = Math.round((eR - eL + inL + inR) * 10) / 10;
     html.style.setProperty('--eo-pa-x', `${x}px`);
     html.style.setProperty('--eo-pa-w', `${w}px`);
     html.classList.add('eo-pa');
     paKey = '';
     pnSet(n);
   }
+  // Края рамки поля и плашек над ним: текст ленты [L, R]; поле под лентой c в колонке текста уже 200 px не ровняем — края поля.
+  function kraya(L, R, c) { return c && R - L < 200 ? [c.left, c.right] : [L, R]; }
   // Рамка плашек над полем n = «fx,fw» (CSS 3б); '' — снять.
   function pnSet(n) {
     if (n === pnV) return;

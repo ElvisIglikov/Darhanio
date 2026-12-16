@@ -3,11 +3,15 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.early, D.loaded, D.onStart, feat/file-nums.js (D.cn.cnHit, D.cn.cnInsert, D.cn.cnHover),
+// Опоры: feat/file-nums.js (D.cn.cnHit, D.cn.cnInsert, D.cn.cnHover),
 //   feat/select.js (D.select.selDown, D.select.selClick, D.select.selKey), feat/ovf.js (D.ovf.ovfTake, D.ovf.ovfSent),
 //   feat/bookmarks-2.js (D.bm.bmCtxOn), feat/dock-4.js (D.dock.SEND_BTN), core/loop.js (D.loop.scheduleFeed).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Зовут: 130 файлов (feat/ 108, kit/ 15, core/ 6, shared/ 1); главные: feat/uizoom.js ×8, feat/watchdog.js ×8,
+//   feat/files.js ×8, feat/bookmarks-3.js ×8, feat/select.js ×8, feat/dock.js ×7, feat/themes-2.js ×7,
+//   feat/fullview.js ×7, feat/sync.js ×7, feat/feed-align.js ×7.
+// Отдаёт D.input: kbNav, kbFocus.
+// Отдаёт D: ac, signal, html, SEL, shown, sidePane, feedN, outN, feedTouched, feedEo, feedFresh, feedRows, qsAll,
+//   qsStill, calm, moveN, onStart, loaded, early.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - D.early — один слушатель на тип (window, захват), fn по числу (план распила, п. 2.3, 3.3): порядок ранних
@@ -24,6 +28,7 @@
 //   - passive задаёт первая регистрация типа (pointermove — passive); fn, которой нужен preventDefault, — другой тип;
 //     разный passive у fn одного типа — ошибка в консоль, не молча.
 //   - Зоны, чьи fn зовут ранние перехваты, грузятся ниже по манифесту: отсюда — только через ?. (WF1 09.12).
+//   - для проверок, не мёртвое: D.input.kbNav — его читает только юнит; модули не читают — не убирать.
 // Проверка: tools/test/kit/yadro/ (полигон D.early), зоны zakladki, prosmotr, pole, fajly.
 (() => {
   const D = (globalThis.Darhanio = {}); // единственный, кто создаёт D; остальные читают первой строкой
@@ -139,22 +144,51 @@
   D.early('paste', (e) => D.ovf?.ovfTake(e, 'paste'), 1003);
   D.early('drop', (e) => D.ovf?.ovfTake(e, 'drop'), 1003);
   D.early('change', (e) => D.ovf?.ovfTake(e, 'change'), 1003);
-  D.early('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.closest?.('.epitaxy-prompt')) D.ovf?.ovfSent(); }, 1004);
-  D.early('click', (e) => { if (D.dock?.SEND_BTN && e.target.closest?.(D.dock.SEND_BTN)) D.ovf?.ovfSent(); }, 1005);
+  // Событие — ovfSent: отправку из бокового чата claude.ai (⌘;) за отправку основного не считает.
+  D.early('keydown', (e) => { if (e.key === 'Enter' && e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.isComposing && e.target.closest?.(SEL.promptEd)) D.ovf?.ovfSent(e); }, 1004);
+  D.early('click', (e) => {
+    const btn = D.dock?.SEND_BTN && e.target.closest?.(D.dock.SEND_BTN);
+    if (btn) D.ovf?.ovfSent(e, btn);
+  }, 1005);
   const html = document.documentElement;
   // (раздел 63): выделение файлов перехватывает нажатия раньше всех (просмотр раздела 42, a[download], лайтбокс).
   D.early('pointerdown', (e) => D.select?.selDown(e), 1006);
   D.early('click', (e) => D.select?.selClick(e), 1007);
   D.early('keydown', (e) => D.select?.selKey(e), 1008);
+  /* D.input — признак «последний ввод — переход с клавиатуры», одно место на всё (класс ошибки «:focus-visible как
+     признак клавиатуры»). Одного :focus-visible мало: Chrome ставит его и кнопке, которой фокус вернули программно после
+     любой клавиши, — меню, открытое щелчком, на Esc возвращает фокус своей кнопке (Radix у claude.ai, kit/menu.js), и
+     подсказки, превью и «фокус не уводим» срабатывали без клавиатуры. kbNav(): доверенный Tab — до доверенного
+     pointerdown (фокус Tab'ом Chrome переводит уже после keydown); стрелка, Home, End — только пока идёт их keydown:
+     фокус, переведённый обработчиком стрелки (↑↓ по закладкам, номерам, меню), — с клавиатуры, а возврат фокуса меню по
+     Esc после стрелок внутри меню — нет (dock-tablet не держит фокус на кнопке шапки, tools/test/unit/fokus-planshet).
+     kbFocus(el) — el в фокусе с клавиатуры: kbNav() и :focus-visible. Число 1000 — раньше прочих ранних перехватов
+     keydown и pointerdown: fn, погасившая событие, не прячет его от признака. Проверка: unit/vvod-klaviatura.test.js. */
+  let tabNav = false, navKey = null;
+  const NAV_KEY = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+  const kbNav = () => tabNav || navKey?.eventPhase > 0; // eventPhase 0 — keydown стрелки уже прошёл
+  D.input = { kbNav, kbFocus: (el) => kbNav() && !!el?.matches?.(':focus-visible') };
+  D.early('keydown', (e) => {
+    if (!e.isTrusted) return;
+    if (e.key === 'Tab') tabNav = true;
+    else if (NAV_KEY.has(e.key)) navKey = e;
+  }, 1000);
+  D.early('pointerdown', (e) => { if (e.isTrusted) tabNav = false; }, 1000);
   const SEL = {
     // Поле, где человек печатает: любое, и contenteditable="plaintext-only" (пункт заметки) — одно определение для
     // горячих клавиш и перехватов вложений (r40-zametki-dubl: узкий список пропускал пункт заметки).
     field: 'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
     panel: '[data-perf-region="side_pane"]',
     title: '.epitaxy-chat-panel .epitaxy-titlebar',
-    sideTop: '.df-titlebar, .df-top-row', // шапка левой панели: надпись недели и переключатель (с рельсом — в .df-top-row, r8-shapka)
+    sideTop: '.df-titlebar, .df-top-row, header[data-sidebar-top-bar]', // шапка левой панели: надпись недели и переключатель (с рельсом — в .df-top-row, r8-shapka; новая шапка claude.ai без классов — header[data-sidebar-top-bar])
     prompt: '.epitaxy-chat-panel .epitaxy-prompt',
     promptStandIn: '.epitaxy-chat-panel [data-composer-stand-in]', // баннер вместо поля ввода (архивный чат) — сторож, r9-papka
+    // Сессия Remote Control не в сети (живой стенд 15.12): поля нет, в колонке поля карточка claude.ai «Ваш компьютер больше не
+    // подключен к этой сессии» с кнопкой «Новая сессия»; [data-composer-stand-in] у неё нет — сторож (noBox), r-oflajn
+    promptOffline: '.epitaxy-chat-panel [data-code-composer-column] [data-error-card-headline]',
+    // Подпись ряда сессии в левом списке, скрытая от поиска по странице: « Remote Control · Не в сети» — feat/dock.js offlineHold
+    rowNote: '[data-find-omitted]',
+    rowLink: 'a[href*="/session_"]',
     msgRow: '[class~="group/message-row"]', // колонка сообщения в ленте (раздел 63)
     msg: '[data-cds="AssistantMessage"], [data-cds="UserMessage"]', // сообщение: подпись группы файлов — не выше него (раздел 63)
     placeholder: '[data-composer-placeholder]', // подсказка claude.ai в поле — отдельный слой, не в редакторе
@@ -189,6 +223,8 @@
     feedDlA: '.epitaxy-chat-panel a[download][href]', ownMedia: 'img, video', humanTurn: '.epitaxy-user-turn',
     chatPanel: 'epitaxy-chat-panel', chatPanelSel: '.epitaxy-chat-panel', tileSlot: '.tiles-slot', tileShell: '.tiles-shell', // колонка чата (имя класса; селектор — для closest, «Шрифт ленты» r20-pole), её слот (chatSlotMark) и плитка в слоте
     paneStrip: '[data-side-panel-strip]', // строка вкладок правой панели («+» в ней приходит позже, feat/dock.js layout)
+    // Строка вкладок в шапке панели, вкладка и текст её подписи (feat/header.js: папка в строке, tabFit).
+    paneStripHead: '[data-pane-first-header] [data-side-panel-strip]', paneTab: '[data-vtb-id]', paneTabText: '[data-vtb-label] > span',
     // Лента и её строка; в строке: карточка файла, запись с номером, реплика человека, её вложение;
     // строки навигации слева и их блок (разбор только новых и изменённых строк).
     feed: '[data-perf-region="transcript"]', feedRow: '[data-testid="transcript-row"]',
@@ -198,8 +234,28 @@
     // «Подглядывание» выехало и кнопки его переключателя «чат | код» (peekSbFit).
     peekOpen: 'aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert])',
     peekRadio: 'aside.dframe-sidebar[data-eo-rail] .df-peek-mode-switch [role="radio"]',
+    // Левая панель над нашими элементами (sideBox): без имён классов claude.ai (они меняются) — по роли.
+    // Наше на body — пропускаем при поиске под точкой. sideHide — что прячем под выехавшей панелью целиком: карточка
+    // «Продолжить» (срез по краю панели оставил бы её без подписи слева, Esc её — по этой метке, feat/chatday.js);
+    // прочие наши слои на body (тянулки, «Свернуть» за «+») панель срезает по своей рамке (peekCut, feat/uizoom.js).
+    sideCover: 'aside, nav, [role="navigation"], [data-testid="sidebar"]', sideOurs: 'body > :is([class^="eo-"], [class*=" eo-"])',
+    sideHide: '.eo-cont',
+    // Шторка меню в окне ≤ 600 px (css/52-fullview.css): тело во всю ширину; закрытая — inert (sideBox, круг 5).
+    sideSheet: '[data-phone-sheet-opened]:not([inert])',
     // Левая панель (/new — aside, /code — #sidebar) и кнопка под мышью в ней — подсказки шапки (fullview tipSpot).
     sidePanel: 'aside, [data-testid="sidebar"]', sideHover: ':is(aside, [data-testid="sidebar"]) :is(button, a, [role="tab"], [role="radio"]):hover',
+    // Левая панель для цвета темы (leftPanel): по классу; нет класса (другая сборка claude.ai) — кандидаты по роли,
+    // из них — у левого края окна во всю высоту; любая из двух (класс или наша метка data-eo-lp).
+    leftPanel: 'aside.dframe-sidebar', leftPanelGeo: 'aside, nav, [role="navigation"], [data-testid="sidebar"], #frame-peek-popover',
+    leftPanelAny: ':is(aside.dframe-sidebar, [data-eo-lp])',
+    // Не панель: кандидат внутри чужого диалога или меню (ревью Astra R-cl-levaya-cvet); панель-диалог — поверх чата.
+    leftPanelSkip: '[role="dialog"], [role="menu"]', leftPanelOver: '#frame-peek-popover, [role="dialog"]',
+    // Шторка без класса: и закрытую через display:none (0×0) пересматриваем каждый проход (ревью Astra R-cl-levaya-cvet4).
+    leftPanelPeek: '#frame-peek-popover, [data-testid="sidebar"]',
+    // Скрытая (inert) — не метим; полоса свёрнутого меню — aside; наша метка у панели без класса — «Левая» в меню тем.
+    leftPanelInert: '[inert]', leftRail: 'aside', leftPanelOwn: '[data-eo-lp]:not(aside.dframe-sidebar *)',
+    // Меню свёрнуто в полосу — его выезжающая панель («подглядывание», #frame-peek-popover) внутри aside.
+    leftPeek: ':scope > .dframe-sidebar-body, :scope > [data-testid="sidebar"]',
     // Ссылка на файл этого Мака (fileDlLocal); разделитель и пункты родного меню (раздел 58).
     fileRef: '[data-testid="file-ref-link"], a[href^="file:" i], a[href^="computer:" i]',
     menuSep: '[role="separator"]:not([data-eo-mi-topsep])', menuItem: '[role^="menuitem"]',
@@ -217,6 +273,16 @@
      (data-testid="transcript-row", plans/inv-sync3.md, 2.3). Списки вне ленты (side_pane, строки навигации) — до прихода
      или ухода таких узлов (qsAll). */
   let feedN = 1; // номер последней перемены
+  /* outN — номер последней перемены вне строк ленты (узлы, текст, атрибуты, кроме наших data-eo-*): что лежит
+     поверх ленты и у её краёв (панели, меню), без перемены outN — то же. Свои покадровые анимации (Clawd, как OWN_ANIM
+     в core/loop-2.js) не в счёт: они идут 12 раз в секунду и сами ничего на странице не двигают. Набор в редакторе поля
+     (FIELD, как в core/loop-2.js) — тоже: текст поля панелей у краёв не двигает, а outN на каждую клавишу снимал память
+     точек paneRects и sideBox, и каждый кадр набора на lenta-4000 заново искал узлы в точках (~25 мс на кадр).
+     Наши data-eo-* на <html> — в счёт (круг 2): это общие переключатели CSS (тема, «без заголовка», вид HTML в ленте,
+     размер плиток), часть из них ставится без class и style — без outN память точек их не замечала. Пишут их только
+     при перемене (applyViewerLook, applyFonts, titleButtons сверяют), так что кадр за кадром outN они не двигают. */
+  let outN = 1;
+  const OWN_ANIM = '.eo-cwk, .eo-clawd', FIELD = '.epitaxy-prompt [contenteditable="true"]';
   const feedTouched = new WeakMap(); // строка ленты → номер её последней перемены
   const feedEo = new WeakMap(); // строка → номер последней смены наших меток data-eo-* в ней (они меняют её текст на экране)
   const feedFresh = (row, e) => !!e && e.n >= (feedTouched.get(row) || 0); // запись e о строке ещё верна
@@ -224,23 +290,71 @@
   const feedRows = () => (feedRowList ||= [...document.querySelectorAll(`${SEL.feed} ${SEL.feedRow}`)]);
   const qsMemo = new Map(); // селектор узлов вне ленты → их список
   const qsAll = (s) => { let l = qsMemo.get(s); if (!l) qsMemo.set(s, (l = [...document.querySelectorAll(s)])); return l; };
-  const QS_ATTR = new Set(['data-perf-region', 'data-testid', 'data-nav-item', 'role']); // от них зависят списки
+  /* круг 2: первый узел по селектору, пока на странице ничего не менялось — ни в строках ленты (feedN), ни вне
+     их (outN). Для того, что ищется по документу на каждом проходе и чаще всего не находится (карточка разрешения): такой
+     поиск обходит всю ленту (lenta-4000 — доли мс на вызов, а короткий проход поля идёт на каждую клавишу). Не для
+     селекторов, чьё совпадение зависит от текста поля ввода, Clawd или наших data-eo-* не на <html>: их перемены
+     feedN и outN не двигают. */
+  let stillKey = '';
+  const stillMemo = new Map();
+  const qsStill = (s) => {
+    const k = `${feedN}|${outN}`;
+    if (k !== stillKey) { stillKey = k; stillMemo.clear(); }
+    let e = stillMemo.get(s);
+    if (e === undefined || (e && !e.isConnected)) stillMemo.set(s, (e = document.querySelector(s)));
+    return e;
+  };
+  /* круг 2: что-то на странице едет — идут переходы и анимации CSS, кроме наших (eo-*: маскот, ожидание PDF —
+     панелей не двигают). Память точек paneRects и sideBox держалась срок (1 с) после перемены и потом искала ещё раз —
+     на переезд панели переходом CSS (~14 мс на lenta-4000 у каждой). Если в миг поиска ничего не ехало и до конца срока
+     ничего не тронулось (moveN тот же), найденное окончательное — второй поиск не нужен. По событиям, а не
+     document.getAnimations: тот на lenta-4000 — 36 мс на вызов. Переход, начатый самим поиском (пересчёт стиля в точке),
+     приходит событием transitionrun позже — moveN растёт, и через срок ищем, как раньше. Ушедший со страницы узел
+     событий конца не шлёт — его снимаем при проверке. */
+  const ours = (e) => { for (let a = e; a && a !== html; a = a.parentElement) { if (/^(eo-|darhanio)/.test(a.id)) return true; for (const k of a.classList) if (k.startsWith('eo-')) return true; } return false; };
+  let moveN = 0;
+  const moving = new Map(); // узел → сколько на нём идёт переходов и анимаций
+  const onMove = (e) => {
+    const t = e.target;
+    if (!(t instanceof Element) || ours(t)) return;
+    if (e.type === 'transitionrun' || e.type === 'animationstart') { moving.set(t, (moving.get(t) || 0) + 1); moveN++; return; }
+    const n = (moving.get(t) || 0) - 1;
+    if (n > 0) moving.set(t, n); else moving.delete(t);
+  };
+  for (const k of ['transitionrun', 'transitionend', 'transitioncancel', 'animationstart', 'animationend', 'animationcancel']) document.addEventListener(k, onMove, { capture: true, passive: true, signal });
+  const calm = () => { for (const t of moving.keys()) if (!t.isConnected) moving.delete(t); return moving.size === 0; };
+  const QS_ATTR = new Set(['data-perf-region', 'data-testid', 'data-nav-item', 'role', 'data-action', 'aria-keyshortcuts']); // от них зависят списки (последние два — кнопки микрофона, feat/mic.js)
   const feedMo = new MutationObserver((list) => {
+    let prev, row, out, removed = false;
     for (const m of list) {
       const attr = m.type === 'attributes' ? m.attributeName : '';
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      if (attr.startsWith('data-eo')) { const r = t?.closest(SEL.feedRow); if (r) feedEo.set(r, ++feedN); continue; }
-      const row = t?.closest(SEL.feedRow);
+      // Несколько записей style, class, data-* одного узла подряд — один подъём до строки в этой пачке.
+      if (t !== prev) { prev = t; row = t?.closest(SEL.feedRow); out = !row && !!t && !t.closest(OWN_ANIM) && !t.closest(FIELD); }
+      if (attr.startsWith('data-eo')) { if (row) feedEo.set(row, ++feedN); else if (t === html) outN++; continue; }
       if (row) feedTouched.set(row, ++feedN);
-      if (QS_ATTR.has(attr)) { feedRowList = null; qsMemo.clear(); }
+      else if (out) outN++;
+      // rowId внешней строки может брать первый ключ из вложенной строки.
+      if (row && (m.type === 'childList' || attr === 'data-item-key' || attr === 'data-turn-key')) {
+        for (let up = row.parentElement?.closest(SEL.feedRow); up; up = up.parentElement?.closest(SEL.feedRow)) feedTouched.set(up, feedN);
+      }
+      if (QS_ATTR.has(attr)) {
+        if (attr === 'data-perf-region' || attr === 'data-testid') feedRowList = null;
+        qsMemo.clear();
+      }
       if (m.type !== 'childList' || row || !t) continue;
+      if (t.localName === 'g' && t.parentElement?.classList.contains('eo-clawd')) continue; // меняются только пути кадра SVG
       if (feedRowList && t.closest(SEL.feed)) feedRowList = null;
       for (const nodes of [m.addedNodes, m.removedNodes]) for (const n of nodes) {
         if (n.nodeType !== 1) continue;
-        if (feedRowList && (n.matches(SEL.feedRow) || n.matches(SEL.feed) || n.querySelector(SEL.feed))) feedRowList = null;
-        for (const s of qsMemo.keys()) if (n.matches(s) || n.querySelector(s)) qsMemo.delete(s);
+        if (feedRowList && (n.matches(SEL.feedRow) || n.matches(SEL.feed) || (n.firstElementChild && n.querySelector(SEL.feed)))) feedRowList = null;
+        if (!n.isConnected) { removed = true; continue; }
+        for (const s of qsMemo.keys()) if (n.matches(s) || (n.firstElementChild && n.querySelector(s))) qsMemo.delete(s);
       }
     }
+    // У снятого поля уже нет предка .epitaxy-chat-panel, поэтому matches(SEL.prompt) его не найдёт.
+    // Сверяем сами списки один раз за пачку, без обхода каждого снятого поддерева.
+    if (removed) for (const [s, els] of qsMemo) if (els.some((el) => !el.isConnected)) qsMemo.delete(s);
   });
   D.onStart(() => { feedMo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true }); });
   // Картинка или ролик в строке догрузились — размеры в ней другие (поле пары ↓, мелкая карточка) без перемены узлов.
@@ -256,9 +370,9 @@
       if (r) { feedTouched.set(r, ++feedN); D.loop?.scheduleFeed(); }
     }, { capture: true, signal });
   }
-  signal.addEventListener('abort', () => feedMo.disconnect());
+  signal.addEventListener('abort', () => { feedMo.disconnect(); feedRowList = null; qsMemo.clear(); stillMemo.clear(); });
   Object.defineProperties(D, Object.getOwnPropertyDescriptors({
-    ac, signal, html, SEL, shown, sidePane, get feedN() { return feedN; }, feedTouched, feedEo, feedFresh, feedRows,
-    qsAll,
+    ac, signal, html, SEL, shown, sidePane, get feedN() { return feedN; }, get outN() { return outN; }, feedTouched, feedEo, feedFresh, feedRows,
+    qsAll, qsStill, calm, get moveN() { return moveN; },
   }));
 })();

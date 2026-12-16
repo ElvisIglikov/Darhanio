@@ -1,25 +1,30 @@
 /* ── 29. Плитки картинок в поле ввода — по форме картинки (content.js, раздел 15) ──
-   Высота прежняя (120px), ширина = высота × (ширина/высота картинки): телефон — узкая плитка, ноутбук — пошире,
-   без пустых полос. Очень широкие картинки остаются в квадрате (атрибута нет). */
+   Высота — по меню «Размер» (S 64, M 88, L 120 по умолчанию, XL 160 px; ниже), ширина = высота × (ширина/высота
+   картинки): телефон — узкая плитка, ноутбук — пошире, без пустых полос. Широкие — до 4:1 (было: шире 1.9 — квадрат). */
 .epitaxy-attachment-row :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"]) {
   height: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1)) !important;
   width: max(16px, calc(var(--eo-tile-h) * var(--cds-rem-scale, 1) * var(--eo-ar, 1))) !important; /* узкий снимок — не уже 16 px */
 }
-/* высота плиток поля — ряд «Размер» в меню плитки (content.js, numCfg.tile): S 64, M 88 (по умолчанию), L 120
-   (прежняя родная), XL 160 px; без --eo-ar (видео, очень широкая картинка) — квадрат, как у claude.ai. Режим «полный
-   вид» — 40 px (раздел ниже). Очередь сверх 20 (раздел 69) — той же высоты. */
-html { --eo-tile-h: 5.5rem; }
+/* высота плиток поля — ряд «Размер» в меню плитки (feat/file-nums.js, numCfg.tileMain / tileSide): S 64, M 88, L 120
+   (по умолчанию с, прежняя родная), XL 160 px; без --eo-ar (видео) — квадрат, как у claude.ai; картинка — по форме, до 4:1. Очередь сверх 20
+   (раздел 69) — той же высоты.: поле в правой панели (html.eo-dock) — свой размер, data-eo-tile-size-side;
+   полный вид — тот же размер, что у обычного поля внизу (было 40 px навсегда — меню «Размер» там не меняло ничего). */
+html { --eo-tile-h: 7.5rem; } /* L — запасное, пока numLoad не поставил атрибут */
 html[data-eo-tile-size="s"] { --eo-tile-h: 4rem; }
-html[data-eo-tile-size="l"] { --eo-tile-h: 7.5rem; }
+html[data-eo-tile-size="m"] { --eo-tile-h: 5.5rem; }
 html[data-eo-tile-size="xl"] { --eo-tile-h: 10rem; }
 /* п.4: родная плитка файла — квадрат 7.5rem при любой высоте снимков, ряд
    вложений рос. Плитка — квадрат высотой снимка, карточка внутри — та же родная 7.5rem, уменьшенная zoom: имя и значок
    типа мельче, переносы и обрезка — как у claude.ai. --eo-tile-k = --eo-tile-h / 7.5rem (меняешь высоту — меняй и его);
-   режим «полный вид» — css/53-dock.css. Номер и «Удалить» — на самой плитке, вне zoom: размер как у снимков. */
-html { --eo-tile-k: 0.7333; }
+   поле в правой панели — правила ниже. Номер и «Удалить» — на самой плитке, вне zoom: размер как у снимков. */
+html { --eo-tile-k: 1; }
 html[data-eo-tile-size="s"] { --eo-tile-k: 0.5333; }
-html[data-eo-tile-size="l"] { --eo-tile-k: 1; }
+html[data-eo-tile-size="m"] { --eo-tile-k: 0.7333; }
 html[data-eo-tile-size="xl"] { --eo-tile-k: 1.3333; }
+html.eo-dock:not(.eo-full)[data-eo-tile-size-side="s"] { --eo-tile-h: 4rem; --eo-tile-k: 0.5333; }
+html.eo-dock:not(.eo-full)[data-eo-tile-size-side="m"] { --eo-tile-h: 5.5rem; --eo-tile-k: 0.7333; }
+html.eo-dock:not(.eo-full)[data-eo-tile-size-side="l"] { --eo-tile-h: 7.5rem; --eo-tile-k: 1; }
+html.eo-dock:not(.eo-full)[data-eo-tile-size-side="xl"] { --eo-tile-h: 10rem; --eo-tile-k: 1.3333; }
 .epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds="MessageAttachmentsFile"]:not([data-variant]) {
   width: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1)); height: calc(var(--eo-tile-h) * var(--cds-rem-scale, 1));
 }
@@ -42,6 +47,39 @@ html[data-eo-num-list="bl"]:not([data-eo-num-list-off]) .epitaxy-prompt [data-cd
    полями слева и справа. Убираем нижнюю границу ширины (оставляем 24px, чтобы крошечные было куда нажать; было 48 —
    узкий снимок 0.27 стоял с полосами по бокам). */
 [data-perf-region="transcript"] [data-cds="MessageAttachmentsImage"] [data-cds="CardMedia"] { min-width: 24px !important; }
+/* 29б.:
+   размер скринов и роликов в сообщениях ленты — своя доля --eo-feed-shot (feat/uizoom-2.js, строка «Скрины» в меню
+   «Масштаб» и «Размер ›» у скрина); 100 % — атрибута нет, вид claude.ai. Пределы claude.ai (живой стенд 15.12) × доля:
+   одна плитка — 480 px, картинка до 320 px высотой, рамка не ниже 120; ряд миниатюр (data-thumbnail-height) — 288 и 120;
+   несколько — 240 px, 160 высотой и не шире половины ряда. «Половина» — тоже с долей: при 50 % в ряд встают 4 плитки,
+   при 200 % — одна на всю ширину (ширина n плиток с зазором g ровно в ряд: (50 % + g/2) × доля − g). Пустая рамка до
+   загрузки — 120 × доля. :not(#eo-shot) — вес выше правил claude.ai (до 11 атрибутов), без important. */
+html[data-eo-feed-shot] [data-perf-region="transcript"] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]:not(#eo-shot) {
+  max-width: min(100%, calc(480px * var(--eo-feed-shot)));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-thumbnail-height] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]:not(#eo-shot) {
+  max-width: min(100%, calc(288px * var(--eo-feed-shot)));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-fit="natural"]:not([data-thumbnail-height]):has(> :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] ~ :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]) > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]:not(#eo-shot),
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-fit="natural"]:not([data-thumbnail-height]):has(> * > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] ~ :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]) > * > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]:not(#eo-shot) {
+  max-width: min(100%, calc(240px * var(--eo-feed-shot)), calc((50% + var(--cds-gap-xs, 0.5rem) / 2) * var(--eo-feed-shot) - var(--cds-gap-xs, 0.5rem)));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-media]:not(#eo-shot) {
+  width: calc(120px * var(--eo-feed-shot)); height: calc(120px * var(--eo-feed-shot));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-media]:has([data-cds-tile-picture][data-loaded]):not(#eo-shot) {
+  width: auto; height: auto; min-height: calc(120px * var(--eo-feed-shot));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-picture][data-loaded]:not(#eo-shot) {
+  max-height: calc(320px * var(--eo-feed-shot));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-thumbnail-height] :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-picture][data-loaded]:not(#eo-shot) {
+  max-height: calc(120px * var(--eo-feed-shot));
+}
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-fit="natural"]:not([data-thumbnail-height]):has(> :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] ~ :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]) > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-picture][data-loaded]:not(#eo-shot),
+html[data-eo-feed-shot] [data-perf-region="transcript"] [data-cds="MessageAttachments"][data-fit="natural"]:not([data-thumbnail-height]):has(> * > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] ~ :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"]) > * > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-fit="natural"] [data-cds-tile-picture][data-loaded]:not(#eo-shot) {
+  max-height: calc(160px * var(--eo-feed-shot));
+}
 /* углы плиток в поле и в ленте — радиус наших окон (.eo-hvw: Заметки, Калькулятор — 10 px). Кнопку «Удалить»
    не трогаем. r21-skrugl: тот же радиус — у всех наших превью картинок и снимков (просмотр, сравнение, галерея, видео, листы PDF,
    картинка-файл, превью HTML и закладок) и у панелей просмотра рядом с ними; число — только здесь. */
@@ -65,13 +103,15 @@ html[data-eo-num-size-list="s"] { --eo-nl-s: 14px; --eo-nl-f: 9px; }
 html[data-eo-num-size-list="l"] { --eo-nl-s: 24px; --eo-nl-f: 14px; }
 html[data-eo-num-size-view="s"] { --eo-nv-s: 26px; --eo-nv-f: 13px; }
 html[data-eo-num-size-view="l"] { --eo-nv-s: 44px; --eo-nv-f: 22px; }
-[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n] { position: relative; }
+/* S/M/L задают исходный номер. Только у отправленных вложений он растёт вместе с лентой. */
+[data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n] { position: relative; --eo-nl-k: var(--eo-fs-k, 1); }
 .epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before,
 [data-perf-region="transcript"] [data-cds^="MessageAttachments"][data-eo-n]::before {
   content: attr(data-eo-n); position: absolute; z-index: 2; pointer-events: none;
   top: var(--eo-nl-o); left: var(--eo-nl-o);
-  min-width: var(--eo-nl-s); height: var(--eo-nl-s); padding: 0 var(--eo-nl-p); box-sizing: border-box; border-radius: calc(var(--eo-nl-s) / 2);
-  display: grid; place-items: center; font: 600 var(--eo-nl-f)/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+  --eo-nl-size: calc(var(--eo-nl-s) * var(--eo-nl-k, 1));
+  min-width: var(--eo-nl-size); height: var(--eo-nl-size); padding: 0 var(--eo-nl-p); box-sizing: border-box; border-radius: calc(var(--eo-nl-size) / 2);
+  display: grid; place-items: center; font: 600 calc(var(--eo-nl-f) * var(--eo-nl-k, 1))/1 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
   /* 0.6.95: был белый кружок с чёрной цифрой. Кружок — тёмный тон акцента темы (акцент,
      смешанный с фоном панели), цифра — светлый акцент темы. Светлая тема — наоборот по яркости фона: кружок тёмный. */
   background: color-mix(in srgb, var(--cds-text-accent, #a1b0d3) 34%, var(--cds-surface-0, #141414));
@@ -91,6 +131,15 @@ html[data-eo-num-list$="r"] [data-perf-region="transcript"] [data-cds^="MessageA
 /* Правый верхний угол в поле — там родная «Удалить». Прежде при наведении кругляш гас; — отъезжает левее «Удалить» и виден. */
 html[data-eo-num-list="tr"] .epitaxy-attachment-row [data-cds-attachment][data-eo-n]:hover::before { right: calc(var(--eo-nl-o) + var(--eo-nl-x, 24px)); }
 html[data-eo-num-list-off] [data-cds^="MessageAttachments"][data-eo-n]::before { display: none; }
+/* kosyaki п.5, круг 3: номер не шире плитки. Узкая плитка поля (телефон, S, не уже 16 px) — кругляш 18 px с
+   отступом 5 вылезал на соседнюю; в полном виде так было и при 40 px (компактный номер 13 px стоял там у всех плиток).
+   Плитка уже 36 px (двузначный номер обычного размера с отступами) — компактный номер вплотную к углу: 1 + 13 + 1 px
+   входит в 16, двузначный 8 px шрифтом — тоже; «tr» при наведении не отъезжает за плитку (--eo-nl-x). Ширина плитки
+   задана (раздел 29) — inline-size контейнера её не меняет. */
+.epitaxy-attachment-row :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])[data-eo-n] { container: eo-tile / inline-size; }
+@container eo-tile (max-width: 36px) {
+  .epitaxy-attachment-row [data-cds^="MessageAttachments"][data-eo-n]::before { --eo-nl-s: 13px; --eo-nl-f: 8px; --eo-nl-o: 1px; --eo-nl-p: 1px; --eo-nl-x: 0px; }
+}
 /* Тот же кругляш в открытом просмотре (поручение 0150 п.1: «так же заметно»): поверх картинки, в выбранном углу,
    место считает content.js. Кольцо и тень — чтобы читался и на белом, и на чёрном скрине. В сохранённую картинку
    не попадает — это слой поверх. */
@@ -144,18 +193,21 @@ html[data-eo-vw-tone="light"] .eo-num-view.eo-num-pin {
   content: attr(data-eo-cn); flex: none; font: 400 var(--cds-font-size-caption, 12px)/1 var(--cds-font-sans, system-ui, sans-serif);
   font-variant-numeric: tabular-nums; color: var(--cds-text-secondary, currentColor); opacity: 0.85;
 }
+[data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn] {
+  --eo-cn-line: calc(16px * var(--eo-fs-k, 1)); /* та же строка зарезервирована в cnRoom */
+}
 [data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn]::before {
   content: attr(data-eo-cn); position: absolute; z-index: 2; pointer-events: none; top: 6px; left: 6px;
   padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: rgba(255, 255, 255, 0.95);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 4px rgba(0, 0, 0, 0.3); /* кант — плашку видно и на тёмной картинке */
-  font: 400 var(--cds-font-size-caption, 12px)/16px var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+  font: 400 var(--cds-font-size-caption, 12px)/var(--eo-cn-line) var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
 }
 /* +: у карточки Claude с «К…» кружок выделения не занимает ::before (там номер): номер виден всегда, в режиме
    выделения выбранная — «✓ К3» цветом акцента (как номер скрина у плитки человека). Угол мимо номера — кружок-зона (selClick). */
 [data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn][data-eo-sel]::before {
   content: attr(data-eo-cn); display: block; width: auto; height: auto; box-sizing: content-box; border: 0; border-radius: 6px; opacity: 1;
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 4px rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.95);
-  font: 400 var(--cds-font-size-caption, 12px)/16px var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+  font: 400 var(--cds-font-size-caption, 12px)/var(--eo-cn-line) var(--cds-font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
 }
 [data-perf-region="transcript"] [data-cds="AssistantMessage"] [data-cds="Card"][data-eo-cn][data-eo-sel="on"]::before {
   content: '✓ ' attr(data-eo-cn); background: var(--eo-accent, #4c8dff); color: #fff;
@@ -169,7 +221,8 @@ html[data-eo-vw-tone="light"] .eo-num-view.eo-num-pin {
 [data-perf-region="transcript"] [data-eo-cn-hot] { cursor: pointer; }
 [data-perf-region="transcript"] [data-eo-cn-hot]::before { opacity: 1; text-decoration: underline; text-underline-offset: 2px; }
 /* Меню кругляша: ряды кнопок «угол / размер / прозрачность», отмечена текущая. */
-.eo-ctx-row { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; }
+/* Поля ряда слева и справа равны (r31-krestik: было 10/6 — подпись в 15 px от края меню, кнопка XL в 11 px). */
+.eo-ctx-row { display: flex; align-items: center; gap: 4px; padding: 3px 10px; }
 .eo-ctx-row > span { flex: 1; font-size: 13px; opacity: 0.7; }
 .eo-ctx-sub { padding: 6px 10px 1px; font-size: 11px; font-weight: 600; opacity: 0.5; }
 /* ползунки разделителей (content.js раздел 59, waveSliders) — в меню тем и в меню по линии. */
@@ -193,8 +246,6 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) :is(.
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-ctx-opt[aria-checked="true"] { background: rgba(0, 0, 0, 0.1); }
 /* Выбранный размер под фокусом стрелками — его фон уже выбранный, фокус — обводкой (по образцу .eo-navedit-row). */
 .eo-ctx-opt[aria-checked="true"]:focus-visible { box-shadow: inset 0 0 0 1.5px currentColor; }
-.eo-ctx-check { margin-left: auto; opacity: 0; }
-.eo-ctx-item[aria-checked="true"] .eo-ctx-check { opacity: 0.8; }
 /* Отступ от картинок до текста был 22px при 12px по краям: у обёртки ряда
    снизу ещё 10px. Убираем — до текста 12px, как слева и сверху. */
 .epitaxy-prompt :has(> * > .epitaxy-attachment-shelf) { padding-bottom: 0 !important; }

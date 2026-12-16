@@ -56,12 +56,15 @@
     if (html.style.getPropertyValue('--eo-wave-a') !== av) { if (av) html.style.setProperty('--eo-wave-a', av); else html.style.removeProperty('--eo-wave-a'); }
     const hv = hue === null ? '' : String(hue);
     if (html.style.getPropertyValue('--eo-wave-h') !== hv) { if (hv) html.style.setProperty('--eo-wave-h', hv); else html.style.removeProperty('--eo-wave-h'); }
+    // бегунок — по хранилищу и в фокусе (после двойного щелчка он в фокусе, а значение уже сброшено); пишем
+    // только другое значение — пока тянут, оно равно хранилищу, бегунок не дёргается.
     for (const box of document.querySelectorAll('.eo-wave-sl')) {
       const [ia, ih] = box.querySelectorAll('input');
       const [oa, oh] = box.querySelectorAll('output');
-      if (document.activeElement !== ia) ia.value = String(a);
+      if (ia.value !== String(a)) ia.value = String(a);
       oa.textContent = D.pct(a);
-      if (document.activeElement !== ih) ih.value = String(hue ?? WAVE_HUE[wavesColor()] ?? 0);
+      const hs = String(hue ?? WAVE_HUE[wavesColor()] ?? 0);
+      if (ih.value !== hs) ih.value = hs;
       oh.textContent = hue === null ? D.t('как у цвета', 'as color') : `${hue}°`;
     }
   }

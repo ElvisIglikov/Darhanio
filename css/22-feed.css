@@ -1,12 +1,15 @@
 /* ── 27. Полосы прокрутки — тонкие и тихие, как в ChatGPT ──
    claude.ai ставит scrollbar-width: thin и цвет 35 % белого — видно жирно и ярко. Стандартные свойства сбрасываем,
-   чтобы Chrome взял ::-webkit-scrollbar: полоса 8px, бегунок 4px (рамка 2px прозрачная), 18 % цвета текста. */
+   чтобы Chrome взял ::-webkit-scrollbar: полоса 8px, бегунок 4px (рамка 2px прозрачная), 18 % цвета текста.
+   Ширина полосы — одна переменная --eo-sb-w: по ней и полоса, и жёлоб claude.ai (--gutter), и растяжка прокрутки поля ниже
+   (была числом в трёх местах — правка одного сдвинула бы полосу с края). */
+:root { --eo-sb-w: 8px; }
 html *, html *::before, html *::after { scrollbar-width: auto !important; scrollbar-color: auto !important; }
-html ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+html ::-webkit-scrollbar { width: var(--eo-sb-w); height: var(--eo-sb-w); background: transparent; }
 html ::-webkit-scrollbar-track, html ::-webkit-scrollbar-corner { background: transparent; }
 /* claude.ai меряет ширину жёлоба полосы сам (--gutter на body; на Маке с накладными полосами — 0) и по ней
-   растягивает шапку обычного чата. Наша полоса — 8 px всегда (строка выше): говорим это его вёрстке. */
-main[data-page] { --gutter: 8px !important; }
+   растягивает шапку обычного чата. Наша полоса — --eo-sb-w всегда (строка выше): говорим это его вёрстке. */
+main[data-page] { --gutter: var(--eo-sb-w) !important; }
 /* Бегунок виден, пока крутишь (data-eo-scrolling ставит content.js, раздел 14), потом за 0,6 с гаснет.
    Прозрачность — через --eo-sb: число, которое анимируется у самого элемента; бегунок наследует его. */
 @property --eo-sb { syntax: "<number>"; inherits: true; initial-value: 0; }
@@ -32,17 +35,39 @@ html ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
    (data-eo-scroll ставит хозяин: панели «Оформления» — feat/themes-menu.js, журнал скачиваний — feat/select-3.js),
    отступ — 8 px слева и 0 справа, за полосой: строки в 8 px от обоих краёв. */
 html [data-eo-scroll] { padding-inline: 8px 0; }
-/* Полоса в поле ввода — у самого края поля (4px), а не в 12px от него: прокрутку растягиваем вправо
-   на отступ поля, текст остаётся где был. Отступ справа — 2px; по «Отступам» поля (--eo-pole-pe, feat/pole-menu.js polePads,
-   r40-pole-otstupy) — там же, где их ставит CSS 61 (не в строке и не на этажах 2 и 3: там бока ставит этаж). */
-html.eo-tall .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto {
+/* Полоса прокрутки — у правого края своей рамки, как у ленты (П-полосы-09, снимки 308 и 309). Поле ввода: прокрутку
+   текста (data-eo-sb-edge) растягиваем вправо на --eo-sb-out — от края её родителя до края рамки поля изнутри; меряет
+   feat/pole-menu.js (poleSbEdge) — любые отступы рамки claude.ai, обёртки и боков этажа, в доке и без него, на странице
+   новой сессии. Отступ справа внутри прокрутки --eo-sb-pe = --eo-sb-out минус полоса (место под неё держит scrollbar-gutter):
+   текст остаётся где был, только пока отступ рамки не уже полосы; уже (--eo-sb-out меньше --eo-sb-w) — отступ 0, и правый
+   край текста уходит влево на разницу (в панели его выправляет polePads своим --eo-pole-pe, на этажах 2 и 3 — замер этажа).
+   Повтор: растяжка была числом 10 px, потом суммой известных отступов — обёртка с другим отступом (этаж 12, поле без дока)
+   уводила полосу от края. Не в строке (этаж 1) — там прокрутки нет. Вложенные списки (галерея,
+   заметки, калькулятор, «Год» календаря) — правый отступ рамки внутри своей прокрутки (их CSS). */
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-sb-edge]:not([data-eo-floor="1"] *) {
   box-sizing: border-box !important;
-  width: calc(100% + 10px) !important;
-  margin-inline-end: -10px !important;
-  padding-inline-end: var(--eo-pole-pe-on, 2px) !important;
-  scrollbar-gutter: stable !important; /* место под полосу всегда, чтобы текст не прыгал, когда она появляется */
+  width: calc(100% + var(--eo-sb-out, 0px)) !important;
+  margin-inline-end: calc(-1 * var(--eo-sb-out, 0px)) !important;
+  padding-inline-end: var(--eo-sb-pe, max(0px, var(--eo-sb-out, 0px) - var(--eo-sb-w))) !important; /* отступ рамки уже полосы — не меньше 0 */
+  scrollbar-gutter: var(--eo-sb-gut, stable) !important; /* место под полосу всегда, чтобы текст не прыгал, когда она появляется */
 }
-html.eo-tall[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part] > div.relative.w-full > div:first-child > div > div.relative > div.overflow-y-auto:not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) {
-  --eo-pole-pe-on: var(--eo-pole-pe, 2px);
+/* Прокрутка поля без .epitaxy-prompt-input и без этажа (новая сессия /code; ревью Astra, круг 2): отступы текста там не
+   ставит никто — polePads меряет только .epitaxy-prompt-input, этажа нет. Жёлоб под полосу здесь не держим, отступ справа —
+   вся растяжка: правый край текста там же, где без неё, и в коротком поле (полосы нет), и в переполненном (полоса 8 px, как
+   и была) — перенос строк не меняется. С держанным жёлобом переполненное поле было на 8 px шире, чем без растяжки.
+   Переменными правила выше; «Отступы» поля (--eo-pole-pe ниже) здесь не стоят — polePads снимает их, где нет .epitaxy-prompt-input. */
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-sb-edge]:not(.epitaxy-prompt-input, .epitaxy-prompt-input *, :has(.epitaxy-prompt-input)):not([data-eo-floor], [data-eo-floor] *) {
+  --eo-sb-pe: var(--eo-sb-out, 0px);
+  --eo-sb-gut: auto;
+}
+/* Бегунок не заходит за скругление рамки: жёлоб короче на --eo-sb-t сверху и --eo-sb-b снизу (замер poleSbEdge). */
+.epitaxy-chat-panel .epitaxy-prompt [data-eo-sb-edge]:not([data-eo-floor="1"] *)::-webkit-scrollbar-track {
+  margin-top: var(--eo-sb-t, 0px);
+  margin-bottom: var(--eo-sb-b, 0px);
+}
+/* «Отступы» поля (--eo-pole-pe, feat/pole-menu.js polePads, r40-pole-otstupy) — отступ справа внутри прокрутки ставит
+   замер (там же, где CSS 61: не в строке и не на этажах 2 и 3 — там бока ставит этаж). */
+html[data-eo-pole-pad]:not(.eo-pline):not(.eo-full:not(.eo-open)) .epitaxy-chat-panel .epitaxy-prompt [data-eo-sb-edge]:not(:is([data-eo-floor="2"], [data-eo-floor="3"]) *) {
+  --eo-sb-pe: var(--eo-pole-pe, 2px);
 }
 

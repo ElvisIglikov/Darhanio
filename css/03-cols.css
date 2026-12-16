@@ -10,6 +10,7 @@ html.eo-pa:not(.eo-dock) .epitaxy-chat-panel .epitaxy-prompt {
    колонку claude.ai, шире поля. Ставим рамку поля из того же замера (promptAlign: --eo-pa-fx, --eo-pa-fw — края текста
    ленты; у самого поля — та же рамка плюс его поля до карточки, в «строке» справа шире): родитель общий, место одно.
    eo-pa-n — и без eo-pa: при правой панели поле в ней, плашки внизу колонки чата — по краям её текста.
+   Поле под лентой в колонке текста уже 200 px не ровняем — плашки по краям поля (kit/cols.js kraya, kosyaki п. 2).
    (kosyaki п. 2): плашка «Недельный лимит» у claude.ai теперь в полосе [data-toast-may-cover] (w-full) — шла во
    всю колонку: при наших полях на 34 px шире текста с каждой стороны. Та же рамка. */
 html.eo-pa-n .epitaxy-chat-panel [data-box-column] > :is([data-code-column-notices], [data-toast-may-cover], [data-cds-dock-promotion], [data-code-column-dock], .epitaxy-card-outline-layer) {

@@ -49,7 +49,9 @@
 .eo-imp-badge {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; margin: -2px 4px 0; padding: 1px 8px 1px 7px;
   border: 0; border-radius: 999px; background: transparent; cursor: pointer;
-  color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9)); font: 400 11.5px/18px var(--cds-font-sans, system-ui, sans-serif);
+  color: var(--cds-text-secondary, rgba(128, 128, 128, 0.9));
+  /* r25-shrift: растёт с размером шрифта ленты (× --eo-fs-k, css/61-themes.css), как время на волнистой линии (folds.css) */
+  font: 400 calc(11.5px * var(--eo-fs-k, 1))/calc(18px * var(--eo-fs-k, 1)) var(--cds-font-sans, system-ui, sans-serif);
   transition: background-color 0.15s, color 0.15s;
 }
 .eo-imp-badge[data-st="load"] { font-variant-numeric: tabular-nums; } /* «Улучшаю… 40 с» — цифры не прыгают */

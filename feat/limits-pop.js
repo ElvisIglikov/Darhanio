@@ -5,7 +5,7 @@
 // Опоры: D.SEL, D.on, D.onStart, D.ru, D.signal, D.t,
 //   feat/limits-sys.js (D.limits.limHead, D.limits.clawdDraw, D.limits.clawdNext +6),
 //   feat/limits.js (D.limits.weekFetch, D.limits.openUsage, D.limits.weekApi +1), feat/limits-days.js (D.limits.DAY),
-//   feat/context.js (D.context.ctxSync).
+//   feat/context.js (D.context.ctxSync), kit/overlay.js (D.overlay.add).
 // Зовут: feat/context.js ×6, feat/limits-sys.js ×6, feat/limits.js ×1.
 // Отдаёт D.limits: lim, limTickT, sysAskOpen, LIM_RIGHT, limHtml, limTick, limPut, limSync, limClose.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -50,7 +50,7 @@
   let sysAskOpen = false; // нажата «Показать процессор и оперативку» (до закрытия окошка)
   const limWordmark = (t) => {
     const wm = t instanceof Element && t.closest('[data-app-wordmark]');
-    return wm && wm.querySelector(':scope > span[data-eo-week]') ? wm : null; // обычная «Code» — окна нет
+    return wm && wm.querySelector('span[data-eo-week]') ? wm : null; // обычная «Code» — окна нет: и вложенный span
   };
   const limVisible = (wm) => wm?.isConnected && wm.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const limFold = () => {
@@ -105,7 +105,8 @@
     const d = new Date(at), today = new Date(now);
     if (min < 12 * 60 || d.toDateString() === today.toDateString()) return D.t(`${Math.floor(min / 60)} ч назад`, `${Math.floor(min / 60)} h ago`);
     const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-    if (d.toDateString() === new Date(now - DAY).toDateString()) return D.t(`вчера в ${time}`, `yesterday at ${time}`);
+    today.setDate(today.getDate() - 1); // предыдущая местная дата, даже если в сутках 23 или 25 часов
+    if (d.toDateString() === today.toDateString()) return D.t(`вчера в ${time}`, `yesterday at ${time}`);
     return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${D.t('в', 'at')} ${time}`;
   };
   // Цвет полосы по остатку: ≤ 10 % — красный, ≤ 20 % — жёлтый, иначе акцент темы; несвежее — серое.
@@ -211,7 +212,7 @@
   function limSync() {
     if (!lim) return;
     const sb = limAnchor?.tagName === 'BUTTON'; // открыто с значка панели, не с надписи (ссылка)
-    if (!D.limits.week || (!sb && !document.querySelector('[data-app-wordmark] > span[data-eo-week]'))) { limClose(); return; }
+    if (!D.limits.week || (!sb && !document.querySelector('[data-app-wordmark] span[data-eo-week]'))) { limClose(); return; }
     if (sb && !limVisible(limAnchor)) {
       // Значок панели сменился (показали или скрыли меню) — держимся за видимый новый, нет его — закрываем.
       const next = [...document.querySelectorAll('button[data-eo-wpct]')].find((x) => limVisible(x));
@@ -287,7 +288,7 @@
   addEventListener('click', (e) => {
     const wm = e.target.closest?.('[data-app-wordmark]');
     if (!wm || !e.isTrusted || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (!wm.querySelector(':scope > span[data-eo-week]')) return; // обычная надпись «Code» — обычная ссылка
+    if (!wm.querySelector('span[data-eo-week]')) return; // обычная надпись «Code» — обычная ссылка
     e.preventDefault();
     e.stopImmediatePropagation();
     // нажатие закрепляет окошко лимитов (раздел 53), повторное — закрывает. «Использование» — ссылкой внутри окошка.
@@ -330,7 +331,10 @@
   document.addEventListener('pointerdown', (e) => {
     if (lim && limPinned && !lim.contains(e.target) && !limWordmark(e.target) && !(e.button === 2 && limSbBtn(e.target))) limClose();
   }, { capture: true, passive: true, signal });
-  addEventListener('keydown', (e) => { if (lim && e.key === 'Escape') limClose(); }, { capture: true, signal }); // окно не модальное — Esc дальше не глушим
+  // Esc — общий разбор D.overlay (kit/overlay.js; шаг 8д: был свой слушатель keydown). Из поля ввода тоже (field):
+  // окошко у надписи, а Esc в поле claude.ai остановил бы ответ. K2: первый Esc закрывает только окошко — разбор его гасит,
+  // режим чтения (feat/fullview.js) его не видит. D.onStart — kit/overlay.js ниже по манифесту.
+  D.onStart(() => signal.addEventListener('abort', D.overlay.add({ id: 'limity', prio: 2060, el: () => lim, isOpen: () => !!lim, field: () => true, close: () => limClose() })));
   // Ушли в другое окно — открытое наведением закрываем, закреплённое живёт; щелчок в рамку страницы — это «мимо».
   // Фокус ушёл в рамку «Разрешить» самого окошка — это не уход.
   addEventListener('blur', () => {

@@ -8,11 +8,11 @@
 //   kit/prompt.js (D.prompt.insert, D.prompt.field), feat/themes-2.js (D.themes.activeCustom, D.themes.customThemes),
 //   feat/fonts.js (D.fonts.panelFontSaved, D.fonts.panelSize),
 //   feat/improve.js (D.improve.improveOn, D.improve.improveMin), feat/bm-manager.js (D.bmMan.navBookmarks),
-//   feat/feed-2.js (D.feed.wavesOn), feat/feed-align.js (D.align.justifyOn), feat/uizoom-2.js (D.uizoom.feedGet),
-//   kit/toast.js (D.ui.toast).
-// Зовут: feat/themes-svoy.js ×3, feat/themes-menu.js ×2, feat/mods-chat.js ×2, feat/context.js ×1,
-//   feat/themes-2.js ×1, feat/ovf.js ×1, feat/ext-api.js ×1, feat/nav-edit.js ×1.
-// Отдаёт D.glass: barColor, closeThemeMenu, REPO, svoyText, promptInsert, nastrojPrompt.
+//   kit/toast.js (D.ui.toast), feat/feed-2.js (D.feed.wavesOn), feat/feed-align.js (D.align.justifyOn),
+//   feat/uizoom-2.js (D.uizoom.feedGet).
+// Зовут: feat/themes-svoy.js ×4, feat/mods-chat.js ×3, feat/themes-menu.js ×2, feat/ext-api.js ×2, feat/context.js ×1,
+//   feat/themes-2.js ×1, feat/themes-cveta.js ×1, feat/ovf.js ×1, feat/nav-edit.js ×1.
+// Отдаёт D.glass: barColor, closeThemeMenu, REPO, svoyText, promptInsert, promptFallback, nastrojPrompt.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - просьбы в поле ввода («Свой», «Настроить под себя», очередь вложений feat/ovf.js) кладёт общая вставка
@@ -133,7 +133,21 @@
     : `I want to make Darhanio my own. The code is open: help me fork ${REPO}, then ask what I'd like to change. Colors, fonts, layout, the whole thing if I feel like it. Make the edits as I describe them and show me how to load my version in Chrome. If we build a great feature, remind me to send it to the author as a pull request. He asked for those.`);
   // Текст — в конец поля ввода через пустую строку, черновик не трогаем: одна вставка для всех (kit/prompt.js —
   // обычный ввод, его снимает ⌘Z; не лёг — событием paste). → Promise<bool>, имя D.glass.promptInsert — прежнее.
-  const promptInsert = (text) => D.prompt.insert(text, { at: 'end', gap: '\n\n' });
+  const promptInsert = (text, chat) => D.prompt.insert(text, { at: 'end', gap: '\n\n', chat }); // chat — 'side': боковой чат
+  // У четырёх кнопок с готовой просьбой один запасной путь. Отказ вставки возможен и при живом поле.
+  async function promptFallback(text, note = '') {
+    if (signal.aborted) return;
+    let msg;
+    try {
+      await navigator.clipboard.writeText(text);
+      const key = /Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
+      msg = D.t(`Просьба скопирована. Вставьте её в поле ввода (${key}).`, `Request copied. Paste it into the message box (${key}).`);
+    } catch {
+      msg = D.t('Не удалось вставить или скопировать просьбу. Проверьте доступ к буферу обмена.',
+        'Couldn’t insert or copy the request. Check clipboard access.');
+    }
+    if (!signal.aborted) D.ui.toast(note ? `${msg} ${note}` : msg, note ? 7000 : 4500);
+  }
   /* пункт меню палитры под «По умолчанию» —
      в поле ввода ложится просьба к Claude настроить Darhanio под себя, с тем, что выбрано сейчас. Не отправляем. */
   const nastrojText = () => {
@@ -144,7 +158,7 @@
     const pf = D.fonts.panelFontSaved();
     const now = ru
       ? `Сейчас: тема «${th || 'Исходная'}»; цвета: ${areas}; название чата — шрифт «${pf?.name || 'Как в чате'}», ${D.fonts.panelSize()} px, ${D.header.TITLE_POS[D.header.titlePos()].toLowerCase()}; папка — ${D.header.FOLDER_POS[D.header.folderPos()].toLowerCase()}; линия со временем над ответами — ${D.feed.wavesOn() ? 'вкл' : 'выкл'}; разбор длинных сообщений по пунктам — ${D.improve.improveOn() ? `вкл, от ${D.improve.improveMin()} знаков` : 'выкл'}; текст ответов — ${D.align.justifyOn() ? 'по ширине' : 'слева'}; отступы ленты — слева ${D.uizoom.feedGet('left')}, справа ${D.uizoom.feedGet('right')} px.`
-      : `Now: theme "${th || 'Original'}"; ${D.header.titleOff() ? 'chat name hidden' : 'chat name shown'}; dividers ${D.feed.wavesOn() ? 'on' : 'off'}; text improvement ${D.improve.improveOn() ? 'on' : 'off'}; answer text ${D.align.justifyOn() ? 'justified' : 'left-aligned'}; feed margins: left ${D.uizoom.feedGet('left')}, right ${D.uizoom.feedGet('right')} px.`;
+      : `My current theme is "${th || 'Original'}". Area colors are ${areas}. The chat name ${D.header.titleOff() ? 'is hidden' : `appears at the ${D.header.TITLE_POS[D.header.titlePos()].toLowerCase()}`}. Its font is "${pf?.name || 'As in chat'}", ${D.fonts.panelSize()} px. Folder — ${D.header.FOLDER_POS[D.header.folderPos()].toLowerCase()}. Timestamp above replies — ${D.feed.wavesOn() ? 'on' : 'off'}. Break long messages into points — ${D.improve.improveOn() ? `on for ${D.improve.improveMin()} characters or more` : 'off'}. Reply text — ${D.align.justifyOn() ? 'justified' : 'left-aligned'}. Feed margins — ${D.uizoom.feedGet('left')} px left, ${D.uizoom.feedGet('right')} px right.`;
     return ru
       ? `Настрой Darhanio под меня. ${now} Спроси, что мне не нравится и чего хочется — цвета, панели, шрифты, раскладка, — и сделай: что есть в меню палитры, скажи, куда нажать; чего нет — правь код Darhanio (${REPO}, форк) и покажи, как поставить мою версию в Chrome.`
       : `Set Darhanio up for me. ${now} Ask what I dislike and what I want (colors, panels, fonts, layout), then do it: if the palette menu has it, tell me what to click; if not, edit the Darhanio code (${REPO}, fork) and show me how to load my version in Chrome.`;
@@ -158,10 +172,9 @@
       document.querySelector('.eo-toast')?.setAttribute('data-eo-toast-dot', '');
       return;
     }
-    try { await navigator.clipboard.writeText(text); D.ui.toast(D.t('Просьба скопирована — вставьте в поле ввода ⌘V', 'Copied: paste into the message box ⌘V'), 4000); }
-    catch { D.ui.toast(D.t('Не получилось вставить просьбу: поле ввода не найдено', 'Message box not found'), 4000); }
+    return promptFallback(text);
   }
   D.glass = {
-    barColor, closeThemeMenu, REPO, svoyText, promptInsert, nastrojPrompt,
+    barColor, closeThemeMenu, REPO, svoyText, promptInsert, promptFallback, nastrojPrompt,
   };
 })();

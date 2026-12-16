@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.onStart, D.signal, D.step, feat/limits-sys.js (D.limits.clawdWork),
+// Опоры: D.SEL, D.feedN, D.onStart, D.outN, D.signal, D.step, feat/limits-sys.js (D.limits.clawdWork),
 //   feat/limits-days.js (D.limits.mascotCalm).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
@@ -182,7 +182,7 @@
   }
   let ghosts = [];
   let pass = 0;
-  let seek = 0;
+  let seek = 0, seekAt = ''; // seekAt — feedN|outN последнего поиска строк
   let live = false; // на прошлом проходе работа шла: новый знак — продолжение той же работы
   // Строку пересоздал React (или она вернулась, пока Clawd машет) — тот же Clawd переходит в новую, без второго рядом;
   // пересоздана в том же проходе — продолжает, что делал.
@@ -210,7 +210,11 @@
     if (signal.aborted) return;
     anim = anim === true;
     pass++;
-    if (!anim || ++seek % SEEK === 0) {
+    // круг 2: строки ищем по документу, только если что-то на странице поменялось (D.feedN — в строках ленты,
+    // D.outN — вне их): иначе кадр набора на lenta-4000 дважды обходил всю ленту впустую.
+    const seekNow = `${D.feedN}|${D.outN}`;
+    if ((!anim || ++seek % SEEK === 0) && seekNow !== seekAt) {
+      seekAt = seekNow;
       for (const line of document.querySelectorAll(SEL.cwLine)) if (!lines.has(line)) lines.set(line, { el: null, phase: 'off' });
       for (const m of document.querySelectorAll(`${SEL.feed} ${SEL.cwMark} ${SEL.cwDots}`)) {
         const host = !m.closest(SEL.cwLine) && m.closest(SEL.cwStatus);

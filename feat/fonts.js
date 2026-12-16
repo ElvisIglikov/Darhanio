@@ -3,15 +3,33 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.emit (событие fonts), D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
-//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon).
+// Опоры: D.KEYS, D.emit, D.html, D.pct, D.popIn, D.signal, D.t, core/store-2.js (D.store.lookGet, D.store.lookSet),
+//   core/store.js (D.store.get, D.store.set), core/loop.js (D.loop.schedule), feat/html.js (D.hv.hvIcon),
+//   kit/menu.js (D.menu.placeSub).
 // Зовут: feat/themes-more.js ×6, feat/pole-menu.js ×6, feat/limits.js ×3, feat/dock-3.js ×3, feat/glass.js ×2,
 //   feat/ext-api.js ×2, feat/themes-menu.js ×1, feat/header-2.js ×1, feat/header-4.js ×1.
-// Отдаёт D.fonts: PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelSizeStep, PANEL_SIZE_MIN,
-//   PANEL_SIZE_MAX, PANEL_SIZE_DEFAULT, panelScale, pfFace, pfFaceState, panelFontLoad, applyPanelLook, UI_FONTS,
-//   FONT_AREAS, fontOf, fontHere, setFont, applyFonts, panelLookItems, FS_MIN, FS_MAX, FS_STEP, FS_DEFAULT, sizeOf,
-//   setSize, sizeStep, LOOK, LOOK_AREAS, lookOf, lookSet, lookStep, lookText.
+// Отдаёт D.fonts: PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelScale, pfFace, pfFaceState,
+//   panelFontLoad, applyPanelLook, UI_FONTS, FONT_AREAS, fontOf, fontHere, setFont, applyFonts, panelLookItems,
+//   FS_MIN, FS_MAX, FS_STEP, FS_DEFAULT, sizeOf, setSize, sizeStep, LOOK, LOOK_AREAS, lookOf, lookSet, lookStep,
+//   lookText.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - два слоя. Шрифт и размер заголовка правой панели — в виде вкладки (darhanio.panel.font, .panel.size;
+//     D.store.lookGet/lookSet): свой у вкладки, «Применить → Ко всем вкладкам» раздаёт. Шрифт, размер, отступ и яркость
+//     по областям (r20-pole) — localStorage darhanio.font*.<область>, общие для всех вкладок; на
+//     <html> — data-eo-* и --eo-*, рисует CSS.
+//   - по умолчанию — шрифт чата и 20 px; старое явное «Source Serif 4, 18» сброшено один раз (метка
+//     darhanio.title.def).
+//   - файл шрифта — лениво и FontFace из байтов, не @font-face: стили вставлены текстом на страницу claude.ai, url()
+//     ушёл бы на claude.ai, а адрес chrome-extension:// у копий разный.
+//   - сменилась гарнитура — шина D.emit('fonts'): подписи, что меряют текст, перемеряются (feat/folds-paint.js).
+// Камни:
+//   - в стеке шрифта нужна кириллица (у anthropic-* её нет); системный шрифт, которого нет на компьютере или в нём нет
+//     кириллицы, в список не попадает (fontHere).
+//   - список шрифтов — внутри узла меню, а не вторым .eo-ctx в body: общие закрывалки раздела 16 берут первый .eo-ctx.
+//   - размер заголовка — строго целое 12…28, иначе по умолчанию (20): старые значения прежнего шага (−2…5) не
+//     прижимаем к границе — вышел бы мелкий текст.
+// Проверка: юнит shrift-lenty; tools/test/zones/temy/.
 (() => {
   const D = globalThis.Darhanio;
   const { html, signal } = D;
@@ -44,7 +62,7 @@
   const pfById = (id) => PANEL_FONTS.find((f) => f.id === id);
   const panelFontSaved = () => pfById(D.store.lookGet(PANEL_FONT_KEY)) || pfById(PANEL_FONT_DEFAULT);
   const panelFont = () => (pfPeek?.m.isConnected && pfById(pfPeek.id)) || panelFontSaved();
-  // Строго целое 12…28, иначе 18: старые значения (шаг −2…5 до 06.12) не прижимаем к границе — это был бы мелкий текст.
+  // Строго целое 12…28, иначе по умолчанию (20; до 0.8.173 — 18): старые значения (шаг −2…5 до 06.12) не прижимаем к границе — это был бы мелкий текст.
   const panelSize = () => { const v = String(D.store.lookGet(PANEL_SIZE_KEY) ?? ''); const n = +v; return /^\d+$/.test(v) && n >= PANEL_SIZE_MIN && n <= PANEL_SIZE_MAX ? n : PANEL_SIZE_DEFAULT; };
   /* Старое «по умолчанию», выбранное явно (Source Serif 4, 18), — один раз на новое: человек просил сброс у всех, у кого
      стоит прежнее по умолчанию. Метка darhanio.title.def — чтобы выбор, сделанный после, не сбрасывать. */
@@ -345,16 +363,9 @@
       done(!!id);
     };
     const subOpen = () => !sub.hidden;
-    // Слева от меню на уровне строки «Шрифт»; слева не помещается (узкое окно) — справа.
-    m.eoPlaceSub = () => {
-      if (sub.hidden) return;
-      sub.classList.remove('eo-pf-sub-right');
-      sub.style.top = `${row.offsetTop - 5}px`;
-      const mr = m.getBoundingClientRect();
-      if (mr.left - sub.offsetWidth - 4 < 8) sub.classList.add('eo-pf-sub-right');
-      const over = mr.top + row.offsetTop - 5 + sub.offsetHeight - (innerHeight - 8);
-      if (over > 0) sub.style.top = `${row.offsetTop - 5 - over}px`;
-    };
+    // Справа от меню на уровне строки «Шрифт», как подменю kit/menu.js; справа не помещается — слева:
+    // посадка — общая D.menu.placeSub (0.8.453: рядом с родителем, в пределах окна).
+    m.eoPlaceSub = () => D.menu.placeSub(m, row, sub);
     m.eoSubSide = () => (sub.classList.contains('eo-pf-sub-right') ? 'right' : 'left');
     const openSub = (focus) => {
       if (sub.hidden) {
@@ -364,7 +375,7 @@
         m.eoPlaceSub();
         D.popIn(sub, 'sub', m.eoSubSide() === 'left' ? 1 : -1);
       }
-      if (focus) (sub.querySelector('[aria-checked="true"]') || fonts[0]).focus({ preventScroll: true });
+      if (focus) (sub.querySelector('[aria-checked="true"]') || fonts[0]).focus({ preventScroll: !sub.hasAttribute('data-eo-scroll') });
     };
     const closeSub = () => {
       if (sub.hidden) return;
@@ -376,21 +387,24 @@
     };
     row.addEventListener('mouseenter', () => openSub(false));
     row.addEventListener('click', (e) => { stop(e); if (subOpen() && e.detail) closeSub(); else openSub(!e.detail); }); // e.detail 0 — Enter/пробел
-    m.addEventListener('mouseover', (e) => { // наведение на другую строку меню закрывает список
+    const other = (e) => { // наведение или фокус с клавиатуры на другую строку меню закрывает список
       const it = e.target.closest?.('.eo-ctx-item');
       if (it && it !== row && !sub.contains(it)) closeSub();
-    });
+    };
+    m.addEventListener('mouseover', other);
+    m.addEventListener('focusin', other);
     sub.addEventListener('mouseover', (e) => { const b = e.target.closest?.('[data-eo-pf-id]'); peekSet(b ? b.dataset.eoPfId : null); });
     sub.addEventListener('mouseleave', () => peekSet(null));
     sub.addEventListener('focusin', (e) => { const b = e.target.closest?.('[data-eo-pf-id]'); if (b) peekSet(b.dataset.eoPfId); });
     // Esc (общий обработчик раздела 16): открыт список — закрыть только его.
-    m.eoEsc = () => { if (!subOpen()) return false; closeSub(); return true; };
+    const escOthers = m.eoEsc; // «Папка проекта» и «Название чата» уже поставили свой Esc
+    m.eoEsc = () => { if (!subOpen()) return escOthers?.() || false; closeSub(); return true; };
     m.eoSub = { open: openSub, close: closeSub, isOpen: subOpen, row, sub };
     m.eoRefresh = refresh;
     refresh();
   }
   D.fonts = {
-    PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelSizeStep, PANEL_SIZE_MIN, PANEL_SIZE_MAX, PANEL_SIZE_DEFAULT, panelScale, get pfFace() { return pfFace; },
+    PANEL_FONTS, pfById, panelFontSaved, panelFont, panelSize, panelScale, get pfFace() { return pfFace; },
     get pfFaceState() { return pfFaceState; }, panelFontLoad, applyPanelLook, UI_FONTS, FONT_AREAS, fontOf, fontHere,
     setFont, applyFonts, panelLookItems, FS_MIN, FS_MAX, FS_STEP, FS_DEFAULT, sizeOf, setSize, sizeStep,
     LOOK, LOOK_AREAS, lookOf, lookSet, lookStep, lookText,

@@ -1,8 +1,8 @@
 // bg/tabs.js — фон: открыть чат или файл вкладкой Chrome, окном на мониторе, перейти на вкладку; подключить во вкладку своё расширение.
 //
 // Опоры: — (D.* в фоне нет; только chrome.*; часть грузит background.js через importScripts).
-// Зовут: никто — только сообщения chrome.runtime: darhanio:open-tab, open-file, displays, open-on-display, focus-tab,
-//   fon, ext (кто шлёт — shared/consts.js).
+// Зовут: никто — только сообщения chrome.runtime: darhanio:open-tab, chat-swing, open-file, displays, open-on-display,
+//   focus-tab, fon, ext, read-check (кто шлёт — shared/consts.js).
 // Отдаёт: — (слушатели chrome.runtime.onMessage при загрузке).
 // Почему так:
 //   - распил-2 фона: всё, что открывает вкладки и окна Chrome или кладёт файл во вкладку, — в одном месте.
@@ -24,24 +24,157 @@
 // «Открыть в новой вкладке» у чата в левом меню (content.js, раздел 20). Чат уже открыт в какой-то вкладке —
 // переключаемся на неё и на её окно; нет — новая вкладка справа от текущей. Адреса вкладок claude.ai видны
 // благодаря доступу к claude.ai (host_permissions), отдельное право «tabs» не нужно.
-chrome.runtime.onMessage.addListener((msg, sender) => {
+// only (качели чатов, feat/nav-pryzhok.js): только перейти на другую вкладку с чатом, новую не открывать;
+// ответ { ok } — перешли ли. Только из выбранной вкладки окна в фокусе и только на вкладку с тем же чатом целиком
+// (session_A не берёт session_AB и session_A/…). Перед самим переходом — снова: вкладка-отправитель всё ещё выбрана,
+// её окно в фокусе и в ней тот же путь и query, что при вопросе (from); нет — { ok: false, stale: true }, пока
+// искали вкладку, человек ушёл в другой чат или вкладку — его не уводим.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-tab' || typeof msg.url !== 'string') return;
+  const answer = (r) => { if (msg.only) reply(r === 'stale' ? { ok: false, stale: true } : { ok: !!r }); };
   let url;
-  try { url = new URL(msg.url); } catch { return; }
+  try { url = new URL(msg.url); } catch { return void answer(false); }
   const m = url.origin === 'https://claude.ai' && url.pathname.match(/^\/code\/(session_[A-Za-z0-9_-]+)/);
-  if (!m) return;
+  if (!m) return void answer(false);
+  if (msg.only && (url.pathname !== `/code/${m[1]}` || !sender.tab?.active)) return void answer(false);
   (async () => {
-    const tabs = await chrome.tabs.query({ url: `https://claude.ai/code/${m[1]}*` });
+    if (msg.only && !(await chrome.windows.get(sender.tab.windowId)).focused) return false;
+    const same = (t) => { try { const u = new URL(t.url); return u.origin === url.origin && u.pathname === url.pathname; } catch { return false; } };
+    const tabs = (await chrome.tabs.query({ url: `https://claude.ai/code/${m[1]}*` })).filter((t) => !msg.only || same(t));
     const open = tabs.find((t) => t.id !== sender.tab?.id) || tabs[0];
     if (open && open.id !== sender.tab?.id) {
-      await chrome.tabs.update(open.id, { active: true });
-      await chrome.windows.update(open.windowId, { focused: true });
-      return;
+      if (msg.only && !(await swingSenderHere(sender, msg.from, msg.jump))) return 'stale';
+      // цель — заново по id: пока сверяли отправителя, в ней мог открыться другой чат — тогда промах (страница пойдёт сама)
+      const to = msg.only ? await chrome.tabs.get(open.id).catch(() => null) : open;
+      if (!to || (msg.only && !same(to))) return false;
+      await chrome.tabs.update(to.id, { active: true });
+      await chrome.windows.update(to.windowId, { focused: true });
+      return true;
     }
+    if (msg.only) return false;
     const from = sender.tab;
     const t = await chrome.tabs.create({ url: url.href, active: true, ...(from ? { windowId: from.windowId, index: from.index + 1, openerTabId: from.id } : {}) });
     await chrome.windows.update(t.windowId, { focused: true }); // вкладка могла встать в другое окно — показать сразу
-  })().catch(() => {});
+    return true;
+  })().catch(() => false).then(answer);
+  return !!msg.only;
+});
+// Отправитель качелей на месте: вкладка выбрана, окно в фокусе, путь и query — те же, что при вопросе, и сам документ
+// подтверждает, что этот прыжок (jump — его метка) ещё жив: не отменён уходом и не истёк (darhanio:swing-alive).
+async function swingSenderHere(sender, from, jump) {
+  const t = await chrome.tabs.get(sender.tab.id).catch(() => null);
+  if (!t?.active || typeof from !== 'string') return false;
+  let here = '';
+  try { const u = new URL(t.url); here = u.pathname + u.search; } catch { return false; }
+  if (here !== from || !(await chrome.windows.get(t.windowId).catch(() => null))?.focused) return false;
+  const to = sender.documentId ? { documentId: sender.documentId } : { frameId: sender.frameId ?? 0 };
+  return (await chrome.tabs.sendMessage(t.id, { type: 'darhanio:swing-alive', jump }, to).catch(() => false)) === true;
+}
+
+// Качели чатов (feat/nav-pryzhok.js): журнал событий пары в chrome.storage.local под SWING_KEY. Пишет его
+// только фон — по очереди: событие вкладки (seen — чат на виду, left — ушли, gone — чат удалён) с меткой времени и
+// документа ложится в журнал на своё место по времени (swingPut); смысл — свёртка журнала по времени (swingFold),
+// поэтому порядок доставки событий смысла не меняет. Старое (дольше SWING_KEEP_MS от последнего, сверх SWING_MAX)
+// сворачивается в основу base; событие старше основы — поверх неё.
+// chatPath … swingFold — копии из feat/nav-pryzhok.js (страница сворачивает тот же журнал со своими событиями);
+// одинаковый смысл обеих копий держат общие наборы событий в tools/test/unit/kacheli-chatov.test.js.
+const SWING_KEY = 'darhanio.chatSwing';
+const SWING_KEEP_MS = 60000, SWING_MAX = 64;
+// Чат — только /code/session_…; новый чат (/code) и главная — нет.
+const chatPath = (p) => (typeof p === 'string' && /^\/code\/session_[\w-]+$/.test(p) ? p : '');
+// Пара — два последних разных чата, новый первым: { chats: [{ path, tab, at, tabAt, leftAt, goneAt }] }. Метки — время
+// события на вкладке: at — чат стал текущим, tabAt — его вкладка, leftAt — уход из его вкладки, goneAt — удалён.
+// Слияние — по чату, поле к полю, большая метка побеждает: порядок доставки событий и снимков смысла не меняет.
+function swingMerge(a, b) {
+  const by = new Map();
+  for (const c of [...(a?.chats || []), ...(b?.chats || [])]) {
+    const o = by.get(c.path);
+    if (!o) { by.set(c.path, { ...c }); continue; }
+    if (c.tabAt > o.tabAt) Object.assign(o, { tab: c.tab, tabAt: c.tabAt });
+    Object.assign(o, { at: Math.max(o.at, c.at), leftAt: Math.max(o.leftAt, c.leftAt), goneAt: Math.max(o.goneAt, c.goneAt) });
+  }
+  return { chats: [...by.values()].sort((x, y) => y.at - x.at || (x.path < y.path ? -1 : 1)).slice(0, 2) };
+}
+// Память из хранилища — только чаты, вкладки строками, метки числами; иное — как пустая память.
+function swingClean(v) {
+  const s = (x) => (typeof x === 'string' ? x : ''), n = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
+  const list = Array.isArray(v?.chats) ? v.chats.filter((c) => chatPath(c?.path)) : [];
+  return swingMerge(null, { chats: list.map((c) => ({ path: c.path, tab: s(c.tab), at: n(c.at), tabAt: n(c.tabAt), leftAt: n(c.leftAt), goneAt: n(c.goneAt) })) });
+}
+// На виду путь p во вкладке tab в момент t: другой чат — смена (at = t); тот же — только его вкладка (не смена:
+// возврат в тот же чат после ухода уход не перебивает). Без изменений — тот же объект.
+function swingSeen(st, p, tab, t) {
+  const c = chatPath(p), cur = st?.chats?.[0];
+  if (!c || (cur?.path === c && cur.tab === tab)) return st || { chats: [] };
+  const e = cur?.path === c ? { ...cur, tab, tabAt: t } : { path: c, tab, at: t, tabAt: t, leftAt: 0, goneAt: 0 };
+  return swingMerge(st, { chats: [e] });
+}
+// Ушли из вкладки tab (путь p) в момент t: уход — того чата, что эта вкладка показывала к моменту t (последний по at
+// не позже t); вкладка не записана — по пути. Поздний уход старой вкладки или дубля ложится на свой чат, не на текущий.
+function swingLeft(st, p, tab, t) {
+  const list = st?.chats || [];
+  const own = list.filter((c) => tab && c.tab === tab && c.at <= t).sort((x, y) => y.at - x.at)[0]
+    || list.find((c) => !c.tab && c.path === chatPath(p));
+  if (!own || own.leftAt >= t) return st;
+  return swingMerge(st, { chats: [{ ...own, leftAt: t }] });
+}
+// Чат p удалён (404/410) в момент t: до следующего прихода в него — не цель.
+function swingGone(st, p, _tab, t) {
+  const e = (st?.chats || []).find((c) => c.path === p);
+  if (!e || e.goneAt >= t) return st;
+  return swingMerge(st, { chats: [{ ...e, goneAt: t }] });
+}
+// Журнал (круг 6): смысл пары — свёртка событий по порядку их времени (swingFold), а не порядку доставки.
+// { base — пара до журнала, baseAt — события не позже этой метки уже в base, ev — события }; событие —
+// { op, path, tab, at, src — документ, n — его номер }. Порядок — at, затем src и n (внутри документа — как было).
+// Два журнала сливаются объединением (swingJoin): любая перестановка доставки и снимков даёт ту же свёртку.
+const swingKey = (e) => e.src + '#' + e.n;
+const swingOrder = (x, y) => x.at - y.at || (x.src < y.src ? -1 : x.src > y.src ? 1 : x.n - y.n);
+function swingEvent(e) {
+  if (!e || !['seen', 'left', 'gone'].includes(e.op) || typeof e.path !== 'string' || typeof e.tab !== 'string'
+    || typeof e.src !== 'string' || !Number.isFinite(e.at) || e.at <= 0 || !Number.isInteger(e.n) || e.n < 0) return null;
+  return { op: e.op, path: e.path, tab: e.tab, at: e.at, src: e.src, n: e.n };
+}
+function swingJoin(a, b) {
+  const baseAt = Math.max(a.baseAt, b.baseAt);
+  const base = a.baseAt > b.baseAt ? a.base : b.baseAt > a.baseAt ? b.base : swingMerge(a.base, b.base);
+  const by = new Map();
+  for (const e of [...a.ev, ...b.ev]) if (e.at > baseAt) by.set(swingKey(e), e);
+  return { base, baseAt, ev: [...by.values()].sort(swingOrder) };
+}
+// Журнал из хранилища: прежняя пара { chats } — основа без событий; чужое — отброшено (swingClean, swingEvent).
+function swingLog(v) {
+  const isLog = Array.isArray(v?.ev), at = isLog && Number.isFinite(v.baseAt) && v.baseAt > 0 ? v.baseAt : 0;
+  return swingJoin({ base: swingClean(isLog ? v.base : v), baseAt: at, ev: [] }, { base: null, baseAt: 0, ev: isLog ? v.ev.map(swingEvent).filter(Boolean) : [] });
+}
+function swingFold(log) {
+  const op = { seen: swingSeen, left: swingLeft, gone: swingGone };
+  return log.ev.reduce((st, e) => op[e.op](st, e.path, e.tab, e.at), log.base);
+}
+function swingPut(log, e) {
+  if (e.at <= log.baseAt) return { ...log, base: swingFold({ base: log.base, ev: [e] }) };
+  let { base, baseAt, ev } = swingJoin(log, { base: null, baseAt: 0, ev: [e] });
+  const cut = Math.max(ev[ev.length - 1].at - SWING_KEEP_MS, ev.length > SWING_MAX ? ev[ev.length - SWING_MAX - 1].at : 0);
+  if (cut > baseAt) {
+    base = swingFold({ base, ev: ev.filter((x) => x.at <= cut) });
+    baseAt = cut;
+    ev = ev.filter((x) => x.at > cut);
+  }
+  return { base, baseAt, ev };
+}
+let swingQ = Promise.resolve();
+// Журнал качелей пишет только верхняя страница чата (как у остальных команд фона, 0.8.458): hvframe.js на стороннем сайте
+// с тем же id расширения не должен подменять пару «предыдущий чат».
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (!fromChat(sender)) return;
+  const e = msg?.type === 'darhanio:chat-swing' ? swingEvent(msg) : null;
+  if (!e) return;
+  swingQ = swingQ.then(async () => {
+    const log = swingLog((await chrome.storage.local.get(SWING_KEY))?.[SWING_KEY]);
+    const nx = swingPut(log, e);
+    if (JSON.stringify(nx) !== JSON.stringify(log)) await chrome.storage.local.set({ [SWING_KEY]: nx });
+  }).catch(() => {});
 });
 
 // без права tabs у чужого сайта не видно адреса.
@@ -164,10 +297,23 @@ chrome.tabs.onRemoved.addListener((id) => webTabChanged(id, undefined, true)); /
 // видимый точный адрес найдёт ownTab.
 chrome.tabs.onReplaced.addListener((added, removed) => webTabChanged(removed));
 
+// Номер вкладки и адрес рамки сообщает Chrome. Сама рамка передаёт только одноразовый номер, без содержимого файла.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'darhanio:read-check' || typeof msg.nonce !== 'string' || !msg.nonce) return;
+  if (sender.id !== chrome.runtime.id || sender.tab?.id == null || !(sender.frameId > 0)) return;
+  const src = sender.url;
+  if (src !== chrome.runtime.getURL('vidfile.html') && src !== chrome.runtime.getURL('pdfthumb.html')
+      && !src?.startsWith(chrome.runtime.getURL('viewer.html?'))) return;
+  chrome.tabs.sendMessage(sender.tab.id, { type: 'darhanio:read-ok', nonce: msg.nonce, src }, { frameId: 0 })
+    .then((ok) => reply(ok === true), () => reply(false));
+  return true;
+});
+
 // «Новая вкладка» у просмотра HTML (content.js, раздел 42): файл или ссылка — вкладкой Chrome рядом.
 // Локальный файл Chrome открывает расширению только с доступом к файлам; не вышло — та же страница просмотра
 // вкладкой (она сама скажет, почему файла нет). Ответ — { ok } или { error }.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-file' || typeof msg.url !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { reply({ error: 'bad' }); return; }
@@ -185,12 +331,16 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   const from = sender.tab;
   // Копия PDF на claude.ai: файла нет на этом Маке — страница просмотра покажет её (viewer.js проверяет адрес так же).
-  const copy = typeof msg.copy === 'string' && /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/.test(msg.copy) ? msg.copy : '';
+  const copy = typeof msg.copy === 'string' && /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/.test(msg.copy) ? msg.copy : '';
   // Лист PDF (раздел 56: «Новая вкладка» из меню листа) — p, как у рамки панели; viewer.js ставит его и при переходе на файл.
   const page = Number.isInteger(msg.page) && msg.page > 0 ? msg.page : 0;
   const viewer = () => chrome.runtime.getURL(`viewer.html?u=${encodeURIComponent(url.href)}${copy ? `&c=${encodeURIComponent(copy)}` : ''}${page ? `&pg=${page}` : ''}`);
   // Файл уже открыт вкладкой — переключаемся на неё, вторую не открываем. Адреса file:// видны благодаря host_permissions.
-  const norm = (u) => { try { return decodeURIComponent(u || '').replace(/[?#].*$/, ''); } catch { return u || ''; } };
+  const norm = (u) => {
+    // 0.8.463: %23 и %3F — часть имени файла: якорь и запрос отрезаем до раскодирования.
+    const path = (u || '').split('#', 1)[0].split('?', 1)[0];
+    try { return decodeURIComponent(path); } catch { return path; }
+  };
   // у сайта запрос и якорь меняют цель. Путь упрощаем только у файла.
   const web = url.protocol !== 'file:';
   const want = web ? url.href : norm(url.href);
@@ -315,6 +465,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
    perm: false }; с ask (нажатие на кнопку) — ещё окошко dispperm.html: попросить у Chrome может только страница расширения. */
 const DISP_PERM = { permissions: ['system.display'] };
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:displays') return;
   const win = sender.tab ? chrome.windows.get(sender.tab.windowId).catch(() => null) : Promise.resolve(null);
   chrome.permissions.contains(DISP_PERM).then(async (has) => {
@@ -335,6 +486,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:open-on-display' || typeof msg.url !== 'string' || typeof msg.display !== 'string') return;
   let url;
   try { url = new URL(msg.url); } catch { reply({ error: 'bad' }); return; }
@@ -353,6 +505,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 // Фокус на вкладку уже открытого файла — по подтверждению чата (ответ open-file с focusOnly пришёл в срок).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:focus-tab' || !Number.isInteger(msg.tabId)) return;
   chrome.tabs.update(msg.tabId, { active: true })
     .then((t) => chrome.windows.update(t.windowId, { focused: true }))
@@ -363,10 +516,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // вкладки (ISOLATED, как content.js: ему виден globalThis.DarhanioExt, странице — нет). Только своими файлами из пакета;
 // список — EXT_LIST в feat/ext.js, здесь проверяем лишь вид имени. Большое расширение — частями: files строки
 // EXT_LIST (1–8 файлов ext/<имя>.js, по порядку — одним executeScript); нет files — [ext/<id>.js]. Ответ — { ok } или { error }.
+// Заметки A и B — из своих папок: ext/notes-a/<имя>.js, ext/notes-b/<имя>.js (одна папка вглубь).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:ext' || typeof msg.id !== 'string' || !/^[a-z0-9-]{1,24}$/.test(msg.id) || !sender.tab?.id) return;
   const files = msg.files ?? [`ext/${msg.id}.js`];
-  if (!Array.isArray(files) || !files.length || files.length > 8 || !files.every((f) => typeof f === 'string' && /^ext\/[a-z0-9-]{1,24}\.js$/.test(f))) return reply({ error: 'bad files' });
+  if (!Array.isArray(files) || !files.length || files.length > 8 || !files.every((f) => typeof f === 'string' && /^ext\/(?:[a-z0-9-]{1,24}\/)?[a-z0-9-]{1,24}\.js$/.test(f))) return reply({ error: 'bad files' });
   chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] }, files })
     .then(() => reply({ ok: true }), (e) => reply({ error: String(e?.message || e) }));
   return true;

@@ -2,12 +2,13 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.el, D.html, D.menu, D.signal, D.t, feat/html.js (D.hv.HV_ICONS, D.hv.HV_TEXT, D.hv.hvPdfCopy +5),
-//   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose), kit/toast.js (D.ui.toast),
+// Опоры: D.el, D.html, D.signal, D.t, feat/html.js (D.hv.HV_ICONS, D.hv.HV_TEXT, D.hv.hvPdfCopy +5),
+//   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose), kit/toast.js (D.ui.toast), kit/menu.js (D.menu.shut),
 //   feat/html-tiles.js (D.hv.hvTileAdd).
 // Зовут: feat/html-2.js ×3, feat/html-tiles-view.js ×2, feat/html-menu.js ×2, feat/viewer-6.js ×1,
 //   feat/html-panel.js ×1, feat/html-win.js ×1, feat/attach-menu.js ×1.
 // Отдаёт D.hvMon: label, put, show, showImg, panelBtn, winBtn, items.
+// Пишет в чужое: D.hv.HV_ICONS.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вместо «Новая вкладка → перетащить на второй экран → растянуть» каждый раз: одна кнопка включает режим, окно
@@ -46,14 +47,16 @@
     } catch { res({ error: 'noext' }); }
   });
   try {
-    chrome.storage.local.get(KEY, (r) => { void chrome.runtime.lastError; on = !!r?.[KEY]; sync(); });
-    chrome.storage.onChanged.addListener((ch, area) => {
+    chrome.storage.local.get(KEY, (r) => { if (chrome.runtime.lastError || D.signal.aborted) return; on = !!r?.[KEY]; sync(); });
+    const onMonitor = (ch, area) => {
       if (area !== 'local' || !ch[KEY] || D.signal.aborted) return;
       const was = on;
       on = !!ch[KEY].newValue;
       sync();
       if (was && !on && document.visibilityState === 'visible') D.ui.toast(D.t('Второй экран выключен', 'Second display off'));
-    });
+    };
+    chrome.storage.onChanged.addListener(onMonitor);
+    D.signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.storage.onChanged.removeListener(onMonitor); });
   } catch { on = false; } // копия расширения устарела — кнопка просто не горит
 
   // Включить: фон открывает окно и ставит его; файл, открытый сейчас у чата, сразу уходит на монитор (done — закрыть его у чата).
@@ -122,7 +125,7 @@
     send({ cmd: 'show', ...msg }).then((r) => {
       if (r?.ok) return;
       if (r?.off) { on = false; sync(); }
-      D.ui.toast(D.t('Второй экран не ответил — открыл рядом', 'Second display didn’t respond — opened beside'));
+      D.ui.toast(D.t('Второй экран не ответил — открыл здесь', 'Second display didn’t respond — opened here')); // файл — окном, не панелью
       D.hv.hvOpen(found);
     });
     return true;

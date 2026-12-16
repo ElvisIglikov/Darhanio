@@ -1,4 +1,16 @@
 // ext/most.js — мост модуля пользователя: DarhanioExt v2 в мире модуля (chrome.userScripts, мир m-<id>).
+// Опоры: — (D.* нет: мир модуля m-<id>, мир расширения ему не виден); фон — 'darhanio:mods-x' с nonce (bg/mods.js →
+//   feat/mods.js рисует окно и меню тем же extFloat/extMenu); DOM страницы общий.
+// Зовут: bg/mods.js — chrome.userScripts кладёт файл в мир модуля первым, затем __boot, код модуля, __done; __call и
+//   __stop — тоже фон.
+// Отдаёт: globalThis.DarhanioExt v2 (api: 2) — signal, ru, register, float, menu, toast, store, style; служебные
+//   __boot, __done, __stop, __call.
+// Почему так: модуль пользователя живёт в chrome.storage.local (обновление Darhanio его не трогает) и выполняется в
+//   своём мире chrome.userScripts; мост даёт ему тот же вид окон и меню, что у калькулятора, без доступа к D.
+// Камни: см. блок ниже — повторная загрузка гасит прежний мост (__stop); ошибку верхнего уровня ловит слушатель error
+//   (preventDefault — без «Uncaught», человек видит подпись в «Мои модули»); контракт v2 только расширяем.
+// Проверка: автотеста моста нет (юнит moduli-bezopasnost — фон bg/mods.js, сценарий rasshireniya/svoe.js — вид) — на
+//   стенде: свой модуль из «Мои модули» открывает окно и меню; контракт — plans/moduli-polzovatelya.md.
 /* Зачем: модуль пользователя живёт в chrome.storage.local, а не в пакете (обновление Darhanio его не трогает), и
    выполняется в своём мире chrome.userScripts — мир расширения (D, DarhanioExt v1 калькулятора) ему не виден. Этот файл
    фон кладёт в мир первым (bg/mods.js): он даёт модулю DarhanioExt v2 и передаёт вызовы на страницу сообщениями
@@ -26,7 +38,7 @@
   // preventDefault — без «Uncaught» в консоли страницы: ошибку человек видит подписью в «Мои модули».
   addEventListener('error', (e) => { fail(e.error || e.message); e.preventDefault(); }, { signal: sig });
   addEventListener('unhandledrejection', (e) => { fail(e.reason); e.preventDefault(); }, { signal: sig });
-  const send = (op, arg) => chrome.runtime.sendMessage({ type: 'darhanio:mods-x', id: boot.id, op, arg })
+  const send = (op, arg) => chrome.runtime.sendMessage({ type: 'darhanio:mods-x', id: boot.id, nonce: boot.nonce, op, arg })
     .then((r) => { if (r?.error) throw new Error(r.error); return r?.r; });
   const item = (it) => {
     if (it?.sep) return { sep: true };
@@ -65,7 +77,7 @@
       if (!st.isConnected) document.documentElement.append(st);
     },
     // ── служебное: зовёт фон (bg/mods.js), модулю не нужно ──
-    __boot(b) { boot = { id: String(b?.id || ''), ru: !!b?.ru }; },
+    __boot(b) { if (!boot.id) boot = { id: String(b?.id || ''), ru: !!b?.ru, nonce: b?.nonce }; },
     __done() { return mod && !err ? { ok: true } : { ok: false, err: err || 'модуль не вызвал register' }; },
     __stop() { ac.abort(); css().forEach((x) => x.remove()); },
     async __call(fn, arg) {

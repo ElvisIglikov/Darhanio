@@ -3,7 +3,7 @@
    приглушены, дни соседних месяцев — бледные. Неделя — семь крупных дней в ряд; год — 12 маленьких месяцев 3×4.
    Цвета — как у калькулятора (ext/calc.css): прозрачные слои поверх фона окна, светлая тема — внизу. */
 .eo-cal { --cal-acc: var(--eo-accent, #5b93ff); display: flex; flex-direction: column; gap: 4px; height: 100%; box-sizing: border-box;
-  padding: 4px 8px 6px; outline: none; font-family: var(--cal-font, var(--cds-font-sans, system-ui, sans-serif));
+  --cal-px: 8px; padding: 4px var(--cal-px) 6px; outline: none; font-family: var(--cal-font, var(--cds-font-sans, system-ui, sans-serif));
   color: var(--cds-text-primary, #eee); user-select: none; font-variant-numeric: tabular-nums; }
 .eo-cal-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 28px; container: calbar / inline-size; }
 .eo-cal-lbl { all: unset; flex: 1; min-width: 0; padding: 3px 6px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer;
@@ -53,7 +53,8 @@
 /* Год: 12 месяцев сеткой 3×4, цифры мелкие, но ровные. Строка — по высоте месяца (не сжимается и не налезает на
    соседнюю); не влезло в окно — прокрутка, текущий месяц виден сразу. */
 /* Столбцов — сколько влезает месяцев по 104 px (узкое окно — два, не три слипшихся). */
-.eo-cal-year { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 4px 6px; overflow: auto; scrollbar-width: thin; }
+.eo-cal-year { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 4px 6px; overflow: auto; scrollbar-width: thin;
+  margin-right: calc(-1 * var(--cal-px)); padding-right: var(--cal-px); } /* полоса — у правого края окна, месяцы на месте (П-полосы-09) */
 .eo-cal-mini { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 7px; cursor: pointer; min-height: 0; }
 .eo-cal-mini:hover, .eo-cal-mini:focus-visible { background: rgba(255, 255, 255, 0.06); }
 .eo-cal-mini-h { font-size: 11px; font-weight: 600; opacity: 0.85; }
@@ -72,7 +73,7 @@
 .eo-cal-segb:hover { opacity: 1; }
 .eo-cal-segb[aria-checked="true"] { opacity: 1; background: rgba(255, 255, 255, 0.14); font-weight: 600; }
 .eo-cal-segb:focus-visible { outline: var(--eo-focus-ring); outline-offset: -2px; }
-.eo-cal[data-dock] { padding: 0 8px 4px; }
+.eo-cal[data-dock] { padding: 0 var(--cal-px) 4px; }
 .eo-cal[data-dock] .eo-cal-seg { margin-right: 4px; }
 /* Светлая тема */
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-cal :is(.eo-cal-lbl, .eo-cal-ib, .eo-cal-today, .eo-cal-mini):hover { background: rgba(0, 0, 0, 0.06); }

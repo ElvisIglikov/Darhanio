@@ -3,14 +3,15 @@
 //
 // Разделы: 19. Самопроверка: claude.ai что-то поменял.
 // Стили: css/36-watchdog.css.
-// Опоры: D.SEL, D.feedN, D.feedRows, D.feedTouched, D.html, D.sidePane, D.signal, D.t,
+// Опоры: D.SEL, D.feedN, D.feedRows, D.feedTouched, D.html, D.qsAll, D.sidePane, D.signal, D.t,
 //   feat/viewer-2.js (D.viewer.sess, D.viewer.editorEl, D.viewer.orphanPending +5),
 //   feat/dock.js (D.dock.titleTextEl, D.dock.sideButton, D.dock.enabled +2),
-//   feat/limits.js (D.limits.week, D.limits.WEEKLY, D.limits.weekFromMeters),
+//   feat/limits.js (D.limits.wmAll, D.limits.wmSpan, D.limits.week +2),
 //   feat/viewer-6.js (D.viewer.isLightbox, D.viewer.lbIndex),
-//   feat/context.js (D.context.activityButton, D.context.ringButton), feat/viewer.js (D.viewer.TILE),
-//   feat/viewer-5.js (D.viewer.saveBtn), feat/context-2.js (D.context.peeking), core/store.js (D.store.failedKeys),
-//   core/loop.js (D.loop.schedule).
+//   feat/context.js (D.context.activityButton, D.context.ringButton),
+//   feat/limits-days.js (D.limits.wmCentr, D.limits.WM_CENTR_DOPUSK), feat/html-panel.js (D.hv.HIDE_SB),
+//   feat/uizoom-2.js (D.uizoom.FEED_COL), feat/viewer.js (D.viewer.TILE), feat/viewer-5.js (D.viewer.saveBtn),
+//   feat/context-2.js (D.context.peeking), core/store.js (D.store.failedKeys), core/loop.js (D.loop.schedule).
 // Зовут: feat/viewer-2.js ×3, core/loop.js ×3.
 // Отдаёт D.wd: wdErr, health, frameError, wdReady, wdRetried, wdRender, chatBgSync, hideChangeCards.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -36,13 +37,16 @@
      от расширения копию скрипта. Само окошко открывается только в двух достоверных случаях: вышла версия (синяя точка)
      и страница осталась от старой версии; при пропаже опор — только точка (пробы бывают ложными на секунды). */
   const PENDING_PROBE = () => D.t('картинка «из чата» осталась в поле невидимой (data-eo-pending) — показана', 'image “from chat” stayed hidden in the box (data-eo-pending) — shown');
-  const openLightbox = () => [...document.querySelectorAll('[role="dialog"]')].find(D.viewer.isLightbox);
+  // Список окон — D.qsAll (role в QS_ATTR, core/ns.js): сторож раз в 2 с не обходит всю ленту (круг 2).
+  const openLightbox = () => D.qsAll('[role="dialog"]').find((d) => d.isConnected && D.viewer.isLightbox(d));
   /* Чат без поля ввода по замыслу claude.ai (архив и т.п.): на месте поля — баннер-заглушка [data-composer-stand-in].
      Тогда нет и того, что держится на поле: строки «Opus», кольца, поля для файлов и переноса в правую панель (feat/dock.js
-     без поля его не включает — нет и кнопок шапки во второй строке). Это не поломка. */
-  const noBox = () => !document.querySelector(SEL.prompt) && !!document.querySelector(SEL.promptStandIn);
-  const PROBES = () => [
-    [D.t('правая панель', 'right panel'), () => sidePane()],
+     без поля его не включает — нет и кнопок шапки во второй строке). Это не поломка.
+     r-oflajn (живой стенд 15.12, сессии Remote Control не в сети): поле claude.ai убирает совсем, на его месте карточка
+     «Ваш компьютер больше не подключен к этой сессии» (SEL.promptOffline) — тоже не поломка; была ложная красная точка. */
+  const noBox = () => !document.querySelector(SEL.prompt) && !!document.querySelector(`${SEL.promptStandIn}, ${SEL.promptOffline}`);
+  const PROBES = (expectPane) => [
+    [D.t('правая панель', 'right panel'), () => sidePane(), expectPane],
     [D.t('шапка чата', 'chat header'), () => document.querySelector(SEL.title)],
     [D.t('поле ввода', 'message box'), () => noBox() || document.querySelector(SEL.prompt)],
     [D.t('название сессии', 'session title'), () => D.dock.titleTextEl(document.querySelector(SEL.title)) || document.querySelector(`${SEL.title} input`)],
@@ -56,8 +60,18 @@
     // Кольцо может показывать 5-часовой лимит (04.12.2026), а недельного ещё ни разу не видели — это не поломка.
     // Левое меню свёрнуто (HTML сбоку в окне уже 1500 px сворачивает его сам) — надписи «Code» нет, число недели — в
     // значке меню (limits.js weekCorner, data-eo-wpct); это не поломка (стенд 10.12: html/sboku w1440).
-    [D.t('надпись «week»', '“week” label'), () => ((wm) => (wm ? wm.hasAttribute('data-eo-week') : document.querySelector('[data-eo-wpct]')))(document.querySelector('[data-app-wordmark] > span.font-voice')) || (!D.limits.week && !D.limits.WEEKLY.test(D.context.ringButton()?.getAttribute('aria-label') || '') && /%/.test(D.context.ringButton()?.getAttribute('aria-label') || ''))],
+    // но меню открыто и окно шире 700 px (уже — своя заготовка, ownWordmark) — надпись должна быть: нет — поломка,
+    // хоть число в значке и есть (шапка navHeader без span: «Code» стояла, а сторож молчал).
+    [D.t('надпись «week»', '“week” label'), () => ((wm) => (wm ? wm.hasAttribute('data-eo-week') : !(innerWidth > 700 && document.querySelector(D.hv.HIDE_SB)) && document.querySelector('[data-eo-wpct]')))(D.limits.wmAll().map(D.limits.wmSpan).find(Boolean)) /* те же опоры, что у надписи — иначе другая вёрстка шапки казалась «надписи нет» */ || (!D.limits.week && !D.limits.WEEKLY.test(D.context.ringButton()?.getAttribute('aria-label') || '') && /%/.test(D.context.ringButton()?.getAttribute('aria-label') || ''))],
+    // надпись есть, но не по центру между
+    // кнопкой панели и переключателем — зазоры разошлись больше допуска (D.limits.wmCentr: новая шапка claude.ai без
+    // классов, сдвиг не встал). Мерится то, что видно, а не сдвиг weekDaysFor.
+    [D.t('надпись «week» по центру', '“week” label centered'), () => D.limits.wmCentr().every((z) => Math.abs(z.l - z.r) <= D.limits.WM_CENTR_DOPUSK)],
     [D.t('недельный лимит в окне лимитов (role=meter)', 'weekly limit in limits window (role=meter)'), () => !document.querySelector('[data-usage-bars] [role="meter"]') || D.limits.weekFromMeters()],
+    // (claude.ai 15.12 переименовал колонку ленты): поля «Отступы» (CSS 39, feat/uizoom-2.js feedFit) стоят на колонке
+    // claude.ai — FEED_COL, прежнее и новое имя. Строки ленты есть, а ни одна не в такой колонке — полей нет, лента по мере
+    // claude.ai: поломка, хоть весь остальной вид цел. querySelector — до первой строки, ленту целиком не обходит.
+    [D.t('колонка ленты (поля «Отступы»)', 'feed column (“Margins”)'), () => !document.querySelector(`.epitaxy-chat-panel ${SEL.feed} ${SEL.msgRow}`) || document.querySelector(`.epitaxy-chat-panel ${SEL.feed} :is(${D.uizoom.FEED_COL}) ${SEL.msgRow}`)],
     /* Опоры, которые нужны не всегда (0.6.65). Проверяем, только когда на странице есть то, к чему они относятся;
        иначе «в порядке». Каждая — метка data-eo-*, на которой держится CSS: не поставилась — вид сломан. */
     [D.t('«+» правее «⌄» (data-eo-tb-plus)', '“+” right of “⌄” (data-eo-tb-plus)'), () => !document.querySelector('[data-eo-tb-chev]') || document.querySelector('[data-eo-tb-plus]')],
@@ -78,28 +92,41 @@
     // под невидимой подложкой не нажимается.
     [D.t('просмотр «слева»: подложка-ловушка (data-eo-vw-catch)', '“left” viewer: catch layer (data-eo-vw-catch)'), () => !(D.viewer.sess?.ed?.isConnected && html.classList.contains('eo-vw-left') && !D.viewer.sess.switching) || document.querySelector('[data-eo-vw-catch]')],
   ];
-  let healthAt = 0;
+  const HEALTH_EVERY = 2000;
+  let healthAt = 0, healthTimer = 0;
   const missingSince = new Map();
   let healthBad = []; // пропавшие опоры (дольше 4 с)
   let healthText = null; // что записано в консоль и darhanio.health — пишем только при смене
   let wdErr = null; // { label, full } — исключение в кадре update(); снимается первым чистым кадром
   function health() {
     const now = performance.now();
-    if (now - healthAt >= 2000) {
+    const wait = healthAt + HEALTH_EVERY - now;
+    let pendingPane = false;
+    if (wait <= 0) {
+      clearTimeout(healthTimer);
+      healthTimer = 0;
       healthAt = now;
-      // Только на странице сессии, с включённым переносом и открытой правой панелью — иначе опор и не должно быть.
-      const on = /^\/code\/session_/.test(location.pathname) && D.dock.enabled() && D.dock.sideOpen() && !D.dock.chatHidden() && document.visibilityState === 'visible' && !D.context.peeking;
+      // sideOpen() сам ищет side_pane. Если панель пропала, её открытие подтверждает кнопка. Остальные пробы — как раньше.
+      const active = /^\/code\/session_/.test(location.pathname) && document.visibilityState === 'visible' && D.dock.enabled() && !D.dock.chatHidden() && !D.context.peeking;
+      const on = active && D.dock.sideOpen();
+      const expectPane = on || (active && !html.classList.contains('eo-full') && D.dock.sideButton()?.getAttribute('aria-expanded') === 'true');
       const bad = [];
-      for (const [name, find] of PROBES()) {
+      for (const [name, find, enabled = on] of PROBES(expectPane)) {
         let ok = true;
-        try { ok = !on || !!find(); } catch { ok = false; }
+        try { ok = !enabled || !!find(); } catch { ok = false; }
         if (ok) { missingSince.delete(name); continue; }
         if (!missingSince.has(name)) missingSince.set(name, now);
-        if (now - missingSince.get(name) > 4000) bad.push(name);
+        if (now - missingSince.get(name) >= 4000) bad.push(name);
+        else if (!on) pendingPane = true;
       }
       if (bad.includes(PENDING_PROBE())) D.viewer.showPending(); // не только сообщаем, но и чиним: человек должен видеть, что в поле
       healthBad = bad;
     }
+    // После последней перемены новых кадров может не быть. Завершаем отложенную проверку без полного update().
+    if (wait > 0 || pendingPane) healthTimer ||= setTimeout(() => {
+      healthTimer = 0;
+      if (!signal.aborted) health();
+    }, wait > 0 ? Math.ceil(wait) : HEALTH_EVERY);
     const text = [healthBad.length && D.t(`claude.ai изменился, не найдено — ${healthBad.join(', ')}`, `claude.ai changed, not found — ${healthBad.join(', ')}`), wdErr?.label, storeLabel()].filter(Boolean).join('; ');
     if (text !== healthText) {
       healthText = text;
@@ -243,7 +270,7 @@
       });
     } catch { clearTimeout(wdBusyT); fail(); }
   }
-  signal.addEventListener('abort', () => { clearTimeout(wdBusyT); wdHide(); wd?.dot.remove(); wd?.pop.remove(); wd = null; });
+  signal.addEventListener('abort', () => { clearTimeout(healthTimer); clearTimeout(wdBusyT); wdHide(); wd?.dot.remove(); wd?.pop.remove(); wd = null; });
 
   /* 0.6.95: обёртки claude.ai в колонке чата (под плашкой лимита, по бокам колонки) залиты фоном страницы
      (--cds-surface-1). Пока «Чат» того же тона — их не видно; при другом цвете «Чата» (по умолчанию — «Средний», Синяя)
@@ -251,12 +278,21 @@
      фона страницы помечаем data-eo-chatbg, CSS (раздел 34) красит их цветом «Чата». Не трогаем: ленту сообщений
      внутри, поле ввода (.bg-surface-popover), окна и меню, правую панель; в режиме «панель справа» — ещё шапку и поле,
      они там цвета правой панели. Метка держится, пока цвет «Чата» тот же (иначе покрашенный элемент сам бы её снимал). */
-  let chatBgFor = '', chatBgAt = 0, chatBgTimer = 0, chatBgVars = '', chatBgPage = null, chatBgTick = 0;
+  let chatBgFor = '', chatBgAt = 0, chatBgTimer = 0, chatBgVars = '', chatBgPage = null, chatBgTick = 0, chatBgKey = '', chatBgFeed = 0, chatBgAgain = false;
   const CHATBG_EVERY = 800; // дорисовка меток chatBgSync своим таймером, мс
+  const chatBgDark = matchMedia('(prefers-color-scheme: dark)');
+  const chatBgSheets = new WeakMap(); // лист стилей → номер: ключ видит новый лист (замена <style> или его текста)
+  let chatBgSheetN = 0;
+  const chatBgSheetId = (sh) => {
+    let id = chatBgSheets.get(sh);
+    if (!id) chatBgSheets.set(sh, (id = ++chatBgSheetN));
+    return id;
+  };
   function chatBgSync() {
     const c = html.getAttribute('data-eo-chat') || '';
     if (c !== chatBgFor) {
       chatBgFor = c;
+      chatBgKey = '';
       for (const e of document.querySelectorAll('[data-eo-chatbg]')) e.removeAttribute('data-eo-chatbg');
     } else if (Date.now() - chatBgAt < 700) { // ленту при ответе перерисовывает часто — сканируем не чаще 0,7 с
       /* WF1 09.12 (Г2 2.3): отсюда полный кадр (D.loop.schedule) не будим. Раньше таймер 750 мс звал update(), а свой
@@ -275,6 +311,42 @@
     if (c) chatBgTick = setTimeout(() => { chatBgTick = 0; if (!signal.aborted) chatBgSync(); }, CHATBG_EVERY);
     const main = document.querySelector('main.dframe-content');
     if (!c || !main) return;
+    const dock = html.classList.contains('eo-dock');
+    // .eo-wdock (WF1 09.12, п. 5.3): панель виджетов над полем красится тоном «Ввода», как поле (css/67-ext.css). При
+    // тоне «Тёмный» её фон равен фону страницы — без пропуска метка цепляла панель, и CSS красил её цветом «Чата»
+    // (в темах t-* — туннелем); метка держится, пока «Чат» тот же, — и после смены тона панель оставалась чужого цвета.
+    const skip = `[data-perf-region="transcript"] *, ${SEL.panel}, .bg-surface-popover, .eo-wdock, [role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], pre, .eo-theme-menu${dock ? `, ${SEL.title}, ${SEL.prompt}` : ''}`;
+    /* WF3 13.12 (тик при наборе на lenta-4000 — 41 мс): проход с чтением стилей — только при перемене
+       цвета или раскладки. Ключ без чтения стилей и геометрии: размер окна, схема, листы стилей, атрибуты <html>
+       (кроме style: переменные пишутся на каждом кадре), у каждого узла обхода — тег, class, style, hidden, data-state.
+       Ключ тот же — стили не читаем: раньше тик каждые 0,8 с звал getComputedStyle при наборе, и браузер пересчитывал
+       стили всего документа вне кадра. Карточки разрешения лежат в ленте (её обход пропускает) — их предков смотрим,
+       только когда лента менялась (D.feedN). Без наблюдателя на весь body (откат 996356d3): тик остаётся, но дешёвый.
+       Ревью WF3 13.12, п. 3: после смены ключа — ещё один проход следующим тиком (chatBgAgain): узел в середине перехода
+       фона или доросший раскладкой до 120 px без смены атрибутов получает метку там. Листы стилей — не числом, а каждый
+       своим номером (chatBgSheetId): новый лист при том же их числе (замена <style> в core/css.js, feat/ext-api.js, его
+       текста) — тоже смена ключа. */
+    let key = `${innerWidth}x${innerHeight}|${chatBgDark.matches}|`;
+    for (const s of document.styleSheets) key += `${chatBgSheetId(s)},`;
+    for (const a of html.attributes) if (a.name !== 'style') key += `${a.name}=${a.value};`;
+    const els = [];
+    const add = (e) => {
+      els.push(e);
+      key += `|${e.tagName}.${e.getAttribute('class') ?? ''}.${e.getAttribute('style') ?? ''}.${e.hidden}.${e.getAttribute('data-state') ?? ''}`;
+    };
+    // Сама лента — в обходе, её дети — нет (skip): ленту берём и сразу отказываем — обход не перебирает тысячи её рядов.
+    const walk = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (e) => (e.matches(skip) ? NodeFilter.FILTER_REJECT
+        : e.getAttribute('data-perf-region') === 'transcript' ? (add(e), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let e = walk.nextNode(); e; e = walk.nextNode()) add(e);
+    const changed = key !== chatBgKey, fresh = changed || chatBgAgain, feedN = D.feedN;
+    chatBgAgain = changed;
+    if (!fresh && feedN === chatBgFeed) return;
+    chatBgKey = key;
+    chatBgFeed = feedN;
+    const cards = main.querySelectorAll('[data-approval-card-root], .epitaxy-approval-card');
+    if (!fresh && !cards.length) return;
     // пробник в main — перемена страницы: на длинном чате с нашим CSS (правила с :has) вставка и снятие — по
     // полному пересчёту стилей (~30 мс каждое на 1000 ходах), а наш же наблюдатель от неё будил update() снова — проход
     // шёл раз в 0,75 с всегда, даже без дела (фризы на вводе, прокрутке, наведении). Цвета страницы — из пробника,
@@ -303,22 +375,14 @@
     }
     const page = chatBgPage;
     const isPage = (e) => page.has(rgbKey(getComputedStyle(e).backgroundColor));
-    const dock = html.classList.contains('eo-dock');
-    // .eo-wdock (WF1 09.12, п. 5.3): панель виджетов над полем красится тоном «Ввода», как поле (css/67-ext.css). При
-    // тоне «Тёмный» её фон равен фону страницы — без пропуска метка цепляла панель, и CSS красил её цветом «Чата»
-    // (в темах t-* — туннелем); метка держится, пока «Чат» тот же, — и после смены тона панель оставалась чужого цвета.
-    const skip = `[data-perf-region="transcript"] *, ${SEL.panel}, .bg-surface-popover, .eo-wdock, [role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], pre, .eo-theme-menu${dock ? `, ${SEL.title}, ${SEL.prompt}` : ''}`;
-    const walk = document.createTreeWalker(main, NodeFilter.SHOW_ELEMENT, {
-      acceptNode: (e) => (e.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-    });
-    for (let e = walk.nextNode(); e; e = walk.nextNode()) {
+    if (fresh) for (const e of els) {
       if (e.hasAttribute('data-eo-chatbg') || !isPage(e)) continue;
       const r = e.getBoundingClientRect();
       if (r.width >= 120 && r.height >= 1) e.setAttribute('data-eo-chatbg', '');
     }
     // обёртка карточки «Разрешить команду?»
     // залита фоном страницы, но лежит в пропускаемой части (лента) — её предков до колонки чата красим отдельно.
-    for (const card of main.querySelectorAll('[data-approval-card-root], .epitaxy-approval-card')) {
+    for (const card of cards) {
       for (let e = card.parentElement; e && e !== main && !e.matches('.epitaxy-chat-panel'); e = e.parentElement) {
         if (e.hasAttribute('data-eo-chatbg') || !isPage(e)) continue;
         if (e.getBoundingClientRect().width >= 120) e.setAttribute('data-eo-chatbg', '');

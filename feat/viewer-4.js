@@ -3,10 +3,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/30-viewer.css, css/44-viewer.css.
-// Опоры: D.html, D.pct, D.signal, D.t, feat/viewer-2.js (D.viewer.sess, D.viewer.realImg),
+// Опоры: D.SEL, D.html, D.pct, D.signal, D.t, feat/viewer-2.js (D.viewer.sess, D.viewer.realImg),
 //   feat/viewer-7.js (D.viewer.lbz, D.viewer.lbCur), feat/annot.js (D.annot.stroking),
 //   feat/viewer-3.js (D.viewer.layoutViewer), feat/viewer-8.js (D.viewer.numVw), feat/viewer.js (D.viewer.vwPad).
-// Зовут: feat/viewer-3.js ×13, feat/viewer-7.js ×10, feat/viewer-5.js ×5, feat/viewer.js ×1, feat/viewer-2.js ×1,
+// Зовут: feat/viewer-3.js ×13, feat/viewer-7.js ×10, feat/viewer-5.js ×5, feat/viewer-2.js ×3, feat/viewer.js ×1,
 //   feat/viewer-6.js ×1.
 // Отдаёт D.viewer: zoomReset, Z_MIN, zMaxOf, zMinOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween,
 //   zoomStop, zoomToneSoon, zoomBox, zoomUnbox, zoomApply, vwMax, vwMin, zoomUiVw, zoomLim, clampPan, zoomTo, zoomBy,
@@ -25,6 +25,7 @@
 //     значения крутила update() каждый кадр (ревью).
 //   - картинка редактора с холстом рисунка увеличивается настоящим размером (рисовать можно и приближенной), копия
 //     ленты — через layoutViewer (viewer-3).
+//   - для проверок, не мёртвое: D.viewer.Z_MIN — его читает только юнит; модули не читают — не убирать.
 // Проверка: tools/test/zones/prosmotr/; подробно — docs/resheniya/prosmotr.md.
 (() => {
   const D = globalThis.Darhanio;
@@ -42,9 +43,12 @@
      скриншот 1170×12000 упирался в 12× раньше «по ширине», «+» сразу тускнел); всё это ещё ×3 (Z_UP, r24-masshtab).
      areaW — ширина области для «по ширине». */
   /* r24-masshtab: Z_MIN — по-прежнему «вписать целиком» (z = 1: подпись «вписано», стрелки двигают только
-     приближенную), но отдалять можно ниже — до трети «целиком», не мельче 5 % натурального (zMinOf); меньше окна
+     приближенную), но отдалять можно ниже — до Z_LOW «целиком», не мельче Z_REAL_LOW натурального (zMinOf); меньше окна
      картинка стоит по середине (предел сдвига 0). Верхний предел — втрое выше прежнего (Z_UP). */
-  const Z_MIN = 1, Z_MAX = 6, Z_REAL_MAX = 4, Z_HARD = 12, Z_UP = 3, Z_LOW = 1 / 3, Z_REAL_LOW = 0.05;
+  /* нижний предел втрое ниже прежнего — девятая часть «целиком» (Z_LOW 1/3 → 1/9), не мельче
+     2 % натурального (Z_REAL_LOW 5 % → 2 %: иначе у большого снимка экрана 5K, вписанного в 24 %, предел вставал на 1/5).
+     От «целиком» до упора — 10 шагов «−» ×1,25. Мельче не берём: 1/9 на окне 1440 — картинка ~140 px. */
+  const Z_MIN = 1, Z_MAX = 6, Z_REAL_MAX = 4, Z_HARD = 12, Z_UP = 3, Z_LOW = 1 / 9, Z_REAL_LOW = 0.02;
   const zMaxOf = (fitW, nat, areaW) => {
     if (!(fitW > 0 && nat > 0)) return Z_MAX * Z_UP;
     const fill = areaW > 0 ? areaW / fitW : 0, one = nat / fitW;
@@ -317,10 +321,10 @@
   // Точка экрана (ax, ay) остаётся под пальцами/курсором; без точки — середина видимой картинки.
   function zoomTo(z, ax, ay, anim, tween) {
     const s = D.viewer.sess;
-    if (!s?.overlay || !s.base || s.switching) return false;
+    if (!s?.overlay || !s.base || s.switching || D.annot.stroking) return false;
     if (!tween) zoomStop(s);
     z = Math.max(vwMin(s), Math.min(vwMax(s), z));
-    if (Math.abs(z - 1) < 0.02) z = 1;
+    // Шаг колеса или щипка бывает меньше 2 %. Округление каждого события до 1 не давало выйти из «целиком».
     const b = s.base, k = z / s.z;
     if (ax == null) { ax = b.cx + s.px; ay = b.cy + s.py; }
     s.px = ax - b.cx - (ax - b.cx - s.px) * k;
@@ -358,7 +362,7 @@
   }
   addEventListener('keydown', (e) => {
     const s = D.viewer.sess;
-    if (!s?.overlay || !e.isTrusted || e.altKey) return;
+    if (!s?.overlay || !e.isTrusted || e.altKey || e.isComposing || e.defaultPrevented) return;
     const t = e.target;
     const typing = t?.closest?.(D.SEL.field);
     const mod = e.metaKey || e.ctrlKey;
@@ -371,7 +375,7 @@
     if (!act) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    act();
+    if (!D.annot.stroking) act();
   }, { capture: true, signal });
   Object.defineProperties(D.viewer, Object.getOwnPropertyDescriptors({
     zoomReset, Z_MIN, zMaxOf, zMinOf, zoomUi, zoomStep, wheelK, PAN_KEY, arrowPan, panStop, zoomTween, zoomStop, zoomToneSoon,

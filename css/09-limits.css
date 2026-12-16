@@ -1,23 +1,32 @@
 /* ── 9. Слева вверху «5% week» вместо «Code» ──
    Текст ставит content.js в атрибут data-eo-week. Нет атрибута — видна обычная надпись «Code».
-   Ссылка и текст для экранного диктора остаются прежними. */
-[data-app-wordmark] > span.font-voice[data-eo-week] { font-size: 0 !important; }
-[data-app-wordmark] > span.font-voice[data-eo-week]::after { content: attr(data-eo-week); font-size: var(--eo-wm-size, 16px); white-space: nowrap; } /* размер — меню надписи (feat/limits.js, wmLook) */
+   Ссылка и текст для экранного диктора остаются прежними.
+   span с меткой — любой внутри надписи (не только прямой span.font-voice): claude.ai перестраивает шапку,
+   а метку ставит feat/limits.js (wmSpan) по запасным опорам. Метка data-eo-week — только наша и только на надписи. */
+[data-app-wordmark] span[data-eo-week] { font-size: 0 !important; }
+[data-app-wordmark] span[data-eo-week]::after { content: attr(data-eo-week); font-size: var(--eo-wm-size, 16px); white-space: nowrap; } /* размер — меню надписи (feat/limits.js, wmLook) */
 /* длинный свой текст — не шире места между кнопкой панели и переключателем (--eo-wm-w ставит feat/limits-days.js,
    weekDaysFor), лишнее — «…», полный текст — в подсказке. Короткая надпись — как была: строка та же, высота та же.
    Режем только по ширине (clip, не hidden — выносные элементы букв сверху и снизу целы); поля 2 px с отрицательным
    отступом — запас под нависание крайних букв («k» в «week»), место и ширина надписи прежние. */
-[data-app-wordmark] > span.font-voice[data-eo-week]::after { display: block; max-width: var(--eo-wm-w, none); overflow-x: clip; text-overflow: ellipsis; padding-inline: 2px; margin-inline: -2px; }
+[data-app-wordmark] span[data-eo-week]::after { display: block; max-width: var(--eo-wm-w, none); overflow-x: clip; text-overflow: ellipsis; padding-inline: 2px; margin-inline: -2px; }
 /* свой текст с числом недели — две части (feat/limits.js, weekUsage): текст (::after, как выше) режется «…»,
    число (::before, order — справа) не сжимается; ширину держит сама надпись. Пробел перед числом — в атрибуте (pre). */
-[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n] { display: inline-flex; max-width: var(--eo-wm-w, none); }
-[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::after { content: attr(data-eo-wm-t); min-width: 0; max-width: none; }
-[data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::before { content: attr(data-eo-wm-n); order: 1; flex: none; font-size: var(--eo-wm-size, 16px); white-space: pre; }
+[data-app-wordmark] span[data-eo-week][data-eo-wm-n] { display: inline-flex; max-width: var(--eo-wm-w, none); }
+[data-app-wordmark] span[data-eo-week][data-eo-wm-n]::after { content: attr(data-eo-wm-t); min-width: 0; max-width: none; }
+[data-app-wordmark] span[data-eo-week][data-eo-wm-n]::before { content: attr(data-eo-wm-n); order: 1; flex: none; font-size: var(--eo-wm-size, 16px); white-space: pre; }
+/* шапка без span — голый текст «Claude» и SVG-надпись (флаг navHeader claude.ai): span .eo-wm-txt свой
+   (feat/limits.js, wmSpan). Есть текст недели — родное (текст, SVG) прячем: текст — font-size 0 у корня, узлы —
+   display: none; наш span — как родной текст надписи (вес 500, строка 1), у верха корня, как родной span (feat/limits-days.js
+   ставит чёрточки и сдвиг от верха надписи). Недели нет — span пустой, видна родная «Code». */
+[data-app-wordmark]:has(> .eo-wm-txt[data-eo-week]) { font-size: 0; }
+[data-app-wordmark]:has(> .eo-wm-txt[data-eo-week]) > :not(.eo-wm-txt, .eo-days, .eo-five) { display: none; }
+[data-app-wordmark] > .eo-wm-txt { display: inline-block; align-self: flex-start; vertical-align: top; font-weight: 500; font-variation-settings: "wght" 500; line-height: 1; white-space: nowrap; font-optical-sizing: auto; font-feature-settings: "ss01" 1, "dlig" 1; }
 /* шрифт надписи — из меню правой кнопки (content.js, wmLook); «Скрыть» — пустое место: прозрачное, но мышь ловит
    (правой кнопкой надпись возвращают). Вместе с текстом прячутся чёрточки, полоса 5 часов и маскот. */
-html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week]::after,
-html[data-eo-wm-font] [data-app-wordmark] > span.font-voice[data-eo-week][data-eo-wm-n]::before { font-family: var(--eo-wm-font); }
-html[data-eo-wm-off] [data-app-wordmark] > :is(span.font-voice[data-eo-week], span.font-voice[data-eo-week] ~ *, :has(~ span.font-voice[data-eo-week])) { opacity: 0 !important; }
+html[data-eo-wm-font] [data-app-wordmark] span[data-eo-week]::after,
+html[data-eo-wm-font] [data-app-wordmark] span[data-eo-week][data-eo-wm-n]::before { font-family: var(--eo-wm-font); }
+html[data-eo-wm-off] [data-app-wordmark] > :is(span[data-eo-week], span[data-eo-week] ~ *, :has(~ span[data-eo-week]), :has(span[data-eo-week]), :has(span[data-eo-week]) ~ *) { opacity: 0 !important; }
 /* 9б (снова с):
    в значке боковой панели (оба состояния) вместо полоски — число недели (data-eo-wpct ставит content.js, weekCorner).
    Глиф прячем, место и подложка наведения — родные. r21-nomera2: число со знаком «%», как «19% week» в шапке, — «12» в рамке читалось счётчиком, не долей лимита; «100%»
@@ -33,8 +42,9 @@ button[data-eo-wpct]:is([aria-label="Показать боковую панел�
 [data-app-wordmark]:has(> .eo-days) { position: relative; cursor: pointer; }
 /* Блок логотипа обрезает всё, что ниже надписи (overflow: clip), а чёрточки стоят ниже — по низу переключателя. */
 .df-titlebar-brand:has(.eo-days) { overflow: visible !important; }
-/* «6% week» — по центру между рамкой кнопки боковой панели слева и рамкой переключателя справа (сдвиг ставит feat/limits.js). */
-:is(.df-titlebar, .df-top-row) [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-x, 0px) var(--eo-wm-y, 0px); } /* сдвиги на самой надписи, их ставит feat/limits.js (weekDaysFor, память wmSh) */
+/* «6% week» — по центру между рамкой кнопки боковой панели слева и рамкой переключателя справа (сдвиг ставит
+   feat/limits-days.js, weekDaysFor); новая шапка claude.ai — header[data-sidebar-top-bar]. */
+:is(.df-titlebar, .df-top-row, header[data-sidebar-top-bar]) [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-x, 0px) var(--eo-wm-y, 0px); } /* сдвиги на самой надписи, их ставит feat/limits.js (weekDaysFor, память wmSh) */
 /* То же в «подглядывании» (наведение на скрытую панель): свой сдвиг, пока его нет — сдвиг шапки. */
 .df-peek-wordmark [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-px, var(--eo-wm-x, 0px)) var(--eo-wm-py, var(--eo-wm-y, 0px)); }
 /* в узком окне (≤ 700 px) claude.ai надписи в выезжающем меню не создаёт — ставим свою заготовку (content.js,
@@ -46,8 +56,12 @@ button[data-eo-wpct]:is([aria-label="Показать боковую панел�
 .eo-wm-own [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-ox, 0px) var(--eo-wm-oy, 0px); }
 .df-phone-sheet-header [data-app-wordmark]:has(> .eo-days) { translate: var(--eo-wm-sx, 0px) var(--eo-wm-sy, 0px); }
 /* Кнопка боковой панели слева — в такой же рамке, как переключатель справа. */
-/* С рельсом надпись — в соседней .df-top-row той же aside, кнопка — в .df-titlebar (r9-shapka2). */
-:is(.df-titlebar:has(.eo-days), aside:has(.df-top-row .eo-days) > .df-titlebar) .df-sidebar-hover-reveal button[data-cds-icon-only] {
+/* С рельсом надпись — в соседней .df-top-row той же aside, кнопка — в .df-titlebar (r9-shapka2). Новая шапка claude.ai
+   (header[data-sidebar-top-bar]) — кнопка в одном ряду с надписью, без .df-sidebar-hover-reveal: по aria-label;
+   в живой оболочке (повтор, снимок 32) она не в шапке, а прямой ребёнок aside (слот controls). */
+:is(.df-titlebar:has(.eo-days), aside:has(.df-top-row .eo-days) > .df-titlebar) .df-sidebar-hover-reveal button[data-cds-icon-only],
+header[data-sidebar-top-bar]:has(.eo-days) button[data-cds-icon-only]:is([aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"]),
+aside:has(header[data-sidebar-top-bar] .eo-days) > button:is([aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"]) {
   background-color: var(--cds-segmented-control-track, rgba(255, 255, 255, 0.05)) !important;
 }
 [data-app-wordmark] > .eo-days {

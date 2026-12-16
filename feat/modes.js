@@ -4,9 +4,9 @@
 // Разделы: 48. Режим Manual — предложить Auto; 48а. Режим в меню модели; 50. Bypass в меню режима;
 //   48. «Не засыпать» — чашка кофе.
 // Стили: css/47-modes.css, css/49-feed.css.
-// Опоры: D.SEL, D.menu, D.ru, D.shown, D.signal, D.t, D.wait, feat/dock-2.js (D.dock.ownText),
+// Опоры: D.SEL, D.ru, D.shown, D.signal, D.t, D.wait, feat/dock-2.js (D.dock.ownText),
 //   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/dock.js (D.dock.enabled),
-//   core/loop.js (D.loop.schedule).
+//   kit/menu-inject.js (D.menu.inject), core/loop.js (D.loop.schedule).
 // Зовут: feat/theme-menu.js ×3, feat/modes-2.js ×3, feat/themes-menu.js ×2, core/loop-2.js ×1, feat/fullview.js ×1,
 //   feat/dock-tablet.js ×1, feat/ochered.js ×1.
 // Отдаёт D.modes: mh, manualHint, bypassMenuItem, modeInfo, AWAKE_KEY, CUP_ICON, awakeOn, awakeSync, awakeSend,
@@ -339,6 +339,7 @@
     const item = (radios.find((r) => r.getAttribute('aria-checked') !== 'true') || radios[radios.length - 1]).cloneNode(true);
     for (const a of ['id', 'data-highlighted', 'data-checked', 'data-unchecked', 'aria-disabled', 'data-disabled']) item.removeAttribute(a);
     item.setAttribute('data-eo-bypass', '');
+    bypassItem = item;
     if (info.sid) item.setAttribute('data-eo-sid', info.sid);
     item.setAttribute('aria-checked', String(on));
     item.setAttribute('aria-keyshortcuts', key);
@@ -379,8 +380,11 @@
     group.append(item);
     document.querySelector('.eo-toast[data-eo-bypass-hint]')?.remove();
   }
+  /* Клавиша пункта — по своей ссылке на пункт, а не поиском по документу: keydown идёт на каждую букву в поле, и
+     querySelector по всей странице на длинном чате стоил ~0,5 мс на клавишу (lenta-4000). */
+  let bypassItem = null;
   addEventListener('keydown', (e) => {
-    const item = !e.metaKey && !e.ctrlKey && !e.altKey && document.querySelector('[role="menu"] [data-eo-bypass]');
+    const item = !e.metaKey && !e.ctrlKey && !e.altKey && bypassItem?.isConnected && bypassItem.closest('[role="menu"]') && bypassItem;
     if (!item || e.key !== item.getAttribute('aria-keyshortcuts')) return;
     e.preventDefault();
     e.stopPropagation();

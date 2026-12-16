@@ -9,10 +9,11 @@
 //   feat/viewer-5.js (D.viewer.switchTo, D.viewer.goViewer, D.viewer.closeViewer +3),
 //   feat/viewer-8.js (D.viewer.numBadge, D.viewer.numVw), core/loop.js (D.loop.schedule),
 //   core/store-2.js (D.store.lookSet), feat/annot.js (D.annot.stroking), feat/viewer-7.js (D.viewer.vwBm).
-// Зовут: feat/viewer-5.js ×6, feat/viewer-6.js ×4, feat/viewer-2.js ×3, feat/viewer.js ×2, feat/viewer-4.js ×1,
-//   feat/viewer-8.js ×1.
-// Отдаёт D.viewer: viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl, vwBarCopy,
-//   vwBarRestore.
+// Зовут: feat/viewer-5.js ×6, feat/viewer-6.js ×4, feat/viewer-2.js ×3, feat/viewer.js ×2, feat/viewer-8.js ×2,
+//   feat/viewer-4.js ×1.
+// Отдаёт D.viewer: viewerSync, relayout, layoutViewer, syncLane, markTile, attachOverlay, buildOverlay, vwBarEl,
+//   vwBarCopy, vwBarRestore.
+// Пишет в чужое: D.viewer.sess.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от сессии (viewer-2): здесь только что и где нарисовано — частая правка вида. «Кнопка уехала, картинка
@@ -147,8 +148,15 @@
     for (const ev of ['pointerdown', 'mousedown', 'click']) ed.addEventListener(ev, onTool, { capture: true });
     ed.addEventListener('click', (e) => {
       const b = e.target.closest?.('button');
-      if (!e.isTrusted || !b || !/^(Сохранить|Save)$/.test(b.textContent.trim()) || b.disabled) return;
-      if (D.viewer.sess === s && s.ed === ed && s.cur === s.edIdx && !s.switching) D.viewer.switchTo(s.edIdx, null, true);
+      if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || !/^(Сохранить|Save)$/.test(b.textContent.trim())) return;
+      if (D.viewer.sess !== s || s.ed !== ed || s.cur !== s.edIdx) return;
+      // И при программном «Сохранить» (Esc, ✕, листание) копия из чата уже нужна. Подмена src может занять дольше
+      // 800 мс — endSession не должен удалять её как пустую.
+      if (s.fromChat && s.fromChat === s.edTile) {
+        s.fromChat.removeAttribute('data-eo-pending');
+        s.fromChat = null;
+      }
+      if (e.isTrusted && !s.switching) D.viewer.switchTo(s.edIdx, null, true);
     }, { capture: true });
     relayout();
   }
@@ -238,7 +246,8 @@
     const swipe = D.viewer.swiper((d) => D.viewer.goViewer(s.cur + d));
     const down = D.viewer.downSwiper(D.viewer.closeViewer);
     const onWheel = (e) => {
-      if (D.viewer.sess !== s || (!s.kept && (s.ed !== ed || !ed.isConnected))) return removeEventListener('wheel', onWheel, { capture: true }); // после отправки жесты — те же
+      // После отправки остаётся только последняя лента. Обработчики прежних редакторов иначе дублируют каждый жест.
+      if (D.viewer.sess !== s || s.overlay !== el || (!s.kept && !ed.isConnected)) return removeEventListener('wheel', onWheel, { capture: true });
       if (!e.isTrusted) return; // искусственный дубль колеса от claude.ai (clientX=0) — см. гаситель хвоста
       // Идёт штрих (кнопка мыши зажата на холсте) — жест не листает, не закрывает и не масштабирует:
       // второй палец на тачпаде или хвост инерции перелистывали просмотр посреди штриха. Только по e.buttons нельзя —
@@ -248,27 +257,24 @@
       if (tools?.contains(e.target) && tools.scrollHeight > tools.clientHeight) { if (e.ctrlKey) e.preventDefault(); return; }
       if (e.target.closest?.('.eo-vw-set')) return; // над панелью вида жест не листает и не закрывает просмотр
       if (e.target.closest?.('.eo-vw-gal')) { if (e.ctrlKey) e.preventDefault(); return; } // над галереей — её прокрутка
-      const overPanel = html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0);
+      // Поле ввода лежит поверх правой панели, но в DOM оно в колонке чата — проверяем по координате.
+      if (html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0)) return;
+      if (e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) return; // меню прокручивается и при приближении
       // Щипок на тачпаде приходит как wheel с ctrlKey — над просмотром это масштаб картинки, а не страницы.
-      if (e.ctrlKey && !e.metaKey && !overPanel && !e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) {
+      if (e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         D.viewer.zoomTo(s.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY, false);
         return;
       }
       // ⌥ / ⌘ + колесо — масштаб в точке курсора (wheelK).
-      if ((e.altKey || e.metaKey) && !e.ctrlKey && !overPanel && !e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) {
+      if ((e.altKey || e.metaKey) && !e.ctrlKey) {
         e.preventDefault();
         D.viewer.zoomTo(s.z * D.viewer.wheelK(e), e.clientX, e.clientY, false);
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
       // Приближено — жест двигает картинку (и вниз — не закрывает).
-      if (s.z > 1.001 && !overPanel) { e.preventDefault(); D.viewer.zoomPan(e.deltaX, e.deltaY); return; }
-      // Режим «слева»: над правой панелью жест — прокрутка поля ввода и ряда плиток, просмотр не листаем и не закрываем.
-      // По координате, а не по e.target.closest(панель): поле ввода лежит поверх панели, но в DOM оно в колонке чата —
-      // проверка по DOM не срабатывала, и жест над рядом плиток листал просмотр (0.6.64).
-      if (html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0)) return;
-      if (e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) return; // всплывающее меню редактора — его прокрутка
+      if (s.z > 1.001) { e.preventDefault(); D.viewer.zoomPan(e.deltaX, e.deltaY); return; }
       if (down(e)) return e.preventDefault(); // явно вертикально: вниз — закрыть, вверх — ничего
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
@@ -421,8 +427,9 @@
       s.z = Math.max(D.viewer.vwMin(s), Math.min(D.viewer.vwMax(s), (s.z * ob.w) / s.base.w));
       if (Math.abs(s.z - 1) < 0.02) { s.z = 1; s.px = s.py = 0; }
       D.viewer.zoomStop(s);
-      D.viewer.clampPan(s);
     }
+    // При изменении одной высоты окна ширина базы может остаться прежней, а край сдвига уже ближе.
+    if (s.px || s.py) D.viewer.clampPan(s);
     s.imgs.forEach((im, i) => {
       // Перелистнутая (копия) приближена — масштаб и сдвиг прямо в её размере и месте.
       const z = i === s.cur && i !== s.edIdx ? s.z : 1, w = size[i][0] * z, h = size[i][1] * z;

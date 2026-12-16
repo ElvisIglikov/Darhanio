@@ -48,6 +48,17 @@ html:has(aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert]))
    ложились поверх панели. Пока панель выехала, её слой — над ними, под нашими окнами (--eo-z-float) и меню claude.ai (120).
    Вес — повтором класса, не меткой важности (храповик п. 9): выше правил слоя claude.ai. */
 @container style(--eo-q-peek: 1) or style(--eo-q-sheet: 1) { :root aside.dframe-sidebar.dframe-sidebar.dframe-sidebar { z-index: calc(var(--eo-z-float) - 1); } }
+/* ── 46г. (кадры v8: лупы, «Файлы чата» поверх шторки и «+» у «Новой сессии»): слой выше не помогает полосе
+   слева — шторка внутри .epitaxy-root (position: fixed, свой контекст наложения), полоса — на body. Пока шторка выехала
+   над полосой (feat/uizoom.js peekOverSet, html.eo-peek-over), полоса скрыта: visibility — места те же. Шторка узкого
+   окна (--eo-q-sheet, css/52-fullview.css) — во весь экран: и под ней полоса скрыта. С полосой — её всплывающие превью
+   (закладки .eo-bm-prev, HTML .eo-hvp-pop, карточка файла или пачки .eo-hvt-card — с 0.8.597 вместо .eo-hvt-tip у
+   «Файлов чата»). Вес :root и .eo-on — выше «html .eo-hvt.eo-open» (css/57-themes.css) и «.eo-bm-prev.eo-on»,
+   «.eo-hvp-pop.eo-on», «.eo-hvt-card.eo-on». В HVT_DD_ZONE (feat/html-tiles-view.js) карточки нет: мышь сквозь неё.
+   Список — и в feat/uizoom.js PEEK_HIDE (снять фокус). Полоса закладок .eo-bmz
+   гаснет 0,5 с (css/59-bookmarks.css) — без неё в списке лежала поверх выехавшей шторки, пока гасла (круг 6). */
+:root.eo-peek-over :is(.eo-uz, .eo-hvt, .eo-hvt-tip, .eo-bmc, .eo-bmz, .eo-bm-ui, .eo-bm-prev.eo-on, .eo-hvp-pop.eo-on, .eo-hvt-card.eo-on) { visibility: hidden; }
+@container style(--eo-q-sheet: 1) { :root:root :is(.eo-uz, .eo-hvt, .eo-hvt-tip, .eo-bmc, .eo-bmz, .eo-bm-ui, .eo-bm-prev.eo-on, .eo-hvp-pop.eo-on, .eo-hvt-card.eo-on) { visibility: hidden; } }
 /* Значки колонки луп и колонки закладок — размером --eo-uz-i, пока он задан (пишут uiZoomButtons и bookmarks.js в style
    колонки; кнопка наследует — она ближайший контейнер стилей значка). WF2 09.12 (лупы, доводка): признак — @container
    style(), не [style*="--eo-uz-i"]: селектор по атрибуту style на каждую запись в style любого узла (и <html>) объявлял
@@ -62,6 +73,12 @@ html:has(aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert]))
 :is(.eo-uz, .eo-bmc) > :is(.eo-uz-btn, .eo-bmt) { padding: 0 !important; }
 :is(.eo-uz, .eo-bmc) > :is(.eo-uz-btn, .eo-bmt) > svg { flex: none !important; }
 .eo-uz[hidden] { display: none; }
+/* (снимки 295, 302): тело левой панели claude.ai выехало поверх колонки (feat/uizoom.js sideOver) — колонку не
+   рисуем вовсе: ни сквозь панель, ни поверх её значков, наведение и щелчок достаются панели. Место колонки прежнее.
+   Так же номера HTML под лупами (.eo-hvt, feat/html-tiles-view.js), колонка закладок (.eo-bmc) и значок у строки (.eo-bm, круг 4).
+   Круг 2: и карточка «Продолжить», если легла под выехавшую панель (SEL.sideHide, uiZoomButtons): подъём слоя панели
+   ниже держится на классах claude.ai. Галочку и скрины за «+», тянулки панель срезает по рамке (peekCut, feat/uizoom.js). */
+:is(.eo-uz, .eo-hvt, .eo-bmc, .eo-bm, .eo-bmz, .eo-cont).eo-uz-under { visibility: hidden; }
 .eo-uz > .eo-uz-btn { width: var(--eo-uz-w) !important; height: var(--eo-uz-h) !important; display: inline-flex !important;
   position: relative !important; inset: auto !important; margin: 0 !important; transform: none !important; flex: none !important;
   align-items: center; justify-content: center; background: transparent; box-shadow: none; pointer-events: auto; }
@@ -69,6 +86,11 @@ html:has(aside.dframe-sidebar[data-eo-rail] > .dframe-sidebar-body:not([inert]))
 /* лупа с минусом всегда на месте под плюсом (раньше выезжала при наведении, номера под
    ней прыгали вниз и обратно). */
 .eo-uz > .eo-uz-btn:disabled { opacity: 0.35; cursor: default; }
+/* Исключение из общего правила ниже для луп и закрытой кнопки «Файлы чата». Вдали намёк вдвое слабее обычного
+   (0.3, CSS 57). «Скачанное» копирует класс лупы, метки data-eo-near у него нет. */
+html.eo-cols-off .eo-uz:not(:hover, :has(:focus-visible)) > [data-eo-near]:not(.eo-on) { opacity: calc(0.15 + 0.85 * var(--eo-near, 0)); }
+/* На пределе масштаба лупа при наведении остаётся на 0.35. Подводим к этой же яркости, иначе на границе она гаснет с 1 до 0.35. */
+html.eo-cols-off .eo-uz:not(:hover, :has(:focus-visible)) > [data-eo-near]:not(.eo-on):disabled { opacity: calc(0.15 + 0.2 * var(--eo-near, 0)); }
 /* r20-masshtab: колонки скрыты (html.eo-cols-off, feat/uizoom-2.js) — лупы, номера HTML и плитки закладок места в поле не занимают и
    плавают поверх края ленты: не видны, проявляются при наведении или фокусе с клавиатуры (в покое колонка и так
    прозрачная, CSS 57-themes). */

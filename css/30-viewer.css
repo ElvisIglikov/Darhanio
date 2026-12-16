@@ -5,8 +5,8 @@
 .eo-vw-dim * { pointer-events: none !important; } /* лента гаснет вместе с затемнением — уже не нажимается */
 /* сила и тон затемнения, размытие фона и тень под картинкой — блок настроек слева внизу (content.js, viewerLook). */
 html[data-eo-vw-blur] .eo-vw-dim { backdrop-filter: blur(var(--eo-vw-blur)); }
-/* В раскладке «Сверху» панель рисования по центру, на одной линии с ✕; внизу ‹ «1 из 3» ›. Картинка
-   между ними и не заходит ни под то, ни под другое.
+/* По умолчанию панель рисования справа, ‹ «1 из 3» › внизу. В раскладке сверху панель по центру, на одной линии с ✕
+   Вписанная картинка не заходит под панели.
    Поля — content.js (раздел 16, vwInsets → --eo-vw-pt/pr/pb/pl; без них — прежние 54 / 16 / 56). */
 [data-image-annotator-popup] { padding: var(--eo-vw-pt, 54px) var(--eo-vw-pr, 16px) var(--eo-vw-pb, 56px) var(--eo-vw-pl, 16px) !important; } /* 0.6.61: ближе к панели и к «1 из N» */
 [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { bottom: auto !important; top: 12px !important; }
@@ -115,8 +115,12 @@ html[data-eo-vw-zoom$="r"] div.eo-viewer .eo-vw-zgrp { left: auto; right: 16px; 
 html[data-eo-vw-zoom^="t"] div.eo-viewer .eo-vw-set-panel { top: calc(100% + 8px); bottom: auto; }
 html[data-eo-vw-zoom$="r"] div.eo-viewer .eo-vw-set-panel { left: auto; right: 0; }
 .eo-vw-zoom .eo-vw-zbtn { width: 36px; font: 400 22px/1 var(--cds-font-sans, system-ui, sans-serif); }
+/* r24-revizor2 (находка r24-masshtab): ширина подписи — по самой широкой, «1200 %» (четыре цифры, пробел и знак): цифры
+   моноширинные (tabular-nums, 1ch), пробел и «%» — 1.4em (замер в SF: 1.3em; 1.2em давало +1,3 px на 1164 % и 1200 %);
+   «− N % +» одной ширины от 5 до 1200 %, «+» не сдвигается.
+   Было min-width 54px — с 1000 % подпись шире, блок рос на 3 px. */
 .eo-vw-zoom .eo-vw-zlabel {
-  width: auto; min-width: 54px; padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.8);
+  width: auto; min-width: calc(4ch + 1.4em + 12px); padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.8);
 }
 div.eo-viewer:not([data-zoomed]) .eo-vw-zlabel, .eo-lb-zoom:not([data-zoomed]) .eo-vw-zlabel { cursor: default; }
 /* тот же масштаб в родном просмотрщике картинок чата (content.js, lightboxZoom) — над слайдами, как панель рисования. */
@@ -151,7 +155,7 @@ div.eo-viewer :is(.eo-vw-zoom, .eo-vw-nav), .eo-lb-zoom { border-radius: var(--e
   display: grid; gap: 14px;
   background: rgb(40 40 42 / 0.97); color: rgba(255, 255, 255, 0.9);
   border: 0.5px solid rgba(255, 255, 255, 0.12); border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--eo-shadow-pop);
   font: 400 16px/22px var(--cds-font-sans, system-ui, sans-serif); /* крупнее на ~25 % — «всё сжато» */
   animation: eo-pop-in var(--eo-pop-dur) var(--eo-pop-ease); /* как меню */
 }
@@ -276,7 +280,7 @@ html.eo-lb-open [role="dialog"][data-eo-lb-back] { opacity: 1 !important; }
 /* Наши панель рисования, масштаб и номер встают в окно позже нашей анимации (её проявление их не застаёт) — без его
    проявления они выскакивали сразу; проявляем их сами той же кривой. */
 @keyframes eo-lb-in { from { opacity: 0; } }
-html.eo-lb-open [role="dialog"] :is(.eo-lb-tools, .eo-lb-zoom, .eo-lb-set, .eo-num-view) { animation: eo-lb-in 240ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+html.eo-lb-open [role="dialog"] :is(.eo-lb-tools, .eo-lb-zoom, .eo-lb-set, .eo-num-view) { animation: eo-lb-in 120ms cubic-bezier(0.22, 0.8, 0.24, 1); }
 /* Смена режима (content.js, lightboxMode): лента встаёт на место без своей анимации, картинка тянется отдельно. */
 html.eo-lb-snap [data-eo-lb-track], html.eo-lb-snap [data-eo-lb-slide], html.eo-lb-snap img[data-eo-lb-img],
 html.eo-lb-snap [data-eo-lb-back] { transition: none !important; }
@@ -333,6 +337,8 @@ html.eo-vw-left .eo-vw-keep { right: var(--eo-vw-right, 0px) !important; width: 
 /* картинки чата — в том же просмотре (content.js, startChatSession). Слой ловит щелчок мимо (закрыть), как у
    родного просмотрщика; родное окно, которое мы закрываем, и его перелёты не видны (lbHandoff, html.eo-lb-hand). */
 .eo-vw-keep.eo-vw-chat { pointer-events: auto; }
+/* фокус держит сам слой (startChatSession) — без рамки фокуса на весь экран. */
+.eo-vw-keep:focus { outline: none; }
 html.eo-lb-hand body > .rr-block { visibility: hidden !important; }
 /* Панель рисования просмотра чата — копия панели редактора (barClone) на тех же местах, что у редактора поля (раскладка
    html[data-eo-vw-draw], правила выше): сверху по центру, снизу, сбоку — столбиком по середине высоты. */
@@ -359,9 +365,9 @@ div.eo-viewer .eo-vw-count[role="button"] { cursor: pointer; border-radius: 6px;
 div.eo-viewer .eo-vw-count[role="button"]:hover { background: rgba(255, 255, 255, 0.08); }
 div.eo-viewer .eo-vw-count[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); }
 div.eo-viewer .eo-vw-gal {
-  position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 8px; box-sizing: border-box;
+  --eo-gal-pad: 8px; position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: var(--eo-gal-pad); box-sizing: border-box;
   background: rgb(30 30 32 / 0.92); color: rgba(255, 255, 255, 0.9); border: 0.5px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); pointer-events: auto; font: 400 13px/18px var(--cds-font-sans, system-ui, sans-serif);
+  box-shadow: var(--eo-shadow-pop); pointer-events: auto; font: 400 13px/18px var(--cds-font-sans, system-ui, sans-serif);
 }
 div.eo-viewer .eo-vw-gal.eo-vw-gal-in { animation: eo-vw-set-in var(--eo-pop-dur) var(--eo-pop-ease); }
 .eo-switch-veil .eo-vw-gal { animation: none !important; }
@@ -381,8 +387,11 @@ html.eo-vw-cmp div.eo-viewer .eo-vw-gal { display: none; }
 div.eo-viewer .eo-vw-gal .eo-vw-gal-btn[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9) !important; color: #1f1f21 !important; }
 .eo-vw-gal-btn:disabled { opacity: 0.45; cursor: default; }
 .eo-vw-gal-cmp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Полоса — у правого края рамки галереи (П-полосы-09): правый отступ рамки --eo-gal-pad — внутри прокрутки,
+   превью на прежнем месте. */
 .eo-vw-gal-grid {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  margin-right: calc(-1 * var(--eo-gal-pad)); padding-right: var(--eo-gal-pad);
   display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; justify-content: center; /* без max-content ряды сжимались под высоту (60 превью) */
 }
 .eo-vw-thumb {

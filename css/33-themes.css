@@ -3,8 +3,8 @@
    что и пузырь сообщения человека в ленте (--cds-bg-user-message; полупрозрачный, поэтому подходит к любой теме).
    Поле ввода — прежнего цвета.
    Переключатель: дорожка и бегунок — каждый по половине этого цвета, вместе выбранная половина = цвет пузыря. */
-aside.dframe-sidebar { --df-selected: var(--cds-bg-user-message) !important; }
-:is(.df-titlebar, .df-top-row) [role="radiogroup"] {
+:is(aside.dframe-sidebar, [data-eo-lp]) { --df-selected: var(--cds-bg-user-message) !important; }
+:is(.df-titlebar, .df-top-row, header[data-sidebar-top-bar]) [role="radiogroup"] {
   --cds-segmented-control-track: color-mix(in srgb, var(--cds-bg-user-message) 50%, transparent) !important;
   --cds-segmented-control-thumb: color-mix(in srgb, var(--cds-bg-user-message) 50%, transparent) !important;
 }

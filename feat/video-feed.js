@@ -4,14 +4,15 @@
 //   Кадр-превью: по очереди, только у экрана; Вид: полоска под рядом, элемент ролика; Плеер на месте;
 //   Скачать и «Показать в Finder»; Меню: правая кнопка по кадру и плееру, наши пункты в меню плашки; Мышь и клавиши.
 // Стили: css/44-viewer.css.
-// Опоры: D.SEL, D.el, D.feedN, D.feedRows, D.icon, D.menu, D.onStart, D.signal, D.step, D.t, D.unit,
+// Опоры: D.SEL, D.el, D.feedN, D.feedRows, D.icon, D.onStart, D.signal, D.step, D.t, D.unit,
 //   feat/html.js (D.hv.hvFind, D.hv.hvOnMac, D.hv.hvRel +3),
 //   feat/files.js (D.files.fileDlOfFeed, D.files.fileShared, D.files.fileCards +1),
 //   feat/attach-menu.js (D.attach.mediaAt, D.attach.mediaFile, D.attach.mediaAllIcon +1),
 //   feat/video.js (D.video.VID_NAME, D.video.vid, D.video.vidOpen), core/loop.js (D.loop.schedule),
-//   feat/pdf.js (D.pdf.pdfRowOf), kit/toast.js (D.ui.toast), kit/download.js (D.download.save).
-// Зовут: feat/files.js ×2, feat/video.js ×1.
-// Отдаёт D.vfeed: vfCardAt, vfSaveKey, vfStart, vfStop.
+//   feat/html-panel.js (D.hv.hvRead), feat/pdf.js (D.pdf.pdfRowOf), kit/toast.js (D.ui.toast),
+//   kit/download.js (D.download.save), kit/menu-context.js (D.menu.context), kit/menu-inject.js (D.menu.inject).
+// Зовут: feat/files.js ×2, feat/video.js ×1, feat/fullview.js ×1.
+// Отдаёт D.vfeed: vfCardAt, vfSaveKey, vfEsc.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - ролики в ленте — как картинки:
@@ -109,8 +110,7 @@
   }
 
   /* ───── Рамка расширения: файл Мака → Blob (vidfile.html) ───── */
-  let vfFrame = null, vfReady = null, vfAskN = 0;
-  const vfAsks = new Map(); // id → { ok, no }
+  let vfFrame = null, vfReady = null;
   function vfFrameUp() {
     if (vfReady) return vfReady;
     let src = '';
@@ -131,25 +131,16 @@
   }
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!vfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== vfFrame.contentWindow) return;
+    if (!e.isTrusted || !vfFrame || !D.hv.hvExt || e.origin !== D.hv.hvExt || e.source !== vfFrame.contentWindow) return;
     if (d?.darhanio === 'vid-file-ready') vfFrame.eoReady?.();
-    else if (d?.darhanio === 'vid-file' && vfAsks.has(d.id)) {
-      const a = vfAsks.get(d.id);
-      vfAsks.delete(d.id);
-      if (d.blob instanceof Blob) a.ok(d.blob); else a.no(new Error(d.error || 'missing'));
-    }
   }, { signal });
   // Адрес blob: ролика Мака (память — VF_BLOBS последних; играющий и открытый поверх не отпускаем).
   async function vfBlobOf(x) {
     const had = vfBlob.get(x.key);
     if (had) { vfBlob.delete(x.key); vfBlob.set(x.key, had); return had; }
     await vfFrameUp();
-    const id = `v${++vfAskN}`;
-    const b = await new Promise((ok, no) => {
-      vfAsks.set(id, { ok, no });
-      setTimeout(() => { if (vfAsks.delete(id)) no(new Error('time')); }, VF_WAIT);
-      vfFrame.contentWindow.postMessage({ darhanio: 'vid-file', id, url: x.url }, D.hv.hvExt);
-    });
+    const b = await D.hv.hvRead(vfFrame, chrome.runtime.getURL('vidfile.html'), { darhanio: 'vid-file', url: x.url }, VF_WAIT);
+    if (!(b instanceof Blob)) throw new Error(b?.error || 'time');
     const u = URL.createObjectURL(b.type.startsWith('video/') ? b : new Blob([b], { type: /\.webm$/i.test(x.name) ? 'video/webm' : 'video/mp4' }));
     vfBlob.set(x.key, u);
     for (const [k, v] of vfBlob) {
@@ -506,10 +497,14 @@
       if (type === 'click') vfStart(x.key);
     }, { capture: true, signal });
   }
+  // Esc этого нажатия сворачивает плеер на месте: фокус в нём, без ⌘⌥⇧⌃, не во весь экран. По нему же уступает
+  // Esc режима поля (feat/fullview.js: свёрнутое поле, «Весь экран») — ревью Astra круга 5.
+  const vfEsc = (e) => e.key === 'Escape' && !!vfPlay && e.target instanceof Element && vfPlay.el.contains(e.target) &&
+    !document.fullscreenElement && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
   for (const type of ['keydown', 'keyup']) {
     addEventListener(type, (e) => {
       if (!e.isTrusted || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target instanceof Element)) return;
-      if (e.key === 'Escape' && type === 'keydown' && vfPlay && vfPlay.el.contains(e.target) && !document.fullscreenElement) {
+      if (type === 'keydown' && vfEsc(e)) {
         e.preventDefault();
         e.stopPropagation(); // Esc claude.ai (остановить ответ) — не наш
         vfStop({ focus: true });
@@ -556,6 +551,6 @@
   });
   D.onStart(() => D.step('vfStrips', vfStrips, { after: 'pdfSheets' }));
   D.vfeed = {
-    vfCardAt, vfSaveKey, vfStart, vfStop,
+    vfCardAt, vfSaveKey, vfEsc,
   };
 })();

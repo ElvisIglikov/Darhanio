@@ -3,9 +3,13 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.SEL, D.aria.
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Опоры: D.SEL.
+// Зовут: kit/win.js ×1, feat/uizoom.js ×1, feat/file-nums.js ×1, feat/viewer-2.js ×1, core/store.js ×1,
+//   feat/themes.js ×1, feat/nav-pryzhok.js ×1, feat/html-tiles.js ×1, feat/html-tiles-view.js ×1, feat/html-2.js ×1,
+//   feat/fonts.js ×1, feat/uizoom-2.js ×1, feat/mic.js ×1, feat/fullview.js ×1, feat/pole-menu.js ×1,
+//   feat/feed-align.js ×1, feat/feed-polya.js ×1, feat/ext-2.js ×1, feat/mods.js ×1, feat/nav-notes.js ×1,
+//   feat/nav-vidzhet.js ×1.
+// Отдаёт D: KEYS, aria.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - сам D.SEL с общими опорами (лента, поле, шапка, панели) остаётся в core/ns.js: его берут строкой сверху

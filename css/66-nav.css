@@ -3,11 +3,12 @@
    родной строки с открытым меню (data-menu-open на обёртке; нет такого класса — фон наведения). Свой порядок — блок
    flex-колонкой (data-eo-navord), место — style.order. Спрятанная наша строка — data-eo-navhid; в режиме настройки
    спрятанные видны бледными (data-eo-navdim). */
-:is([data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]) .eo-bmnav-ic { display: inline-grid; place-items: center; flex: none !important; width: 20px; height: 20px; mask: none !important; }
+:is([data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin]) .eo-bmnav-ic { display: inline-grid; place-items: center; flex: none !important; width: 20px; height: 20px; mask: none !important; }
 /* значок — span без [data-cds], а claude.ai (/new) растягивает такие дети строки: ._lvj00d > span:not([data-cds])
    { flex: var(--fit,1) }, nav > ._lvj00d > span:not([data-cds]) { mask: var(--fade) } — специфичнее наших правил. Без
    !important значок вставал в span ~106 px по центру, подпись съезжала на 86 px правее «New» и «Search». */
-[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin])[data-eo-on] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); }
+[data-eo-navbox] > :is([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin])[data-eo-on] { background: var(--df-hover, rgba(255, 255, 255, 0.08)); border-radius: 8px; }
+/* Скругление — 8 px, как у строк claude.ai: подсветка всегда скруглённая. */
 [data-eo-navbox] > [data-eo-navhid] { display: none !important; }
 [data-eo-navbox][data-eo-navord] { display: flex; flex-direction: column; }
 /* «Создать» и «Поиск» среди строк блока (свой порядок): обёртка над блоком и сам блок — display: contents, строки — пункты
@@ -19,7 +20,7 @@
    строками (у прочих узлов блока — от 1000: в новой панели в блоке и Избранное с Недавними). Справа у строки — глаз и
    ручка: длинная подпись («Запланированные задачи») под ними гаснет, не лезет под значки. */
 [data-eo-navbox][data-eo-navedit]::after { content: ''; display: block; flex: none; height: 40px; order: 999; }
-[data-eo-navbox][data-eo-navedit] > :is([data-eo-navtop], [data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin], [data-eo-navmore], [data-nav-item], :has([data-nav-item])) { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
+[data-eo-navbox][data-eo-navedit] > :is([data-eo-navtop], [data-eo-bmnav], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin], [data-eo-navmore], [data-nav-item], :has([data-nav-item])) { -webkit-mask-image: var(--eo-navedit-mask); mask-image: var(--eo-navedit-mask); }
 [data-eo-navflat] > [data-eo-navbox][data-eo-navedit]::after { order: -400; }
 :root { --eo-navedit-mask: linear-gradient(to left, transparent 52px, #000 64px); }
 html:has(> body > .eo-navedit) { --eo-q-navedit: 1; }
@@ -63,3 +64,12 @@ html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-n
 [data-eo-notesmode] > :not([data-row-key="label:recents"], :has([aria-current="page"])),
 [data-eo-notesmode] > :not([data-row-key]) > :not(:has([aria-current="page"])) { display: none; }
 .eo-snotes { box-sizing: border-box; min-height: 200px; padding: 2px 0 8px; }
+/* Виджет на месте заметок: калькулятор или календарь — следом за
+   карточкой заметок, заметки на это время спрятаны; карточка — как у заметок слева (ext/notes.css, [data-side]). */
+.eo-snotes:has(+ .eo-navvid) { display: none; }
+.eo-navvid { box-sizing: border-box; min-height: 200px; padding: 2px 0 8px; }
+.eo-navvid > * { box-sizing: border-box; height: 100%; border-radius: 10px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.eo-navvid > .eo-cal { padding-top: 6px; overflow: auto; }
+/* Строка календаря в карточке (~270 px) с «Нед Мес Год» не влезала: месяц сжимался в букву, ✕ вылезал за край (снимок
+   r25-levaya cal-amber-1440). Вид — из «⋯» календаря и клавишами ↑↓; в окне переключатель на месте. */
+.eo-navvid .eo-cal-seg { display: none; }

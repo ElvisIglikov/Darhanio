@@ -6,13 +6,14 @@
 // Опоры: D.SEL, D.html, D.pct, D.signal, D.t, D.unit,
 //   feat/viewer-2.js (D.viewer.sess, D.viewer.drawn, D.viewer.endSession +6),
 //   feat/viewer.js (D.viewer.SLIDERS, D.viewer.SLIDE_MS, D.viewer.applyViewMode +3),
+//   feat/viewer-3.js (D.viewer.layoutViewer, D.viewer.relayout, D.viewer.vwBarEl +3),
 //   feat/themes-2.js (D.themes.setViewerLook, D.themes.LOOK_PRESETS, D.themes.LOOK_MAX +2),
 //   feat/viewer-4.js (D.viewer.zoomReset, D.viewer.PAN_KEY, D.viewer.arrowPan +2),
-//   feat/viewer-3.js (D.viewer.layoutViewer, D.viewer.relayout, D.viewer.vwBarEl +3),
-//   feat/themes.js (D.themes.CUSTOM_ACTIVE), feat/annot.js (D.annot.q), feat/fullview.js (D.fullview.turnBusy),
-//   feat/viewer-7.js (D.viewer.lbz), feat/video.js (D.video.vid).
-// Зовут: feat/viewer-3.js ×6, feat/viewer-7.js ×2, kit/overlay.js ×1, feat/viewer.js ×1, feat/viewer-2.js ×1,
-//   feat/themes-2.js ×1, feat/watchdog.js ×1.
+//   feat/annot.js (D.annot.q, D.annot.press), feat/themes.js (D.themes.CUSTOM_ACTIVE),
+//   feat/fullview.js (D.fullview.turnBusy), feat/viewer-7.js (D.viewer.lbz), core/loop.js (D.loop.schedule),
+//   kit/overlay.js (D.overlay.add).
+// Зовут: feat/viewer-3.js ×6, feat/viewer-7.js ×2, feat/viewer.js ×1, feat/viewer-2.js ×1, feat/themes-2.js ×1,
+//   feat/watchdog.js ×1.
 // Отдаёт D.viewer: lookFill, goViewer, saveBtn, closeViewer, zoomBar, lookBlock, showReal, switchTo.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -31,6 +32,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, html, signal } = D;
+  D.SEL.add('prosmotr', { vwOpenMenu: '[role="menu"][data-open], [role="listbox"][data-open], .eo-ctx' });
   /* ── Блок настроек просмотра ──
      тот же блок и в просмотрщике картинок чата (lightboxZoom, s = lbz), вид один — darhanio.viewer-look.
      Значок слева внизу (ось «−» и линия «1 из 3», CSS 33) → панель: пресеты и ползунки затемнения, размытия фона и тени
@@ -189,8 +191,11 @@
     if (!s?.ed?.isConnected || s.switching) return;
     if (saveAndClose()) return;
     const own = D.annot.q(s.ed, ['Закрыть', 'Close']);
-    if (own) own.click();
-    else {
+    if (own) {
+      // Чистую копию из ленты можно снять сразу. Позднее удаление после второго Esc вернуло бы фокус полю.
+      if (s.fromChat && !D.viewer.drawn(s.ed)) s.discard = true;
+      own.click();
+    } else {
       // Esc на document закрывает редактор, но «остановить ответ» claude.ai слушает его дальше (document без захвата или
       // window): при идущем ходе — последний слушатель захвата document гасит Esc после слушателей claude.ai.
       if (D.fullview.turnBusy()) document.addEventListener('keydown', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
@@ -203,8 +208,8 @@
     if (!b || s.edIdx < 0) return;
     const p = switchTo(s.edIdx, null, true); // снимок рисунка берётся сразу, до нажатия
     b.click();
-    await p;
-    if (D.viewer.sess === s) goViewer(Math.min(i, s.imgs.length - 1));
+    // Без нового редактора goViewer снова увидит тот же рисунок и зациклит сохранение.
+    if ((await p) && D.viewer.sess === s) goViewer(Math.min(i, s.imgs.length - 1));
   }
   // После прокрутки часть ряда скрыта за краем панели.
   // Для обоих щелчков мимо берём видимые границы, иначе скрытые инструменты перекрывают фон.
@@ -266,7 +271,7 @@
   // с той же картинкой.
   async function switchTo(i, label, saving = false) {
     const s = D.viewer.sess;
-    const link = D.viewer.tiles()[i]?.querySelector('[data-cds="CardLink"]');
+    const link = D.viewer.tiles()[i]?.querySelector(SEL.cardLink);
     const close = D.annot.q(s.ed, ['Закрыть', 'Close']);
     const bar = D.viewer.toolbarRow(s.ed);
     if (!link || (!close && !saving) || !bar) return;
@@ -314,8 +319,11 @@
     html.classList.add('eo-switching');
     try {
       if (!saving) close.click();
-      await D.viewer.until(() => !s.ed.isConnected);
-      const link2 = saving ? await D.viewer.until(() => D.viewer.tiles()[i]?.querySelector('[data-cds="CardLink"]')) : link; // плитка после сохранения новая
+      if (!(await D.viewer.until(() => !s.ed.isConnected))) {
+        s.closeAfterSwitch = false; // старому редактору уже отправили «Закрыть» или «Сохранить», второй раз не нажимаем
+        return;
+      }
+      const link2 = saving ? await D.viewer.until(() => D.viewer.tiles()[i]?.querySelector(SEL.cardLink)) : link; // плитка после сохранения новая
       if (!link2 || D.viewer.sess !== s) return;
       link2.click();
       let ed = null;
@@ -347,39 +355,46 @@
       }
       const btn = !label ? null : ed.querySelector(`button[aria-label="${CSS.escape(label)}"]`) || [...ed.querySelectorAll('button')].find((x) => x.textContent.trim() === label);
       // Инструменты переключаются: редактор помнит последний выбранный, и если он тот же — второе нажатие его бы сняло.
-      if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+      if (btn && btn.getAttribute('aria-pressed') !== 'true') (btn.getAttribute('aria-haspopup') ? D.annot.press(btn) : btn.click());
       D.viewer.vwBarRestore(ed, barTop);
       html.classList.remove('eo-ann-fresh'); // переоткрыт в той же сессии — не «свежий»: выбранный инструмент виден сразу (раздел 9)
+      return !s.closeAfterSwitch;
     } finally {
       veil.remove();
       html.classList.remove('eo-switching');
       s.switching = false;
+      if (D.viewer.sess === s && !s.ed?.isConnected) D.loop.schedule();
+      else if (D.viewer.sess === s && s.closeAfterSwitch) { s.closeAfterSwitch = false; closeViewer(); }
     }
   }
 
   // Esc при несохранённом рисунке — тоже сохранить и закрыть, без «Удалить аннотации?».
-  addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && e.isTrusted && lookOpenBox()) { // открыта панель вида (и в просмотрщике чата) — закрываем только её
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      lookToggle(D.viewer.sess || D.viewer.lbz, false, true, lookOpenBox());
-      return;
-    }
-    if (e.key !== 'Escape' || !e.isTrusted || e.target.closest?.(D.SEL.field)) return;
-    if (document.querySelector('[role="menu"][data-open], .eo-ctx')) return; // Esc закрывает открытое меню
-    if (D.video.vid) return; // поверх открыт плеер видео (раздел 45) — Esc сначала закрывает его
-    // Галерея превью: Esc по очереди — сравнение, галерея, потом сам просмотр.
-    if (D.viewer.sess?.gal?.open && D.viewer.sess.overlay) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (!D.viewer.cmpOff(D.viewer.sess)) D.viewer.galToggle(false);
-      return;
-    }
-    if (D.viewer.sess?.kept) D.viewer.endSession(); // просмотр после отправки — своего «Закрыть» у него нет
-    else if (!saveAndClose()) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  }, { capture: true, signal });
+  // Один Esc — один слой: панель вида → сравнение → галерея → просмотр. Без рисунка тоже закрываем через ✕, чтобы Esc не
+  // дошёл до «остановить ответ». Разбор Esc — общий, D.overlay (kit/overlay.js, E5; шаг 8а: раньше свой
+  // слушатель E7): слой 'field' группы 'viewer' открыт, пока есть лента просмотра (sess.overlay) или открыта панель вида
+  // (просмотра поля или просмотрщика чата, lbz). С меню, плеером, окнами решает порядок открытия: меню поверх просмотра
+  // закрывается первым. el — затемнение, лента, панель вида и редактор claude.ai (диалог; при переключении их два): он
+  // свой, Esc из него — просмотру. Из поля ввода Esc не наш, кроме полей панели вида (field). Удержание Esc (repeat) — без
+  // действия: иначе второе «Сохранить» и галерея с просмотром одним нажатием.
+  signal.addEventListener('abort', D.overlay.add({
+    id: 'field', group: 'viewer', prio: 2011,
+    isOpen: () => !!(D.viewer.sess?.overlay || lookOpenBox()),
+    el: () => {
+      const s = D.viewer.sess;
+      return [s?.dim, s?.keep, s?.overlay, lookOpenBox(), ...(s ? document.querySelectorAll('[data-image-annotator-popup]') : [])];
+    },
+    field: (t) => !!lookOpenBox()?.contains(t),
+    close: (why, e) => {
+      if (why !== 'esc') return closeViewer(); // открылся другой просмотрщик (closeOthers)
+      if (e?.repeat) return;
+      const s = D.viewer.sess, box = lookOpenBox();
+      if (box) return lookToggle(s || D.viewer.lbz, false, true, box);
+      if (s.gal?.open) {
+        if (!D.viewer.cmpOff(s)) D.viewer.galToggle(false);
+      } else if (s.switching) s.closeAfterSwitch = true;
+      else closeViewer();
+    },
+  }));
 
   /* ← → листают просмотр поля (приближено — сперва двигают картинку). ↓ больше не закрывает; закрыть — жест двумя пальцами вниз, Esc, ✕, щелчок
      мимо. Фокус в поле ввода (режим «слева», человек печатает), в тексте на картинке, на ползунке или открыто меню —
@@ -388,7 +403,7 @@
     if (!D.viewer.PAN_KEY[e.key]) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.target.closest?.(`${D.SEL.field}, [role="slider"], [role="menu"], [role="listbox"]`)) return;
-    if (document.querySelector('[role="menu"][data-open], [role="listbox"][data-open], .eo-ctx')) return;
+    if (document.querySelector(SEL.vwOpenMenu)) return;
     if (!D.viewer.sess?.overlay) return;
     // Приближено — стрелки двигают картинку (arrowPan); листаем, только когда в ту сторону двигать некуда.
     if (D.viewer.arrowPan(e, D.viewer.sess, D.viewer.zoomLim, D.viewer.zoomPan)) { e.preventDefault(); e.stopImmediatePropagation(); return; }

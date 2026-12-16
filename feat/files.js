@@ -3,14 +3,15 @@
 //
 // Разделы: 58. Кнопка «Скачать» у карточки файла.
 // Стили: css/26-files.css, css/43-files.css, css/54-files.css, css/65-files.css.
-// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.menu, D.ru, D.signal, D.t,
+// Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.on, D.signal, D.t,
 //   feat/html.js (D.hv.hvBase, D.hv.hvFind, D.hv.hvOnMac +4),
+//   feat/video.js (D.video.VID_FILE, D.video.mediaSrc, D.video.videoSrcOf +1),
 //   feat/attach-menu.js (D.attach.mediaAt, D.attach.mediaFile, D.attach.mediaAllIcon +1),
-//   feat/video.js (D.video.VID_FILE, D.video.videoSrcOf, D.video.VID_NAME),
 //   feat/video-feed.js (D.vfeed.vfSaveKey, D.vfeed.vfCardAt), feat/select.js (D.select.selEnter, D.select.selSet),
-//   kit/toast.js (D.ui.toast), feat/html-menu.js (D.hv.hvNewTab), core/loop.js (D.loop.schedule).
-// Зовут: feat/attach-menu.js ×7, feat/video-feed.js ×4, feat/select.js ×4, core/loop-2.js ×1, feat/bookmarks-2.js ×1,
-//   feat/select-3.js ×1.
+//   kit/toast.js (D.ui.toast), kit/download.js (D.download.save), feat/html-menu.js (D.hv.hvNewTab),
+//   core/loop.js (D.loop.schedule), kit/menu-inject.js (D.menu.inject).
+// Зовут: feat/attach-menu.js ×7, feat/video-feed.js ×4, feat/select.js ×4, core/loop-2.js ×1, feat/html-menu.js ×1,
+//   feat/html-2.js ×1, feat/bookmarks-2.js ×1, feat/select-3.js ×1.
 // Отдаёт D.files: fileDlOf, fileDlGo, fileDlRun, rowFileCards, fileCards, fileDlOfFeed, fileShared, DL_IMG,
 //   isMediaCard, miHideNativeDl, dlLayoutKey, fileDlButtons, miTop, cardMenuItem.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -40,7 +41,7 @@
      пункт «Скачать» в родном меню правой кнопки (TXT, картинки, прочие; у PDF/HTML он уже есть в нашем меню). Качает
      a[download] на копию claude.ai (/files/<id>/contents, отдаёт attachment), а файл только в среде сессии — родная кнопка
      «Download» карточки: без fetch, байты мимо расширения. */
-  const DL_FILE = /\/files\/[^/?#]+\/contents(?=[?#]|$)/;
+  const DL_FILE = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/;
   // Адрес и имя копии файла у карточки; нет адреса — null (кнопку не ставим, не выдумываем). shared — у родителя карточки
   // есть и другие карточки (несколько картинок в сообщении): его a[download] не её, кнопка встаёт сразу за самой карточкой.
   function fileDlOf(card, shared) {
@@ -71,17 +72,20 @@
       const vd = card.querySelector('video');
       const vs = vd && (vd.getAttribute('src') || vd.querySelector('source[src]')?.getAttribute('src'));
       const inner = card.querySelector('img, a[href], button, [role="button"]');
-      const v = vs ? new URL(vs.replace(D.video.VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href : inner ? D.video.videoSrcOf(inner)?.src || '' : '';
-      if (!v || new URL(v).origin !== location.origin) return null;
+      const v = vs ? D.video.mediaSrc(vs) : inner ? D.video.videoSrcOf(inner)?.src || '' : '';
+      if (!DL_FILE.test(v) && !/^blob:https:\/\/claude\.ai\//.test(v)) return null;
       const vn = [t, card.querySelector('[title]')?.getAttribute('title'), im?.getAttribute('alt'), card.querySelector('bdi')?.textContent]
         .find((x) => x && D.video.VID_NAME.test(x));
       return { host, href: v, key: v, name: vn ? D.hv.hvBase(vn.trim()) : '' };
     }
-    const href = new URL(src.replace(D.video.VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href;
+    const href = D.video.mediaSrc(src, true);
     const name = im.getAttribute('data-image-file-name') || im.getAttribute('alt') || (t && D.hv.hvBase(t)) || '';
     return { host, href, key: href, name };
   }
+  // Не на D.download.save (шаг 6а): копию claude.ai с именем он качает через fetch в память, а здесь — ссылкой,
+  // байты мимо страницы (большие ролики); имя всё равно даёт сервер (Content-Disposition перебивает a[download]).
   function fileDlGo(href, name) {
+    if (!DL_FILE.test(href) && !/^(?:blob:https:\/\/claude\.ai\/|data:)/.test(href)) return;
     const t = document.createElement('a');
     t.href = href;
     t.download = name || '';
@@ -125,8 +129,9 @@
     if (!(k in m.f)) m.f[k] = fileDlOf(card, shared);
     return m.f[k];
   }
-  // Файл этого Мака — копией с диска (chrome.downloads по file://, фон darhanio:dl-files), не через сервер claude.ai. Папки
-  // относительного пути не знаем — ищем (hvAskFolder). Нет права «Загрузки» — файл открывается вкладкой (hvNewTab).
+  // Файл этого Мака — копией с диска (D.download.save: file:/// → фон darhanio:dl-files, chrome.downloads), не через сервер
+  // claude.ai. Папки относительного пути не знаем — ищем (hvAskFolder). Нет права «Загрузки» — файл открывается вкладкой
+  // (hvNewTab); фона нет (старая копия после автообновления) — «обнови страницу»; Chrome отказал — «Не вышло скачать».
   function fileDlLocal(found) {
     const miss = () => D.ui.toast(D.hv.HV_TEXT.nopath(found.raw || found.name));
     if (!found.url) {
@@ -134,12 +139,12 @@
       D.hv.hvAskFolder(found).then((x) => (x?.url ? fileDlLocal(x) : miss()));
       return;
     }
-    let ask;
-    try { ask = chrome.runtime.sendMessage({ type: 'darhanio:dl-files', files: [{ url: found.url, filename: found.name }] }); } catch { return D.ui.toast(D.hv.HV_TEXT.noext); }
-    ask.then((r) => {
-      if (!r?.granted) { D.hv.hvNewTab(found); D.ui.toast(D.t('Нет права «Загрузки» — файл открыт во вкладке', 'No “Downloads” permission — file opened in a tab'), 3200); return; }
-      if (r.ids?.[0] == null) D.ui.toast(D.t(`Не вышло скачать «${found.name}»`, `Couldn’t download “${found.name}”`));
-    }, () => D.ui.toast(D.hv.HV_TEXT.noext));
+    D.download.save(found.url, { name: found.name }).then((r) => {
+      const err = r.bad[0]?.err;
+      if (err === 'noext') return D.ui.toast(D.hv.HV_TEXT.noext);
+      if (err === 'perm') { D.hv.hvNewTab(found); D.ui.toast(D.t('Нет права «Загрузки» — файл открыт во вкладке', 'No “Downloads” permission — file opened in a tab'), 3200); return; }
+      if (err) D.ui.toast(D.t(`Не вышло скачать «${found.name}»`, `Couldn’t download “${found.name}”`));
+    });
   }
   // был обход всех карточек на каждую (сотни карточек длинного чата — сотни тысяч сравнений на проход update());
   // теперь счёт карточек по родителю — один раз на список.
@@ -158,10 +163,10 @@
      бокс; обёртка display: contents поля не держит — круг 3: кнопка ложилась на имя и размер) резервирует справа поле
      «кнопка + зазор», кнопка входит в него отрицательным отступом (CSS .eo-dl-pair) — перенос строки разлучить их не
      может. Пара — только если поле на деле применилось; иначе кнопка — обычная ячейка ряда (может уйти строкой ниже, имя
-     не закроет). Места на «↓ Скачать» нет (карточка + 104 px шире ряда) — квадрат ↓ 36×36, подпись остаётся в подсказке;
-     карточку тогда сжимает max-width ряда. Ширина карточки, сжатой рядом, ровно «ряд − 104» — это тоже «места нет», иначе
+     не закроет). Места на «↓ Скачать» нет (карточка + --eo-dl-full шире ряда) — квадрат ↓ 36×36, подпись остаётся в подсказке;
+     карточку тогда сжимает max-width ряда. Ширина карточки, сжатой рядом, ровно «ряд − поле» — это тоже «места нет», иначе
      квадрат не вернулся бы никогда. Пишем атрибут и класс, только если значение другое. */
-  const DL_FULL = 104, DL_SQ = 44; // .eo-dl 96 / 36 px + зазор ряда 8 px (content.css, .eo-dl)
+  const DL_FULL = 104, DL_SQ = 44; // пока CSS не пришёл — обычные 96 / 36 px + зазор ряда 8 px (css/26-files.css)
   const dlNoBox = new WeakSet(); // где поле не применилось — не пробуем снова (иначе перекладка крутила бы цикл)
   /* WF2 09.12 (Г6, смена чата lenta-4000): было «чтение стилей и ширин → запись поля → чтение marginInlineEnd → запись
      классов» по каждой карточке — каждое чтение после записи прошлой карточки пересчитывало стили и раскладку всего
@@ -179,8 +184,12 @@
       for (let el = j.card.parentElement; el && el !== row; el = el.parentElement) if (getComputedStyle(el).display !== 'contents') box = el;
       const s = getComputedStyle(row);
       const rowW = row.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-      j.sq = box.getBoundingClientRect().width + DL_FULL >= rowW - 1;
+      j.full = parseFloat(s.getPropertyValue('--eo-dl-full')) || DL_FULL;
+      j.sq = box.getBoundingClientRect().width + j.full >= rowW - 1;
       j.pair = /flex/.test(s.display) && s.flexDirection === 'row' && s.columnGap === '8px' && !dlNoBox.has(box);
+      // В 212 px (окно 900 px) после резерва под ↓ у имени оставалось около 25 px.
+      j.below = j.pair && j.sq && s.flexWrap === 'wrap' && rowW < 260;
+      if (j.below) { j.pair = false; j.sq = false; }
       j.rbox = box;
     }
     for (const j of jobs) {
@@ -191,13 +200,15 @@
     for (const j of jobs) if (!j.skip && j.pair) j.mie = parseFloat(getComputedStyle(j.rbox).marginInlineEnd);
     for (const j of jobs) {
       if (j.skip) continue;
-      if (j.pair && j.mie !== (j.sq ? DL_SQ : DL_FULL)) {
+      // На шагах шрифта по 5 % поле бывает дробным. Округление CSS не должно навсегда отключать пару.
+      if (j.pair && Math.abs((j.mie || 0) - (j.sq ? DL_SQ : j.full)) >= 0.1) {
         dlNoBox.add(j.rbox);
         j.rbox.removeAttribute('data-eo-dl-box');
         j.pair = false;
       }
       if (j.b.classList.contains('eo-dl-pair') !== j.pair) j.b.classList.toggle('eo-dl-pair', j.pair);
       if (j.b.classList.contains('eo-dl-sq') !== j.sq) j.b.classList.toggle('eo-dl-sq', j.sq);
+      if (j.b.classList.contains('eo-dl-below') !== j.below) j.b.classList.toggle('eo-dl-below', j.below);
       j.box = j.pair ? j.rbox : null;
     }
   }
@@ -210,6 +221,8 @@
      шрифтов, классы html. Свои метки и кнопки помним сами —
      без обхода всей ленты. */
   const dlBoxOn = new Set(), dlBtnOn = new Set(); // где стоит data-eo-dl-box; наши кнопки ↓
+  // Текст ответа общий перевод не трогает (kit/text.js). Меняем только подпись своей кнопки.
+  D.on('lang', () => { for (const b of dlBtnOn) b.lastElementChild.textContent = D.hv.HV_TEXT.download; });
   const dlFitMemo = new WeakMap(); // кнопка → { n, lk, card, box }
   let dlFonts = 0;
   document.fonts?.addEventListener?.('loadingdone', () => { dlFonts++; }, { signal });
@@ -251,7 +264,7 @@
       dlPs = { rows, ps };
     }
     k += `|${dlRoN}|${dlPsN}`;
-    for (const p of dlPs.ps) if (p) { const s = getComputedStyle(p); k += `|${s.fontFamily}|${s.fontSize}|${s.fontWeight}|${s.fontStyle}`; }
+    for (const p of dlPs.ps) if (p) { const s = getComputedStyle(p); k += `|${s.fontFamily}|${s.fontSize}|${s.fontWeight}|${s.fontStyle}|${s.getPropertyValue('--eo-dl-full')}`; }
     return k;
   }
   /* (ответ с 3 PNG и 2 PDF: «всё посъезжало… «Скачать» зачем-то там»): кнопка без пары — ряд не
@@ -309,7 +322,7 @@
       b.className = 'eo-dl';
       b.dataset.key = f.key;
       if (f.href) b.dataset.href = f.href;
-      b.title = f.name ? `${D.hv.HV_TEXT.download} «${f.name}»` : D.hv.HV_TEXT.download;
+      b.title = f.name ? D.t(`Скачать «${f.name}»`, `Download “${f.name}”`) : D.hv.HV_TEXT.download;
       b.setAttribute('aria-label', b.title);
       const label = document.createElement('span');
       label.textContent = D.hv.HV_TEXT.download;
@@ -389,11 +402,10 @@
     if (!items.length) return;
     cardMenuFor = null;
     const { f } = w;
-    const ru = D.ru();
     const hideNativeDl = () => miHideNativeDl(menu);
     if (f.local) {
       // Наш — сверху, со значком. Сначала наш: полосу под наш блок miTop берёт копией родной — до того, как родную спрячем.
-      miTop(menu, miClone(menu, items, D.hv.hvIcon('download', 16), ru ? 'Скачать файл' : 'Download file', () => fileDlLocal(f.local), 'data-eo-dl-item'));
+      miTop(menu, miClone(menu, items, D.hv.hvIcon('download', 16), D.t('Скачать файл', 'Download file'), () => fileDlLocal(f.local), 'data-eo-dl-item'));
       hideNativeDl();
       return;
     }
@@ -402,16 +414,16 @@
     const disk = f.disk && !D.vfeed?.vfCardAt(w.top);
     // claude.ai с 06.12 (не у всех) сам ставит в это меню «Download file» — второй пункт не дублируем.
     if (disk || ![...items].some((i) => /^(download|скачать)(?!\p{L})/iu.test(i.textContent.trim()))) {
-      miTop(menu, miClone(menu, items, D.hv.hvIcon('download', 16), ru ? 'Скачать' : 'Download', () => fileDlRun(f), 'data-eo-dl-item'));
+      miTop(menu, miClone(menu, items, D.hv.hvIcon('download', 16), D.t('Скачать', 'Download'), () => fileDlRun(f), 'data-eo-dl-item'));
       if (disk) hideNativeDl();
     }
     // картинка или ролик — и «Скачать все (N)»: все картинки и ролики того же ответа.
     const hit = D.attach.mediaAt(w.ev.target);
     const all = hit ? hit.all.map(D.attach.mediaFile).filter(Boolean) : [];
-    if (all.length > 1) miTop(menu, miClone(menu, items, D.attach.mediaAllIcon(), `${ru ? 'Скачать все' : 'Download all'} (${all.length})`, () => D.attach.mediaSaveAll(all), 'data-eo-dl-all'));
+    if (all.length > 1) miTop(menu, miClone(menu, items, D.attach.mediaAllIcon(), D.t(`Скачать все (${all.length})`, `Download all (${all.length})`), () => D.attach.mediaSaveAll(all), 'data-eo-dl-all'));
     // «Выбрать» (было «Выделить») — режим выбора с этой карточкой (раздел 63).
     const selEl = w.top.closest('[data-cds="MessageAttachments"] > [data-cds^="MessageAttachments"]') || w.top;
-    if (selEl.matches('[data-eo-sel]:not([data-eo-sel="na"])')) miTop(menu, miClone(menu, items, D.hv.hvIcon('check', 16), ru ? 'Выбрать' : 'Select', () => { D.select.selEnter(); D.select.selSet(selEl, true); }, 'data-eo-sel-item'));
+    if (selEl.matches('[data-eo-sel]:not([data-eo-sel="na"])')) miTop(menu, miClone(menu, items, D.hv.hvIcon('check', 16), D.t('Выбрать', 'Select'), () => { D.select.selEnter(); D.select.selSet(selEl, true); }, 'data-eo-sel-item'));
   }
   // Родной «Скачать файл» (через сервер) прячем вместе с полосой над ним, если под ней больше ничего не видно (ролик Мака —
   // feat/video-feed.js, ссылка и вид D — здесь). Наши пункты с той же подписью не трогаем.
@@ -430,8 +442,9 @@
   function miClone(menu, items, iconNode, label, run, mark) {
     const item = ([...items].find((i) => !i.hasAttribute('data-eo-mi-top')) || items[0]).cloneNode(true); // образец — родной пункт, не наш
     item.style.removeProperty('display'); // образец мог быть спрятанным родным «Скачать» — копия видна
-    for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls']) item.removeAttribute(a);
+    for (const a of ['id', 'title', 'aria-label', 'aria-labelledby', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls']) item.removeAttribute(a);
     item.setAttribute(mark, '');
+    item.querySelectorAll(SEL.menuPartId).forEach((x) => x.removeAttribute('id')); // id подписи остаётся только у родного пункта
     item.tabIndex = -1;
     const icon = item.querySelector('svg, [data-cds="Icon"]');
     const ic = document.createElement('span');

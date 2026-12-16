@@ -1,15 +1,18 @@
-// feat/pole-menu.js — правая кнопка в поле ввода: наше меню «Вырезать, Копировать, Вставить» и «Шрифт ›» (размер, отступ, яркость и шрифт поля); «Шрифт ленты» в меню правой кнопки ленты.
+// feat/pole-menu.js — правая кнопка в поле ввода: наше меню «Вырезать, Копировать, Вставить» и «Шрифт ›» (размер, отступ, яркость и шрифт поля); «Шрифт ›» в меню правой кнопки ленты.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.menu, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
+// Опоры: D.KEYS, D.SEL, D.T, D.el, D.html, D.icon, D.on, D.onStart, D.pct, D.signal, D.step, D.t,
 //   feat/fonts.js (D.fonts.panelFontLoad, D.fonts.fontOf, D.fonts.setFont +3),
-//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows, D.uizoom.zoomMenuItems),
+//   feat/uizoom-2.js (D.uizoom.padsVal, D.uizoom.padRows, D.uizoom.zoomMenuItems +1),
 //   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS), core/store.js (D.store.get, D.store.set),
 //   feat/feed-align.js (D.align.justifyOn, D.align.setJustify), feat/bookmarks.js (D.bm.bmFeed, D.bm.bmAt),
-//   kit/toast.js (D.ui.toast), core/loop.js (D.loop.schedule).
-// Зовут: core/loop.js ×1, feat/fullview.js ×1.
-// Отдаёт D.pole: fit, pads.
+//   kit/toast.js (D.ui.toast), feat/tiles.js (D.tiles.domSid), core/loop.js (D.loop.schedule),
+//   kit/menu-context.js (D.menu.context), kit/menu-inject.js (D.menu.inject), kit/menu.js (D.menu.open).
+// Зовут: feat/themes-menu.js ×2, feat/uizoom.js ×1, core/loop.js ×1, feat/uizoom-2.js ×1, feat/fullview.js ×1,
+//   feat/bookmarks-2.js ×1.
+// Отдаёт D.pole: fit, pads, feedLook, feedFonts, stepRow, feedItems.
+// Пишет в чужое: D.hv.HV_ICONS.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - родное меню Chrome в поле — полтора десятка строк, нужны из них три; наше — «Вырезать», «Копировать», «Вставить»,
@@ -39,6 +42,7 @@
     'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2']);
   const MAC = /Mac/.test(navigator.platform);
   const pasteKey = MAC ? '⌘V' : 'Ctrl+V';
+  const clipboardTip = (key) => D.t(`Нет доступа к буферу — ${key}`, `No clipboard access — ${key}`);
 
   // Выделение внутри поля (не пустое) — копия диапазона; нет — null.
   function selIn(ed) {
@@ -48,44 +52,76 @@
   }
   // Фокус и выделение — как при открытии меню.
   function back(ctx) {
-    if (!ctx.ed.isConnected) return false;
+    if (!ctx.ed.isConnected || (ctx.range && !ctx.ed.contains(ctx.range.commonAncestorContainer))) return false;
     ctx.ed.focus({ preventScroll: true });
     if (ctx.range) { const s = getSelection(); s.removeAllRanges(); s.addRange(ctx.range); }
     return true;
   }
-  function cutCopy(ctx, kind) {
-    if (!back(ctx)) return;
-    const text = ctx.range?.toString() || '';
-    if (document.execCommand(kind)) return;
+  const command = (kind) => { try { return document.execCommand(kind); } catch { return false; } };
+  async function cutCopy(ctx, kind) {
+    if (!ctx.range || ctx.range.collapsed || !back(ctx)) return D.ui.toast(D.t('Выделите текст заново', 'Select the text again'));
+    const text = ctx.range.toString();
+    if (command(kind)) return;
+    if (!text) return D.ui.toast(D.t('Выделите текст заново', 'Select the text again'));
     // execCommand не вышел (редко: нет активации) — текстом через буфер; вырезать — ещё удалить выделенное
-    navigator.clipboard.writeText(text).then(() => { if (kind === 'cut' && back(ctx)) document.execCommand('delete'); },
-      () => D.ui.toast(D.t(`Нет доступа к буферу — ${MAC ? '⌘' : 'Ctrl+'}${kind === 'cut' ? 'X' : 'C'}`, `No clipboard access: ${MAC ? '⌘' : 'Ctrl+'}${kind === 'cut' ? 'X' : 'C'}`), 3000));
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      if (signal.aborted) return;
+      const key = (MAC ? '⌘' : 'Ctrl+') + (kind === 'cut' ? 'X' : 'C');
+      return D.ui.toast(clipboardTip(key), 3000);
+    }
+    if (!signal.aborted && kind === 'cut' && (ctx.range.toString() !== text || !back(ctx) || !command('delete'))) {
+      D.ui.toast(D.t('Текст скопирован, но удалить его не удалось', 'Text copied, but it couldn’t be deleted'), 3500);
+    }
   }
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
   async function paste(ctx) {
+    const sid = D.tiles.domSid(); // r-d-input: пока читали буфер, могли уйти в другой чат
     let list;
     try { list = await navigator.clipboard.read(); }
-    catch { D.ui.toast(D.t(`Нет доступа к буферу — ${pasteKey}`, `No clipboard access: ${pasteKey}`), 3000); return; }
-    const dt = new DataTransfer();
+    catch { if (!signal.aborted) D.ui.toast(clipboardTip(pasteKey), 3000); return; }
+    const failed = () => D.ui.toast(D.t(`Не удалось вставить. Попробуйте ${pasteKey}`, `Couldn’t paste. Try ${pasteKey}`), 3500);
+    let dt;
+    try { dt = new DataTransfer(); } catch { return failed(); }
     for (const it of list) {
+      // r-d-input: в одном ClipboardItem несколько форматов одного снимка. Вложение нужно одно.
+      let image = false;
       for (const type of it.types) {
+        if (image && type.startsWith('image/')) continue;
         try {
           const b = await it.getType(type);
-          if (type === 'text/plain' || type === 'text/html') { if (!dt.getData(type)) dt.setData(type, await b.text()); }
-          else if (type.startsWith('image/')) dt.items.add(new File([b], `image.${EXT[type] || 'png'}`, { type }));
+          if (type === 'text/plain' || type === 'text/html') {
+            const text = await b.text();
+            if (text && !dt.getData(type)) dt.setData(type, text);
+          } else if (type.startsWith('image/') && b.size) {
+            dt.items.add(new File([b], `image.${EXT[type] || 'png'}`, { type }));
+            image = true;
+          }
         } catch (err) { reportError(err); } // один вид не прочёлся — остальные вставим
       }
     }
-    if (!dt.types.length || !back(ctx)) return;
-    ctx.ed.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    if (signal.aborted || sid !== D.tiles.domSid()) return;
+    if (!dt.types.length) return failed();
+    if (!back(ctx)) return D.ui.toast(D.t('Поле ввода изменилось. Повторите вставку', 'The message box changed. Paste again'), 3500);
+    try {
+      const was = ctx.ed.textContent;
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      ctx.ed.dispatchEvent(ev);
+      // У синтетического paste нет штатной вставки Chrome. Текст не взяли ни редактор, ни обработчик страницы.
+      if (!ev.defaultPrevented && !dt.files.length && dt.getData('text/plain') && ctx.ed.textContent === was) {
+        await new Promise((done) => setTimeout(done, 80)); // редактор может отработать позже, как в D.prompt.insert
+        if (!signal.aborted && ctx.ed.textContent === was) failed();
+      }
+    } catch { failed(); }
   }
   // Пункт «Вставить» серый: запрет сайта на буфер, а при разрешении — пустой буфер. «Спросить» — оставляем живым.
   async function pasteState(btn) {
     let st = 'prompt';
     try { st = (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch { st = 'prompt'; } // не узнать — пункт живой
-    let off = st === 'denied', tip = off ? D.t(`Нет доступа к буферу — ${pasteKey}`, `No clipboard access: ${pasteKey}`) : '';
+    let off = st === 'denied', tip = off ? clipboardTip(pasteKey) : '';
     if (st === 'granted') {
       try { const l = await navigator.clipboard.read(); off = !l.some((x) => x.types.length); } catch { off = false; } // не прочёлся — пусть решит нажатие
+      if (off) tip = D.t('Буфер обмена пуст', 'Clipboard is empty');
     }
     if (!off || !btn.isConnected) return;
     const had = document.activeElement === btn;
@@ -115,7 +151,9 @@
   // ползунки «Дополнительно → Шрифты → Отступ / Яркость → Поле ввода».
   const mark = () => { const s = D.hv.hvIcon('check', 16); s.classList.add('eo-ctx-mark'); return s; };
   const val = (x) => (typeof x === 'function' ? x() : x); // край ступеней — число или функция (поля ленты: колонки, место тексту)
-  function stepRow({ label, icon, title, tips, get, step, min, max, def, fmt }) {
+  // host — значок меню «Оформление» (feat/themes-menu.js icon): строка его вида (eo-theme-item eo-pad-row, как «Отступы ›»),
+  // без host — строка D.menu (eo-ctx-item, место галочки).
+  function stepRow({ label, icon, title, tips, get, step, min, max, def, fmt, host }) {
     const btns = {};
     const step1 = D.el('span', { class: 'eo-pf-step' });
     const refresh = () => {
@@ -139,53 +177,58 @@
       btns[id] = b;
       step1.append(b);
     }
-    const name = D.el('span', null, label);
-    const row = D.el('div', { class: 'eo-ctx-item eo-pf-size', role: 'group', 'aria-label': label, title },
-      mark(), ic(icon), name, step1);
+    const name = D.el('span', host ? { class: 'eo-theme-name' } : null, label);
+    const row = host ? D.el('div', { class: 'eo-theme-item eo-pad-row eo-pf-look', role: 'group', 'aria-label': label, title }, host(icon), name, step1)
+      : D.el('div', { class: 'eo-ctx-item eo-pf-size eo-pf-bezmetki', role: 'group', 'aria-label': label, title }, mark(),
+        typeof icon === 'string' ? ic(icon) : icon, name, step1); // узел — значок из D.icon («Масштаб», feat/uizoom.js zoomRow)
     row.eoLang = refresh;
     refresh();
     return row;
   }
   // r21-yazyk4: число с единицей («100 %», «0 пкс») и «Вернуть …» собраны из слова и числа — у строки нет пары D.t,
   // relabel (kit/text.js) их не переводит; открытое меню пересобирает их по смене языка тем же refresh.
-  D.on('lang', () => { for (const r of document.querySelectorAll('.eo-pf-size')) r.eoLang?.(); });
+  D.on('lang', () => { for (const r of document.querySelectorAll('.eo-pf-size, .eo-pf-look')) r.eoLang?.(); });
   /* r21-lenta-menu: «Отступ»
      ленты — как у поля, от краёв в пкс: поля ленты слева и справа вместе, та же настройка, что «Оформление →
-     Отступы» (feat/uizoom-2.js feedGet / feedSet, шаг FEED_STEP; разные стороны — сдвигаются обе, разница остаётся).
+     Отступы» (feat/uizoom-2.js feedGet / feedSet, шаг — сетка feedNext; разные стороны — сдвигаются обе, разница остаётся).
      Не уже колонки луп (FEED_MIN.left); тексту некуда сужаться — «+» гаснет (feedRoom). Колонки скрыты (масштаб от 140 %
      или выбор человека) — ступени те же: поля от узкого COLS_PAD, добавка сверх обычных (r24-otstupy, feedSide).
      Межстрочный — своей строкой (D.fonts.LOOK.pad.chat). */
   // Значение строки «Отступы ›» открытого меню ленты (feat/feed-polya.js, пустое место и закладка) — свежее: движок
   // меню считает его при построении, а поля ленты меняют и «Отступы ›», и «Шрифт ленты › Отступ» (ревью).
   const padsFresh = () => { for (const v of document.querySelectorAll('.eo-ctx > [data-eo-sub="pads"] > .eo-ctx-val')) v.textContent = D.uizoom.padsVal(); };
-  function feedPadRow(tips) {
+  function feedPadRow(tips, host) {
     const U = D.uizoom;
-    const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedGet(s) + d * U.FEED_STEP : U.FEED_DEF[s]); padsFresh(); };
+    const both = (d) => { for (const s of ['left', 'right']) U.feedSet(s, d ? U.feedNext(s, U.feedGet(s), d) : U.FEED_DEF[s]); padsFresh(); };
     return stepRow({ label: D.t('Отступ', 'Padding'), icon: 'fontPad', title: D.t('Поля ленты слева и справа', 'Feed margins, left and right'),
       tips, get: () => U.feedGet('left'), step: both,
-      min: () => U.FEED_MIN.left, max: () => (U.feedRoom() ? U.FEED_MAX : U.feedGet('left')),
-      def: U.FEED_DEF.left, fmt: (n) => `${n}${D.t(' пкс', ' px')}` });
+      // Край — по обеим сторонам (круг 4, ревью Astra 4): одна упёрлась — направление гаснет, иначе «−», «+» меняли разницу (68/26 → 54/26 → 68/40).
+      min: () => (U.feedGet('right') <= U.FEED_MIN.right ? U.feedGet('left') : U.FEED_MIN.left),
+      max: () => (U.feedRoom() && U.feedGet('right') < U.FEED_MAX ? U.FEED_MAX : U.feedGet('left')),
+      def: U.FEED_DEF.left, fmt: (n) => `${n}${D.t(' пкс', ' px')}`, host });
   }
-  const lookRows = (area) => (sub) => {
+  // Строки «Размер», «Отступ» (у ленты — ещё «Межстрочный»), «Яркость» области; host — вид «Оформления» (stepRow).
+  const lookList = (area, host) => {
     const F = D.fonts;
     const sizeTip = area === 'chat' ? D.t('Текст ленты', 'Feed text')
       : html.classList.contains('eo-dock') ? D.t('Текст поля и панели', 'Box and panel text') : D.t('Текст поля', 'Box text');
     const look = (kind, label, icon, tips) => {
       const s = F.LOOK[kind][area];
       return stepRow({ label, icon, title: s.hint, tips, get: () => F.lookOf(kind, area), step: (d) => F.lookStep(kind, area, d),
-        min: s.min, max: s.max, def: s.def, fmt: (n) => F.lookText(kind, area, n) });
+        min: s.min, max: s.max, def: s.def, fmt: (n) => F.lookText(kind, area, n), host });
     };
     const more = [D.t('Меньше', 'Less'), D.t('Больше', 'More')];
-    sub.prepend(
+    return [
       // размер области — тот же, что ползунок «Дополнительно → Шрифты → Размер шрифта»; 70…150 %
       stepRow({ label: D.t('Размер', 'Size'), icon: 'sizeA', title: sizeTip,
         tips: [D.t('Мельче', 'Smaller'), D.t('Крупнее', 'Larger')], get: () => F.sizeOf(area), step: (d) => F.sizeStep(area, d),
-        min: F.FS_MIN, max: F.FS_MAX, def: F.FS_DEFAULT, fmt: (n) => D.pct(n) }),
-      ...(area === 'chat' ? [feedPadRow(more), look('pad', D.t('Межстрочный', 'Line spacing'), 'fontLead', more)]
+        min: F.FS_MIN, max: F.FS_MAX, def: F.FS_DEFAULT, fmt: (n) => D.pct(n), host }),
+      ...(area === 'chat' ? [feedPadRow(more, host), look('pad', D.t('Межстрочный', 'Line spacing'), 'fontLead', more)]
         : [look('pad', D.t('Отступ', 'Padding'), 'fontPad', more)]),
       look('bright', D.t('Яркость', 'Brightness'), 'fontBright', [D.t('Тусклее', 'Dimmer'), D.t('Ярче', 'Brighter')]),
-      D.el('div', { class: 'eo-ctx-sep' }));
+    ];
   };
+  const lookRows = (area) => (sub) => sub.prepend(...lookList(area), D.el('div', { class: 'eo-ctx-sep' }));
   // Значки строк «Отступ» (текст в рамке) и «Яркость» (солнце) — в общий набор, как у соседних зон (feat/feed-align.js).
   Object.assign(D.hv.HV_ICONS, {
     fontPad: ['M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z', 'M8.5 9.5h7', 'M8.5 12.5h7', 'M8.5 15.5h4'],
@@ -203,6 +246,7 @@
   const ALIGN_KEY = 'darhanio.align.pole';
   const justifyOn = () => D.store.get(ALIGN_KEY) !== 'left';
   const setJustify = (on) => { D.store.set(ALIGN_KEY, on ? null : 'left'); D.loop.schedule(); };
+  addEventListener('storage', (e) => { if (e.key === ALIGN_KEY || e.key === null) D.loop.schedule(); }, { signal }); // выбор в другой вкладке
   const alignName = (on) => (on ? D.t('По ширине', 'Justify') : D.t('Слева', 'Left'));
   function poleAlign() {
     const on = justifyOn();
@@ -224,7 +268,7 @@
      (D.uizoom.padRows с источником POLE_PADS), ключи свои. По умолчанию 20 и 20: слева — как у claude.ai (рамка 8,
      обёртка 4, ps-[8px] прокрутки поля), справа у него 12 — уже левого (снимок 262: «справа отступ меньше»). Ставим
      замером: где текст сейчас — отступы прокрутки поля (.epitaxy-prompt-input) правим на разницу (CSS 61,
-     html[data-eo-pole-pad]); полоса прокрутки и растяжка прокрутки высокого поля (CSS 22) учтены замером. Подсказка-
+     html[data-eo-pole-pad]); полоса прокрутки и растяжка прокрутки поля до края рамки (CSS 22, раздел 27) учтены замером. Подсказка-
      заглушка лежит от того же края, что прокрутка, — слева у неё тот же отступ. Не уже 12: столько текст стоит от рамки
      без отступов прокрутки (рамка 8, обёртка 4). Тексту не уже POLE_TEXT_MIN (с «Отступом» шрифта с обеих сторон):
      «+» гаснет, а поле, суженное после выбора, ставит отступы уже выбранных (poleFit) — выбор хранится, шире — вернётся.
@@ -273,12 +317,58 @@
     html.style.removeProperty('--eo-pole-pe');
   }
   signal.addEventListener('abort', polePadOff);
+  /* П-полосы-09: полоса прокрутки поля —
+     у правого края рамки. Прокрутку текста (ближайшая к ProseMirror с overflow auto — у claude.ai и в макетах она на разной
+     глубине) CSS 22 растягивает вправо на --eo-sb-out: замер от края содержимого её родителя до края рамки изнутри — все
+     отступы между ними (рамки claude.ai, обёртки, боков этажа), какие есть. Растяжка родителя не двигает — замер без петли.
+     Не в строке (eo-pline, этаж 1): там текст между кнопками, прокрутки нет. */
+  let sbEl = null;
+  function poleSbOff() {
+    if (!sbEl) return;
+    sbEl.removeAttribute('data-eo-sb-edge');
+    sbEl.style.removeProperty('--eo-sb-out');
+    sbEl.style.removeProperty('--eo-sb-t');
+    sbEl.style.removeProperty('--eo-sb-b');
+    sbEl = null;
+  }
+  signal.addEventListener('abort', poleSbOff);
+  function poleSbEdge(card, pm, row) {
+    let sc = null;
+    if (!row) for (let e = pm; e && e !== card && !sc; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) sc = e;
+    if (sc && sc.closest('[data-eo-floor="1"]')) sc = null;
+    if (sbEl !== sc) poleSbOff();
+    if (!sc) return;
+    const c = card.getBoundingClientRect();
+    if (!(c.width > 100)) return; // поле скрыто — держим поставленное
+    // Сперва все чтения, потом записи (ревью Astra, круг 2): чтение после записи --eo-sb-out заставляло браузер заново
+    // раскладывать поле в каждом кадре сужения.
+    const par = sc.parentElement, pcs = getComputedStyle(par), ccs = getComputedStyle(card), scs = getComputedStyle(sc);
+    const pr = par.getBoundingClientRect(), s = sc.getBoundingClientRect();
+    // Свой правый край прокрутки без растяжки: край содержимого родителя плюс её левое поле — у claude.ai в боковом чате
+    // прокрутка сдвинута влево (margin-left −8 px), и полоса вставала в 8 px от рамки (живой замер 15.12: правый край
+    // прокрутки 1492 при рамке 1500). Левое поле CSS 22 не трогает (ставит только правое) — замер без петли.
+    const edge = pr.right - (parseFloat(pcs.borderRightWidth) || 0) - (parseFloat(pcs.paddingRight) || 0) + (parseFloat(scs.marginLeft) || 0);
+    const v = `${Math.max(0, Math.round((c.right - (parseFloat(ccs.borderRightWidth) || 0) - edge) * 10) / 10)}px`;
+    // Полоса у края — и у скругления рамки: прокрутка начинается у верха рамки («Весь экран», 14.12) — бегунок вылезал за
+    // угол. Жёлоб (CSS 22) отступает сверху и снизу на радиус угла минус то, что уже есть между прокруткой и краем рамки.
+    // Верх прокрутки растяжка вбок не двигает; низ — разве что у короткого поля, где полосы нет: замер до записи верен.
+    const t = `${Math.max(0, Math.ceil((parseFloat(ccs.borderTopRightRadius) || 0) - (s.top - c.top)))}px`;
+    const b = `${Math.max(0, Math.ceil((parseFloat(ccs.borderBottomRightRadius) || 0) - (c.bottom - s.bottom)))}px`;
+    if (sc.style.getPropertyValue('--eo-sb-out') !== v) sc.style.setProperty('--eo-sb-out', v);
+    if (sc.style.getPropertyValue('--eo-sb-t') !== t) sc.style.setProperty('--eo-sb-t', t);
+    if (sc.style.getPropertyValue('--eo-sb-b') !== b) sc.style.setProperty('--eo-sb-b', b);
+    if (!sc.hasAttribute('data-eo-sb-edge')) sc.setAttribute('data-eo-sb-edge', '');
+    sbEl = sc;
+  }
   function polePads() {
     const card = document.querySelector(SEL.prompt)?.querySelector(SEL.composerCard);
     const pm = card?.querySelector(SEL.pm);
-    const sc = pm?.closest(SEL.promptInput);
-    if (!sc || !card.contains(sc)) return;
     const cl = html.classList, row = cl.contains('eo-pline') || (cl.contains('eo-full') && !cl.contains('eo-open'));
+    if (pm) poleSbEdge(card, pm, row); else poleSbOff();
+    const sc = pm?.closest(SEL.promptInput);
+    // Поле без .epitaxy-prompt-input (новая сессия /code) — отступы, оставшиеся от чата, снимаем: CSS 22 ставит их и на
+    // прокрутку с полосой, а здесь их никто не меряет.
+    if (!sc || !card.contains(sc)) { if (pm) polePadOff(); return; }
     if (row || card.querySelector('[data-eo-floor]')) { polePadOff(); return; }
     const c = card.getBoundingClientRect(), p = pm.getBoundingClientRect();
     if (!(c.width > 100) || !p.width) return; // поле скрыто — держим поставленное
@@ -293,7 +383,10 @@
   D.onStart(() => D.step('polePads', polePads, { after: 'fullView' }));
   // Этаж раскрытого поля (feat/fullview.js pminView) — те же отступы: fit(ширина рамки) — { left, right, pad }, px (pad —
   // «Отступ» шрифта внутри редактора: начало текста — left + pad). pads — короткий проход поля (core/loop.js polePass).
-  D.pole = { fit: (w) => { poleW = w; return { ...poleFit(w), pad: poleFpad() }; }, pads: polePads };
+  // feedLook(icon) и feedFonts() — строки «Шрифт ленты ›» меню «Оформление» (feat/themes-menu.js): ступени ленты
+  // его вида (icon — его значки) и пункты шрифтов ленты — те же, что у меню «Шрифт ленты» из меню сообщения ниже.
+  D.pole = { fit: (w) => { poleW = w; return { ...poleFit(w), pad: poleFpad() }; }, pads: polePads,
+    feedLook: (icon) => lookList('chat', icon), feedFonts: () => fontItems('chat'), stepRow }; // stepRow — и «Скрины» (feat/uizoom-2.js)
 
   // «Отступы» ставит polePads полю открытого чата (первое .epitaxy-chat-panel .epitaxy-prompt) — у других полей пункта нет.
   const poleOwn = (ed) => !!document.querySelector(SEL.prompt)?.querySelector(SEL.composerCard)?.contains(ed);
@@ -330,33 +423,21 @@
   }));
 
   /* Лента (r20-pole, ~): правая кнопка
-     по сообщению — родное меню claude.ai, сверху наш пункт «Шрифт ленты» (kit/menu-inject.js: сверху, со значком, под
-     ним полоса, стрелка «›» — more; подменю в родное меню механизм не ставит). Выбор — наше меню на месте родного: те же
+     по сообщению — родное меню claude.ai, сверху наш пункт «Шрифт ленты ›» (kit/menu-inject.js: сверху, со значком, под
+     ним полоса, стрелка «›» — more). Подменю — наше меню сбоку от строки (r25-shrift): те же
      строки, что «Шрифт ›» поля, для области «Лента чата» (Размер, Отступ — поля ленты, Межстрочный, Яркость, шрифт
      darhanio.font.chat; r21-lenta-menu). */
   signal.addEventListener('abort', D.menu.inject.add({
     id: 'feed-font', menu: 'any', prio: 5,
     // цель правой кнопки у родного меню сообщения — не сам текст, а служебный узел claude.ai в теле колонки чата (рядом с
     // лентой, не в ней): поэтому колонка чата, а не лента; кнопки «⋯» (trig), карточки файлов и поле — мимо
-    match: (c) => (!c.trig && c.src?.closest?.(SEL.chatPanelSel) && !c.src.closest(SEL.fileCard) && !c.src.closest(SEL.promptEdAny)
-      ? { menu: c.menu, col: c.src.closest(SEL.chatPanelSel) } : null),
-    items: ({ menu, col }) => {
-      let r = menu.getBoundingClientRect(); // место родного меню — до его закрытия (выбор сперва закрывает родное)
-      const at = () => { const n = menu.getBoundingClientRect(); if (n.width) r = n; return { x: r.left, y: r.top }; };
-      return [{ id: 'feed-font', icon: ic('fontA'), label: D.t('Шрифт ленты', 'Feed font'), tip: D.t('Размер, отступ, яркость', 'Size, padding, brightness'), more: true,
-        run: () => {
-          // родное меню закрывается по Esc и, уходя, отдаёт фокус сообщению — наше открываем после его ухода, иначе
-          // фокус уезжал из нашего меню и стрелки не шли (живой стенд r20-pole)
-          const p = at();
-          let n = 0;
-          const go = () => (menu.isConnected && ++n < 30 ? requestAnimationFrame(go)
-            // r21-lenta-menu: якорь — колонка чата. Без якоря меню закрывала любая прокрутка (kit/menu.js, feat/viewer-8.js), а
-            // «−» у размера, межстрочного и полей ужимает ленту — внизу она подкручивается сама, меню закрывалось на каждый
-            // щелчок; у «Шрифт ›» поля якорь — поле, ленту оно не держит. Прокрутка ленты (в колонке) меню не закрывает.
-            : requestAnimationFrame(() => D.menu.open({ id: 'feed-font', at: p, anchor: col, label: D.t('Шрифт ленты', 'Feed font'), items: fontItems('chat'), build: lookRows('chat') })));
-          go();
-        } }];
-    },
+    match: (c) => !c.trig && !!c.src?.closest?.(SEL.chatPanelSel) && !c.src.closest(SEL.fileCard) && !c.src.closest(SEL.promptEdAny),
+    // r25-shrift: подменю — сбоку от строки, родное
+    // меню остаётся (kit/menu-inject.js, more). Имя — «Шрифт ленты», как в «Оформлении» и меню пустого места ленты
+    // Якорь — строка: прокрутка ленты меню не закрывает (feat/viewer-8.js — закрывает то, что двигает якорь).
+    items: () => [{ id: 'feed-font', icon: ic('fontA'), label: D.t('Шрифт ленты', 'Feed font'), tip: D.t('Размер, отступ, яркость', 'Size, padding, brightness'), more: true,
+      run: (e, c, o) => D.menu.open({ id: 'feed-font', anchor: o.anchor, place: 'side', focus: o.kb, onClose: o.onClose,
+        label: D.t('Шрифт ленты', 'Feed font'), items: fontItems('chat'), build: lookRows('chat') }) }],
   }));
 
   /* пустое место ленты (между строками, ниже последней — там, где нет ни строки под закладку, ни текста) — наше
@@ -384,7 +465,7 @@
     { id: 'pads', icon: ic('margins'), label: D.t('Отступы', 'Margins'), value: () => D.uizoom.padsVal(), build: (sub) => sub.append(...D.uizoom.padRows(ic, padsFresh)) },
     // «Шрифт ленты» — как пункт в родном меню сообщения (выше): одно название в ленте
     { id: 'font', icon: ic('fontA'), label: D.t('Шрифт ленты', 'Feed font'), value: () => face(D.fonts.fontOf('chat')), sub: () => fontItems('chat'), build: lookRows('chat') },
-    { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems() },
+    { id: 'zoom', icon: 'uz-in', label: D.t('Масштаб', 'Zoom'), sub: () => D.uizoom.zoomMenuItems(), build: D.uizoom.zoomBuild },
   ];
   D.pole.feedItems = feedItems;
   const FEED_OWN = 'a[href], img, video, canvas, svg, button, input, textarea, select, [contenteditable="true"], [role="button"], [role="menu"], [role="dialog"], pre, code, .epitaxy-codeblock, details, summary';

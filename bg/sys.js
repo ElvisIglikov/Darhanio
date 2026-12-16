@@ -24,6 +24,7 @@
 // Только file:// — к ним есть доступ (host_permissions); чужие сайты не трогаем. Ответ: файл прочитан — { ok: true, title }
 // (title '' — заголовка в файле нет; h — отпечаток содержимого), не прочитан — { error: 'read' } (content.js спросит ещё раз).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:title' || typeof msg.url !== 'string' || !msg.url.startsWith('file:')) return;
   fetch(msg.url).then((r) => r.text()).then((t) => {
     // Комментарии — мимо: в заготовке HTML (SkilZZZ/templates) в комментарии сверху есть «<title> — «N · …»»,
@@ -53,7 +54,7 @@ const lmSeen = new Map(); // адрес → обещание ответа
 // Сам Мак и локальная сеть (та же проверка — feat/feed-links.js lkLocal): имя без точки, localhost, .local и
 // подобные, частные IPv4 и IPv6.
 const lmLocal = (host) => {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  const h = host.replace(/^\[|\]$|\.+$/g, '').toLowerCase();
   return (!h.includes('.') && !h.includes(':')) || /(^|\.)(localhost|local|lan|home|internal|intranet)$/.test(h)
     || /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)
     || /^(::1?$|::ffff:|f[cd][0-9a-f]{0,2}:|fe[89ab][0-9a-f]?:)/.test(h);
@@ -71,14 +72,14 @@ const lmAttrs = (tag) => {
 async function linkMeta(url) {
   let u;
   try { u = new URL(url); } catch { return { error: 'bad' }; }
-  if (!/^https?:$/.test(u.protocol) || lmLocal(u.hostname)) return { error: 'bad' };
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || lmLocal(u.hostname)) return { error: 'bad' };
   if (!(await chrome.permissions.contains({ origins: [`${u.origin}/*`] }))) return { error: 'perm' };
   const r = await fetch(u.href, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(LM_WAIT),
     headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } });
   const end = new URL(r.url || u.href);
-  if (lmLocal(end.hostname)) { r.body?.cancel().catch(() => null); return { error: 'bad' }; }
+  if (end.username || end.password || lmLocal(end.hostname)) { r.body?.cancel().catch(() => null); return { error: 'bad' }; }
   if (!r.ok) { r.body?.cancel().catch(() => null); return { ok: false, status: r.status }; }
-  const https = (s) => { if (!s) return ''; try { const x = new URL(lmText(s, 2000), end); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
+  const https = (s) => { if (!s) return ''; try { const x = new URL(lmText(s, 2000), end); return x.protocol === 'https:' && !lmLocal(x.hostname) ? x.href : ''; } catch { return ''; } };
   const out = { ok: true, status: r.status, url: end.href, title: '', desc: '', image: '', site: '', icon: end.protocol === 'https:' ? `${end.origin}/favicon.ico` : '' };
   const type = r.headers.get('content-type') || '';
   // Не страница: картинка — она же и картинка карточки, прочее (архив, PDF) — только домен.
@@ -112,6 +113,7 @@ async function linkMeta(url) {
   return out;
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:link-meta' || typeof msg.url !== 'string') return;
   let p = lmSeen.get(msg.url);
   if (!p) {
@@ -144,6 +146,7 @@ async function ktSystem() {
   return data;
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:sys') return;
   (async () => {
     if (!(await chrome.permissions.contains({ permissions: ['system.cpu', 'system.memory'] }))) return { granted: false };
@@ -157,7 +160,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 // Синхронизация с («синхронизируйся с ним»): свежий ответ /usage claude.ai (раз в 90 с, content.js
 // weekFetch) — ему же, POST /limits { at, usage }: трей показывает то же число в ту же минуту, а не своё пятиминутное.
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:kt-limits' || !msg.usage) return;
   (async () => {
     if (!(await chrome.permissions.contains({ origins: KT_ORIGINS })) || !(await ktSystem())) return;
@@ -174,7 +178,8 @@ const bmMenuMake = (visible = false, title = 'Добавить закладку'
 // пункты меню значка (bg/icon.js) — в том же removeAll, после него: иначе removeAll снёс бы их
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() => { bmMenuMake(); iconMenuMake(); }));
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (msg?.type !== 'darhanio:bm-menu' || sender.frameId !== 0) return;
+  if (!fromChat(sender)) return;
+  if (msg?.type !== 'darhanio:bm-menu') return;
   const title = typeof msg.title === 'string' && msg.title ? msg.title.slice(0, 60) : undefined; // язык вкладки claude.ai
   chrome.contextMenus.update(BM_MENU, { visible: !!msg.on, ...(title ? { title } : {}) }, () => { if (chrome.runtime.lastError) bmMenuMake(!!msg.on, title); });
 });
@@ -188,37 +193,59 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 // «bmshot-index» в chrome.storage.local).
 // снимок — крупное превью при наведении (было 320 px — для миниатюры); не влезло в хранилище — старые снимки вон.
 const BM_SHOTS = 150;
+let bmShotQ = Promise.resolve(); // снимки разных окон делят один список id
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'darhanio:bm-shot' || !sender.tab || sender.frameId !== 0 || !/^[a-z0-9]{4,16}$/.test(msg.id || '')) return;
+  if (!fromChat(sender)) return;
+  if (msg?.type !== 'darhanio:bm-shot' || !/^[a-z0-9]{4,16}$/.test(msg.id || '')) return;
   (async () => {
-    const url = await chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: 'jpeg', quality: 90 });
+    // captureVisibleTab снимает активную вкладку окна. Отбрасываем и быстрый переход туда и обратно.
+    if (!sender.tab.active || !sender.url) return reply({ ok: false });
+    const { id, windowId } = sender.tab;
+    let changed = false, url;
+    const activated = (info) => { if (info.windowId === windowId && info.tabId !== id) changed = true; };
+    const checkTab = async () => {
+      const t = await chrome.tabs.get(id);
+      if (changed || !t.active || t.windowId !== windowId || t.url !== sender.url || t.pendingUrl) throw new Error('bookmark-tab-changed');
+    };
+    chrome.tabs.onActivated.addListener(activated);
+    try {
+      await checkTab();
+      url = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 });
+      await checkTab();
+    } finally { chrome.tabs.onActivated.removeListener(activated); }
     const bmp = await createImageBitmap(await (await fetch(url)).blob());
-    const k = bmp.width / (msg.vw || bmp.width);
-    const r = msg.rect || {};
-    const sx = Math.max(0, Math.round((r.x || 0) * k)), sy = Math.max(0, Math.round((r.y || 0) * k));
-    const sw = Math.max(1, Math.min(bmp.width - sx, Math.round((r.w || bmp.width / k) * k)));
-    const sh = Math.max(1, Math.min(bmp.height - sy, Math.round((r.h || bmp.height / k) * k)));
-    const W = Math.min(600, sw), H = Math.max(1, Math.round(sh * W / sw));
-    const c = new OffscreenCanvas(W, H);
-    const g = c.getContext('2d');
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
-    bmp.close();
+    let c;
+    try {
+      const k = bmp.width / (msg.vw || bmp.width);
+      const r = msg.rect || {};
+      const sx = Math.max(0, Math.round((r.x || 0) * k)), sy = Math.max(0, Math.round((r.y || 0) * k));
+      const sw = Math.max(1, Math.min(bmp.width - sx, Math.round((r.w || bmp.width / k) * k)));
+      const sh = Math.max(1, Math.min(bmp.height - sy, Math.round((r.h || bmp.height / k) * k)));
+      const W = Math.min(600, sw), H = Math.max(1, Math.round(sh * W / sw));
+      c = new OffscreenCanvas(W, H);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
+    } finally { bmp.close(); }
     const buf = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.72 })).arrayBuffer());
     let bin = '';
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    const key = `bmshot:${msg.id}`;
-    const { 'bmshot-index': idx0 = [] } = await chrome.storage.local.get('bmshot-index');
-    const idx = [...idx0.filter((x) => x !== msg.id), msg.id];
-    const drop = idx.splice(0, Math.max(0, idx.length - BM_SHOTS));
-    // r17-hranenie: снимок — в IndexedDB расширения (bg/blobs.js), в chrome.storage.local — только список id.
-    const val = { d: `data:image/jpeg;base64,${btoa(bin)}`, at: Date.now() };
-    try { await blobPut({ [key]: val }, drop.map((x) => `bmshot:${x}`)); } catch (e) {
-      if (e?.name !== 'QuotaExceededError') throw e; // r17-prov-hranenie: сбой базы, а не место — старые снимки не трогаем
-      const old = idx.splice(0, Math.ceil((idx.length - 1) / 2)); // места нет — старшая половина снимков
-      await blobPut({ [key]: val }, [...drop, ...old].map((x) => `bmshot:${x}`));
-    }
-    await chrome.storage.local.set({ 'bmshot-index': idx });
+    const save = bmShotQ.then(async () => {
+      const key = `bmshot:${msg.id}`;
+      const { 'bmshot-index': idx0 = [] } = await chrome.storage.local.get('bmshot-index');
+      const idx = [...idx0.filter((x) => x !== msg.id), msg.id];
+      const drop = idx.splice(0, Math.max(0, idx.length - BM_SHOTS));
+      // r17-hranenie: снимок — в IndexedDB расширения (bg/blobs.js), в chrome.storage.local — только список id.
+      const val = { d: `data:image/jpeg;base64,${btoa(bin)}`, at: Date.now() };
+      try { await blobPut({ [key]: val }, drop.map((x) => `bmshot:${x}`)); } catch (e) {
+        if (e?.name !== 'QuotaExceededError') throw e; // r17-prov-hranenie: сбой базы, а не место — старые снимки не трогаем
+        const old = idx.splice(0, Math.ceil((idx.length - 1) / 2)); // места нет — старшая половина снимков
+        await blobPut({ [key]: val }, [...drop, ...old].map((x) => `bmshot:${x}`));
+      }
+      await chrome.storage.local.set({ 'bmshot-index': idx });
+    });
+    bmShotQ = save.catch(() => false); // сбой одной записи не мешает следующей
+    await save;
     reply({ ok: true });
   })().catch((e) => reply({ ok: false, err: String(e?.message || e) }));
   return true;

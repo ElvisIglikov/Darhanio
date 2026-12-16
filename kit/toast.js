@@ -4,16 +4,18 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/38-toast.css.
 // Опоры: D.motion, D.signal, D.t.
-// Зовут: feat/html-tiles-view.js ×2, feat/bookmarks.js ×2, feat/ext-api.js ×2, feat/mods.js ×2, feat/nav-edit.js ×2,
-//   kit/win.js ×1, feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/improve.js ×1, feat/tiles.js ×1,
-//   feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1, feat/viewer-7.js ×1, feat/viewer-8.js ×1,
-//   feat/theme-menu.js ×1, feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/html-panel.js ×1,
-//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1, feat/modes.js ×1,
-//   feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1, feat/files.js ×1,
-//   feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1, feat/feed-polya.js ×1,
-//   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/bm-manager.js ×1, feat/chatday.js ×1, feat/ext.js ×1,
-//   feat/select.js ×1, feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1.
-// Отдаёт D.ui: toast, undoToast.
+// Зовут: feat/folds-paint.js ×3, feat/html-tiles-view.js ×2, feat/bookmarks.js ×2, feat/ext-api.js ×2,
+//   feat/mods.js ×2, feat/nav-edit.js ×2, kit/win.js ×1, feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1,
+//   feat/improve.js ×1, feat/tiles.js ×1, feat/file-nums.js ×1, feat/viewer-2.js ×1, feat/viewer-6.js ×1,
+//   feat/viewer-7.js ×1, feat/viewer-8.js ×1, feat/theme-menu.js ×1, feat/themes.js ×1, feat/themes-2.js ×1,
+//   feat/glass.js ×1, feat/themes-svoy.js ×1, feat/themes-menu.js ×1, feat/nav-pryzhok.js ×1, feat/html-panel.js ×1,
+//   feat/html-menu.js ×1, feat/html-2.js ×1, feat/html-win.js ×1, feat/html-monitor.js ×1, feat/header-3.js ×1,
+//   feat/modes.js ×1, feat/imgf.js ×1, feat/rec.js ×1, feat/mic.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1,
+//   feat/files.js ×1, feat/attach-menu.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1, feat/feed-3.js ×1,
+//   feat/feed-polya.js ×1, feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/ext.js ×1,
+//   feat/select.js ×1, feat/select-3.js ×1, feat/mods-chat.js ×1, feat/nav-order.js ×1, feat/nav-notes.js ×1,
+//   feat/folds-ans.js ×1.
+// Отдаёт D.ui: toast, undoToast, tipFocus, tipMove, tipOf.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - на экране одна плашка: новая сменяет прежнюю (toast снимает .eo-toast), сообщения не копятся стопкой.
@@ -46,14 +48,14 @@
      плашка сменяет прежнюю — прежнее удаление остаётся.
      near — место удалённого (DOMRect, снять до удаления): плашка рядом, слева на его уровне (места нет — справа), не за
      краем окна. */
-  function undoToast(text, undo, sec = 5, near = null) {
+  function undoToast(text, undo, sec = 5, near = null, btn = '') { // btn — своя подпись кнопки («Вернуть»), иначе «Отменить»
     const t = toast(text, sec * 1000);
     t.classList.add('eo-toast-undo');
     t.style.setProperty('--eo-undo-s', `${sec}s`);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'eo-undo-btn';
-    b.textContent = D.t('Отменить', 'Undo');
+    b.textContent = btn || D.t('Отменить', 'Undo');
     const n = document.createElement('span');
     n.className = 'eo-undo-n';
     n.textContent = sec;
@@ -95,6 +97,20 @@
     tipEl?.remove();
     tipEl = tipBy = null;
   }
+  /* Место подсказки: первое по порядку (снизу, сверху, слева, справа), где она в окне и ни на что не ложится. Свободного
+     нет — где закрывает меньше всего соседей, и никогда на свой выпадающий список (own: его кнопки — номера).:
+     у «Файлов чата» сверху лупа, слева меню, справа окно HTML или кнопка ленты — подсказка вставала под кнопку прямо
+     на первый номер списка. a — прямоугольник кнопки, w × h — подсказки, near — [{ q: прямоугольник, own }], vw × vh — окно. */
+  function tipPlace(a, w, h, near, vw, vh) {
+    const cl = (x) => Math.max(4, Math.min(x, vw - w - 4)); // у края окна — сдвиг вдоль края, как у родной
+    const cx = a.left + a.width / 2;
+    const spots = [[cl(cx - w / 2), a.bottom + 5], [cl(cx - w / 2), a.top - 5 - h], [a.left - 5 - w, a.top + (a.height - h) / 2],
+      [a.right + 5, a.top + (a.height - h) / 2]];
+    const inWin = ([x, y]) => x >= 4 && y >= 4 && x + w <= vw - 4 && y + h <= vh - 4;
+    const cover = ([x, y]) => near.reduce((s, { q, own }) => s + (own ? 1e6 : 1)
+      * Math.max(0, Math.min(q.right, x + w) - Math.max(q.left, x)) * Math.max(0, Math.min(q.bottom, y + h) - Math.max(q.top, y)), 0);
+    return spots.filter(inWin).map((p) => [p, cover(p)]).sort((p, q) => p[1] - q[1])[0]?.[0] || spots[0];
+  }
   function tipShow(own) {
     const text = own.getAttribute('data-eo-tip');
     const a = own.getBoundingClientRect();
@@ -104,30 +120,23 @@
     tipEl.textContent = text;
     document.body.append(tipEl);
     tipBy = own;
-    tipPlace(own, a);
+    tipSet(own, a);
   }
   // Место открытой подсказки — от кнопки (tipShow; tipMove — хозяин сдвинулся, а подсказка та же: без нового появления)
-  function tipPlace(own, a) {
-    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, cx = a.left + a.width / 2;
+  function tipSet(own, a) {
     // спрятанное (visibility: hidden, opacity: 0 — свёрнутый список номеров, превью номера в запасе) место не занимает;
     // кроме своего выпадающего (aria-controls — список номеров «Файлов чата»): выедет через миг под подсказку (r21-hvosty2)
     const pop = own.hasAttribute('aria-controls') ? document.getElementById(own.getAttribute('aria-controls')) : null;
-    const els = [...document.querySelectorAll(TIP_HIT)].filter((e) => !e.contains(own) && !own.contains(e))
+    const near = [...document.querySelectorAll(TIP_HIT)].filter((e) => !e.contains(own) && !own.contains(e))
       .filter((e) => pop?.contains(e) || e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-      .map((e) => e.getBoundingClientRect()).filter((q) => q.width && q.height);
-    // у края окна — сдвиг вдоль края, как у родной
-    const free = ([x, y]) => x >= 4 && y >= 4 && x + w <= innerWidth - 4 && y + h <= innerHeight - 4
-      && !els.some((q) => q.left < x + w && q.right > x && q.top < y + h && q.bottom > y);
-    const cl = (x) => Math.max(4, Math.min(x, innerWidth - w - 4));
-    const spots = [[cl(cx - w / 2), a.bottom + 5], [cl(cx - w / 2), a.top - 5 - h], [a.left - 5 - w, a.top + (a.height - h) / 2],
-      [a.right + 5, a.top + (a.height - h) / 2]];
-    const [x, y] = spots.find(free) || spots[0];
+      .map((e) => ({ q: e.getBoundingClientRect(), own: !!pop?.contains(e) })).filter(({ q }) => q.width && q.height);
+    const [x, y] = tipPlace(a, tipEl.offsetWidth, tipEl.offsetHeight, near, innerWidth, innerHeight);
     tipEl.style.left = `${Math.round(x)}px`;
     tipEl.style.top = `${Math.round(y)}px`;
   }
   // Та же подсказка по фокусу с клавиатуры (свёртки: обрезанная подпись плашки, feat/folds-paint.js); гаснет на blur.
   // под мышью — она и хозяин указателя: уход мыши гасит подсказку, как у обычной (folds-paint автопоказ, Astra 6, важно 1)
-  function tipMove(own) { const a = tipBy === own && tipEl && own.isConnected ? own.getBoundingClientRect() : null; if (a?.width) tipPlace(own, a); }
+  function tipMove(own) { const a = tipBy === own && tipEl && own.isConnected ? own.getBoundingClientRect() : null; if (a?.width) tipSet(own, a); }
   function tipFocus(own) { tipHide(); if (!own) return; if (own.matches(':hover')) tipOwn = own; tipShow(own); }
   addEventListener('pointerover', (e) => {
     const own = e.target instanceof Element ? e.target.closest('[data-eo-tip]') : null;

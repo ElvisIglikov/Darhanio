@@ -4,7 +4,7 @@
 // Разделы: 3. Cmd+Enter в поле ввода = новая строка; 71. Линия правой панели — как у левой.
 // Стили: css/02-dock.css, css/04-dock.css, css/10-dock.css, css/12-dock.css, css/16-dock.css, css/29-dock.css,
 //   css/32-dock.css, css/34-dock.css, css/48-dock.css, css/53-dock.css, css/68-dock.css.
-// Опоры: D.SEL, D.html, D.signal.
+// Опоры: D.SEL, D.html, D.shown, D.signal, kit/prompt.js (D.prompt.aimed).
 // Зовут: feat/dock-6.js ×2.
 // Отдаёт D.dock: redgeDown, redge.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -46,25 +46,41 @@
      (приёмника там нам не видно — рамке её события, ревью pole-fajly3 В2). Перетаскивания самой страницы (строки меню, закладки, картинка из ленты) — не наши: в dragstart
      им ставим метку INNER в DataTransfer, она живёт весь жест (ушла за окно и вернулась — та же), у файлов извне её нет. */
   let dropT = 0;
+  let dropTo = null; // поле, куда ляжет бросок с места курсора: на нём рамка и надпись (data-eo-dropto, css/29-dock.css)
   const DRAG_IDLE = 300; // мс без dragover — файл ушёл за окно или Esc (как раздел 54, feat/dock-tablet.js)
   const INNER = 'application/x-darhanio-inner'; // метка переноса со страницы (тип DataTransfer виден и в dragover)
-  const dropOff = () => { clearTimeout(dropT); html.classList.remove('eo-dropfiles'); };
-  const dropOn = () => {
+  const dropOff = () => {
+    clearTimeout(dropT);
+    html.classList.remove('eo-dropfiles');
+    dropTo?.removeAttribute('data-eo-dropto');
+    dropTo = null;
+  };
+  const dropOn = (p) => {
+    if (dropTo !== p) { dropTo?.removeAttribute('data-eo-dropto'); dropTo = p; p.setAttribute('data-eo-dropto', ''); }
     html.classList.add('eo-dropfiles');
     clearTimeout(dropT);
     dropT = setTimeout(dropOff, DRAG_IDLE); // dragover идёт, пока файл над окном
   };
   // Поле, куда класть: видимое (рамка больше 0), в колонке цели — первым. «Expand» у файла прячет колонку чата, а её поле
   // остаётся в DOM: бросок ушёл бы в скрытый чат (ревью pole-fajly4, п.1). Нет видимого — бросок не наш, не трогаем.
+  const seen = (p) => !!p && D.shown(p) && p.getBoundingClientRect().width > 0;
   const pole = (t) => {
-    const ok = (p) => !!p && D.shown(p) && p.getBoundingClientRect().width > 0;
     const near = t?.closest?.(SEL.chatPanelSel)?.querySelector(SEL.prompt);
-    return ok(near) ? near : [...document.querySelectorAll(SEL.prompt)].find(ok) || null;
+    return seen(near) ? near : [...document.querySelectorAll(SEL.prompt)].find(seen) || null;
   };
-  const filesDrag = (e) => {
+  // подсветка — на том поле, куда ляжет бросок, не на основном всегда. Боковой чат claude.ai («Боковой чат», ⌘;,
+  // в правой панели: .epitaxy-side-chat, поле вне колонки чата) — своя зона приёма: над ним файл уходит в его поле (живой
+  // стенд 15.12: его зона отменяет dragover с copy и гасит всплытие — до filesOver и пересылки не доходит), а горело
+  // основное поле. Над боковым чатом — его поле; остальное окно — поле пересылки (pole). Опора D.SEL.sideChat — kit/prompt.js.
+  const dest = (t) => {
+    const side = t?.closest?.(SEL.sideChat)?.querySelector(SEL.promptBox);
+    return seen(side) ? side : pole(t);
+  };
+  const filesType = (e) => {
     const ty = e.dataTransfer?.types;
-    return !!ty?.includes('Files') && !ty.includes(INNER) && !!pole(e.target);
+    return !!ty?.includes('Files') && !ty.includes(INNER);
   };
+  const filesDrag = (e) => filesType(e) && !!pole(e.target);
   let over = null; // последний dragover жеста: { t — цель, took — место приняло бросок }; новая цель — новое решение
   // Поле выбора файла — своя зона приёма (бросок в него — его); раннее поле claude.ai — до загрузки приложения (ниже early).
   D.SEL.add('pole', { dropPick: 'input[type="file"]', earlyField: '#early-field, [data-box-to-come]' });
@@ -89,7 +105,7 @@
     if (!filesDrag(e)) return;
     const z = zone(e);
     over = { t: e.target, took: z === 'chat' || z === 'foreign' };
-    if (z === 'foreign') { html.classList.remove('eo-dropfiles'); return; } // чужая зона загрузки — её подсветка
+    if (z === 'foreign') { dropOff(); return; } // чужая зона загрузки — её подсветка
     if (z !== 'free') return; // поле и колонка чата — родная зона сама
     e.preventDefault(); // свободное место: иначе бросок не случится
     e.dataTransfer.dropEffect = 'copy';
@@ -105,9 +121,11 @@
     if (z !== 'free' || early()) return; // принял кто-то другой (колонка чата, чужая зона, очередь 69, проверка дубля)
     const box = pole(e.target);
     e.preventDefault(); // иначе Chrome откроет файл вместо страницы
-    const dt = new DataTransfer();
-    for (const f of e.dataTransfer.files) dt.items.add(f);
-    if (!dt.files.length) return;
+    // Пересылаем тот же DataTransfer, не копию: копия (new DataTransfer + items.add) теряет записи файловой
+    // системы — у папки webkitGetAsEntry() пуст, и claude.ai брал её пустым файлом вместо «папки не поддерживаются».
+    // Пересылка синхронная, внутри этого drop: данные переноса ещё читаются.
+    const dt = e.dataTransfer;
+    if (!dt?.files.length) return;
     const r = box.getBoundingClientRect();
     const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
     ev.eoHuman = e.isTrusted || !!e.eoHuman; // бросил человек: большие файлы — путём (раздел 69б, feat/ovf.js; проверка дубля переносит так же)
@@ -123,8 +141,9 @@
     win.addEventListener('dragstart', (e) => { e.dataTransfer?.setData(INNER, '1'); }, { capture: true, signal });
     win.addEventListener('dragend', dropOff, { capture: true, signal });
     win.addEventListener('dragover', (e) => {
-      if (!filesDrag(e)) return;
-      if (alien(e.target)) dropOff(); else dropOn();
+      if (!filesType(e)) return;
+      const to = alien(e.target) ? null : dest(e.target);
+      if (to) dropOn(to); else dropOff();
     }, { capture: true, signal });
     doc.addEventListener('dragover', filesOver, { signal });
     win.addEventListener('drop', () => { dropOff(); }, { capture: true, signal });

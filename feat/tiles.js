@@ -4,10 +4,11 @@
 // Разделы: 15. Плитки картинок в поле ввода — по форме картинки.
 // Стили: css/07-tiles.css, css/24-tiles.css.
 // Опоры: D.SEL, D.feedFresh, D.feedN, D.feedRows, D.signal, D.t, feat/sync.js (D.sync.syncName, D.sync.syncWantN),
-//   core/loop.js (D.loop.schedule), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.attachFile),
-//   feat/viewer-2.js (D.viewer.sess), feat/file-nums.js (D.cn.scrollRowEnd), kit/prompt.js (D.prompt.onSent).
-// Зовут: feat/file-nums.js ×2, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1, feat/shot-dubl.js ×1,
-//   feat/sync-prompt.js ×1.
+//   core/loop.js (D.loop.schedule), kit/api.js (D.api.chatFile), feat/ovf.js (D.ovf.ovfRemove),
+//   feat/context.js (D.context.sessionId), kit/toast.js (D.ui.toast), feat/viewer-6.js (D.viewer.attachFile),
+//   kit/prompt.js (D.prompt.onSent), feat/viewer-2.js (D.viewer.sess), feat/file-nums.js (D.cn.scrollRowEnd).
+// Зовут: feat/file-nums.js ×2, feat/viewer-6.js ×1, feat/viewer-8.js ×1, core/loop-2.js ×1, feat/ovf.js ×1,
+//   feat/shot-dubl.js ×1, feat/sync.js ×1, feat/sync-prompt.js ×1, feat/pole-menu.js ×1.
 // Отдаёт D.tiles: tileShapes, shotStore, domSid, shotUndoArm, attachOrder, shotNum.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
@@ -28,19 +29,22 @@
   /* ───────────── 15. Плитки картинок в поле ввода — по форме картинки ─────────────
      claude.ai рисует каждую картинку в квадрате 120×120, вписывая её внутрь: у снимка с телефона пусто слева и справа,
      у снимка экрана ноутбука — сверху и снизу. Ставим плитке --eo-ar (ширина/высота картинки), CSS (раздел 29)
-     делает ширину = высота × --eo-ar. Очень широкие (больше 1.9) оставляем квадратом, узкие — не уже 0.2.
+     делает ширину = высота × --eo-ar. Узкие — не уже 0.2, широкие — не шире 4 (было: шире 1.9 — квадрат).
      было «не уже 0.4» — его
      узкий снимок полосы номеров (84×309, 0.27) стоял в плитке 48×120 с пустыми полосами по бокам. 0.2 — 24 px при
-     высоте 120: номер скрина (18 px) ещё помещается. */
+     высоте 120: номер скрина (18 px) ещё помещается.
+     широкие больше 1.9 стояли квадратом — картинка
+     полосой посередине, плитка вдвое-втрое выше картинки (на L и XL заметнее всего). Теперь по форме до 4:1 (XL — 640 px,
+     ряд листается вбок); шире 4 — плитка 4:1, картинка вписана. */
   function tileShapes() {
     for (const img of document.querySelectorAll('.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"] img')) {
       const tile = img.closest('[data-cds="MessageAttachmentsImage"]');
       if (!img.naturalWidth || !img.naturalHeight) continue;
       const r = img.naturalWidth / img.naturalHeight;
-      const ar = r > 1.9 ? '' : String(Math.max(0.2, Math.round(r * 1000) / 1000));
+      const ar = String(Math.min(4, Math.max(0.2, Math.round(r * 1000) / 1000)));
       if ((tile.dataset.eoAr || '') === ar) continue;
-      if (ar) { tile.dataset.eoAr = ar; tile.style.setProperty('--eo-ar', ar); }
-      else { delete tile.dataset.eoAr; tile.style.removeProperty('--eo-ar'); }
+      tile.dataset.eoAr = ar;
+      tile.style.setProperty('--eo-ar', ar);
     }
   }
   /* ── Номера скринов ──
@@ -56,13 +60,15 @@
      порядок в ряду — CSS order по номеру (порядок добавления, и после возврата тоже). */
   const SHOT_KEY = 'darhanio.shots.';
   const SHOT_WAIT = 60000; // ждём реплику после отправки
-  const SHOT_TILE = '.epitaxy-prompt [data-cds-composer-attachments-row] > [data-cds-attachment]';
+  // Поле основного чата: у бокового claude.ai (⌘;, .epitaxy-side-chat) своё .epitaxy-prompt — его плитки, сессия и правки
+  // не наши; раньше окна чата в DOM — нумерация шла бы по его сессии.
+  const SHOT_BOX = `.epitaxy-prompt:not(${SEL.sideChat} *)`, SHOT_TILE = `${SHOT_BOX} [data-cds-composer-attachments-row] > [data-cds-attachment]`;
   const shotStore = () => { try { return chrome.storage?.local || null; } catch { return null; } };
   const shotType = (t) => (t.getAttribute('data-cds') === 'MessageAttachmentsVideo' ? 'V' : 'I');
   const shotMem = new Map(); // копия записей в памяти: chrome.storage недоступен (старая копия скрипта) — живём на ней
   const shot = { sid: null, rec: null, fresh: false, loadedAt: 0, gone: null, carry: null, maxIdx: -1, pruned: false };
   function domSid() {
-    const p = document.querySelector('.epitaxy-prompt');
+    const p = document.querySelector(SHOT_BOX);
     return p ? p.getAttribute('data-session-id') || 'new' : '';
   }
   function shotSave(sid = shot.sid, rec = shot.rec) {
@@ -126,36 +132,52 @@
      картинку забираем себе в память страницы (до 10 последних, 10 мин), ⌘Z возвращает последнюю в поле родным полем
      выбора файла (attachFile) с прежним номером — значит, и на прежнее место (порядок в ряду — по номеру). После
      удаления печатали в поле — ⌘Z тексту, как обычно. Видео не возвращаем. */
-  const shotUndo = [];  // { n, file: Promise<File|null>, at }
+  const shotUndo = [];  // { sid, n, file: Promise<File|null>, at }
   let shotRedo = null;  // { n, at } — номер для плитки, которую вернул ⌘Z
-  let shotEditAt = 0;
   function shotUndoArm(tile) {
     if (!tile?.matches?.(SHOT_TILE)) return;
     const img = tile.querySelector('img');
     if (!img?.src || shotType(tile) !== 'I') return;
     const name = (tile.querySelector('[data-cds-attachment-remove]')?.getAttribute('aria-label') || '').replace(/^\S+\s+/, '').trim();
-    const file = fetch(img.currentSrc || img.src).then((r) => r.blob()).then((b) => new File([b], /\.\w{2,5}$/.test(name) ? name : 'image.png', { type: b.type || 'image/png' })).catch(() => null);
-    shotUndo.push({ n: +tile.dataset.eoN || 0, file, at: Date.now() });
+    // 0.8.457: картинку берём через D.api.chatFile — срок ожидания и понятная причина отказа (401/403/408/429).
+    const file = D.api.chatFile(img.currentSrc || img.src, { image: true })
+      .then((b) => new File([b], /\.\w{2,5}$/.test(name) ? name : 'image.png', { type: b.type || 'image/png' })).catch(() => null);
+    shotUndo.push({ sid: domSid(), n: +tile.dataset.eoN || 0, file, at: Date.now() });
     if (shotUndo.length > 10) shotUndo.shift();
   }
   addEventListener('click', (e) => {
-    const b = e.isTrusted && e.target.closest?.('[data-cds-attachment-remove]');
-    if (b) shotUndoArm(b.closest('[data-cds-attachment]'));
+    const tile = e.target.closest?.('[data-cds-attachment-remove]')?.closest(SHOT_TILE);
+    if (!tile) return;
+    D.ovf?.ovfRemove(); // и крестик из меню плитки, пока ряд ещё на месте
+    if (e.isTrusted) shotUndoArm(tile);
   }, { capture: true, signal });
-  addEventListener('input', (e) => { if (e.target.closest?.('.epitaxy-prompt')) shotEditAt = Date.now(); }, { capture: true, signal });
+  addEventListener('input', (e) => {
+    if (!shotUndo.length || !e.target.isContentEditable || !e.target.closest?.(SEL.promptEdAny) || !e.target.closest(SHOT_BOX)) return;
+    const sid = domSid(); // после набора текста в этом чате ⌘Z принадлежит редактору; набор в боковом (⌘;) — не в нём
+    for (let i = shotUndo.length - 1; i >= 0; i--) if (shotUndo[i].sid === sid) shotUndo.splice(i, 1);
+  }, { capture: true, signal });
   addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.code !== 'KeyZ' || e.isComposing || e.defaultPrevented) return;
-    const u = shotUndo[shotUndo.length - 1];
-    if (!u || Date.now() - u.at > 10 * 60e3 || u.at < shotEditAt) return;
+    const sid = domSid();
+    if (!sid || sid !== (D.context.sessionId() || 'new')) return;
+    const i = shotUndo.findLastIndex((x) => x.sid === sid);
+    const u = shotUndo[i];
+    if (!u || Date.now() - u.at > 10 * 60e3) return;
     const a = document.activeElement;
-    if (a?.matches?.(D.SEL.field) && !a.closest('.epitaxy-prompt')) return; // чужое поле — его ⌘Z
+    if (a?.matches?.(D.SEL.field) && !a.closest(SHOT_BOX)) return; // чужое поле (и боковой чат) — его ⌘Z
     e.preventDefault();
     e.stopImmediatePropagation();
-    shotUndo.pop();
+    shotUndo.splice(i, 1);
     u.file.then((f) => {
-      if (!f) { D.ui.toast(D.t('Скрин не вернуть: картинки уже нет', 'Can’t restore: image is gone'), 2500); return; }
+      if (signal.aborted) return;
+      if (u.sid !== domSid() || u.sid !== (D.context.sessionId() || 'new')) return;
+      if (!f) return D.ui.toast(D.t('Не удалось вернуть скрин. Прикрепите его заново', 'Couldn’t restore the screenshot. Attach it again'), 3500);
       shotRedo = u.n ? { n: u.n, at: Date.now() } : null;
-      if (!D.viewer.attachFile(f)) { shotRedo = null; D.ui.toast(D.t('Скрин не вернуть: нет поля ввода', 'Can’t restore: no input field'), 2500); }
+      if (!D.viewer.attachFile(f)) {
+        shotRedo = null;
+        shotUndo.push(u);
+        D.ui.toast(D.t('Скрин не вставился. Повторите отмену в поле ввода', 'Couldn’t attach the screenshot. Try undo in the message box again'), 3500);
+      }
     });
   }, { capture: true, signal });
   //

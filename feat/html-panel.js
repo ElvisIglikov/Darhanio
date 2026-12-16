@@ -3,21 +3,25 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.html, D.menu, D.motion, D.pct, D.ru, D.sidePane, D.signal, D.t,
+// Опоры: D.html, D.motion, D.pct, D.ru, D.sidePane, D.signal, D.t,
 //   feat/html.js (D.hv.HV_MODE_KEY, D.hv.HV_W_KEY, D.hv.HV_WIDE +14),
 //   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvColsN, D.hv.HV_COLS_KEY +3),
 //   feat/html-menu.js (D.hv.hvPrint, D.hv.hvShare, D.hv.hvPlaceMenu +2),
 //   feat/dock.js (D.dock.paneBox, D.dock.sideButton, D.dock.onCode +1),
 //   feat/uizoom.js (D.uizoom.uiZoomAsk, D.uizoom.hvZoom, D.uizoom.hvZoomShow),
 //   feat/html-tiles.js (D.hv.hvTileSave, D.hv.hvTileList, D.hv.hvTileAdd),
-//   core/store-2.js (D.store.lookPut, D.store.lookSet), feat/html-monitor.js (D.hvMon.panelBtn),
-//   feat/html-win.js (D.hvw.hvTear), feat/html-tiles-view.js (D.hv.hvTiles), kit/toast.js (D.ui.toast),
-//   feat/select.js (D.select.selCool), core/loop.js (D.loop.schedule), feat/bookmarks-5.js (D.bm.bmBottom),
+//   feat/html-win.js (D.hvw.hvTear, D.hvw.hvOpenWin), core/store-2.js (D.store.lookPut, D.store.lookSet),
+//   feat/html-monitor.js (D.hvMon.panelBtn), feat/html-tiles-view.js (D.hv.hvTiles), kit/api.js (D.api.chatFile),
+//   kit/toast.js (D.ui.toast), kit/menu.js (D.menu.shut), feat/select.js (D.select.selCool),
+//   kit/download.js (D.download.save), core/loop.js (D.loop.schedule), feat/bookmarks-5.js (D.bm.bmBottom),
 //   feat/mods-chat.js (D.modsChat.viewSync).
-// Зовут: feat/html-menu.js ×10, feat/html-tiles-view.js ×4, feat/html-2.js ×3, feat/html-win.js ×3,
-//   feat/html-monitor.js ×3, feat/uizoom.js ×2, feat/viewer-8.js ×2, feat/bookmarks-3.js ×2, feat/limits.js ×1,
-//   feat/html.js ×1, feat/html-3.js ×1, feat/fullview.js ×1, feat/dock-tablet.js ×1, feat/mods-chat.js ×1.
-// Отдаёт D.hv: hv, hvCopyTab, hvOpen, hvClose, hvPost, HIDE_SB, hvLayout, HV_MAC, hvForeign, hvLeave, hvAsk, hvSave.
+// Зовут: feat/html-menu.js ×11, feat/html-tiles-view.js ×4, feat/html-win.js ×4, feat/uizoom.js ×3, feat/html-2.js ×3,
+//   feat/html-monitor.js ×3, feat/viewer-8.js ×2, feat/bookmarks-3.js ×2, feat/limits.js ×1, feat/limits-days.js ×1,
+//   feat/watchdog.js ×1, feat/html.js ×1, feat/html-3.js ×1, feat/pdf.js ×1, feat/fullview.js ×1,
+//   feat/dock-tablet.js ×1, feat/video-feed.js ×1, feat/select.js ×1, feat/mods-chat.js ×1.
+// Отдаёт D.hv: hv, hvCopyTab, hvBgSet, hvOpen, hvClose, hvPost, hvRead, HIDE_SB, hvLayout, HV_MAC, hvForeign, hvLeave,
+//   hvAsk, hvSave.
+// Пишет в чужое: D.dock.sideAuto.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельный файл — жизнь одной открытой панели: hv, сборка (hvBuild), состояние «Открываю… / страница / ошибка»,
@@ -265,21 +269,25 @@
      …/contents отдаёт «attachment», в рамку его не поставить) — в viewer.html, он ставит его рамкой srcdoc. */
   async function hvCopyOpen(found) {
     if (!hv || !found.dl) return;
+    if (!HV_COPY.test(found.dl) && !/^blob:https:\/\/claude\.ai\//.test(found.dl)) return hvState('error', HV_ERR.bad);
     if (found.url) { D.hv.hvTileSave(D.hv.hvTileList().filter((t) => t.url !== found.url)); D.hv.hvTiles(); }
     hv.copy = true;
     hv.copyText = null;
     hv.box.removeAttribute('data-canedit');
     const id = hv.id = String(++hvSeq);
     hvState('loading');
-    let text = null;
-    try { const r = await fetch(found.dl, { credentials: 'include' }); if (r.ok) text = await r.text(); } catch {}
-    if (!hv || hv.id !== id) return;
-    if (text == null) return hvState('error', HV_TEXT.nocopy);
+    let text;
+    try { text = await D.api.chatFile(found.dl); }
+    catch (e) {
+      if (!signal.aborted && hv?.id === id) hvState('error', e?.pair ? D.t(`Не удалось открыть копию — ${e.pair[0]}`, `Couldn’t open the copy — ${e.pair[1]}`) : HV_TEXT.nocopy);
+      return;
+    }
+    if (signal.aborted || hv?.id !== id) return;
     let src = '';
     try { src = chrome.runtime.getURL('viewer.html'); } catch {}
     if (!src) return hvState('error', HV_TEXT.noext);
     hv.copyText = text;
-    hv.frame.src = `${src}?h=1&id=${id}&n=${encodeURIComponent(hv.name.textContent)}&lang=${(D.ru() ? 'ru' : 'en')}`;
+    hv.frame.src = hv.src = `${src}?h=1&id=${id}&n=${encodeURIComponent(hv.name.textContent)}&lang=${(D.ru() ? 'ru' : 'en')}`;
   }
   function hvCopyTab(found) {
     let src = '';
@@ -290,7 +298,26 @@
     if (pdf) return open(`${src}?c=${encodeURIComponent(pdf)}&n=${encodeURIComponent(found.dlName || found.name || '')}&lang=${(D.ru() ? 'ru' : 'en')}`, '_blank', 'noopener');
     open(`${src}?h=1&d=${encodeURIComponent(found.dl)}&n=${encodeURIComponent(found.name || found.dlName || '')}&lang=${(D.ru() ? 'ru' : 'en')}`, '_blank', 'noopener');
   }
+  // подложка рамки просмотра и окна — фон файла (viewer.js шлёт 'bg'); пусто или не цвет — белая по умолчанию.
+  const hvBgSet = (box, bg) => {
+    if (typeof bg === 'string' && bg && CSS.supports('background-color', bg)) box.style.setProperty('--eo-hv-bg', bg);
+    else box.style.removeProperty('--eo-hv-bg');
+  };
   function hvOpen(found, mode) {
+    /* без явного места (щелчок по номеру, «Открыть» в меню, Второй экран не ответил, просмотр картинки) файл с
+       адресом — плавающим окном, как HTML по щелчку; уже открытое окно — наверх на своём месте (свёрнутое разворачивается).
+       Панель — только явным местом («Рядом с чатом», «Весь чат», «Всё окно») или когда она уже открыта (файл сменится в ней).
+       Относительный путь — сперва папка сессии, как у «Новой вкладки». Сайт и копия из чата (без адреса) — панелью, как было.
+       Папку не нашли — панелью с ошибкой и кнопкой «Показать страницу справа», как было (fajly/otkryt-ssylka: щелчок по
+       ссылке открывает просмотр; одним тостом терялся выход). */
+    if (!mode && !hv && found?.kind === 'file' && D.hvw && !hvPdfCopy(found) && (found.url || (!found.dl && hvRel(found)))) {
+      if (found.url) { D.hvw.hvOpenWin(found); return; }
+      hvAskFolder(found).then((f) => (f?.url ? D.hvw.hvOpenWin(f) : hvPanel(found)));
+      return;
+    }
+    hvPanel(found, mode);
+  }
+  function hvPanel(found, mode) {
     D.menu.shut();
     D.select.selCool(); // плашка группы не висит поверх открытого файла
     // Тот же файл (без пути — та же копия) и, если просили лист, тот же лист.
@@ -353,7 +380,7 @@
     if (!src) return hvState('error', HV_TEXT.noext);
     hvState('loading');
     D.hv.hvLoadCount(found.url, 'prosmotr');
-    hv.frame.src = `${src}?u=${encodeURIComponent(found.url || '')}&id=${hv.id}&n=${encodeURIComponent(hv.name.textContent)}&lang=${(D.ru() ? 'ru' : 'en')}` +
+    hv.frame.src = hv.src = `${src}?u=${encodeURIComponent(found.url || '')}&id=${hv.id}&n=${encodeURIComponent(hv.name.textContent)}&lang=${(D.ru() ? 'ru' : 'en')}` +
       `${copy ? `&c=${encodeURIComponent(copy)}` : ''}${found.page ? `&pg=${found.page}` : ''}`;
   }
   function hvClose() {
@@ -375,7 +402,7 @@
      идут — CSP расширения), шлёт «dirty» на первую правку, текст — по «get»; пишем здесь, в верхнем окне: окно
      сохранения Chrome (showSaveFilePicker) — нужен жест, он есть (кнопка, ⌘S); ручка файла — в Map по пути, дальше молча. */
   const hvHandles = new Map();
-  const hvPost = (m) => { try { hv?.frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id: hv.id, ...m }, hvExt || '*'); } catch {} };
+  const hvPost = (m) => { try { if (hvExt) hv?.frame.contentWindow?.postMessage({ darhanio: 'hv-cmd', id: hv.id, ...m }, hvExt); } catch {} };
   function hvEdit(on) {
     if (!hv || (on && (hv.state !== 'ok' || !hv.box.hasAttribute('data-canedit')))) return;
     hv.edit = on;
@@ -409,16 +436,45 @@
     if (hv.edit) hvEdit(false);
     then?.();
   }
-  function hvText() {
+  // Файл, видео, листы PDF и текст правки не рассылаем окну claude.ai. Одноразовый номер идёт прямо в рамку,
+  // она сверяет его через фон с этой копией расширения. Ожидаемый адрес берём не из DOM.
+  function hvRead(frame, src, request, ms, until = signal) {
     return new Promise((res) => {
-      const t = setTimeout(() => { if (hv) hv.textWait = null; res(null); }, 4000);
-      hv.textWait = (text) => { clearTimeout(t); res(text); };
-      hvPost({ cmd: 'get' });
+      if (!hvExt || !src || !frame?.contentWindow || signal.aborted || until.aborted) return res(null);
+      const nonce = crypto.randomUUID();
+      const { port1, port2 } = new window.MessageChannel();
+      let confirmed = false;
+      const canonical = (s) => {
+        const u = new URL(s);
+        u.search = u.searchParams.toString(); // апостроф и %27 в имени — один и тот же параметр
+        return u.href;
+      };
+      const confirm = (m, sender, reply) => {
+        if (confirmed || m?.type !== 'darhanio:read-ok' || m.nonce !== nonce || sender.id !== chrome.runtime.id || sender.tab) return;
+        if (typeof m.src !== 'string' || canonical(m.src) !== canonical(src)) return;
+        confirmed = true;
+        reply(true);
+      };
+      const finish = (value) => {
+        clearTimeout(t);
+        until.removeEventListener('abort', stop);
+        port1.close();
+        res(value);
+        if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(confirm);
+      };
+      const stop = () => finish(null);
+      const t = setTimeout(stop, ms);
+      until.addEventListener('abort', stop, { once: true });
+      port1.onmessage = (e) => finish(confirmed ? e.data : null);
+      try {
+        chrome.runtime.onMessage.addListener(confirm);
+        frame.contentWindow.postMessage({ ...request, nonce }, hvExt, [port2]);
+      } catch { stop(); }
     });
   }
   async function hvSave() {
     if (!hv?.edit) return false;
-    const h = hv;
+    const h = hv, id = h.id;
     const path = h.found?.path || '';
     const name = hvBase(path || h.name.textContent || 'file.html');
     try {
@@ -428,8 +484,9 @@
         handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }] });
         hvHandles.set(path, handle);
       }
-      const text = await hvText();
-      if (text == null || hv !== h) { D.ui.toast(D.t('Не вышло взять текст правки', 'Couldn’t get the edited text')); return false; }
+      if (hv?.id !== id) return false;
+      const text = await hvRead(h.frame, h.src, { darhanio: 'hv-cmd', cmd: 'get', id }, 4000);
+      if (typeof text !== 'string' || hv?.id !== id) { D.ui.toast(D.t('Не вышло взять текст правки', 'Couldn’t get the edited text')); return false; }
       if (handle) {
         if (handle.queryPermission && (await handle.queryPermission({ mode: 'readwrite' })) !== 'granted'
           && (await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') { D.ui.toast(D.t('Chrome не дал записать файл', 'Chrome didn’t allow writing the file')); return false; }
@@ -438,12 +495,10 @@
         await w.close();
         D.ui.toast(`${HV_TEXT.saved}: ${handle.name || name}`);
       } else {
-        // Нет окна сохранения — скачать файлом.
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/html' }));
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        // Нет окна сохранения — скачать файлом: kit/download.js (шаг 6г), a[download] по blob: с именем, адрес
+        // живёт минуту (было 4 с); не вышло — бросаем, ниже плашка «Не сохранилось: …».
+        const r = await D.download.save(new Blob([text], { type: 'text/html' }), { name });
+        if (!r.ok) throw new Error(r.bad[0]?.err || 'download');
         D.ui.toast(D.t(`Скачал «${name}» — положи на место`, `Downloaded “${name}” — move it into place`));
       }
       h.dirty = false;
@@ -586,14 +641,13 @@
   addEventListener('resize', hvLayout, { signal });
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!hv || !hvExt || e.origin !== hvExt || d?.darhanio !== 'hv' || d.id !== hv.id) return;
+    if (!e.isTrusted || !hv || !hvExt || e.origin !== hvExt || !e.source || e.source !== hv.frame.contentWindow || d?.darhanio !== 'hv' || d.id !== hv.id) return;
+    if (d.state === 'bg') return hvBgSet(hv.box, d.code); // подложка рамки — фон файла (css/39-html.css)
     if (d.state === 'esc') return hv.then ? hvAsk(null) : hv.edit ? hvLeave() : hvClose();
     if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'dirty') { if (hv.edit) { hv.dirty = true; hv.box.setAttribute('data-dirty', ''); } return; }
-    if (d.state === 'text') return hv.textWait?.(typeof d.text === 'string' ? d.text : null);
     if (d.state === 'save') return hvSave();
     if (d.state === 'ok') { hvShow(); hvPost({ cmd: 'zoom', z: D.uizoom.hvZoom() }); D.uizoom.hvZoomShow(D.uizoom.hvZoom()); D.hv.hvColsSync(); D.modsChat?.viewSync(hv); return hvState('ok'); }
-    if (d.state === 'file') return hv.fileWait?.(d.file || null);
     if (d.state === 'wait') return hv.copyText != null && hvPost({ cmd: 'doc', text: hv.copyText });
     if (d.state === 'zoomkey') { if ([1, -1, 'reset'].includes(d.code)) D.uizoom.uiZoomAsk(d.code); return; } // ⌘± с фокусом в файле
     // Сайт не даёт показать себя в рамке (X-Frame-Options, CSP) — вкладкой рядом, как раньше; просмотр закрываем.
@@ -629,7 +683,7 @@
     if (d.state === 'error') { hvShow(); hvState('error', d.code === 'missing' ? HV_ERR.missing(hv.found?.path || '') : d.code === 'http' ? HV_ERR.http(Number(d.text) || 0) : HV_ERR[d.code] || HV_ERR.bad); } // r23-ssylki: ошибку — в видимой панели
   }, { signal });
   Object.defineProperties(D.hv, Object.getOwnPropertyDescriptors({
-     get hv() { return hv; }, set hv(v$) { hv = v$; }, hvCopyTab, hvOpen, hvClose, hvPost, HIDE_SB, hvLayout, HV_MAC,
+     get hv() { return hv; }, set hv(v$) { hv = v$; }, hvCopyTab, hvBgSet, hvOpen, hvClose, hvPost, hvRead, HIDE_SB, hvLayout, HV_MAC,
     hvForeign, hvLeave, hvAsk, hvSave,
   }));
 })();

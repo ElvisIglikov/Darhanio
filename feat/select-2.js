@@ -6,7 +6,8 @@
 // Стили: css/65-files.css.
 // Опоры: D.SEL, D.motion, D.signal, D.t, feat/select.js (D.select.sel, D.select.selList, D.select.selSet +4),
 //   feat/select-3.js (D.select.selZip, D.select.selOne, D.select.selShare +1),
-//   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/html.js (D.hv.hvIcon), feat/bookmarks.js (D.bm.bmBox).
+//   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/html.js (D.hv.hvIcon), feat/bookmarks.js (D.bm.bmBox),
+//   core/loop.js (D.loop.chatSlot).
 // Зовут: feat/select.js ×2, feat/select-3.js ×2.
 // Отдаёт D.select: selPlace, selCap, selLayer.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -74,12 +75,16 @@
       if (!g) groups.set(it.group, (g = []));
       g.push(it);
     }
-    const s = document.querySelector(D.sync.SYNC_SCROLLER);
+    /* круг 2: рамка ленты и рамки HTML-окон — только когда есть что ставить (выбор, качаю, наведение на группу):
+       без них проход шёл по документу на каждом кадре (lenta-4000 ~1,7 мс), а плашек в обычном кадре нет. */
+    const need = sel.on || !!sel.busy || [...groups].some(([g, items]) => items.length >= 2 && sel.hotG === g);
+    const s = need ? document.querySelector(D.sync.SYNC_SCROLLER) : null;
     const box = s ? D.bm.bmBox(s) : null;
     // Панель выделения — первой: полоски групп под ней не прячутся.
     const bar = selBar(box);
     if (box && bar) box.t = Math.max(box.t, bar.getBoundingClientRect().bottom + 2);
-    const hvRects = [...document.querySelectorAll('.eo-hv, .eo-hvw')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+    let hvRects = null;
+    const hvR = () => (hvRects ||= [...document.querySelectorAll('.eo-hv, .eo-hvw')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height));
     const keep = new Set(), caps = new Map(); // подпись → её строки (selCapLine): многоточие перед плашкой
     for (const [g, items] of groups) {
       if (!box || items.length < 2 || !(sel.on || sel.hotG === g || sel.busy?.g === g)) continue;
@@ -141,7 +146,7 @@
       }
       if (top < box.t + 2 || top + pr.height > box.b) { p.hidden = true; continue; }
       // под открытым просмотром файла или его окном плашку не показывать — она стояла бы поверх файла.
-      if (hvRects.some((r) => x < r.right && x + pr.width > r.left && top < r.bottom && top + pr.height > r.top)) { p.hidden = true; continue; }
+      if (hvR().some((r) => x < r.right && x + pr.width > r.left && top < r.bottom && top + pr.height > r.top)) { p.hidden = true; continue; }
       if (m?.r) caps.set(cap, m);
       const lx = `${Math.round(x)}px`;
       const ty = `${Math.round(top)}px`;
@@ -170,12 +175,13 @@
   }
   /* Строки подписи без многоточия: верх и низ последней строки (от верха подписи), их число и правый край последней.
      Край заходит за SEL_CAP_GAP до плашки — r: ширина обтекания справа в последней строке, чтобы она кончилась
-     многоточием перед плашкой. Мерим раз на ширину подписи, место плашки и текст: под многоточием строки уже другие. */
+     многоточием перед плашкой. При той же ширине шрифт и межстрочный тоже меняют переносы и высоту последней строки. */
   const SEL_CAP_GAP = 12;
   const selCapMemo = new WeakMap();
   let selCapsOn = new Set();
   function selCapLine(cap, cr, x) {
-    const key = `${Math.round(cr.width)}:${Math.round(x - cr.left)}:${cap.textContent.length}`;
+    const s = getComputedStyle(cap);
+    const key = `${Math.round(cr.width)}:${Math.round(x - cr.left)}:${cap.textContent.length}:${s.fontFamily}:${s.fontSize}:${s.lineHeight}`;
     let m = selCapMemo.get(cap);
     if (m?.key === key) return m;
     const on = cap.hasAttribute('data-eo-gcap');
@@ -252,7 +258,7 @@
       if (bar.offsetWidth > maxW) bar.setAttribute('data-compact', '');
     }
     // Над лентой: шапка чата бывает в правой панели (раздел 1) — верх берём у видимой части ленты (bmBox).
-    const panel = document.querySelector('.epitaxy-chat-panel')?.getBoundingClientRect();
+    const panel = (D.loop.chatSlot()?.[1] || document.querySelector('.epitaxy-chat-panel'))?.getBoundingClientRect(); // видимая колонка
     const cx = box ? (box.l + box.r) / 2 : panel?.width ? panel.left + panel.width / 2 : innerWidth / 2;
     const top = (box ? box.t : panel?.top || 0) + 8;
     const lx = `${Math.round(cx)}px`, ty = `${Math.round(top)}px`;

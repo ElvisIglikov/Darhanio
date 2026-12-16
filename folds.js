@@ -8,7 +8,7 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×31, feat/folds-feed.js ×28, feat/folds-start.js ×18, feat/folds-ans.js ×14,
+// Зовут: feat/folds-paint.js ×32, feat/folds-feed.js ×28, feat/folds-start.js ×18, feat/folds-ans.js ×14,
 //   feat/folds-whole.js ×8.
 // Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
 //   WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,

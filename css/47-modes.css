@@ -12,7 +12,7 @@
 /* Режим Manual — подсказка про Auto (content.js раздел 48). */
 .eo-manual-hint, .eo-health-pop { position: fixed; z-index: 2147483000; width: 300px; box-sizing: border-box; padding: 12px 14px; border-radius: 12px;
   background: var(--cds-surface-popover, #303030); color: var(--cds-text-primary, rgba(255, 255, 255, 0.92));
-  border: 1px solid rgba(128, 128, 128, 0.25); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(128, 128, 128, 0.25); box-shadow: var(--eo-shadow-pop);
   font: 13px/18px var(--cds-font-sans, system-ui, sans-serif); display: flex; flex-direction: column; gap: 6px; }
 .eo-manual-hint b, .eo-health-pop b { font-weight: 600; }
 .eo-manual-hint span, .eo-health-pop span { color: var(--cds-text-secondary, rgba(255, 255, 255, 0.7)); }

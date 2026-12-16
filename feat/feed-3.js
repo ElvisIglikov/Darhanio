@@ -4,9 +4,9 @@
 // Разделы: 61. Плавное появление сообщений и картинок.
 // Стили: css/01-feed.css, css/20-feed.css, css/22-feed.css, css/24-tiles.css, css/49-feed.css, css/70-feed.css,
 //   folds.css.
-// Опоры: D.SEL, D.el, D.html, D.menu, D.onStart, D.signal, D.t,
+// Опоры: D.SEL, D.el, D.html, D.onStart, D.signal, D.t,
 //   feat/feed-2.js (D.feed.setWaves, D.feed.wavesOn, D.feed.waveAt +9), feat/bookmarks.js (D.bm.bmAt, D.bm.BM_SVG),
-//   feat/bookmarks-2.js (D.bm.bmCtxAdd), kit/toast.js (D.ui.undoToast).
+//   kit/menu.js (D.menu.open, D.menu.svg), feat/bookmarks-2.js (D.bm.bmCtxAdd), kit/toast.js (D.ui.undoToast).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -124,11 +124,12 @@
     const calm = anCalm.matches;
     // Перерисовка, а не дописали: React удаляет и вставляет разными записями одной пачки — смотрим всю пачку.
     // В родителе что-то удалено, узел просто переставлен или тот же текст вернулся новым узлом — не проявляем.
-    const gone = new Set(), goneIn = new Set(), goneText = new Set();
+    const gone = new Set(), goneIn = new Set();
+    let goneText;
     for (const m of list) {
       if (!m.removedNodes.length) continue;
       goneIn.add(m.target);
-      for (const n of m.removedNodes) { gone.add(n); const t = n.textContent?.trim(); if (t) goneText.add(t); }
+      for (const n of m.removedNodes) gone.add(n);
     }
     const born = new Map(); // лента → новые строки этой пачки (строка → ключ)
     for (const m of list) {
@@ -149,7 +150,11 @@
         }
         if (calm || gone.has(n) || goneIn.has(m.target) || !anLive(row) || !n.matches(AN_PART)) continue;
         const t = n.textContent?.trim();
-        if (t && goneText.has(t)) continue;
+        // При выгрузке истории или смене чата не собираем текст тысяч снятых узлов ради анимации.
+        if (t && gone.size) {
+          goneText ||= new Set([...gone].map((el) => el.textContent?.trim()));
+          if (goneText.has(t)) continue;
+        }
         n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: AN_PART_MS, easing: 'ease-out' });
         if (n.tagName === 'IMG') anImg(n); else n.querySelectorAll('img').forEach(anImg);
       }

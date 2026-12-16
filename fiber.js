@@ -1,4 +1,5 @@
-// Darhanio: мостик к React-данным страницы (мир MAIN). content.js живёт в отдельном мире и не видит свойства
+// fiber.js — мостик к React-данным страницы claude.ai (мир MAIN): по событию на узле кладёт ответ в его атрибут.
+// Подробно: content.js живёт в отдельном мире и не видит свойства
 // __reactFiber$… у узлов, а путь файла у карточки claude.ai — только там (пропс `path`, у ссылки-упоминания
 // `fileRef.path`). content.js шлёт на узел
 // событие «darhanio:fiber-path» — мы ставим найденную строку в атрибут data-eo-fiber-path того же узла (событие
@@ -6,6 +7,25 @@
 // сессии (пропс `cwd`) в data-eo-fiber-cwd; «darhanio:fiber-session» — папка сессии строки списка (data-eo-fiber-folder).
 // «darhanio:draft» — текст поля ввода для «Окон вместе»; «darhanio:fiber-steps» — фигуры редактора картинок
 // (feat/annot-mark.js). Ничего не отправляет.
+// Опоры: — (D.* нет: мир MAIN, к Darhanio доступа нет); свойства __reactFiber$… узлов claude.ai (пропсы path, cwd,
+//   mode, draft, row, sessionRef …).
+// Зовут: событиями на узле — feat/html.js («darhanio:fiber-path», -cwd, -file), feat/viewer-8.js (-file),
+//   feat/header.js (-session), feat/modes.js (-mode), feat/folds-feed.js (-time), feat/annot-mark.js (-steps),
+//   feat/sync.js и feat/sync-prompt.js («darhanio:draft»); «darhanio:fiber-diag» не шлёт никто (пункта «Скопировать для Claude» в коде
+//   больше нет; grep 16.12).
+// Отдаёт: атрибуты на том же узле — data-eo-fiber-path, -cwd, -folder, -mode, -time, -file, -steps, -diag,
+//   data-eo-draft (событие синхронное: зовущий читает атрибут сразу после dispatchEvent и снимает его);
+//   window.__darhanioFiber — номер мостика.
+// Почему так:
+//   - путь файла у карточки, папка и вид сессии, время хода есть только в пропсах React — их видит только мир MAIN;
+//     обмен — событием и атрибутом, без сообщений и без своих объектов на странице.
+//   - номер мостика (BRIDGE): автообновление подкладывает fiber.js в открытую вкладку заново — выходим, только если
+//     уже стоит та же или новее; новое событие — номер +1.
+// Камни:
+//   - пропсы React — не договор claude.ai: ищем по нескольким именам и глубже по дереву (pathOf, cwdOf); каждое чтение
+//     под try — сломанное свойство не роняет мостик.
+//   - мостик ничего не отправляет и ничего не пишет, кроме атрибутов узла, на котором пришло событие.
+// Проверка: юниты fajly-chata, papka-bez-remote; tools/test/zones/lenta/vremya-nalozhenie.js.
 (() => {
   /* Номер мостика (0.6.92: плашки папки у человека не было). Автообновление разработчика подкладывает fiber.js в
      открытую вкладку заново, а прежняя проверка «уже есть — выходим» оставляла копию 0.6.90 без «darhanio:fiber-session»

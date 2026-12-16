@@ -3,20 +3,37 @@
 //
 // Разделы: 66. «Закладки» в левой панели и менеджер закладок.
 // Стили: css/62-bookmarks.css.
-// Опоры: D.SEL, D.T, D.html, D.menu, D.motion, D.signal, D.t,
-//   feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +9),
+// Опоры: D.SEL, D.T, D.html, D.motion, D.signal, D.t, feat/bookmarks.js (D.bm.bmAll, D.bm.bmBox, D.bm.BM_SVG +10),
 //   feat/bookmarks-4.js (D.bm.bmCapNo, D.bm.bmShotMem, D.bm.bmBlob +5),
 //   feat/nav.js (D.nav.navBox, D.nav.navRows, D.nav.navMoreItems),
+//   kit/menu.js (D.menu.close, D.menu.open, D.menu.shut),
 //   feat/nav-own.js (D.navOrder.navOwnRows, D.navOrder.navOwnHidden),
 //   feat/nav-order.js (D.navOrder.navKeyOf, D.navOrder.navLayoutApply),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR),
-//   feat/bookmarks-5.js (D.bm.bmGo), kit/toast.js (D.ui.undoToast).
+//   feat/bookmarks-5.js (D.bm.bmGo), core/ns.js (D.input.kbFocus).
 // Зовут: feat/themes-menu.js ×3, feat/bookmarks.js ×3, feat/nav-own.js ×3, core/loop-2.js ×2, feat/glass.js ×1,
 //   feat/bookmarks-2.js ×1, feat/bookmarks-5.js ×1, feat/chatday.js ×1, feat/nav-order.js ×1, feat/nav-notes.js ×1,
-//   feat/nav-edit.js ×1.
+//   feat/nav-vidzhet.js ×1, feat/nav-edit.js ×1.
 // Отдаёт D.bmMan: navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot, bmNextCheck, bmmEl,
-//   bmmClose, bmmOpen, bmmRefresh.
+//   bmmOpen, bmmRefresh.
+// Пишет в чужое: D.bm.bmCache, D.bm.bmCapNo.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - строка «Закладки» в левой панели вместо четырёх спрятанных (Проекты, Артефакты, Запланированные задачи, Плагины)
+//     и окно всех закладок всех чатов — по чатам или списком по времени, поиск, фильтр по чату; отдельной
+//     сущности «избранное» нет — те же закладки раздела 62 (feat/bookmarks.js).
+//   - окно плавает, как окно HTML: без затемнения, тянется за шапку, место и размер помнит; узкое и
+//     компактное. Номер закладки постоянный, переименования нет.
+//   - переход к закладке другого чата — строкой чата в левой панели (без перезагрузки), иначе адресом; место —
+//     bmGo после загрузки ленты (darhanio.bmNext в sessionStorage, шаг bmNextCheck в главном наблюдателе).
+// Камни:
+//   - строка — копия родной без её состояний (фокус, подсветка, [data-row-controls]); пока claude.ai грузит значки,
+//     в слоте — заглушка SkeletonGroup, наш значок встаёт в слот, а не над строкой (r17-umolch).
+//   - снимок места — captureVisibleTab фона (background.js), IndexedDB «bmshot:<id>», до 150 последних; снимки снятых
+//     закладок убираются через 8 с после загрузки (отмена — 5 с), таймер снимается по abort копии (WF1 09.12).
+//   - событие storage приходит только в другие вкладки: окно этой вкладки обновляет bmmRefresh после D.bm.bmSave
+//     (микрозадачей).
+// Проверка: tools/test/zones/zakladki/ (menedzher, perehod, prevyu); подробно — docs/resheniya/zakladki.md.
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, html, signal } = D;
@@ -42,7 +59,7 @@
     const rows = D.nav.navRows();
     // Образец — родная строка; нет строк — первый узел блока со ссылкой или кнопкой (не пустая заглушка чужого списка).
     const proto = (rows.find((r) => !r.el.matches('[aria-current="page"], [data-active="true"]')) || rows[0])?.w ||
-      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-extpin]):is(a, button, :has(a, button))');
+      box.querySelector(':scope > :not([data-eo-bmnav], [data-eo-navmore], [data-eo-notesnav], [data-eo-looknav], [data-eo-tunenav], [data-eo-extnav], [data-eo-ownnav], [data-eo-extpin]):is(a, button, :has(a, button))');
     if (proto) D.navOrder.navOwnRows(box, proto); // «Оформление», «Расширения», закреплённые расширения — после «Создать» и «Поиска» (раздел 70)
     // Своё «Ещё» — только когда родного нет, а спрятанные строки есть (— и наши спрятанные строки). В режиме
     // «Настроить панель» спрятанные родные — data-eo-navdim вместо data-eo-navx: «Ещё» остаётся, его можно двигать.
@@ -195,11 +212,13 @@
 
   // Переход к закладке другого чата: строка чата в левой панели (переход без перезагрузки), иначе адрес.
   function bmOpen(path, id) {
+    // Ключ из localStorage — только путь на этом сайте. Схема, другой хост и обратные косые черты недопустимы.
+    if (typeof path !== 'string' || !/^\/(?!\/)[^\\?#\x00-\x1f]*$/.test(path)) return;
     // окно закладок плавает рядом с чатом (как HTML) — переход его не закрывает, видно, куда приехали.
-    if (path === location.pathname) { D.bm.bmGo(id); return; }
-    try { sessionStorage.setItem(BMNEXT, JSON.stringify({ path, id, at: Date.now() })); } catch {}
+    if (path === location.pathname) { if (id) D.bm.bmGo(id); return; }
+    if (id) try { sessionStorage.setItem(BMNEXT, JSON.stringify({ path, id, at: Date.now() })); } catch {}
     const a = document.querySelector(`aside a[href="${CSS.escape(path)}"], nav a[href="${CSS.escape(path)}"]`);
-    if (a) a.click(); else location.assign(path);
+    if (a?.origin === location.origin) a.click(); else location.assign(location.origin + path);
   }
   let bmNextT = 0;
   function bmNextCheck() {
@@ -406,7 +425,7 @@
         r.addEventListener('keydown', (e) => { if (e.target === r && e.key === 'Enter') { e.preventDefault(); peek(null); bmOpen(c.p, b.id); } });
         r.addEventListener('pointerenter', () => { if (!dragFrom) peek(r, c.p, b); });
         r.addEventListener('pointerleave', () => peek(null));
-        r.addEventListener('focus', () => { if (r.matches(':focus-visible')) peek(r, c.p, b); });
+        r.addEventListener('focus', () => { if (D.input.kbFocus(r)) peek(r, c.p, b); });
         r.addEventListener('blur', () => peek(null));
         x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); peek(null); del(c.p, b.id); });
         return r;
@@ -429,7 +448,7 @@
           hn.textContent = String(c.items.length);
           h.append(ht, hn);
           if (c.p === location.pathname) h.setAttribute('data-here', '');
-          h.addEventListener('click', (e) => { e.preventDefault(); if (c.p !== location.pathname) { const a = document.querySelector(`aside a[href="${CSS.escape(c.p)}"], nav a[href="${CSS.escape(c.p)}"]`); if (a) a.click(); else location.assign(c.p); } });
+          h.addEventListener('click', (e) => { e.preventDefault(); bmOpen(c.p); });
           g.append(h);
           for (const b of c.items) g.append(card(c, b, false));
           list.append(g);
@@ -439,16 +458,7 @@
       thumbs();
     };
     const del = (path, id) => {
-      const before = (D.bm.bmAll()[path] || []).map((b) => ({ ...b }));
-      const at = before.findIndex((b) => b.id === id);
-      if (at < 0) return;
-      const bm = before[at];
-      D.bm.bmSave(before.filter((b) => b.id !== id), path);
-      render();
-      navBookmarks();
-      D.ui.undoToast(D.t('Удалено', 'Deleted'), () => {
-        const now = (D.bm.bmAll()[path] || []).map((b) => ({ ...b }));
-        if (!now.some((b) => b.id === id)) { now.splice(Math.min(at, now.length), 0, bm); D.bm.bmSave(now, path); }
+      D.bm.bmDelUndo(id, null, path, () => {
         if (bmmEl === veil) render();
         navBookmarks();
       });
@@ -535,6 +545,6 @@
   signal.addEventListener('abort', () => { bmmEl?.remove(); bmmEl = null; });
   D.bmMan = {
     navBookmarks, navOwnEls, navRowMake, bmChatTitleNow, bmChatsRemember, bmShot,
-    bmNextCheck, get bmmEl() { return bmmEl; }, bmmClose, bmmOpen, bmmRefresh,
+    bmNextCheck, get bmmEl() { return bmmEl; }, bmmOpen, bmmRefresh,
   };
 })();

@@ -2,12 +2,13 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.on, folds.js (D.folds.ac, D.folds.signal, D.folds.st +15),
-//   feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +12),
+// Опоры: D.on, feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +17),
+//   folds.js (D.folds.ac, D.folds.signal, D.folds.st +15),
 //   feat/folds-ans.js (D.folds.ansWordAt, D.folds.ansHotSet, D.folds.ansOf +1),
 //   feat/folds-paint.js (D.folds.paint, D.folds.safePaint, D.folds.needs).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
+// Пишет в чужое: D.folds.waveIdx, D.folds.waveRows.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - всё, что folds.js делал при загрузке после определений, — одним файлом и в прежнем порядке: наблюдатель mo,
@@ -34,7 +35,7 @@
   const { ansWordAt, ansHotSet, ansOf, ansDo } = D.folds; // feat/folds-ans.js
   const { // feat/folds-feed.js
     scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap, tablePaint,
-    tableNeeds, safeTables,
+    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR,
   } = D.folds;
   const { paint, safePaint, needs } = D.folds; // feat/folds-paint.js
 
@@ -42,17 +43,30 @@
   // Лента может переиспользовать ряд, сменив только id.
   // За этой сменой следят только свёртки, остальные проходы получают прежний набор записей.
   const turnAttrs = ['data-turn-key', 'data-epitaxy-entry'];
+  // круг 2: видимость промежутка между родной чертой «Новые» и нашей линией (feat/folds-feed.js newNeeds) —
+  // наблюдатель слушает hidden, style и class, только пока такие черты есть (newWatch), и только для newNeeds: другие
+  // проходы этих записей не видят (у waveNeeds любая запись атрибута — весь проход).
+  const visAttrs = ['hidden', 'style', 'class'];
+  let moVis = false;
+  const moOpts = () => ({ childList: true, subtree: true, characterData: true, attributes: true,
+    attributeFilter: ['data-is-streaming', 'data-perf-row-streaming', ...turnAttrs, ...(moVis ? visAttrs : [])] });
+  const moSync = () => { if (newWatch() !== moVis) { moVis = !moVis; mo.observe(document.documentElement, moOpts()); } };
   const mo = new MutationObserver((records) => {
+    let vis = [];
+    if (moVis) { vis = records.filter((r) => visAttrs.includes(r.attributeName)); if (vis.length) records = records.filter((r) => !visAttrs.includes(r.attributeName)); }
     const turnChanged = records.some((r) => turnAttrs.includes(r.attributeName));
     if (turnChanged) records = records.filter((r) => !turnAttrs.includes(r.attributeName));
-    try { if ((turnChanged && st.heads.size) || needs(records)) paint(); } catch (e) { console.warn('Darhanio folds:', e); }
-    if (!records.length) return;
-    try { if (dotNeeds(records)) dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); }
-    try { const only = waveNeeds(records); if (only) wavePaint(only === true ? null : only); } catch (e) { console.warn('Darhanio folds (〰):', e); }
-    try { if (tableNeeds(records)) tablePaint(); } catch (e) { console.warn('Darhanio folds (таблицы):', e); }
+    if (records.length || turnChanged) {
+      try { if ((turnChanged && st.heads.size) || needs(records)) paint(); } catch (e) { console.warn('Darhanio folds:', e); }
+    }
+    if (records.length) {
+      try { if (dotNeeds(records)) dotPaint(); } catch (e) { console.warn('Darhanio folds (·):', e); }
+      try { const only = waveNeeds(records); if (only) wavePaint(only === true ? null : only); } catch (e) { console.warn('Darhanio folds (〰):', e); }
+    }
+    try { if (newNeeds(records) || (vis.length && newNeeds(vis))) newPaint(); moSync(); } catch (e) { console.warn('Darhanio folds (Новые):', e); }
+    if (records.length) try { if (tableNeeds(records)) tablePaint(); } catch (e) { console.warn('Darhanio folds (таблицы):', e); }
   });
-  mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['data-is-streaming', 'data-perf-row-streaming', ...turnAttrs] });
+  mo.observe(document.documentElement, moOpts());
 
   // Открыть / закрыть (all — все свёртки того же ответа в то же состояние).
   const toggle = (head, all = false) => {
@@ -184,10 +198,11 @@
   for (const n of document.querySelectorAll(`[${ANS_OPT}]`)) { n.removeAttribute(ANS_OPT); n.removeAttribute('tabindex'); }
   for (const n of document.querySelectorAll(`[${ANS_ITEM}]`)) n.removeAttribute(ANS_ITEM);
   for (const n of document.querySelectorAll(`[${NOWRAP}]`)) n.removeAttribute(NOWRAP);
-  for (const a of [...ATTRS, DOT, WAVE_RAW]) for (const n of document.querySelectorAll(`[${a}]`)) n.removeAttribute(a);
+  for (const a of [...ATTRS, DOT, WAVE_RAW, NEW_ATTR]) for (const n of document.querySelectorAll(`[${a}]`)) n.removeAttribute(a); // NEW_ATTR —
   safePaint();
   safeDots();
   safeWaves();
+  moSync(); // родные черты «Новые» уже есть — слушать и видимость промежутка
   safeTables();
   // Подписи свёрток — наши слова в строках ленты («▸ Развернуть ответ», «Свернуть» над ответом) в data-eo-fold-label:
   // общий перевод (kit/text.js) их не трогает — смена языка claude.ai перерисовывает их сразу (r21-yazyk2).
@@ -203,6 +218,7 @@
     for (const n of st.dots.keys()) n.removeAttribute(DOT);
     for (const n of st.waves.values()) n.remove();
     for (const n of st.waveRaw) n.removeAttribute(WAVE_RAW);
+    newClear(); // родная черта «Новые» снова видна (метки — только у пар st.newLines, newPaint)
     for (const b of [...st.bars.values(), ...st.ends.values()]) b.remove();
     st.bars.clear(); st.ends.clear();
     for (const [at, wrap] of st.ans) { wrap.remove(); at.removeAttribute(ANS_ITEM); }

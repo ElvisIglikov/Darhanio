@@ -18,13 +18,26 @@ html.eo-dock [data-eo-tb-plus] { transform: translateX(var(--eo-plus-dx, 0px)) !
 /* «+» и «Поделиться» в шапке не видны — они пунктами вверху меню «⌄» (content.js, chevMenuItems).
    «+» скрыта без смены раскладки: по её месту встают «⌄» и запись экрана; её меню открывается тут же. */
 html.eo-dock [data-eo-tb-plus] { visibility: hidden !important; }
+/* по ширине «+» стоят кнопки виджетов (feat/ext-wbar.js) и их место в строке (feat/header.js wbarW) — строка
+   вкладок, ужатая под них, «+» не сжимает: иначе ширина качалась 20 ↔ 21,4 px каждый кадр и кнопки дрожали. Только пока
+   место под кнопки есть (метка «wb», feat/header.js titleButtons): без закреплённых и в узкой панели — как было, «+»
+   сжимается, не вылезает за строку. */
+html.eo-dock [data-eo-tb-plus="wb"] { flex-shrink: 0; }
 html.eo-dock .epitaxy-titlebar [data-eo-tb-end] :is([aria-label^="Share"], [aria-label^="Поделиться"]) { display: none !important; }
 /* свой × выбранной вкладки панели (content.js, раздел 11б) — в ряду кнопок шапки; вкладок нет — скрыт. */
 .eo-tabx[hidden] { display: none !important; }
+/* подпись вкладки панели не влезает — «…», как имя папки (CSS 40), а не край буквы; совсем тесно (метка
+   data-eo-tab-tight, feat/header.js tabFit) — родного × нет (есть наш в ряду), его место (отступ справа) — подписи. */
+html.eo-dock [data-side-panel-strip] [data-vtb-label] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.eo-dock [data-eo-tab-tight] :is(button[aria-label="Close tab"], button[aria-label="Закрыть вкладку"]) { display: none; }
+/* отступ справа под родной × (1.8125rem, стилем на самой вкладке) — подписи, до отступа слева (ps-2.25 = 0.5625rem) */
+html.eo-dock [data-eo-tab-tight] [data-vtb-label] { margin-inline-end: calc(-1.25rem * var(--cds-rem-scale, 1)); }
 /* палитра «Оформления» — всегда; «Не засыпать» — своя кружка рядом (feat/theme-menu.js, themeCup). */
 .eo-cup [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }
+/* «Новое окно» (feat/header-3.js, раздел 11в) — копия палитры, свой значок svg по центру, как кружка. */
+.eo-newwin [data-cds="Icon"] { display: inline-flex; align-items: center; justify-content: center; }
 /* Галочка ⌄ у названия — тоже во второй строке, левее остальных кнопок (координаты ставит content.js). */
-html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev] {
+html.eo-dock .epitaxy-chat-panel .epitaxy-titlebar [data-eo-tb-chev]:not([data-eo-fold-trig]) { /* под плашкой — CSS 40 */
   position: fixed !important;
   left: var(--eo-chev-x) !important;
   top: var(--eo-chev-y) !important;

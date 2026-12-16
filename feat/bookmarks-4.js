@@ -3,9 +3,9 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.signal, D.t, feat/bookmarks-3.js (D.bm.bmLeft, D.bm.bmFragIdx),
+// Опоры: D.signal, D.staticFragment, D.t, feat/bookmarks-3.js (D.bm.bmLeft, D.bm.bmFragIdx),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW), feat/bookmarks.js (D.bm.bmFind),
-//   feat/html-2.js (D.hv.hvpPopCol), feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/uizoom.js (D.uizoom.stripK).
+//   feat/html-tiles-view.js (D.hv.HVT_DELAY), feat/html-2.js (D.hv.hvpPopCol), feat/uizoom.js (D.uizoom.stripK).
 // Зовут: feat/bm-manager.js ×8, feat/bookmarks-5.js ×3, feat/bookmarks.js ×2, feat/bookmarks-3.js ×2,
 //   feat/viewer-2.js ×1, feat/bookmarks-2.js ×1.
 // Отдаёт D.bm: bmShotMem, bmWhen, bmCapNo, bmFragMem, bmFragOf, bmFragNode, bmPeek, bmTip, bmShotGet, bmFragSave,
@@ -198,15 +198,7 @@
     box.style.width = `${f.w}px`;
     const row = document.createElement('div');
     row.setAttribute('inert', '');
-    try { row.setHTMLUnsafe(f.h); } catch { row.innerHTML = f.h; }
-    const clean = (root) => {
-      for (const x of root.querySelectorAll('script, iframe, object, embed, link, meta, base, form')) x.remove();
-      for (const x of root.querySelectorAll('*')) {
-        for (const a of [...x.attributes]) if (/^on/i.test(a.name) || a.name === 'id' || (/^(href|src|xlink:href|action)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) x.removeAttribute(a.name);
-        if (x.shadowRoot) clean(x.shadowRoot);
-      }
-    };
-    clean(row);
+    row.append(D.staticFragment(f.h));
     const at = row.querySelector('[data-eo-bm-at]');
     if (at instanceof HTMLImageElement) {
       // Старый сборщик мог приложить вложенную строку ещё раз отдельной обёрткой без метки.

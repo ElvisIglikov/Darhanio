@@ -2,7 +2,7 @@
 .eo-toast {
   position: fixed; left: 50%; bottom: 72px; translate: -50% 0; z-index: 2147483001; pointer-events: none;
   padding: 8px 14px; border-radius: 10px; background: rgba(32, 32, 32, 0.96); color: rgba(255, 255, 255, 0.92);
-  font: 500 13px/18px var(--cds-font-sans, system-ui, sans-serif); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  font: 500 13px/18px var(--cds-font-sans, system-ui, sans-serif); box-shadow: var(--eo-shadow-s);
 }
 /* плашка «Свой» после вставки промта — с терракотовой точкой (прототип svoy-5-promt-dopishi.png). */
 /* «Удалено · Отменить» — кнопка, отсчёт секунд и тающая полоска внизу. */

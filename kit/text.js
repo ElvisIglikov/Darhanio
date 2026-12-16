@@ -3,8 +3,10 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.SEL, D.emit, D.onStart, D.signal, core/store.js (D.store.get, D.store.set).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт: — (только действия при загрузке).
+// Зовут: 94 файла (feat/ 88, kit/ 5, корень 1); главные: feat/context.js ×4, feat/limits-sys.js ×4,
+//   feat/viewer-5.js ×3, feat/themes-more.js ×3, feat/themes-menu.js ×3, feat/html-panel.js ×3, feat/rec.js ×3,
+//   feat/ovf.js ×3, feat/pole-menu.js ×3, feat/ext.js ×3.
+// Отдаёт D: ru, t, T, pct, unit, relabel.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - язык — как у claude.ai: lang страницы, нет его — язык браузера; языков два — русский и английский (всё, что
@@ -21,7 +23,7 @@
 //     в contenteditable и в строках ленты (D.SEL.feedRow) не переводится — иначе заметка «Поиск» стала бы «Search» (r21-yazyk).
 //   - D.T — слова, которые повторяются по зонам (кнопки и пункты меню, docs/TEKSTY.md из `node tools/check.js --docs`):
 //     один перевод на всё расширение, «Закрыть» не станет где-то «Close», а где-то «Dismiss». Английский — тот, что уже
-//     стоит в коде. Существующих потребителей Р2.2 не переводит — переходят зоны в волне 3.
+//     стоит в коде. Имена отсюда (D.t, D.T, D.ru …) зовут 94 модуля — почти все (поимённо — «Зовут» выше).
 // Камни: D.T.<слово> — геттер: брать в момент показа, а не сохранять строку при загрузке файла.
 //   Данные человека в нашем узле (имя, заголовок, текст) — узлу translate="no" (el.translate = false), иначе смена
 //   языка переведёт имя, совпавшее со словом из D.t.
@@ -36,13 +38,14 @@
 //   el.textContent = D.unit(16, D.t('ГБ', 'GB'));   // «16 ГБ» / «16 GB», пробел неразрывный
 (() => {
   const D = globalThis.Darhanio;
-  const ru = () => /^ru/.test(document.documentElement.lang || navigator.language);
+  const ru = () => /^ru(?:[-_]|$)/i.test(document.documentElement.lang || navigator.language);
   // Пары строк для перевода уже стоящих подписей: TO.ru — английская → русская, TO.en — русская → английская.
   // AMB — строки с несколькими парами («Свернуть»: Minimize и Collapse): узлу без своей пары их не переводим.
   const TO = { ru: new Map(), en: new Map() };
   const AMB = { ru: new Set(), en: new Set() };
   const pair = (r, en) => {
-    if (typeof r !== 'string' || typeof en !== 'string' || r === en || r.length > 300 || en.length > 300) return false;
+    if (typeof r !== 'string' || typeof en !== 'string' || r === en) return false;
+    if (r.length > 300 || en.length > 300) return true; // длинная плашка с именем файла — только у узла (KEY), без записи в TO
     if (TO.en.size > 4000) { TO.en.clear(); TO.ru.clear(); AMB.en.clear(); AMB.ru.clear(); } // строки с числами копятся — память не растёт
     if (TO.en.has(r) && TO.en.get(r) !== en) AMB.en.add(r);
     if (TO.ru.has(en) && TO.ru.get(en) !== r) AMB.ru.add(en);
@@ -147,11 +150,11 @@
       }
     }
   }
-  function relabel(now) {
+  // D.relabel([панель]) — для своих строк, которые ждали открытия вне документа и пропустили смену языка.
+  function relabel(roots, now = ru()) {
     const map = now ? TO.ru : TO.en, amb = now ? AMB.ru : AMB.en;
     // Слово на новом языке: по паре узла, если строка — её слово прежнего языка; иначе по строке, если пара одна.
     const to = (k, v) => (k && k[+now] === v ? k[+!now] : amb.has(v) ? undefined : map.get(v));
-    const roots = [...document.body?.querySelectorAll('*') || []].filter(own);
     for (const root of roots) {
       for (const el of [root, ...root.querySelectorAll('*')]) {
         if (el.closest(DATA)) continue;
@@ -161,26 +164,28 @@
         for (const n of el.childNodes) {
           if (n.nodeType !== 3) continue;
           const v = n.nodeValue.trim(), x = v && to(KEY.get(n), v);
-          if (x) n.nodeValue = n.nodeValue.replace(v, x);
+          if (x) n.nodeValue = n.nodeValue.replace(v, () => x); // $& и $$ в имени файла — буквально
         }
       }
     }
   }
   const langSave = () => {
-    const v = ru() ? 'ru' : 'en';
-    if (D.store) Promise.resolve(D.store.get('darhanio.lang')).then((old) => { if (old !== v && !D.signal.aborted) D.store.set('darhanio.lang', v); }, () => {});
+    if (D.store) Promise.resolve(D.store.get('darhanio.lang')).then((old) => {
+      const v = ru() ? 'ru' : 'en'; // за время чтения claude.ai мог сменить язык
+      if (old !== v && !D.signal.aborted) D.store.set('darhanio.lang', v);
+    }, () => {});
   };
   let was = ru();
   const mo = new MutationObserver(() => {
     const now = ru();
     if (now === was) return;
     was = now;
-    try { relabel(now); } catch (e) { console.error('Darhanio: перевод подписей', e); }
+    try { relabel([...document.body?.querySelectorAll('*') || []].filter(own), now); } catch (e) { console.error('Darhanio: перевод подписей', e); }
     langSave();
     D.emit?.('lang', now);
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   D.signal.addEventListener('abort', () => { mo.disconnect(); cap.disconnect(); fresh = null; });
   D.onStart(langSave);
-  Object.assign(D, { ru, t, T, pct, unit });
+  Object.assign(D, { ru, t, T, pct, unit, relabel });
 })();

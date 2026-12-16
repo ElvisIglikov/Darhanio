@@ -3,9 +3,9 @@
 //
 // Разделы: 67. Чат дня и карточка «Продолжить».
 // Стили: css/63-chatday.css.
-// Опоры: D.motion, D.ru, D.signal, D.t, feat/bm-manager.js (D.bmMan.bmChatTitleNow),
-//   core/store-2.js (D.store.jsonGet), kit/toast.js (D.ui.toast), kit/prompt.js (D.prompt.onSent),
-//   feat/dock-4.js (D.dock.promptHasContent).
+// Опоры: D.SEL, D.motion, D.ru, D.signal, D.t, kit/prompt.js (D.prompt.aimed, D.prompt.onSent),
+//   feat/bm-manager.js (D.bmMan.bmChatTitleNow), core/store-2.js (D.store.jsonGet), kit/toast.js (D.ui.toast),
+//   feat/dock-4.js (D.dock.promptHasContent), kit/api.js (D.api.httpErr).
 // Зовут: feat/themes-more.js ×5.
 // Отдаёт D.chatday: CONT_OFF, CHATDAY_KEY, chatDayOn, contOn, dayName, chatDay.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -27,7 +27,7 @@
        claude.ai), до первого перехода или ввода в поле. Нажатие — тот чат; × и Esc — скрыть сейчас; «Больше не
        показывать» — darhanio.continue.off = '1' (вернуть — меню тем → «Дополнительно» → «Карточка «Продолжить»»). Перед показом
        сессию спрашиваем (GET /v1/code/sessions/<id>, только чтение): удалена — карточки нет, запись стираем.
-     • «Называть новый чат датой» (бывш. «Чат дня»; меню тем → «Лаборатория», r7-laba; darhanio.chatDay = '1', по умолчанию выкл): новая сессия, созданная отправкой с /code, получает имя
+     • «Называть новый чат датой» (бывш. «Чат дня»; меню тем → «Лаборатория», r7-laba; darhanio.chatDay = '1', с по умолчанию вкл — core/store.js NEW_LOOK и метка mig 4): новая сессия, созданная отправкой с /code, получает имя
        «8 декабря 2026». Сообщений не шлём: имя ставим запросом PUT сессии (только title) — после того как claude.ai сам
        дал ей имя по первому сообщению (иначе его имя легло бы поверх нашего). */
   const LAST_CHAT = 'darhanio.lastChat';
@@ -40,7 +40,8 @@
     ? `${d.getDate()} ${RU_MONTHS[d.getMonth()]} ${d.getFullYear()}`
     : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
   const sessApi = (id, init = {}) => fetch(`/v1/code/sessions/${encodeURIComponent(id)}`, {
-    credentials: 'include', ...init, headers: { accept: 'application/json', 'anthropic-version': '2023-06-01', ...(init.body ? { 'content-type': 'application/json' } : {}) },
+    credentials: 'include', signal: AbortSignal.any([signal, AbortSignal.timeout(10e3)]), ...init,
+    headers: { accept: 'application/json', 'anthropic-version': '2023-06-01', ...(init.body ? { 'content-type': 'application/json' } : {}) },
   });
   const sessTitle = (b) => String((b?.response_shape ?? b)?.title ?? '').trim();
 
@@ -96,7 +97,7 @@
   };
   const goChat = (p) => {
     const a = document.querySelector(`aside a[href="${CSS.escape(p)}"], nav a[href="${CSS.escape(p)}"]`);
-    if (a) a.click(); else location.assign(p);
+    if (a?.origin === location.origin) a.click(); else location.assign(location.origin + p);
   };
   function contShow(rec, title) {
     // Все подписи — парой D.t: карточка встаёт при загрузке, пока claude.ai ещё не поставил lang, и kit/text.js переводит
@@ -142,14 +143,17 @@
   }
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !contEl || document.querySelector('.eo-theme-menu, .eo-bmm-veil, [role="menu"]')) return;
+    if (contEl.classList.contains('eo-uz-under')) return; // под выехавшей панелью не видно — Esc ей, карточка вернётся (круг 3)
     contClose();
   }, { capture: true, signal });
-  // Ввод в поле новой сессии — человек начал новый чат: карточку убираем.
-  addEventListener('input', (e) => { if (contEl && e.target.closest?.('.epitaxy-prompt')) contClose(); }, { capture: true, signal });
+  // Ввод в поле новой сессии — человек начал новый чат: карточку убираем (и не показываем, если ещё не пришла — 0.8.444).
+  // Ввод в боковом чате (⌘;) — не он.
+  addEventListener('input', (e) => { if (!contDone && e.target.closest?.('.epitaxy-prompt') && D.prompt.aimed(e.target) === 'main') contClose(); }, { capture: true, signal });
   async function contCheck() {
     contAsk = true;
     const rec = D.store.jsonGet(localStorage, LAST_CHAT);
-    const id = rec?.p?.match(/session_[\w-]+/)?.[0];
+    // Запись общая со страницей. Принимаем ровно тот путь, который сохраняет markLast.
+    const id = typeof rec?.p === 'string' && rec.p.match(/^\/code\/(session_[\w-]+)$/)?.[1];
     if (!id) { contDone = true; return; }
     let title = rec.t || '';
     try {
@@ -162,45 +166,81 @@
   }
 
   // Чат дня: отправка с /code → новая сессия → имя дня.
-  let dayPend = 0, dayJob = null;
+  let dayPend = null, dayJob = null;
   // «Отправили» — общее D.prompt.onSent (kit/prompt.js); прежний фильтр зоны: только руками, Enter — без ⌘, Ctrl, Alt.
   D.prompt.onSent((e, how) => {
     if (!e.isTrusted || (how === 'enter' && (e.metaKey || e.ctrlKey || e.altKey)) || location.pathname !== '/code' || !chatDayOn()) return;
-    if (D.dock.promptHasContent()) dayPend = Date.now();
+    if (!D.dock.promptHasContent()) return;
+    const known = new Set([...document.querySelectorAll(D.SEL.navSessionRow)].map((row) => row.dataset.rowKey?.slice('code:'.length)));
+    dayPend = { at: Date.now(), known };
   });
-  /* Имя claude.ai по первому сообщению приходит не сразу (до него — «New session»): ждём его (не дольше 25 с), ставим
-     своё (PUT /v1/code/sessions/<id> { title } — тот же адрес, что читает раздел 7; проверено 08.12 на стенде: меняется
-     только title, config и остальное на месте; PATCH и POST — 405), через 8 с сверяем; claude.ai переписал — ещё раз
-     (до 3 раз, не дольше 2 мин). */
-  async function dayRename(id) {
+  /* Имя claude.ai по первому сообщению приходит не сразу: ждём его (не дольше 25 с), ставим своё (PUT
+     /v1/code/sessions/<id> { title } — тот же адрес, что читает раздел 7; проверено 08.12 на стенде: меняется только
+     title, config и остальное на месте; PATCH и POST — 405), через 8 с сверяем: claude.ai переписал — ещё раз (до 3 раз,
+     не дольше 2 мин). (жалоба):
+     K2 (0.8.459) ждал первым именем ровно «New session», а сессия на компьютере (Локально, «Другие компьютеры», Remote
+     Control) его не получает — claude.ai ставит «New session» только облаку (сборка claude.ai 16.12: je.kind!=="local"),
+     имя даёт CLI (generateTitleViaCli): пустое или уже придуманное имя — отказ, чат оставался без даты; и сверку после PUT
+     K2 снял — позднее имя claude.ai ложилось поверх. «Не наш чат» теперь — по created_at сессии (создана раньше отправки),
+     а не по первому имени. */
+  async function dayRename(id, sentAt = Date.now()) {
+    const PEND = /^(New session|Новая сессия|Untitled)$/i; // имя до придуманного claude.ai (или пусто)
+    const SKEW = 10 * 60e3; // часы компьютера и сервера расходятся — запас; старые чаты — часы и дни
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const name = dayName();
     const t0 = Date.now();
+    const refused = (status) => {
+      if (signal.aborted) return false;
+      const [ru, en] = D.api.httpErr(status).pair;
+      D.ui.toast(D.t(`Не удалось задать имя по дате — ${ru}`, `Couldn’t set the date as the title — ${en}`), 4000);
+      return false;
+    };
     let tries = 0;
     while (!signal.aborted && tries < 3 && Date.now() - t0 < 120e3) {
-      let cur = '';
-      try { const r = await sessApi(id); if (r.ok) cur = sessTitle(await r.json()); } catch {}
+      let cur = null, born = NaN;
+      try {
+        const r = await sessApi(id);
+        if ([401, 403, 408, 429].includes(r.status) || (!r.ok && Date.now() - t0 > 25e3)) return refused(r.status);
+        if (r.ok) { const b = await r.json(); cur = sessTitle(b); born = Date.parse((b?.response_shape ?? b)?.created_at); }
+      } catch {
+        if (signal.aborted) return false;
+        if (Date.now() - t0 > 25e3) {
+          D.ui.toast(D.t('Не удалось проверить название чата. Проверьте его вручную', 'Couldn’t read the chat title. Check it manually'), 4000);
+          return false;
+        }
+      }
+      if (signal.aborted) return false;
+      // Не прочли (сбой сети, временный код) — снова через 1,5 с
+      if (cur === null) { await wait(1500); continue; }
+      if (born < sentAt - SKEW) return false; // сессия старше отправки — не та, что создали сейчас: не трогаем
       if (cur === name) return true;
-      const waited = Date.now() - t0;
-      if ((cur && !/^(New session|Новая сессия|Untitled)$/i.test(cur)) || waited > 25e3) { // «New session» — имя до первого ответа
+      if (tries || (cur && !PEND.test(cur)) || Date.now() - t0 > 25e3) {
         tries++;
         try {
           const r = await sessApi(id, { method: 'PUT', body: JSON.stringify({ title: name }) });
-          if (!r.ok) { console.warn('Darhanio: чат дня — имя не принято', r.status); D.ui.toast(D.t(`Имя по дате: claude.ai не принял его (код ${r.status})`, `Date name: claude.ai rejected it (code ${r.status})`), 3000); return false; }
-        } catch { D.ui.toast(D.t('Имя по дате: нет связи с claude.ai', 'Date name: no connection to claude.ai'), 3000); return false; }
-        await new Promise((ok) => setTimeout(ok, 8000));
+          if (!r.ok) return refused(r.status);
+        } catch {
+          if (!signal.aborted) D.ui.toast(D.t('claude.ai не подтвердил смену имени. Проверьте название чата', 'claude.ai didn’t confirm the rename. Check the chat title'), 4000);
+          return false;
+        }
+        await wait(8000); // claude.ai мог дать своё имя позже — сверяем
         continue;
       }
-      await new Promise((ok) => setTimeout(ok, 1500));
+      await wait(1500);
     }
-    return false;
+    return tries > 0;
   }
   function chatDay() {
     if (!contDone && !contEl && !contAsk && location.pathname === '/code' && contOn() && document.visibilityState === 'visible') contCheck();
     if (location.pathname !== '/code' && (contEl || !contDone)) contClose();
     contPlace();
-    if (dayPend && Date.now() - dayPend > 60e3) dayPend = 0;
+    if (dayPend && Date.now() - dayPend.at > 60e3) dayPend = null;
     const id = dayPend && location.pathname.match(/^\/code\/(session_[\w-]+)$/)?.[1];
-    if (id && !dayJob) { dayPend = 0; dayJob = dayRename(id).finally(() => { dayJob = null; }); }
+    if (id && !dayJob) {
+      const { known, at } = dayPend;
+      dayPend = null;
+      if (!known.has(id)) dayJob = dayRename(id, at).finally(() => { dayJob = null; });
+    }
   }
   signal.addEventListener('abort', () => { contUnwatch(); contEl?.remove(); contEl = null; });
   D.chatday = {

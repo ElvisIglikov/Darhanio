@@ -4,7 +4,7 @@
 // Разделы: 6. «Панель активности»; 8. Подсказка «⌘⏎ — поставить в очередь»; 10. Строка под полем ввода без многоточий.
 // Стили: css/02-dock.css, css/04-dock.css, css/10-dock.css, css/12-dock.css, css/16-dock.css, css/29-dock.css,
 //   css/32-dock.css, css/34-dock.css, css/45-nav.css, css/48-dock.css, css/53-dock.css, css/68-dock.css.
-// Опоры: D.html, D.signal, feat/dock.js (D.dock.userToggledSide, D.dock.KEY, D.dock.SIDE_KEY),
+// Опоры: D.SEL, D.html, D.qsAll, D.signal, feat/dock.js (D.dock.userToggledSide, D.dock.KEY, D.dock.SIDE_KEY),
 //   feat/fullview.js (D.fullview.sideFull), feat/context.js (D.context.activityButton).
 // Зовут: feat/dock-3.js ×8, feat/nav.js ×3, feat/context-2.js ×2, feat/context.js ×1, core/loop.js ×1,
 //   feat/modes.js ×1, feat/fullview.js ×1.
@@ -45,8 +45,12 @@
   /* ───────────── 8. Подсказка «⌘⏎ — поставить в очередь» ─────────────
      Пока Claude отвечает, claude.ai пишет в пустом поле ввода эту подсказку. У нас Cmd+Enter — новая строка
      (раздел 3), так что подсказка врёт: прячем её (CSS, раздел 13). */
+  // Подсказка — внутри поля из своего списка (D.qsAll): queueHint идёт на каждую клавишу (короткий проход поля,
+  // core/loop.js polePass), а поиск по документу без подсказки (в поле уже текст) обходил всю ленту — ~0,5 мс на
+  // клавишу на lenta-4000. Поля в чате нет (новая вкладка /code) — как было, по документу.
   function queueHint() {
-    const el = document.querySelector('.epitaxy-prompt [data-composer-placeholder]');
+    const pr = D.qsAll(D.SEL.prompt).find((e) => e.isConnected && e.matches(D.SEL.prompt));
+    const el = pr ? pr.querySelector(D.SEL.placeholder) : document.querySelector('.epitaxy-prompt [data-composer-placeholder]');
     if (!el) return;
     const hide = /^(⌘\s*[⏎↩↵]|Cmd\s*\+\s*Enter)/i.test(el.textContent.trim());
     if (el.hasAttribute('data-eo-hide') !== hide) el.toggleAttribute('data-eo-hide', hide);

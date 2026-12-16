@@ -4,16 +4,33 @@
 // Разделы: 52. Левая навигация: «Создать», «Поиск», «Ещё» — остальное в «Ещё».
 // Стили: css/05-nav.css, css/08-nav.css, css/21-nav.css, css/37-nav.css, css/42-nav.css, css/45-nav.css,
 //   css/50-nav.css, css/66-nav.css.
-// Опоры: D.SEL, D.html, D.menu, D.qsAll, D.ru, feat/dock-2.js (D.dock.railOpen, D.dock.railShown, D.dock.lastOpen),
+// Опоры: D.SEL, D.html, D.qsAll, D.ru, feat/dock-2.js (D.dock.railOpen, D.dock.railShown, D.dock.lastOpen),
 //   core/loop.js (D.loop.schedule, D.loop.warm), feat/uizoom.js (D.uizoom.asideW),
 //   feat/context.js (D.context.activityButton), feat/context-2.js (D.context.peeking),
-//   feat/nav-edit.js (D.navOrder.navEd), feat/nav-order.js (D.navOrder.navOwnHide),
+//   feat/nav-edit.js (D.navOrder.navEd), feat/nav-order.js (D.navOrder.navOwnHide), kit/menu.js (D.menu.shut),
 //   feat/nav-own.js (D.navOrder.navOwnHidden), feat/nav-2.js (D.nav.navDragStart).
 // Зовут: feat/nav-2.js ×9, feat/nav-edit.js ×7, core/loop-2.js ×4, feat/bm-manager.js ×3, feat/nav-own.js ×3,
 //   feat/nav-order.js ×2, feat/context.js ×1, feat/context-2.js ×1.
 // Отдаёт D.nav: sidebarRail, syncRail, toggleRail, attnIcons, attnT, NAVX_KEY, NAVX_RU, navShown, navBox, navRows,
 //   navMoreRow, navLabel, navExtras, setNavShown, navMoreMenu, navCloseMenu, navMoreItems.
+// Пишет в чужое: D.dock.lastOpen.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
+// Почему так:
+//   - полоса свёрнутой панели: aside уже 80 px — data-eo-rail (sidebarRail); «Панель активности» открывается кнопкой
+//     claude.ai (syncRail, toggleRail), не чаще раза в 3 с.
+//   - жёлтые метки (attnIcons): значок строки чата, у которого claude.ai рисует тёплый цвет, — data-eo-attn; у открытого
+//     чата справа всегда значок среды, «…» — никогда.
+//   - раздел 52: строки навигации, кроме «Создать», «Поиск» и «Ещё», спрятаны в «Ещё»; вернуть — кнопкой,
+//     правой кнопкой или перетаскиванием, выбор — localStorage (NAVX_KEY). «Закреплённые» → «Избранное» — стилем
+//     (data-eo-fav), текст React не трогаем.
+// Камни:
+//   - всё отмечено в родном «Edit sidebar…» — claude.ai убирает «Ещё»: прячем, только пока «Ещё» на месте.
+//   - блок строк (navBox) ищем как общего родителя родных [data-nav-item], не по классу и не по одному testid: в новой
+//     панели claude.ai nav-pin-rows — пустой чужой список.
+//   - пока идёт ответ, claude.ai кладёт «Выполняется» вместо значка среды и рисует «…»: значок помним (envSeen) и кладём
+//     копию; не видели — вид среды по подписи строки.
+//   - D.nav.attnT пишет главный наблюдатель (core/loop-2.js), снимает по abort.
+// Проверка: tools/test/zones/levaya/ (levaya — «Настроить панель», «Ещё»; svernuta — свёрнутая панель).
 (() => {
   const D = globalThis.Darhanio;
   const { SEL, html, qsAll } = D;
@@ -195,7 +212,7 @@
     return more?.id ? document.querySelector(`[role="menu"][aria-labelledby="${CSS.escape(more.id)}"]`) : null;
   }
   function navCloseMenu(menu) {
-    if (menu?.classList.contains('eo-ctx')) { D.menu.shut(); return; } // своё «Ещё»
+    if (menu?.eoClose) { D.menu.shut(); return; } // своё «Ещё» — меню движка D.menu
     menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   }
   function navMoreItems(rebuild, menu = navMoreMenu()) { // menu — своё «Ещё» из построителя D.menu (ещё не в документе)

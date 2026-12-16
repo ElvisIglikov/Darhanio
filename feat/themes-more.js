@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/31-themes.css, css/41-themes.css, css/61-themes.css.
-// Опоры: D.on, D.onStart, D.pct, D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
+// Опоры: D.on, D.onStart, D.pct, D.relabel, D.t, feat/fonts.js (D.fonts.setFont, D.fonts.fontOf, D.fonts.UI_FONTS +3),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.setWaves, D.feed.WAVE_COLORS +3),
 //   feat/improve.js (D.improve.improveOn, D.improve.setImproveOn, D.improve.IMPROVE_MINS +2),
 //   feat/chatday.js (D.chatday.dayName, D.chatday.chatDayOn, D.chatday.CHATDAY_KEY +2),
@@ -167,22 +167,22 @@
     const hrEl = () => { const d = document.createElement('div'); d.className = 'eo-theme-sep'; return d; };
     // «Разбирать мои сообщения ›» (бывш. «Разбор по пунктам», «Улучшение текста»): переключатель и порог длины
     // человеческими словами (число знаков — серой строкой). Имя и подписи без «не»; по умолчанию вкл (feat/improve.js).
-    const IMPROVE_WORDS = {
-      200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
-      800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
-    };
     withSub(fontRow, t('Шрифт и размер по областям', 'Font and size per area'));
     const improveRow = withVal(withSub(subRow(t('Разбирать мои сообщения', 'Organize my messages'), (row) => {
       const fly = newFly(1, row);
       fly.dataset.eoImprove = '1';
-      const sw = switchRow('eo-improve-sw', 'improve', t('Разбирать мои сообщения', 'Organize my messages'), t('Суть с первого взгляда', 'The gist at a glance'),
+      const sw = switchRow('eo-improve-sw', 'improve', t('Разбирать мои сообщения', 'Organize my messages'), t('Отдельный запрос к Claude расходует лимит подписки', 'A separate Claude request counts toward your plan limit'),
         D.improve.improveOn, (b) => {
           D.improve.setImproveOn(!D.improve.improveOn());
           b.setAttribute('aria-checked', String(D.improve.improveOn()));
           improveRow.eoVal();
         });
       sw.title = t('Claude получает ваш текст целиком', 'Claude gets your full text');
-      fly.append(sw, hrEl(), flyHead(t('Разбирать сообщения длиннее', 'Organize messages longer than')));
+      fly.append(sw, hrEl(), flyHead(t('Минимальная длина сообщения', 'Minimum message length')));
+      const IMPROVE_WORDS = {
+        200: t('Пара предложений', 'Two sentences'), 300: t('Короткий абзац', 'Short paragraph'), 500: t('Абзац', 'Paragraph'),
+        800: t('Пара абзацев', 'Two paragraphs'), 1000: t('Полстраницы', 'Half a page'), 1500: t('Почти страница', 'Almost a page'),
+      };
       for (const n of D.improve.IMPROVE_MINS) {
         const it = document.createElement('button');
         it.type = 'button';
@@ -236,7 +236,7 @@
     const escRow = switchRow('eo-escguard-sw', 'input', t('Стоп двойным Esc', 'Double Esc to stop'), t('Ответ не оборвётся случайно', 'No accidental reply stop'),
       D.fullview.escGuardOn, (b) => { D.fullview.setEscGuard(!D.fullview.escGuardOn()); b.setAttribute('aria-checked', String(D.fullview.escGuardOn())); });
     // «Один чат в двух окнах» (бывш. «Чат на двух экранах», «Связать окна чата», раздел 57) — в «Лаборатории»: на все
-    // окна, по умолчанию выкл (feat/sync.js)..
+    // окна, у новых вкл (NEW_LOOK в core/store.js)..
     const syncRow = switchRow('eo-sync', 'windows', t('Один чат в двух окнах', 'One chat in two windows'), t('Прокрутка и текст общие', 'Shared scroll and draft'),
       D.sync.syncOn, () => D.sync.setSync(!D.sync.syncOn()));
     // «Линия со временем ›» (бывш. «Разделители»): показ, цвета, прозрачность и оттенок — в одном подменю (раздел 59).
@@ -256,7 +256,8 @@
     }, 1, 'wave'), t('Время над ответами', 'Time above replies')), () => onOff(D.feed.wavesOn()));
     /* r24-ugol: «Проявление кнопок ›» — с какого
        расстояния мыши проявляются кнопки у ленты (лупы, «Файлы чата»; feat/uizoom.js nearR): ползунок, как
-       у «Шрифтов», 40…400 px, двойной щелчок — 120. Справа у строки — расстояние. */
+       у «Шрифтов», 40…400 px, двойной щелчок — 120. Справа у строки — расстояние. С — только при скрытых колонках
+       (видимые до наведения всегда тусклые, feat/uizoom.js) — так и подпись строки. */
     const pxText = (n) => `${n}${t(' пкс', ' px')}`;
     const nearRow = withVal(withSub(subRow(t('Проявление кнопок', 'Button reveal'), (row) => {
       const fly = newFly(1, row);
@@ -266,7 +267,7 @@
         () => ({ min: U.NEAR_MIN, max: U.NEAR_MAX, step: U.NEAR_STEP, def: U.NEAR_DEF }), () => U.nearR(), (id, n) => { U.setNearR(n); nearRow.eoVal(); }, (id, n) => pxText(n));
       document.body.append(fly);
       layout('');
-    }, 1, 'eye'), t('Не отвлекают, пока мышь далеко', 'Out of the way until you’re near')), () => pxText(D.uizoom.nearR()));
+    }, 1, 'eye'), t('Для скрытых колонок', 'For hidden columns')), () => pxText(D.uizoom.nearR()));
     /* «Значок расширения ›»: вариант «D» в панели Chrome (bg/icon.js) — тот же выбор, что правой кнопкой по значку →
        «Значок ›». Список с миниатюрами даёт фон; выбор сразу виден в панели, меню не закрывается. */
     let iconName = null; // [ru, en] — пара: значение строки по смене языка переводит relabel (r21-yazyk5)
@@ -303,14 +304,14 @@
       });
     }, 1, 'brush'), t('«D» в панели Chrome', '“D” in the Chrome toolbar')), () => (iconName ? t(...iconName) : ''));
     iconList().then((r) => { if (r?.ok) { iconName = r.list.find((v) => v.id === r.cur)?.names || null; iconRow.eoVal(); } });
-    // «Называть новый чат датой» (бывш. «Чат дня ›», раздел 67) — в «Лаборатории», по умолчанию выкл; карточка
+    // «Называть новый чат датой» (бывш. «Чат дня ›», раздел 67) — в «Лаборатории», по умолчанию вкл (core/store.js); карточка
     // «Продолжить» — своей строкой в «Дополнительно» (она не пробная: по умолчанию вкл, как была).
     const dayRow = switchRow('eo-chatday-sw', 'chat', t('Называть новый чат датой', 'Name new chats by date'), t(`Например, «${D.chatday.dayName(new Date(), true)}»`, `For example, “${D.chatday.dayName(new Date(), false)}”`),
       D.chatday.chatDayOn, (b) => {
         try { if (D.chatday.chatDayOn()) localStorage.removeItem(D.chatday.CHATDAY_KEY); else localStorage.setItem(D.chatday.CHATDAY_KEY, '1'); } catch {}
         b.setAttribute('aria-checked', String(D.chatday.chatDayOn()));
       });
-    // «Калькулятор», «Календарь» (r7-magazin2, решение 5): далеки от claude.ai — здесь, у новых выкл (feat/ext-2.js).
+    // «Калькулятор», «Календарь» — в «Лаборатории», у новых вкл (NEW_LOOK в core/store.js).
     const labExtRow = (id, name, sub) => switchRow(`eo-lab-${id}`, id, name, sub, () => D.ext.labOn(id), (b) => {
       D.ext.labSet(id, !D.ext.labOn(id));
       b.setAttribute('aria-checked', String(D.ext.labOn(id)));
@@ -323,7 +324,7 @@
         b.setAttribute('aria-checked', String(D.chatday.contOn()));
       });
     /* «Лаборатория ›» (r7-laba: «чат на двух экранах… слишком специфическая штука… Можно
-       сделать лабораторию… туда скидывать… фишки, которые… тестовые мои»): пробные функции, по умолчанию выкл; строка —
+       сделать лабораторию… туда скидывать… фишки, которые… тестовые мои»): пробные функции; строка —
        под «Дополнительно», над служебными «Обновление» и «Бесплатный софт»; панель — как у «Дополнительно». */
     const labRow = subRow(t('Лаборатория', 'Labs'), (row) => {
       const fly = newFly(0, row);
@@ -333,6 +334,7 @@
       calcRow.setAttribute('aria-checked', String(D.ext.labOn('calc')));
       calRow.setAttribute('aria-checked', String(D.ext.labOn('calendar')));
       fly.append(flyHead(t('Пробные функции', 'Experimental features')), syncRow, dayRow, calcRow, calRow);
+      D.relabel([fly]);
       document.body.append(fly);
       layout('');
     }, 0, 'lab');
@@ -348,6 +350,7 @@
       iconRow.eoVal(); // значение — заново при открытии: строку D.t, поставленную вне документа, смена языка не переведёт (r21-yazyk5)
       escRow.setAttribute('aria-checked', String(D.fullview.escGuardOn()));
       fly.append(fontRow, alignRow, improveRow, escRow, wavesRow, nearRow, contRow, iconRow);
+      D.relabel([fly]);
       // Линии скрыты —
       // первой строкой «Показать линии», одним нажатием (подменю «Линия со временем» — то же, но глубже).
       if (!D.feed.wavesOn()) {

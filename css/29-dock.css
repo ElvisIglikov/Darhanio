@@ -16,7 +16,10 @@ html[lang^="ru"].eo-dock .epitaxy-chat-panel .epitaxy-prompt :is([contenteditabl
 /* в пустом поле claude.ai показывает серое предложение следующего сообщения (Tab — вставить) слоем
    ChatComposerOverlay рядом с редактором; поле пустое, и «Спросить Claude» ложилась поверх предложения. Есть предложение —
    своей подсказки нет. :has — у ближнего родителя поля (>), не у html; вес выше правил выше — без пометки важности. */
-html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
+/* r29-ves-ekran: у claude.ai в слое теперь всегда невидимый замерщик подсказки (span[data-placeholder-fit-probe],
+   aria-hidden) — его правило выше принимало за предложение, и в правой панели подсказки не было вовсе (ни в раскрытом
+   поле, ни в свёрнутой строке). Замерщик — не предложение. */
+html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatComposerOverlay"] > :not([data-composer-placeholder], [data-placeholder-fit-probe], [hidden])) [contenteditable="true"] > p:only-child::after { content: none; }
 
 /* п.3: файл над окном
    (html.eo-dropfiles, feat/dock-5.js; в любом режиме, где есть поле) — рамка фокуса и надпись на самом поле, подсказка
@@ -30,8 +33,10 @@ html.eo-dock .epitaxy-chat-panel .epitaxy-prompt div:has(> [data-cds="ChatCompos
 html.eo-dropfiles .eo-plead { visibility: hidden; }
 /* Надпись — по самому полю: в обычном поле (без дока) оно в потоке, и ::after мерился от предка шире поля — рамка и
    надпись уезжали вправо (ревью pole-fajly3, r4-podskazka). :where — вес 0: в доке поле fixed (правила дока сильнее). */
-:where(html.eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt) { position: relative; }
-html.eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt::after {
+/* рамка — на поле, куда ляжет бросок с места курсора (data-eo-dropto ставит feat/dock-5.js): основное поле или поле
+   бокового чата claude.ai, не оба разом. */
+:where(html.eo-dropfiles .epitaxy-prompt[data-eo-dropto]) { position: relative; }
+html.eo-dropfiles .epitaxy-prompt[data-eo-dropto]::after {
   content: "Drop files here";
   position: absolute;
   inset: 0;
@@ -50,4 +55,19 @@ html.eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt::after {
   font-weight: 600;
   pointer-events: none;
 }
-html[lang^="ru"].eo-dropfiles .epitaxy-chat-panel .epitaxy-prompt::after { content: "Перетащите файлы сюда"; }
+html[lang^="ru"].eo-dropfiles .epitaxy-prompt[data-eo-dropto]::after { content: "Перетащите файлы сюда"; }
+/* (kosyaki п.5): под надписью просвечивала подсказка пустого поля («Задайте…» бокового чата; подложка надписи —
+   заливка фокуса 8 % с размытием 2px, как у основного): на время переноса подсказка поля с рамкой невидима — слой
+   claude.ai [data-composer-placeholder], строка пустого поля (::before прежнего строения, наша «Спросить Claude» ::after).
+   Место и размеры те же (по ним меряют, feat/dock-2.js). */
+html.eo-dropfiles .epitaxy-prompt[data-eo-dropto] [data-composer-placeholder],
+html.eo-dropfiles .epitaxy-prompt[data-eo-dropto] :is([contenteditable="true"] > p.is-editor-empty, [contenteditable="true"][data-doc-empty="true"] > p)::before,
+html.eo-dropfiles .epitaxy-prompt[data-eo-dropto] :is([contenteditable="true"] > p.is-editor-empty, [contenteditable="true"][data-doc-empty="true"] > p)::after { visibility: hidden; }
+/* (kosyaki п.8): над боковым чатом две рамки — наша на его поле и своя claude.ai: его зона приёма при переносе
+   получает [data-drag-over], и её дети с классами [[data-drag-over]>&]:opacity-100 (вне переноса прозрачны: кольцо
+   .shadow-drop-ring — --cds-shadow-drop-ring, inset 2px, свечение .shadow-drop-glow) проявляются; кольцо бывает и в ::after
+   (.after:shadow-drop-ring). Наша рамка на поле бокового — его проявляющиеся слои невидимы, кольцо и свечение сняты
+   (box-shadow, не visibility: класс может стоять и на обёртке с содержимым); без нашей рамки — как у сайта. */
+html.eo-dropfiles .epitaxy-side-chat:has(.epitaxy-prompt[data-eo-dropto]) [class*="[[data-drag-over]>"] { visibility: hidden; }
+html.eo-dropfiles .epitaxy-side-chat:has(.epitaxy-prompt[data-eo-dropto]) :is(.shadow-drop-ring, .shadow-drop-glow),
+html.eo-dropfiles .epitaxy-side-chat:has(.epitaxy-prompt[data-eo-dropto]) .after\:shadow-drop-ring::after { box-shadow: none; }

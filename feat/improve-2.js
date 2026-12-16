@@ -4,9 +4,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/51-improve.css.
-// Опоры: D.SEL, D.ru, D.signal, D.t, feat/improve.js (D.improve.IMP_MSG, D.improve.impProg, D.improve.impDur +11).
-// Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
-// Отдаёт D.improve: improveFeed.
+// Опоры: D.SEL, D.ru, D.signal, D.t, feat/improve.js (D.improve.IMP_MSG, D.improve.impProg, D.improve.impDur +11),
+//   kit/overlay.js (D.overlay.add, D.overlay.NATIVE_MENU), core/ns.js (D.input.kbFocus).
+// Зовут: feat/improve.js ×1, feat/select.js ×1.
+// Отдаёт D.improve: improveFeed, impTipEsc.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от данных (распил-2, 10.12): жалоба «значок не тот», «подсказка не там», «текст не переключается»,
@@ -20,7 +21,7 @@
 //     ставятся в том же порядке, что и до распила.
 //   - подсказка у значка (~95 строк) не вынесена — мельче 150 строк и сцеплена с impPaint (impTipFor, impTipHide).
 // Камни:
-//   - сообщение узнаём по буквам текста (impSig): лента съедает «1.», «**», переводы строк; подпись блока кешируется
+//   - сообщение узнаём по буквам и цифрам без начального номера списка (impSig). Подпись блока кешируется
 //     в impSigOf — сообщение после отправки не меняется.
 //   - подсказка — одна на страницу, в body с position: fixed (предки ленты с transform её сдвинули бы).
 //   - Esc подсказки — на захвате с stopPropagation: Esc страницы (остановить ответ) при открытой подсказке не срабатывает.
@@ -38,7 +39,7 @@
     while (tg && !tg.contains(ps[ps.length - 1])) tg = tg.parentElement;
     return tg;
   };
-  const impSigOf = new WeakMap(); // блок текста → буквы (сообщение после отправки не меняется)
+  const impSigOf = new WeakMap(); // блок текста → подпись (сообщение после отправки не меняется)
   function impUnpaint(um) {
     um.removeAttribute('data-eo-imp'); um.removeAttribute('data-eo-imp-id');
     um.querySelectorAll('[data-eo-imp-tg]').forEach((x) => x.removeAttribute('data-eo-imp-tg'));
@@ -110,15 +111,17 @@
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'eo-imp-badge'; }
     if (b.previousElementSibling !== bubble) bubble.after(b);
     const load = it.st === 'load' ? impLoadLabel(it) : '';
-    const k = `${D.ru()}|${it.st}|${show}|${it.why}|${load}`; // язык — в ключе: сменился — подписи заново (r21-yazyk4)
+    const k = `${D.ru()}|${it.st}|${show}|${it.partial}|${it.why}|${load}`; // язык — в ключе: сменился — подписи заново (r21-yazyk4)
     if (b.dataset.k === k) return;
     b.dataset.k = k;
     b.dataset.st = it.st === 'ready' ? show : it.st;
-    b.textContent = it.st === 'load' ? load : it.st === 'err' ? D.t('Не улучшилось', 'Not improved') : show === 'better' ? D.t('Улучшено', 'Improved') : D.t('Исходный', 'Original');
+    b.textContent = it.st === 'load' ? load : it.st === 'err' ? D.t('Не улучшилось', 'Not improved')
+      : show === 'orig' ? D.t('Исходный', 'Original') : it.partial ? D.t('Часть ответа', 'Partial answer') : D.t('Улучшено', 'Improved');
     const t = it.st === 'load' ? `${D.t('Отменить улучшение', 'Cancel improving')}${it.orig.length > 8000
       ? ` (${D.t('до', 'up to')} ${D.improve.impDur(D.improve.impTotal(it.orig.length))})` : ''}`
       : it.st === 'err' ? `${D.t('Повторить', 'Retry')} (${D.improve.impWhy(it.why)})`
       : show === 'better' ? D.t('Показать исходный текст', 'Show original text')
+      : it.partial ? D.t('Показать часть ответа', 'Show partial answer')
       : D.t('Показать улучшенный текст', 'Show improved text');
     // Готовое — своя подсказка (impTip) вместо title: две сразу не показываем; что делает нажатие — в aria-label.
     if (it.st === 'ready') { b.removeAttribute('title'); b.setAttribute('aria-label', `${b.textContent}: ${t.toLowerCase()}`); b.setAttribute('aria-describedby', 'eo-imp-tip'); }
@@ -175,6 +178,9 @@
       }
       if (!impTip.isConnected) document.body.append(impTip);
       impTipFor = badge; impTip.hidden = false; impTipFill(); impTipPlace();
+      // Слой D.overlay с номером открытия на этот миг: с «Файлами чата» Esc закрывает открытый позже (общий top();
+      // ревью Astra круга 8). Открыт, пока подсказка видна (impTipEsc).
+      D.overlay.add({ id: 'imp-tip', prio: 2141, el: () => impTip, isOpen: impTipEsc, close: impTipEscClose });
     }, ms);
   }
   function impTipHide(ms) {
@@ -191,22 +197,30 @@
   document.addEventListener('mouseout', (e) => {
     const b = e.target.closest?.('.eo-imp-badge');
     if (!b || b.contains(e.relatedTarget) || impTip?.contains(e.relatedTarget)) return;
-    if (impTipFor === b && (impTip?.contains(document.activeElement) || b === document.activeElement && b.matches(':focus-visible'))) return;
+    if (impTipFor === b && (impTip?.contains(document.activeElement) || b === document.activeElement && D.input.kbFocus(b))) return;
     impTipHide(impTipFor === b ? 200 : 0);
   }, { signal });
   document.addEventListener('focusin', (e) => {
     const b = e.target.closest?.(IMP_BADGE_READY);
-    if (b && b.matches(':focus-visible')) impTipShow(b);
+    if (b && D.input.kbFocus(b)) impTipShow(b); // с клавиатуры (core/ns.js), не возврат фокуса меню после Esc
   }, { signal });
   document.addEventListener('focusout', (e) => {
     if (impTipFor && e.target === impTipFor && !impTip?.contains(e.relatedTarget) && !impTipFor.matches(':hover')) impTipHide(0);
   }, { signal });
+  // Подсказка на экране (и от наведения, фокус где угодно) — её Esc и Tab ниже. Тем же уступает выделение (feat/select.js,
+  // selKey: ZIP не отменяет; ревью Astra круга 6).
+  const impTipEsc = () => !!impTipFor && !!impTip && !impTip.hidden;
+  // Esc обычно берёт общий разбор D.overlay (слой 'imp-tip' в impTipShow); здесь — запас: Esc в поле ввода (его общий
+  // разбор не берёт; закрыть подсказку, текст цел — tools/test/unit/esc.test.js). Открыто родное меню — Esc ему
+  // (правило 12, ревью Astra круга 9); Tab — как был.
+  function impTipEscClose() { const b = impTipFor; if (impTip.contains(document.activeElement)) b.focus({ preventScroll: true }); impTipHide(0); }
   addEventListener('keydown', (e) => {
-    if (!impTipFor || !impTip || impTip.hidden) return;
+    if (!impTipEsc()) return;
     if (e.key === 'Escape') {
-      e.preventDefault(); e.stopPropagation(); // Esc страницы (остановить ответ) — не трогаем
-      const b = impTipFor; if (impTip.contains(document.activeElement)) b.focus({ preventScroll: true });
-      impTipHide(0);
+      if (document.querySelector(D.overlay.NATIVE_MENU)) return;
+      // Esc страницы (остановить ответ) и других слоёв на window (список «Файлы чата») — не трогаем: один Esc — один слой
+      e.preventDefault(); e.stopImmediatePropagation();
+      impTipEscClose();
     } else if (e.key === 'Tab' && !e.shiftKey && document.activeElement === impTipFor) {
       e.preventDefault(); impTip.querySelector('.eo-imp-off')?.focus({ preventScroll: true });
     }
@@ -262,6 +276,6 @@
     D.improve.impFlip(it);
   }, { signal });
   Object.defineProperties(D.improve, Object.getOwnPropertyDescriptors({
-    improveFeed,
+    improveFeed, impTipEsc,
   }));
 })();

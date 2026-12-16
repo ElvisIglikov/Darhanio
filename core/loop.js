@@ -3,20 +3,16 @@
 //
 // Разделы: Общий цикл.
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.SEL, D.emit, D.html, D.on, D.onStop, D.signal, D.step,
-//   feat/watchdog.js (D.wd.wdErr, D.wd.frameError, D.wd.health), feat/dock-2.js (D.dock.queueHint),
-//   feat/fullview.js (D.fullview.fullView), feat/pole-menu.js (D.pole.pads), feat/sync.js (D.sync.syncDraft).
-// Зовут: core/loop-2.js ×7, core/start.js ×4, feat/nav.js ×2, core/ns.js ×1, core/css.js ×1, feat/dock.js ×1,
-//   feat/context.js ×1, feat/limits.js ×1, feat/uizoom.js ×1, feat/context-2.js ×1, feat/header.js ×1,
-//   feat/dock-3.js ×1, feat/improve.js ×1, feat/tiles.js ×1, feat/file-nums.js ×1, feat/viewer-3.js ×1,
-//   feat/theme-menu.js ×1, core/store.js ×1, core/store-2.js ×1, feat/themes-2.js ×1, feat/themes-svoy.js ×1,
-//   feat/themes-cveta.js ×1, feat/themes-more.js ×1, feat/themes-menu.js ×1, feat/themes-first.js ×1,
-//   feat/watchdog.js ×1, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/header-2.js ×1, feat/fonts.js ×1,
-//   core/loop-3.js ×1, feat/uizoom-2.js ×1, feat/modes.js ×1, feat/pdf.js ×1, feat/imgf.js ×1, feat/fullview.js ×1,
-//   feat/dock-6.js ×1, feat/dock-tablet.js ×1, feat/files.js ×1, feat/pole-menu.js ×1, feat/video-feed.js ×1,
-//   feat/feed-align.js ×1, feat/ext-dock.js ×1, feat/ext-2.js ×1.
-// Отдаёт D.loop: schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, stats, moduli,
-//   steps.
+// Опоры: D.SEL, D.html, D.signal, feat/watchdog.js (D.wd.wdErr, D.wd.frameError, D.wd.health),
+//   feat/dock-2.js (D.dock.queueHint), feat/fullview.js (D.fullview.fullView), feat/pole-menu.js (D.pole.pads),
+//   feat/sync.js (D.sync.syncDraft).
+// Зовут: 67 файлов (feat/ 58, core/ 7, kit/ 2); главные: core/loop-2.js ×7, core/start.js ×4, feat/dock.js ×3,
+//   feat/fullview.js ×3, feat/pole-menu.js ×3, feat/uizoom.js ×2, feat/improve.js ×2, feat/themes.js ×2,
+//   feat/themes-svoy.js ×2, feat/themes-more.js ×2.
+// Отдаёт D.loop: schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, chatSlot, stats,
+//   moduli, steps.
+// Отдаёт D: step, on, emit, onStop.
+// Пишет в чужое: D.wd.wdErr.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так (Р2.1): порядок шагов кадра — один список имён STEPS; шаг ставит зона сама — D.step('имя', fn,
 //   { after }), пока не поставила — имя ведёт на нынешнюю D.<зона>.<имя> (OLD), поведение то же. Каждый шаг — под своей
@@ -29,6 +25,8 @@
 //   - Файлы выше по манифесту (core/ns.js … feat до core/loop.js) D.on/D.step на верхнем уровне звать не могут — только
 //     из функций или D.onStart.
 //   - Подпись ошибки шага из OLD — имя самой функции (fn.name), как до Р2.1: сторож и sideErr узнают повтор по нему.
+//   - для проверок, не мёртвое: D.loop.stats — его читают tools/test/lib (stend.js, spy.js, zamer.js) и сценарий
+//     lenta/skorost; модули не читают — не убирать.
 // Образец вызова:
 //   D.onStart(() => D.step('xApply', xApply, { after: 'applyTheme' }));   // новое имя — только с after; → off()
 //   D.step('bmSync', mySync);                     // имя из STEPS — своя функция встаёт на его место
@@ -36,7 +34,7 @@
 //   D.loop.scheduleFeed();   // поменялась только лента (пишется ответ) — тот же полный кадр update(), не чаще 150 мс
 //   D.loop.schedulePole();   // набор в поле — короткий проход шагов поля
 //   D.loop.stats(true); …; D.loop.stats()  // → { on, frames, ms, steps: [{ name, n, ms, max }] }
-//   const off = D.on('stop', fn); D.emit('имя', data); D.onStop(fn);   // шина: сейчас шлёт только stop
+//   const off = D.on('stop', fn); D.emit('имя', data); D.onStop(fn);   // шина: шлёт stop, fonts (feat/fonts.js), lang (kit/text.js)
 // Проверка: tools/test/kit/cikl/ (полигон), --only zamer (время кадра).
 (() => {
   const D = globalThis.Darhanio;
@@ -162,7 +160,9 @@
   let missRec = null; // эта запись: кадр с пропуском, но без ошибок, показывает её, а не старую ошибку
   function update() {
     if (signal.aborted) return;
-    clearTimeout(fieldT); fieldT = 0; // кадр после клавиши уже есть — отложенный полный кадр набора не нужен
+    // Этот кадр уже учитывает и ленту, и набор. Иначе таймер ленты будил ещё один полный проход через остаток 150 мс.
+    if (feedT) { clearTimeout(feedT); feedT = 0; }
+    if (fieldT) { clearTimeout(fieldT); fieldT = 0; }
     if (html.classList.contains('eo-new') !== (location.pathname === '/code')) html.classList.toggle('eo-new'); // CSS, раздел 37
     let missed = false, err0 = false; // missed — пропуск шага; err0 — ошибка в этом кадре
     try { chatSlotMark(); if (sideErr.size) sideErr.delete('chatSlotMark'); } catch (err) { err0 = true; wdTell('chatSlotMark', err); }
@@ -197,11 +197,12 @@
     try { D.wd.health(); } catch (err) { console.error('Darhanio: сторож', err); }
   }
 
-  let queued = false;
+  let queued = null;
   function schedule() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; feedLast = performance.now(); update(); });
+    if (queued !== null || signal.aborted) return;
+    // Полный проход включает все шаги поля. Если набор успел заказать короткий, дважды их не выполняем.
+    if (poleQueued !== null) { cancelAnimationFrame(poleQueued); poleQueued = null; }
+    queued = requestAnimationFrame(() => { queued = null; feedLast = performance.now(); update(); });
   }
   /*
      пока пишется ответ, лента меняется каждый кадр, и общий проход update() (60 шагов, многие обходят всю ленту:
@@ -212,12 +213,11 @@
   const FEED_GAP = 150;
   let feedLast = 0, feedT = 0;
   function scheduleFeed() {
-    if (queued || feedT) return;
+    if (queued !== null || feedT || signal.aborted) return;
     const wait = FEED_GAP - (performance.now() - feedLast);
     if (wait <= 0) { schedule(); return; }
     feedT = setTimeout(() => { feedT = 0; schedule(); }, wait);
   }
-  signal.addEventListener('abort', () => clearTimeout(feedT));
   /* WF1 09.12 (разведка H2: на 1000 ходах 14 мс скрипта на клавишу — полный проход на каждую букву). Пачка перемен
      только внутри редактора поля (наблюдатель mo, core/loop-2.js) — свой короткий проход в ближайшем кадре: только
      шаги, которые читают текст поля или меняются от набора. Полный кадр — не чаще раза в FIELD_GAP мс и обязательно
@@ -237,16 +237,16 @@
      Ловушка: в тексте polePass нет вызова общего цикла — шпион стенда (tools/test/lib/spy.js) узнаёт общий кадр по
      исходнику колбэка requestAnimationFrame и принял бы короткий проход за него. */
   const FIELD_GAP = 1000;
-  let fieldT = 0, poleQueued = false;
+  let fieldT = 0, poleQueued = null;
   function schedulePole() {
-    if (queued) return; // полный кадр уже в очереди — он разложит и поле
+    if (queued !== null || signal.aborted) return; // полный кадр уже в очереди — он разложит и поле
     const wait = FIELD_GAP - (performance.now() - feedLast);
     if (wait <= 0 && !fieldT) { schedule(); return; }
-    if (!poleQueued) { poleQueued = true; requestAnimationFrame(polePass); }
+    poleQueued ??= requestAnimationFrame(polePass);
     fieldT ||= setTimeout(() => { fieldT = 0; schedule(); }, Math.max(0, wait));
   }
   function polePass() {
-    poleQueued = false;
+    poleQueued = null;
     if (signal.aborted) return;
     // polePads — после fullView, как в полном кадре (feat/pole-menu.js: отступы поля без этажа).
     for (const [name, fn] of [['queueHint', D.dock?.queueHint], ['fullView', D.fullview?.fullView], ['polePads', D.pole?.pads], ['syncDraft', D.sync?.syncDraft]]) {
@@ -254,7 +254,12 @@
       guard(`поле: ${name}`, fn);
     }
   }
-  signal.addEventListener('abort', () => clearTimeout(fieldT));
+  signal.addEventListener('abort', () => {
+    clearTimeout(feedT);
+    clearTimeout(fieldT);
+    if (queued !== null) cancelAnimationFrame(queued);
+    if (poleQueued !== null) cancelAnimationFrame(poleQueued);
+  });
 
   // Страница — одностраничное приложение: панель и чат появляются и пропадают без перезагрузки.
   const ro = new ResizeObserver(schedule);
@@ -289,8 +294,21 @@
        update) — только сверка своего списка: слот и колонка на месте, классы те же, метка стоит. Список пуст или
        сверка не сошлась — полный проход. Колонка вне ленты не появляется от перемен в ленте и в поле, а их пачки сюда
        full не передают; ключа в D.qsAll нет нарочно — память не видит смены класса на месте, сверка видит. */
-  let slotMarked = null;
+  /* метка — по видимой колонке. claude.ai держит и скрытые колонки, а слот и
+     колонку прячет и показывает стилем и классом на месте — наблюдатель узлов их не видит (attributeFilter без style и
+     class), сверка своего списка проходила, метка оставалась на прежнем слоте. Теперь:
+     - колонок две и больше — метка только слотам видимых (checkVisibility: стиль, без раскладки); видимых нет — всем,
+       как раньше. Скрытый помеченный слот перед видимым дал бы ему «[data-eo-chatslot] ~ *» (CSS 52) — потолок 0;
+     - за размером всех колонок следит slotRo: колонку скрыли или показали (размер в 0 и из 0), окно сменило размер —
+       полный проход в ближайшем кадре (schedule, rAF); на кадр сверки ничего не добавлено — замер только по событию;
+       наблюдение переставляем, только когда сменился список колонок (новое наблюдение — один отклик, один проход);
+     - chatSlot() — [слот, колонка] видимой колонки (полный просмотр закрепляет его, feat/fullview.js slotFit). */
+  let slotMarked = null, slotVis = null, slotRe = false, slotObs = []; // slotVis — [слот, колонка]; slotObs — под slotRo
+  const slotRo = new ResizeObserver(() => { slotRe = true; schedule(); });
+  signal.addEventListener('abort', () => slotRo.disconnect());
+  addEventListener('resize', () => { slotRe = true; }, { signal });
   function chatSlotMark(full) {
+    if (slotRe) { slotRe = false; full = true; }
     if (!full && slotMarked?.size) {
       let ok = true;
       for (const [t, p] of slotMarked) {
@@ -299,12 +317,18 @@
       if (ok) return;
     }
     slotMarked ||= new Map([...document.querySelectorAll('[data-eo-chatslot]')].map((t) => [t, null]));
-    const want = new Map();
-    for (const p of document.getElementsByClassName(SEL.chatPanel)) { const t = p.closest(SEL.tileSlot); if (t && !want.has(t)) want.set(t, p); }
+    const all = new Map();
+    for (const p of document.getElementsByClassName(SEL.chatPanel)) { const t = p.closest(SEL.tileSlot); if (t && !all.has(t)) all.set(t, p); }
+    let want = all;
+    if (all.size > 1) { want = new Map([...all].filter(([, p]) => p.checkVisibility())); if (!want.size) want = all; }
+    slotVis = want.size ? want.entries().next().value : null;
     for (const t of slotMarked.keys()) if (!want.has(t)) t.removeAttribute('data-eo-chatslot');
     for (const t of want.keys()) if (!t.hasAttribute('data-eo-chatslot')) t.setAttribute('data-eo-chatslot', '');
     slotMarked = want;
+    const obs = [...all.values()];
+    if (obs.length !== slotObs.length || obs.some((p, i) => p !== slotObs[i])) { slotRo.disconnect(); for (const p of obs) slotRo.observe(p); slotObs = obs; }
   }
+  const chatSlot = () => (slotVis?.[1].isConnected ? slotVis : null);
   /* Шина (Р2.1): D.on(событие, fn) → off; D.emit(событие, данные) — fn по порядку подписки, каждая под своей защитой
      (ошибка — сторожу с именем «событие X», следующим не мешает; держится, пока emit этого события не пройдёт чисто). События — docs/STANDART.md: route, viewer:open,
      look:change, theme:change, prompt:sent, feed:rows, stop; шлёт их зона-хозяин, шина имена не проверяет.
@@ -336,7 +360,7 @@
   signal.addEventListener('abort', () => { D.emit('stop'); bus.clear(); });
 
   D.loop = {
-    schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, stats,
+    schedule, scheduleFeed, schedulePole, stepErr, guard, ro, watch, warm, chatSlotMark, chatSlot, stats,
     moduli: null, // итог сверки модулей — ставит core/start.js: { want, failed }
     get steps() { return order.map((x) => x.name); },
   };

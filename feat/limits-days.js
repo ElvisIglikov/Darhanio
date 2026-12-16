@@ -2,9 +2,12 @@
 //
 // Разделы: 13. Дни недели под «6% week».
 // Стили: css/09-limits.css.
-// Опоры: D.SEL, D.html, D.signal, feat/limits.js (D.limits.wmAll, D.limits.week), feat/dock.js (D.dock.ctx2d).
-// Зовут: feat/limits-sys.js ×1, feat/limits-pop.js ×1, feat/clawd-work.js ×1, feat/uizoom.js ×1, core/loop-2.js ×1.
-// Отдаёт D.limits: DAY, mascotCalm, ancestorShiftX, weekDays.
+// Опоры: D.SEL, D.html, D.signal, feat/limits.js (D.limits.wmAll, D.limits.week), feat/html-panel.js (D.hv.HIDE_SB),
+//   feat/dock.js (D.dock.ctx2d).
+// Зовут: feat/watchdog.js ×2, feat/limits-sys.js ×1, feat/limits-pop.js ×1, feat/clawd-work.js ×1, feat/uizoom.js ×1,
+//   core/loop-2.js ×1.
+// Отдаёт D.limits: DAY, mascotCalm, ancestorShiftX, weekDays, wmCentr, WM_CENTR_DOPUSK.
+// Пишет в чужое: D.dock.ctx2d.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - распил-2 (10.12): отдельный файл — всё, что рисуется под и над надписью и ставит её по центру шапки
@@ -148,7 +151,7 @@
     // Родной подсказки нет: всё, что в ней было, — в окошке лимитов (раздел 53). Снимаем и оставшуюся от прежней копии.
     if (wm.hasAttribute('title')) wm.removeAttribute('title');
     let box = wm.querySelector(':scope > .eo-days');
-    const reset = wm.querySelector(':scope > span[data-eo-week]') && D.limits.week?.resetAt ? new Date(D.limits.week.resetAt) : null;
+    const reset = wm.querySelector('span[data-eo-week]') && D.limits.week?.resetAt ? new Date(D.limits.week.resetAt) : null;
     if (!reset) {
       box?.remove();
       wm.querySelector(':scope > .eo-five')?.remove();
@@ -198,11 +201,18 @@
     // По горизонтали — по центру между рамкой кнопки слева и рамкой переключателя справа.
     // Шапка открытой панели — .df-titlebar; у claude.ai с рельсом (12.2026) надпись и переключатель — в .df-top-row, а кнопка
     // панели — в соседней .df-titlebar той же aside: без неё сдвигов не было — надпись стояла не по центру.
+    // новая шапка claude.ai (флаг navHeader) — `header[data-sidebar-top-bar]` без классов: кнопка панели,
+    // надпись и переключатель в одном ряду. Шапку берёт D.SEL.sideTop (и её), кнопку — сперва в своей шапке по
+    // aria-label, потом прежняя в .df-sidebar-hover-reveal (с рельсом — в соседней .df-titlebar), переключатель — и
+    // [data-compact-mode-switcher]. Без этого сдвига не было — надпись стояла вплотную к кнопке.
+    // повтор: в живой новой
+    // оболочке кнопка панели не в шапке, а прямой ребёнок aside (слот controls, `aside > button`, position: absolute,
+    // шапка оставляет ей padding-left 40 px) — в шапке её не было, сдвиг не ставился. Ищем и там.
     const bar0 = wm.closest(D.SEL.sideTop) || ((peek || sheet) && wm.closest('aside'));
     const lb = (sheet ? sheet.querySelector('button')
       : peek ? document.querySelector('button:is([aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"])')
-      : (wm.closest('aside') || bar0)?.querySelector('.df-sidebar-hover-reveal button'))?.getBoundingClientRect();
-    const rb = bar0?.querySelector('[role="radiogroup"]')?.getBoundingClientRect();
+      : bar0?.querySelector(D.hv.HIDE_SB) || (wm.closest('aside') || bar0)?.querySelector(`.df-sidebar-hover-reveal button, :scope > ${D.hv.HIDE_SB}`))?.getBoundingClientRect();
+    const rb = bar0?.querySelector('[role="radiogroup"], [data-compact-mode-switcher]')?.getBoundingClientRect();
     if (!bar0 || !wm.getBoundingClientRect().width) return; // не та надпись или не видна — сдвиг не трогаем
     // У своей надписи и шапки шторки — свои сдвиги: иначе после узкого окна родное «подглядывание» на миг
     // встало бы по чужому сдвигу (скачок на десятки px).
@@ -232,14 +242,17 @@
       const half = Math.min(cx - lx, rb.left - tx - cx) - WM_GAP; // кнопка слева не едет, переключатель — с панелью (tx)
       const mw = `${Math.max(0, Math.floor(half * 2))}px`;
       if (wm.style.getPropertyValue('--eo-wm-w') !== mw) wm.style.setProperty('--eo-wm-w', mw);
-      const w0 = wm.getBoundingClientRect();
-      const x = `${Math.round((cx - (w0.left + w0.right) / 2 + tx + cur) * 10) / 10}px`;
+      // по центру — то, что видно: надпись вместе со своим текстом. В новой шапке текст (свой span .eo-wm-txt)
+      // стоит левее рамки ссылки-надписи на ~4 px — середину берём по обоим, иначе слева зазор меньше.
+      const w0 = wm.getBoundingClientRect(), t0 = wm.querySelector(D.SEL.weekMark)?.getBoundingClientRect();
+      const c0 = t0?.width ? (Math.min(w0.left, t0.left) + Math.max(w0.right, t0.right)) / 2 : (w0.left + w0.right) / 2;
+      const x = `${Math.round((cx - c0 + tx + cur) * 10) / 10}px`;
       if (sh.x !== x) { sh.x = x; wmShSet(wm, K); }
     }
     // По вертикали: надпись вместе с чёрточками — по центру рамки
     // переключателя справа, поровну сверху и снизу. Буквы «6% week» рисует ::after (текстового узла нет),
     // поэтому чернила считаем по его шрифту: базовая линия = верх строки + половина лишней высоты + высота над ней.
-    const sp = wm.querySelector(':scope > span[data-eo-week]');
+    const sp = wm.querySelector('span[data-eo-week]'); // и вложенный (feat/limits.js, wmSpan)
     const cs = getComputedStyle(sp, '::after');
     D.dock.ctx2d.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const m = D.dock.ctx2d.measureText(sp.getAttribute('data-eo-week'));
@@ -291,5 +304,34 @@
       }
     }
   }
-  Object.defineProperties(D.limits, Object.getOwnPropertyDescriptors({ DAY, mascotCalm, ancestorShiftX, weekDays }));
+  /* замер того, что видит человек, —
+     независимо от weekDaysFor (тот мог не найти шапку и не сдвинуть надпись). Видимая надпись с чёрточками (ссылка,
+     её текст, чёрточки) и ближайшие в том же ряду: кнопка панели слева, переключатель справа. Ответ — [{ l, r }]
+     зазоров в px по каждой надписи; нет кнопки слева или переключателя справа (кнопка справа; надпись скрыта) —
+     надпись не мерим. Зовут: сторож (feat/watchdog.js, «надпись «week» по центру»); тот же замер — п. 14
+     tools/storozh-kosyakov.js. */
+  const WM_SB = 'button:is([aria-label="Скрыть боковую панель"], [aria-label="Hide sidebar"], [aria-label="Close sidebar"], [aria-label="Показать боковую панель"], [aria-label="Show sidebar"], [aria-label="Open sidebar"])';
+  const WM_SW = '[role="radiogroup"], [data-compact-mode-switcher]';
+  D.SEL.add('limity', { wmAside: 'aside' }); // левая панель надписи: в ней ищем переключатель (wmCentr)
+  const WM_CENTR_DOPUSK = 6; // px: зазоры слева и справа расходятся больше — не по центру (подглядывание само даёт до 4)
+  function wmCentr() {
+    const out = [];
+    if (html.hasAttribute('data-eo-wm-off')) return out; // «Скрыть» — надписи не видно
+    const vis = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    for (const wm of wmAll()) {
+      const days = wm.querySelector(':scope > .eo-days');
+      const r0 = wm.getBoundingClientRect();
+      if (!days || !r0.width || !vis(wm)) continue;
+      const rs = [r0, days.getBoundingClientRect(), wm.querySelector(D.SEL.weekMark)?.getBoundingClientRect()].filter((r) => r?.width);
+      const L = Math.min(...rs.map((r) => r.left)), R = Math.max(...rs.map((r) => r.right));
+      const T = Math.min(...rs.map((r) => r.top)), B = Math.max(...rs.map((r) => r.bottom));
+      const row = (e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top < B && r.bottom > T && vis(e) ? r : null; };
+      let lb = null, rb = null;
+      for (const b of document.querySelectorAll(WM_SB)) { const r = row(b); if (r && r.right <= L + 1 && (!lb || r.right > lb.right)) lb = r; }
+      for (const g of (wm.closest(D.SEL.wmAside) || document).querySelectorAll(WM_SW)) { const r = row(g); if (r && r.left >= R - 1 && (!rb || r.left < rb.left)) rb = r; }
+      if (lb && rb) out.push({ l: Math.round((L - lb.right) * 10) / 10, r: Math.round((rb.left - R) * 10) / 10 });
+    }
+    return out;
+  }
+  Object.defineProperties(D.limits, Object.getOwnPropertyDescriptors({ DAY, mascotCalm, ancestorShiftX, weekDays, wmCentr, WM_CENTR_DOPUSK }));
 })();

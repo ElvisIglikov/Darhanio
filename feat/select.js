@@ -6,12 +6,15 @@
 // Стили: css/65-files.css.
 // Опоры: D.SEL, D.feedEo, D.feedFresh, D.feedN, D.feedRows, D.feedTouched, D.html, D.signal, D.t,
 //   feat/files.js (D.files.rowFileCards, D.files.fileDlOfFeed, D.files.fileShared +1),
+//   kit/overlay.js (D.overlay.ESC_BUSY, D.overlay.shown, D.overlay.top +1),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId),
-//   feat/select-2.js (D.select.selCap, D.select.selPlace), feat/video.js (D.video.VID_FILE),
+//   feat/video.js (D.video.VID_FILE, D.video.mediaSrc, D.video.vid),
+//   feat/select-2.js (D.select.selCap, D.select.selPlace), feat/html-win.js (D.hvw.hvwTop, D.hvw.extWins),
 //   feat/html.js (D.hv.hvBase), feat/dock.js (D.dock.onCode), feat/select-3.js (D.select.selLogBtn),
-//   kit/toast.js (D.ui.toast), kit/overlay.js (D.overlay.ESC_BUSY).
+//   kit/toast.js (D.ui.toast), feat/html-panel.js (D.hv.hv), feat/html-tiles-view.js (D.hv.hvtEsc),
+//   feat/improve-2.js (D.improve.impTipEsc).
 // Зовут: feat/select-2.js ×7, feat/select-3.js ×6, core/ns.js ×3, feat/viewer-7.js ×2, feat/files.js ×2,
-//   feat/attach-menu.js ×2, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1.
+//   feat/attach-menu.js ×2, feat/header.js ×1, feat/html-panel.js ×1, feat/html-tiles.js ×1, feat/html-win.js ×1.
 // Отдаёт D.select: sel, selStamp, selSync, selSet, selEnter, selDown, selClick, selKey, selCool, selList, selExit,
 //   selPicked, selContOf, selClean, selFileName, selFiles, selFolder, selNum.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -64,7 +67,7 @@
   const SEL_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'text/html': 'html', 'text/plain': 'txt' };
   function selFileName(it, type) {
     let n = selClean(it.name, 120) || D.t('файл', 'file');
-    const mime = type || (it.data?.match(/^data:([^;,]+)/)?.[1]) || '';
+    const mime = type || (typeof it.data === 'string' ? it.data.match(/^data:([^;,]+)/)?.[1] : it.data?.type) || '';
     if (!/\.[a-z0-9]{2,5}$/i.test(n) && SEL_EXT[mime]) n += `.${SEL_EXT[mime]}`;
     return n;
   }
@@ -114,6 +117,10 @@
      «na:» без ключа файла — место в общем списке, его ставим при сборке. */
   const selRowMemo = new WeakMap(); // строка → { n, items: [{ it, naAt }] }
   const selElRow = new WeakMap(); // элемент выбора → его строка
+  D.SEL.add('fajly', {
+    selUser: '[data-cds="UserMessage"]',
+    selAtt: '[data-cds="MessageAttachments"] > :is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsFile"])',
+  });
   function selScan() {
     const out = [];
     for (const row of feedRows()) {
@@ -131,26 +138,31 @@
   }
   function selScanRow(r) {
     const cards = D.files.rowFileCards(r), out = [], rowConts = new Map();
-    for (const card of cards) {
-      const um = card.closest('[data-cds="UserMessage"]');
-      const el = um ? card.parentElement : card;
-      if (!el || (um && !el.matches('[data-cds="MessageAttachments"] > [data-cds^="MessageAttachments"]'))) continue;
+    // Вложения бывают рядом с UserMessage, без Card внутри. Берём каждую плитку один раз, в порядке сообщения.
+    const bare = [...r.querySelectorAll(SEL.selAtt)].filter((x) => !x.querySelector(SEL.fileCard) && !x.closest(SEL.prompt));
+    const items = bare.length ? [...cards, ...bare].sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : cards;
+    for (const card of items) {
+      const att = card.closest(SEL.msgAtt);
+      const um = card.closest(SEL.selUser) || (att && (att.closest(SEL.humanTurn) || r));
+      if (um && !att) continue;
+      const el = att || card;
       const row = el.closest(D.sync.SYNC_ROW);
       if (!row) continue;
       const cont = selCont(el, row);
       let conts = rowConts.get(row);
       if (!conts) rowConts.set(row, (conts = []));
       if (!conts.includes(cont)) conts.push(cont);
-      const f = D.files.fileDlOfFeed(card, D.files.fileShared(card, cards));
+      const f = card !== att && D.files.fileDlOfFeed(card, D.files.fileShared(card, cards));
       let it = null;
-      if (f?.href) it = { href: f.href, key: f.href, name: f.name };
+      if (f?.href) it = { ...(/^(?:blob:|data:image\/)/i.test(f.href) ? { data: f.href } : { href: f.href }), key: f.href, name: f.name };
       else if (um) {
         const im = el.querySelector('img');
         const s = im && (im.getAttribute('data-image-original-src') || im.getAttribute('src'));
         const n = el.getAttribute('data-eo-n');
         const name = im?.getAttribute('alt') || D.t(`скрин-${n || [...el.parentElement.children].indexOf(el) + 1}`, `screenshot-${n || [...el.parentElement.children].indexOf(el) + 1}`);
-        if (s && D.video.VID_FILE.test(s)) { const href = new URL(s.replace(D.video.VID_FILE, (m, k) => m.replace(k, 'contents')), location.href).href; it = { href, key: href, name }; }
-        else if (s && /^(data|blob):/.test(s)) it = { data: s, key: `d:${um.getAttribute('data-turn-key')}:${[...el.parentElement.children].indexOf(el)}`, name };
+        if (s && D.video.VID_FILE.test(s)) { const href = D.video.mediaSrc(s, true); it = { href, key: href, name }; }
+        else if (s && /^https:\/\//i.test(s) && D.video.mediaSrc(s, true) && new URL(s).origin !== location.origin) it = { href: s, key: s, name };
+        else if (s && /^(data|blob):/.test(s) && D.video.mediaSrc(s, true)) it = { data: s, key: `d:${um.getAttribute('data-turn-key') || D.sync.rowId(row)}:${[...el.parentElement.children].indexOf(el)}`, name };
       }
       if (!it) it = { na: true, key: `na:${f?.key}`, name: f?.name || '' };
       it.group = `${D.sync.rowId(row)}#${conts.indexOf(cont)}`;
@@ -408,15 +420,42 @@
     }
     selSet(el, !sel.map.has(it?.key));
   }
+  // Открыто плавающее окно HTML или расширения (feat/html-win.js): Esc закроет верхнее из них.
+  const floatOpen = () => !!D.hvw && (!!D.hvw.hvwTop() || [...D.hvw.extWins.values()].some((x) => !x.box.hidden && !x.min));
+  /* Цель Esc «ничья» — только тогда Esc выделению (выход, отмена ZIP): страница (body, html), само выделение (.eo-sel-ui:
+     плашки групп, «Качаю N/M», панель) или лента чата вне нашего слоя (узел eo-* между целью и лентой: ролик на месте и т. п.).
+     Фокус в любом другом месте — список «Файлы чата», календарь над полем, подсказка «Улучшено», панель, окно — Esc ему:
+     выделение уступает и событие не гасит (ревью Astra круга 5: чёрный список слоёв пропускал то одно, то другое). */
+  function escFree(t) {
+    if (!(t instanceof Element) || t === document.body || t === document.documentElement || t.closest('.eo-sel-ui')) return true;
+    const feed = t.closest(D.sync.SYNC_SCROLLER);
+    if (!feed) return false;
+    for (let n = t; n !== feed; n = n.parentElement) if ([...n.classList].some((c) => c.startsWith('eo-'))) return false;
+    return true;
+  }
   function selKey(e) {
     if (!sel.on && !sel.busy) return;
     if (e.key === 'Escape' && !e.isComposing) {
-      if (document.querySelector(`${D.overlay.ESC_BUSY}, .eo-viewer`)) return; // открыт просмотр, меню, окно — Esc им
+      if (!escFree(e.target)) return;
+      if ([...document.querySelectorAll(`${D.overlay.ESC_BUSY}, .eo-viewer`)].some(D.overlay.shown)) return; // открыт просмотр, меню, окно — Esc им
       if (e.target instanceof Element && e.target.closest(D.SEL.field)) return; // Esc в поле — claude.ai (остановить ответ)
+      // Выделение — нижний слой: открыт любой слой D.overlay (выдвинутая панель, окно, меню) — Esc ему, выделение и пакет целы
+      // (ревью Astra: selKey раньше разбора D.overlay гасил Esc, и выдвинутая панель оставалась).
+      if (D.overlay.top()) return;
+      // Шторка меню узкого окна (SEL.sideSheet, без роли — мимо ESC_BUSY) открыта — верхний слой: Esc ей, claude.ai её
+      // закроет (п. 10 STANDART; видна и во всю ширину — метка остаётся и после закрытия, D.overlay.sheetUp).
+      if (D.overlay.sheetUp()) return;
+      // Плеер (.eo-vid, свой Esc E21), окна HTML и расширений (свой Esc E13) и просмотр «Рядом с чатом» (D.hv.hv, свой Esc
+      // в feat/html-menu.js) открыты, а фокус на странице — тоже выше выделения (ревью Astra кругов 3–4). Так же
+      // список «Файлы чата» и подсказка «Улучшено», открытые наведением: их Esc берут те же проверки (ревью круга 6).
+      if (D.video?.vid || floatOpen() || D.hv?.hv || D.hv?.hvtEsc?.() || D.improve?.impTipEsc?.()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (sel.busy) sel.busy.ac.abort(); else selExit();
       return;
     }
+    // Выдвинутая панель узкого окна закрывает панель выделения: её клавиши (⌘A, стрелки, Delete) — ей, скрытый выбор чата
+    // не меняем (ревью Astra круга 3: ⌘A в панели добавлял вложения ленты к выбору).
+    if (D.html.classList.contains('eo-side-sheet')) return;
     if (sel.on && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyA') {
       const t = e.target;
       if (t instanceof Element && t.closest(D.SEL.field)) return;

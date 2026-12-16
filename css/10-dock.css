@@ -13,20 +13,55 @@ html:not(.eo-rail-show) [data-session-rail-flat="docked"] {
   height: 100% !important;
 }
 
+/* ── 11а. Узкое окно: чат главный, боковая панель не встаёт вместо него ──
+   Уже 600px (чат не уже 320 + панель не уже 280) claude.ai ставит плитки столбиком в свою прокрутку
+   (h-full overflow-y-auto … [&_.tiles-slot]:max-h-dvh): чат — первый экран, панель — второй. Колесо в конце ленты
+   докручивало обёртку, и вместо чата стояли «Изменения · Файлы · Боковой чат». clip — обёртка не прокручивается ни
+   колесом, ни scrollIntoView: в узком окне чат на месте, панель спрятана; шире 600px — снова рядом. С расширением и без
+   порог один — раскладка claude.ai, не наша.
+   Только обёртка со слотом чата ([data-eo-chatslot], core/loop.js chatSlotMark): вложенные области плиток (окно, панель)
+   не трогаем. Подстрока класса ловит и варианты (md:… и т. п.); переименует claude.ai утилиту — колесо снова уведёт чат.
+   Панель отсюда — только поверх чата (раздел 11б). */
+html div[class*="[&_.tiles-slot]:max-h-dvh"]:has([data-eo-chatslot]) { overflow-y: clip; }
+
+/* ── 11б. Узкое окно: панель поверх чата — кнопка, ⌘. или правая кромка (feat/dock-6.js, раздел 71в) ──
+   Ветка столбика с панелью (сосед слота чата) встаёт из второго экрана на первый (translate — чат не двигается, место в
+   столбике за ней) и выезжает справа, как подменю (eo-pop-sub: --eo-pop-dur, --eo-pop-ease), с тенью окна. */
+html.eo-side-sheet [data-eo-chatslot] ~ :has([data-perf-region="side_pane"]) {
+  z-index: var(--eo-z-panel); align-self: flex-end; width: min(360px, calc(100% - 48px)); translate: 0 -100%;
+  box-shadow: var(--eo-shadow-win); animation: eo-side-sheet-in var(--eo-pop-dur) var(--eo-pop-ease);
+  --eo-w: min(360px, calc(100vw - 48px)); /* ширина панели — для картины темы, закреплённой за окном (31-themes) */
+}
+/* Запас claude.ai под левый угол области (34px слева у строки вкладок — место под кнопки окна): поверх чата панель не в
+   углу — 8px, и вкладка от левого края на 16px, как кнопки справа. Переменную задаёт сама строка
+   ([data-pane-strip][data-top-left], правило claude.ai html:root:root … при свёрнутом левом меню: переменная и
+   margin-left 34px) — сброс на ней же, :not(#eo-sheet) — вес выше (как :not(#eo-kod) в 33-themes). */
+html.eo-side-sheet [data-eo-chatslot] ~ * [data-pane-strip]:not(#eo-sheet) { --top-left-clearance: 8px; margin-left: 8px; }
+@keyframes eo-side-sheet-in { from { translate: 100% -100%; } }
+/* Наши fixed-элементы поля (тянулка 51, «⌄» 52 — выше панели) поле под панелью не показывают — как при шторке слева (52-fullview). */
+html.eo-side-sheet :is(.eo-grip, .eo-fbar, .eo-pbtn, .eo-plead) { display: none; }
+/* Панель выделения и плашки групп (65-files, z-index 60 — выше панели) — над чатом под выдвинутой панелью: прячем, не снимая
+   (visibility — замеры selPlace целы); убрали панель — снова на месте, выделение то же (стенд круга 3: «Выбрано: 2» на панели). */
+html.eo-side-sheet .eo-sel-ui { visibility: hidden; }
+
 /* ── 12. Правая сторона такая же спокойная, как левое меню ──
    0.6.13: фон правой панели — как у центра (#191919), всё одним цветом; см. раздел 28. */
 /* 0.6.82–0.6.85: цвет правой панели — пункт «Правая панель» в меню тем (html[data-eo-right], content.js
    раздел 18; цвета — раздел 34). «По умолчанию» (нет атрибута) — фон claude.ai как есть: 0.6.87 убрано
    правило, которое и без атрибута красило панель в цвет чата, — из-за него «По умолчанию» в меню не возвращало вид Claude.
    Шапка с названием чата — это .epitaxy-titlebar колонки чата: content.js ставит её position: fixed над правой панелью
-   (свой фон у неё --cds-surface-1, раздел 2), поэтому красим её вместе с панелью (0.6.83: «верх с названием светлее»). */
-html.eo-dock[data-eo-right="darkest"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-darkest) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-darkest) !important; }
+   (свой фон у неё --cds-surface-1, раздел 2), поэтому красим её вместе с панелью (0.6.83: «верх с названием светлее»).
+   панель, выдвинутая поверх чата в узком окне (html.eo-side-sheet, раздел 11б), — тот же цвет: без этого строка
+   вкладок была цвета темы, а тело серым #1b1b1b.
+   тело панели — тоном «Правой» и без поля сбоку (нет .eo-dock): левая всегда тона правой (feat/themes.js areaSrc),
+   родная правая без дока оставалась surface-0 темы — левая и правая расходились. Шапка — только при доке (там она над панелью). */
+html[data-eo-right="darkest"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-darkest) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-darkest) !important; }
 html.eo-dock[data-eo-right="darkest"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
-html.eo-dock[data-eo-right="dark"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-dark) !important; }
+html[data-eo-right="dark"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-dark) !important; }
 html.eo-dock[data-eo-right="dark"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
-html.eo-dock[data-eo-right="medium"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; --pane-tabs-ground: color-mix(in srgb, var(--eo-tone-dark) 95%, #fff) !important; }
+html[data-eo-right="medium"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; --pane-tabs-ground: color-mix(in srgb, var(--eo-tone-dark) 95%, #fff) !important; }
 html.eo-dock[data-eo-right="medium"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
-html.eo-dock[data-eo-right="light"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-light) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-light) !important; }
+html[data-eo-right="light"] [data-perf-region="side_pane"] { background-color: var(--eo-tone-light) !important; background-image: none !important; --pane-tabs-ground: var(--eo-tone-light) !important; }
 html.eo-dock[data-eo-right="light"] .epitaxy-chat-panel .epitaxy-titlebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
 /*
    Шапка чата, верх правой панели («+» и значок панели), поле ввода и строка «Opus 5.5 · Высокий»:

@@ -48,6 +48,7 @@ const blobTx = async (mode, f) => {
 async function blobGet(keys) {
   const ks = [...new Set([keys].flat().filter((k) => typeof k === 'string' && BLOB_RE.test(k)))];
   const v = {};
+  await blobMoved; // иначе между чтением базы и запасным чтением перенос успеет убрать прежнюю копию
   const rq = await blobTx('readonly', (st) => ks.map((k) => [k, st.get(k)])).catch(() => []); // база недоступна — chrome.storage
   for (const [k, q] of rq) if (q.result != null) v[k] = q.result;
   const miss = ks.filter((k) => !(k in v));
@@ -58,9 +59,12 @@ async function blobGet(keys) {
 async function blobPut(put = {}, del = []) {
   const p = Object.entries(put).filter(([k]) => BLOB_RE.test(k)), d = [del].flat().filter((k) => BLOB_RE.test(k));
   if (!p.length && !d.length) return;
+  const move = await blobMoved; // не дать переносу вернуть уже удалённый ключ из старого снимка chrome.storage
   await blobTx('readwrite', (st) => { for (const k of d) st.delete(k); for (const [k, x] of p) st.put(x, k); });
   // Прежние копии этих ключей в chrome.storage.local (до переноса) — вон: место для настроек и заметок.
-  await chrome.storage.local.remove([...d, ...p.map(([k]) => k)]).catch(() => {});
+  await chrome.storage.local.remove([...d, ...p.map(([k]) => k)]).catch((e) => {
+    if (move.err && d.length) throw e; // чтение всё ещё может вернуть неперенесённую копию
+  });
 }
 // Перенос старого: { moved, left } — сколько перенесли и сколько осталось в chrome.storage (ошибка — всё осталось).
 async function blobMove() {
@@ -81,7 +85,8 @@ async function blobMove() {
 const blobMoved = blobMove().catch((e) => ({ moved: 0, err: String(e?.message || e) }));
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'darhanio:blob' || sender.id !== chrome.runtime.id) return;
+  if (!fromChat(sender)) return;
+  if (msg?.type !== 'darhanio:blob') return;
   (async () => {
     if (msg.move) return reply(await blobMoved);
     if (msg.get) return reply({ v: await blobGet(msg.get) });

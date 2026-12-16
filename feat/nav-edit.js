@@ -4,12 +4,14 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/50-nav.css, css/66-nav.css.
-// Опоры: D.menu, D.signal, D.t, feat/nav-order.js (D.navOrder.navLayout, D.navOrder.navKids, D.navOrder.navKeyOf +7),
+// Опоры: D.signal, D.t, feat/nav-order.js (D.navOrder.navLayout, D.navOrder.navKids, D.navOrder.navKeyOf +7),
 //   feat/nav.js (D.nav.navBox, D.nav.navShown, D.nav.NAVX_RU +4), kit/toast.js (D.ui.toast, D.ui.undoToast),
-//   feat/glass.js (D.glass.closeThemeMenu), feat/html.js (D.hv.hvIcon), feat/bm-manager.js (D.bmMan.navBookmarks),
-//   feat/nav-own.js (D.navOrder.railBtns), feat/improve.js (D.improve.impStart).
+//   kit/menu.js (D.menu.shut), feat/glass.js (D.glass.closeThemeMenu), feat/html.js (D.hv.hvIcon),
+//   feat/bm-manager.js (D.bmMan.navBookmarks), feat/nav-own.js (D.navOrder.railBtns),
+//   feat/improve.js (D.improve.impStart).
 // Зовут: feat/nav-2.js ×2, feat/nav.js ×1, feat/nav-order.js ×1, feat/nav-own.js ×1.
 // Отдаёт D.navOrder: navEd, navEdKeys, navEditOpen.
+// Пишет в чужое: D.navOrder.navLay.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно: режим — своя жизнь (слой, кадр, свой AbortController), с остальным связан только данными порядка

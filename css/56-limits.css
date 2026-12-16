@@ -2,7 +2,7 @@
    Панель лимитов: тёмный графит в любой теме (в т. ч. «Светлой»), свои цвета — не --cds-text-*. */
 .eo-lim {
   position: fixed; z-index: 2147483000; width: min(296px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px;
-  border-radius: 16px; background: #1c1c1e; border: 1px solid #3a3a3d; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  border-radius: 16px; background: #1c1c1e; border: 1px solid #3a3a3d; box-shadow: var(--eo-shadow-pop);
   display: flex; flex-direction: column; gap: 8px; color: #ececee; text-align: start;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; cursor: default; user-select: none;

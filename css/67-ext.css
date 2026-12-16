@@ -26,13 +26,13 @@ html.eo-full .epitaxy-chat-panel .epitaxy-titlebar .eo-folder { transform: trans
    поле (css/16-dock.css:3). Было --cds-surface-1 (фон чата): панель стояла над полем другим цветом. Порядок важен:
    тема t-* — ниже и с двумя атрибутами, как у поля. Поменяли тон поля там — поменять и здесь. Стекло поля
    (css/61-themes.css:23, литерал rgb(0 0 0 / .42)) сюда не перенесено: литерал цвета не пускает храповик check.js —
-   нужен токен (передано оркестратору). Окна калькулятора и календаря — как были (фон окна, css/39-html.css). */
-:is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--cds-surface-popover, var(--cds-surface-1)); }
-html[data-eo-input="darkest"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-darkest); }
-html[data-eo-input="dark"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-dark); }
-html[data-eo-input="medium"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) var(--eo-tone-dark); }
-html[data-eo-input="light"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) { background: var(--eo-tone-light); }
-html[data-eo-theme^="t-"][data-eo-input="darkest"] :is(.eo-wdock, .eo-xw[data-eo-ext="notes"]) {
+   нужен токен (передано оркестратору). Окна калькулятора и календаря — тоже фоном поля (WF3 п. 17). */
+:is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) { background: var(--cds-surface-popover, var(--cds-surface-1)); }
+html[data-eo-input="darkest"] :is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) { background: var(--eo-tone-darkest); }
+html[data-eo-input="dark"] :is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) { background: var(--eo-tone-dark); }
+html[data-eo-input="medium"] :is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) { background: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) var(--eo-tone-dark); }
+html[data-eo-input="light"] :is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) { background: var(--eo-tone-light); }
+html[data-eo-theme^="t-"][data-eo-input="darkest"] :is(.eo-wdock, .eo-xw:is([data-eo-ext="notes"], [data-eo-ext="calc"], [data-eo-ext="calendar"])) {
   background: color-mix(in oklab, var(--eo-tun-text) 3.5%, var(--cds-surface-0)); }
 /* правая панель открыта (eo-dock) — поле ввода fixed внизу панели; панель виджетов — fixed над ним (left и bottom
    ставит content.js wdockSync), поверх правой панели, как поле; содержимому панели — отступ снизу и под неё. */

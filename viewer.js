@@ -1,15 +1,37 @@
-// Darhanio: страница просмотра HTML (content.js, раздел 42). Открывается рамкой в панели рядом с чатом или
+// viewer.js — страница просмотра HTML, .md, PDF и сайтов рядом с чатом: файл во вложенной рамке, правка, масштаб.
+// Подробно: страница просмотра HTML (content.js, раздел 42). Открывается рамкой в панели рядом с чатом или
 // отдельной вкладкой. Сама показывает файл во вложенной рамке: страница claude.ai не может открыть file:// (запрет
 // Chrome и CSP claude.ai), а страница расширения — может, если у Darhanio включён доступ к файлам (у распакованного
 // он включён сам). Сначала читаем файл (XMLHttpRequest: fetch файлы не читает) — нет файла или доступа, пишем
 // понятную строку; есть — ставим его адрес во вложенную рамку, и картинки и стили рядом с файлом подхватываются.
 // Состояние сообщаем панели: { darhanio: 'hv', id, state: 'ok' | 'error' | 'esc', code }.
+// Опоры: — (D.* нет: страница расширения); hvframe.js и copy.js во вложенной рамке — сообщениями 'hv-…'; фон —
+//   'darhanio:read-check' (nonce команды file и get).
+// Зовут: feat/html.js, feat/html-2.js, feat/html-panel.js, feat/html-menu.js — рамкой viewer.html (?u= файл, ?h=1 копия
+//   из чата, ?p=1 превью, ?lang=) и командами { darhanio: 'hv-cmd', cmd: zoom | edit | cols | print | doc | file |
+//   get … }; bg/tabs.js и bg/monitor.js — вкладкой viewer.html.
+// Отдаёт: панели (только в рамке) — { darhanio: 'hv', id, state, code, text }: ok, error, wait, blocked, esc, down,
+//   zoomkey, bg, dirty, save; в порт команд file и get — файл или текст правки.
+// Почему так:
+//   - страница claude.ai не может открыть file:// (запрет Chrome и CSP claude.ai), страница расширения — может, если
+//     у Darhanio включён доступ к файлам; файл читаем XMLHttpRequest (fetch файлы не читает).
+//   - копия из чата — песочница copy.html (встроенные скрипты идут); .md — своей разметкой (0.6.91,
+//     ); простой текст — как есть; PDF — копия с claude.ai.
+//   - превью в ленте и у плиток (?p=1) — файл в песочнице: alert и confirm не всплывают.
+// Камни:
+//   - копия — только адрес файла из чата (COPY, /api/…/files/<id>/contents): запрос идёт с куками claude.ai.
+//   - команды file и get — только с nonce, который подтвердил фон: родитель — общее окно с сайтом.
+//   - сайт в рамке: 'ok' — только по привету 'hv-hi' от hvframe.js; нет привета — сайт не дал показать себя,
+//     панель откроет вкладкой.
+//   - полосы прокрутки в правке (srcdoc) — свои: hvframe.js туда не попадает.
+// Проверка: юниты html-plavayushchee, bezopasnost, fon, oshibki, lokali; tools/test/zones/html/ (r3-okno, sboku).
 (() => {
   const qs = new URLSearchParams(location.search);
   // Язык — как у вкладки claude.ai (?lang= от feat/html-*.js), нет его — язык браузера.
-  const ru = /^ru/.test(qs.get('lang') || navigator.language);
+  const ru = /^ru(?:[-_]|$)/i.test(qs.get('lang') || navigator.language);
   const t = (r, en) => (ru ? r : en);
-  const url = qs.get('u') || '';
+  const htmlCopy = qs.get('h') === '1';
+  const url = htmlCopy ? '' : qs.get('u') || '';
   const id = qs.get('id') || '';
   const name = qs.get('n') || decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() || '') || 'Darhanio';
   /* PDF из чата: c — копия файла на claude.ai (адрес родной иконки «Download»), pg — лист
@@ -17,9 +39,11 @@
      (облачная сессия, Remote Control с другого Мака) или нет доступа к файлам — показываем копию: берём её сами (с куками
      claude.ai) и ставим в рамку из blob: — прямо адрес копии Chrome скачал бы (content-disposition: attachment).
      Копию принимаем только этого вида: иначе страницу расширения можно заставить ходить с куками куда угодно. */
-  const copy = /^https:\/\/claude\.ai\/api\/organizations\/[^/]+\/files\/[^/]+\/contents$/.test(qs.get('c') || '') ? qs.get('c') : '';
+  const COPY = /^https:\/\/claude\.ai\/api\/organizations\/[\w-]+\/files\/[\w-]+\/contents(?=[?#]|$)/;
+  const copy = COPY.test(qs.get('c') || '') ? qs.get('c') : '';
   const page = Math.max(0, parseInt(qs.get('pg') || '', 10) || 0);
   const inPanel = window.top !== window;
+  const PAGE = 'https://claude.ai';
   const frame = document.getElementById('f');
   if (!ru) {
     document.documentElement.lang = 'en';
@@ -35,7 +59,7 @@
   const preview = qs.get('p') === '1';
   if (preview) { frame.sandbox = 'allow-scripts allow-same-origin'; frame.tabIndex = -1; }
   document.title = name;
-  const tell = (state, code, text, file) => { if (inPanel) parent.postMessage({ darhanio: 'hv', id, state, code, text, file }, '*'); };
+  const tell = (state, code, text) => { if (inPanel) parent.postMessage({ darhanio: 'hv', id, state, code, text }, PAGE); };
   const TEXT = {
     get noaccess() { return t('Нет доступа к файлам.\nchrome://extensions → Darhanio → «Сведения» → включить «Разрешить доступ к URL файлов».', 'No file access.\nchrome://extensions → Darhanio → “Details” → turn on “Allow access to file URLs”.'); },
     get missing() { return t(`Файл не открылся: его нет на этом компьютере.\n${url.replace(/^file:\/\//, '')}\nЕсли сессия в облаке — файл лежит там, а не на Маке.`, `File didn’t open: it isn’t on this computer.\n${url.replace(/^file:\/\//, '')}\nIf the session is in the cloud, the file is there, not on your Mac.`); },
@@ -90,7 +114,7 @@
   let hi = false;
   frame.addEventListener('load', () => { if (frame.src && !web) tell('ok'); });
   addEventListener('message', (e) => {
-    if (e.source !== frame.contentWindow) return;
+    if (!e.source || e.source !== frame.contentWindow || htmlCopy || editing) return;
     if (e.data?.darhanio === 'hv-hi') {
       hi = true;
       tell('ok');
@@ -98,12 +122,18 @@
       if (preview) e.source.postMessage({ darhanio: 'hv-pv' }, '*');
     }
     if (e.data?.darhanio === 'hv-esc') tell('esc'); // Esc в самом файле (hvframe.js)
+    // фон файла (hvframe.js) — под рамкой здесь и у окна: при растягивании открывшаяся полоса его цвета, не белая.
+    if (e.data?.darhanio === 'hv-bg' && !editing) {
+      const bg = typeof e.data.bg === 'string' && CSS.supports('background-color', e.data.bg) ? e.data.bg : '';
+      for (const x of [document.documentElement, document.body]) x.style.background = bg;
+      tell('bg', bg);
+    }
     if (e.data?.darhanio === 'hv-down') tell('down'); // Shift+↓ в самом файле (hvframe.js)
     // Файл открылся белым (hvframe.js): вместо белого окна — причина; правка файла (srcdoc) — не наш случай.
     if (e.data?.darhanio === 'hv-blank' && !editing) { status = Number(e.data.status) || 0; fail(status ? 'http' : e.data.broken ? 'broken' : 'empty'); }
     if (e.data?.darhanio === 'hv-key' && [1, -1, 'reset'].includes(e.data.z)) tell('zoomkey', e.data.z);
     // Колонки: сколько влезает в рамку и сколько показано — панели, для меню «Колонки».
-    if (e.data?.darhanio === 'hv-fit' && inPanel) parent.postMessage({ darhanio: 'hv', id, state: 'fit', fit: Number(e.data.fit) || 1, cols: Number(e.data.cols) || 1 }, '*');
+    if (e.data?.darhanio === 'hv-fit' && inPanel) parent.postMessage({ darhanio: 'hv', id, state: 'fit', fit: Number(e.data.fit) || 1, cols: Number(e.data.cols) || 1 }, PAGE);
   });
   // 1,5 с после load (задание): медленный сайт успевает прислать привет, ложного «открыл вкладкой» нет.
   if (web) frame.addEventListener('load', () => setTimeout(() => { if (!hi && frame.src && !frame.src.startsWith('about:')) tell('blocked'); }, 1500), { once: true });
@@ -119,15 +149,19 @@
   /* Копия файла из чата (?h=1): файла нет на Маке, а родного открытия у карточки нет — панель шлёт текст копии
      командой 'doc' (во вкладке — читаем сами по ?d=, адрес копии на claude.ai). Показывает её copy.html — песочница
      со своей CSP: под CSP расширения скрипты страницы молчали бы. */
-  const htmlCopy = qs.get('h') === '1';
   const copyShow = (text) => {
     srcText = String(text ?? '');
     // копия .md — нашей разметкой, как .md с Мака (showMd), без рамки copy.html.
     if (/\.(?:md|markdown)$/i.test(name)) return showMd(srcText);
     document.body.classList.add('copy');
+    let sent = false;
     addEventListener('message', (e) => {
-      if (e.source !== frame.contentWindow) return;
-      if (e.data?.darhanio === 'hv-copy-ready') frame.contentWindow.postMessage({ darhanio: 'hv-copy', text: srcText, z: 1 }, '*'); // масштаб — рамкой
+      if (!e.source || e.source !== frame.contentWindow || e.origin !== 'null') return;
+      // У песочницы непрозрачное начало. После перехода внутри рамки повторно текст не выдаём.
+      if (e.data?.darhanio === 'hv-copy-ready' && !sent) {
+        sent = true;
+        e.source.postMessage({ darhanio: 'hv-copy', text: srcText, z: 1 }, '*');
+      }
       else if (e.data?.darhanio === 'hv-copy-ok') tell('ok');
       else if (e.data?.darhanio === 'hv-esc') tell('esc');
       else if (e.data?.darhanio === 'hv-down') tell('down');
@@ -170,7 +204,7 @@
   const showCopy = async (code) => {
     if (!isPdf || !copy) return fail(code);
     try {
-      const r = await fetch(copy, { credentials: 'include' });
+      const r = await fetch(copy, { credentials: 'include', signal: AbortSignal.timeout(30e3) });
       if (!r.ok) throw new Error(String(r.status));
       copyBlob = new Blob([await r.arrayBuffer()], { type: 'application/pdf' });
       shown = URL.createObjectURL(copyBlob);
@@ -214,7 +248,7 @@
     else if (!downKey(e)) zoomKey(e);
   };
   function edit() {
-    if (srcText == null || editing) return;
+    if (srcText == null || editing || htmlCopy || preview || !/\.html?$/i.test(url.split(/[?#]/)[0])) return;
     editing = true;
     frame.onload = () => {
       const d = frame.contentDocument;
@@ -226,6 +260,7 @@
       zoomApply();
       frame.contentWindow.focus();
     };
+    frame.sandbox = 'allow-same-origin'; // доступ редактору к DOM, без исполнения скриптов из srcdoc
     frame.removeAttribute('src');
     frame.srcdoc = withBase(srcText);
   }
@@ -233,13 +268,14 @@
     if (!editing) return;
     editing = false;
     frame.onload = null;
+    frame.removeAttribute('sandbox');
     frame.removeAttribute('srcdoc');
     frame.src = url;
     frame.blur(); // фокус — в просмотрщик: в рамке файла (file://) Esc до нас не дойдёт
   }
-  addEventListener('message', (e) => {
+  addEventListener('message', async (e) => {
     const d = e.data;
-    if (!inPanel || e.source !== parent || d?.darhanio !== 'hv-cmd' || d.id !== id) return;
+    if (!inPanel || e.origin !== PAGE || e.source !== parent || d?.darhanio !== 'hv-cmd' || d.id !== id) return;
     if (d.cmd === 'edit') edit();
     else if (d.cmd === 'view') view();
     else if (d.cmd === 'zoom') { zoom = Number(d.z) || 1; zoomApply(); }
@@ -256,18 +292,23 @@
     else if (d.cmd === 'cols') { if (!editing && !isPdf && !document.querySelector('.md')) try { frame.contentWindow?.postMessage({ darhanio: 'hv-cols', n: Number(d.n) || 1 }, '*'); } catch {} }
     else if (d.cmd === 'print') { if (document.querySelector('.md') || editing) window.print(); else try { frame.contentWindow?.postMessage({ darhanio: 'hv-print' }, '*'); } catch {} }
     else if (d.cmd === 'doc' && htmlCopy && srcText == null) copyShow(d.text);
-    else if (d.cmd === 'file' && htmlCopy) tell('file', '', null, srcText == null ? null : new Blob([srcText], { type: 'text/html' }));
-    else if (d.cmd === 'file') {
-      // Сам файл — панели для «Поделиться» (странице claude.ai file:// не прочесть); показана копия — она.
-      if (copyBlob) { tell('file', '', null, copyBlob); return; }
-      const x = new XMLHttpRequest();
-      x.open('GET', url);
-      x.responseType = 'blob';
-      x.onload = () => tell('file', '', null, x.response);
-      x.onerror = () => tell('file', '', null, null);
-      try { x.send(); } catch { tell('file', '', null, null); }
+    else if (d.cmd === 'file' || d.cmd === 'get') {
+      // Родитель — общее окно с сайтом. Запрос подтверждает скрипт расширения этой вкладки, ответ — в его порт.
+      const port = e.ports[0];
+      if (preview || !port || typeof d.nonce !== 'string') return;
+      try {
+        if (await chrome.runtime.sendMessage({ type: 'darhanio:read-check', nonce: d.nonce }) !== true) return;
+        if (d.cmd === 'get') return port.postMessage(editing ? serialize() : null);
+        if (htmlCopy) return port.postMessage(srcText == null ? null : new Blob([srcText], { type: 'text/html' }));
+        if (copyBlob || scheme !== 'file:') return port.postMessage(copyBlob);
+        const x = new XMLHttpRequest();
+        x.open('GET', url);
+        x.responseType = 'blob';
+        x.onload = () => port.postMessage(x.response);
+        x.onerror = () => port.postMessage(null);
+        x.send();
+      } catch { port.postMessage(null); }
     }
-    else if (d.cmd === 'get') tell('text', '', editing ? serialize() : null);
     else if (d.cmd === 'saved' && editing) {
       srcText = serialize() ?? srcText;
       frame.contentDocument?.addEventListener('input', () => tell('dirty'), { once: true });
@@ -276,17 +317,27 @@
   /* .md (0.6.91): файл вне папки сессии claude.ai прочитать не может — показываем сами, разметкой: заголовки, списки,
      цитаты, код, таблицы, ссылки, картинки, <details>/<summary>. Остальной HTML из файла —
      текстом (экранируем), скриптов нет. Относительные ссылки и картинки — от папки файла (<base>). */
-  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const inline = (t) => {
-    const codes = [];
-    t = t.replace(/`([^`]+)`/g, (m, c) => `\u0000${codes.push(c) - 1}\u0000`);
-    t = esc(t)
-      .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (m, a, h) => `<img alt="${a}" src="${h.replace(/"/g, '%22')}">`)
-      .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (m, a, h) => `<a href="${h.replace(/"/g, '%22')}">${a}</a>`)
+    // Выделение и код не должны попадать внутрь атрибутов. Готовые теги подставляем последними.
+    const parts = [];
+    const hold = (s) => `\u0000${parts.push(s) - 1}\u0000`;
+    t = t.replace(/\0/g, '\ufffd').replace(/`([^`]+)`|(!?)\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (m, code, img, label, href) => {
+      if (code) return hold(`<code>${esc(code)}</code>`);
+      // Код в подписи ссылки тоже защищаем от выделения. В alt картинки остаётся только текст.
+      if (!img) label = label.replace(/`([^`]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
+      let u;
+      try { u = new URL(href, url || location.href); } catch { return label; }
+      // Соседний файл допустим у местного .md. Копия из чата не получает доступ к file: и страницам расширения.
+      if (!/^https?:$/.test(u.protocol) && !(u.protocol === 'file:' && !htmlCopy && !u.host)
+          && !(!img && (u.protocol === 'mailto:' || href.startsWith('#')))) return label;
+      return img ? hold(`<img alt="${esc(label)}" src="${esc(u.href)}">`) : hold(`<a href="${esc(u.href)}">`) + label + hold('</a>');
+    });
+    return esc(t)
       .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (m, a, b) => `<strong>${a || b}</strong>`)
       .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-      .replace(/~~([^~]+)~~/g, '<del>$1</del>');
-    return t.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${esc(codes[i])}</code>`);
+      .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+      .replace(/\u0000(\d+)\u0000/g, (m, i) => parts[i]);
   };
   const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
   function md(src) {
@@ -309,7 +360,7 @@
       else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push('<hr>'); i += 1; }
       else if (/^\s*<\/?(details|summary)\b[^>]*>/i.test(l)) {
         flush();
-        out.push(l.trim().replace(/<(\/?)(details|summary)\b[^>]*>|([^<]+)/gi, (x, c, t, txt) => (t ? `<${c}${t.toLowerCase()}>` : inline(txt))));
+        out.push(l.trim().replace(/<(\/?)(details|summary)\b[^>]*>|([^<]+|<)/gi, (x, c, t, txt) => (t ? `<${c}${t.toLowerCase()}>` : inline(txt))));
         i += 1;
       } else if (/^\s*>/.test(l)) {
         flush();
@@ -369,10 +420,8 @@
   if (htmlCopy) {
     const dl = qs.get('d') || '';
     // Только адрес файла из чата (/api/…/files/<id>/contents): запрос идёт с куками claude.ai.
-    let okDl = false;
-    try { const u = new URL(dl); okDl = u.origin === 'https://claude.ai' && /^\/api\/.+\/files\/[^/]+\/contents$/.test(u.pathname); } catch {}
-    if (!okDl) return fail('bad');
-    fetch(dl, { credentials: 'include' }).then((r) => (r.ok ? r.text() : Promise.reject())).then(copyShow, () => fail('nocopy'));
+    if (!COPY.test(dl)) return fail('bad');
+    fetch(dl, { credentials: 'include', signal: AbortSignal.timeout(30e3) }).then((r) => (r.ok ? r.text() : Promise.reject())).then(copyShow, () => fail('nocopy'));
     return;
   }
   let scheme = '';

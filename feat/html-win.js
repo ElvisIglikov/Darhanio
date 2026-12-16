@@ -3,16 +3,18 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
-// Опоры: D.SEL, D.html, D.menu, D.motion, D.shown, D.signal, D.t,
-//   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvSend, D.hv.hvIsHtml +7),
-//   feat/html.js (D.hv.HV_TEXT, D.hv.hvBase, D.hv.hvIcon +3), feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose),
+// Опоры: D.SEL, D.html, D.motion, D.shown, D.signal, D.t,
+//   feat/html-2.js (D.hv.hvColsToggle, D.hv.hvSend, D.hv.hvIsHtml +8),
+//   feat/html.js (D.hv.HV_TEXT, D.hv.hvBase, D.hv.hvIcon +3),
+//   feat/html-panel.js (D.hv.hvOpen, D.hv.hv, D.hv.hvClose +1),
 //   feat/uizoom.js (D.uizoom.hvZoomNext, D.uizoom.hvZoom, D.uizoom.uz), kit/win.js (D.win.open, D.win.layer),
-//   kit/toast.js (D.ui.toast), feat/html-menu.js (D.hv.hvNewTab), feat/html-monitor.js (D.hvMon.winBtn),
-//   feat/html-tiles.js (D.hv.hvTileAdd), kit/overlay.js (D.overlay.add), feat/select.js (D.select.selCool),
-//   feat/html-tiles-view.js (D.hv.hvt), feat/bookmarks-5.js (D.bm.bmBottom).
-// Зовут: feat/html-tiles-view.js ×8, feat/ext.js ×7, feat/html-menu.js ×4, feat/uizoom.js ×3, feat/html-2.js ×2,
-//   feat/improve.js ×1, feat/html-panel.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1, feat/ext-2.js ×1,
-//   feat/mods.js ×1, feat/mods-okno.js ×1, feat/mods-chat.js ×1, feat/nav-own.js ×1.
+//   kit/overlay.js (D.overlay.add, D.overlay.shown), kit/menu.js (D.menu.open, D.menu.shut),
+//   kit/toast.js (D.ui.toast), feat/html-tiles-view.js (D.hv.hvt), feat/html-menu.js (D.hv.hvNewTab),
+//   feat/html-monitor.js (D.hvMon.winBtn), feat/html-tiles.js (D.hv.hvTileAdd), feat/select.js (D.select.selCool),
+//   core/loop.js (D.loop.chatSlot), feat/bookmarks-5.js (D.bm.bmBottom).
+// Зовут: feat/html-tiles-view.js ×8, feat/ext.js ×7, feat/html-menu.js ×4, feat/uizoom.js ×3, feat/html-panel.js ×2,
+//   feat/html-2.js ×2, feat/select.js ×2, feat/improve.js ×1, feat/ext-dock.js ×1, feat/ext-wbar.js ×1,
+//   feat/ext-2.js ×1, feat/mods.js ×1, feat/mods-okno.js ×1, feat/mods-chat.js ×1, feat/nav-own.js ×1.
 // Отдаёт D.hvw: hvWins, hvwLast, HVW_MIN, extWins, hvwPlace, hvwRaise, hvwClose, hvwTop, hvwMin, hvwArea, hvwMaxSync,
 //   hvwZoom, hvwGesture, hvTear, hvToFloat, hvOpenWin, hvwByUrl, hvwMarks, hvwLayItems.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -80,6 +82,7 @@
      «Рядом с чатом», «Новая вкладка», «✕»; края и углы тянут размер. Esc — закрыть окно, в котором фокус (общий Esc их не
      закрывает: он же останавливает ответ, а окна разложены надолго). Помним в sessionStorage — после F5 на местах. */
   const hvWins = new Map(); // id → { id, box, frame, msg, found, zoom, cols, rect, state }
+  const hvwWas = new Map(); // адрес закрытого окна → { r, zoom } — его место, до 40 последних (hvwGone, hvOpenWin)
   let hvwSeq = 0;
   let hvwLast = '';
   const HVW_MIN = { w: 280, h: 200 };
@@ -110,7 +113,7 @@
        без плашки (hint: false).: меню раскладки — кнопкой в шапке и правой кнопкой по шапке. */
     w.win = D.win.open({
       id: `html:${id}`, title: nm, titleData: true, body: [frame, msg], rect: st.max?.w ? st.max : rect, maximized: !!st.max?.w,
-      min: HVW_MIN, remember: false, hint: false, dock: () => hvwTileOf(w),
+      min: HVW_MIN, remember: false, hint: false, dock: () => { if (w.win?.isMin()) hvwMinFirst(D.hv.hvt); return hvwTileOf(w); }, // свёрнутое — номер наверх до полёта
       buttons: [
         btn('zout', D.hv.HV_TEXT.zout, () => hvwZoom(w, -1), '−'),
         btn('zin', D.hv.HV_TEXT.zin, () => hvwZoom(w, 1), '+'),
@@ -219,6 +222,10 @@
     hvWins.delete(w.id);
     w.escOff?.();
     if (why === 'stop') return;
+    // место закрытого окна — открыть тот же файл снова на нём (hvOpenWin), пока жива вкладка.
+    // Развёрнутое и разложенное колонками — его свободное место до этого (max, free).
+    const r = w.free || w.max || w.last;
+    if (r?.w) { hvwWas.delete(w.found.url); hvwWas.set(w.found.url, { r: { ...r }, zoom: w.zoom }); if (hvwWas.size > 40) hvwWas.delete(hvwWas.keys().next().value); }
     if (hvwLast === w.id) hvwLast = hvwTop()?.id || '';
     if (hvwLay.includes(w.id)) { hvwLay = hvwLay.filter((x) => x !== w.id); hvwArrange(); }
     hvwSave();
@@ -337,18 +344,24 @@
   }
   /* Оторвать окно: нажал (e — pointerdown) и повёл дальше 6 px — окно под мышью едет за ней до отпускания (жест D.win,
      api.drag; Esc — окно закрыть). size() — { w, h, dx, dy }: размер окна и где в нём мышь; torn(w) — окно создано. */
-  function hvTear(e, found, size, torn, st) {
+  // now — сдвиг, по которому вызывающий уже решил «отрываю» (номера «Файлы чата», hvtSide): окно сразу, без своего
+  // порога — следующий сдвиг мог уйти в рамку просмотра рядом с номерами, и до страницы он не дойдёт.
+  function hvTear(e, found, size, torn, st, now) {
     e.preventDefault(); // без выделения текста и фокуса при протяжке
     const [x0, y0] = [e.clientX, e.clientY];
     const ac2 = new AbortController();
-    addEventListener('pointermove', (ev) => {
-      if (ev.pointerId !== e.pointerId || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+    const go = (ev) => {
       ac2.abort();
       const s = size();
       const w = hvFloat(found, { l: ev.clientX - s.dx, t: ev.clientY - s.dy, w: s.w, h: s.h }, st);
       if (!w) return;
       torn?.(w);
       w.win.drag(ev, { dx: s.dx, dy: s.dy, esc: 'close' }); // конец жеста — запись места (hvwLayGesture 'end')
+    };
+    if (now) return go(now);
+    addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== e.pointerId || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      go(ev);
     }, { capture: true, signal: ac2.signal });
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (ev) => { if (ev.pointerId === e.pointerId) ac2.abort(); }, { capture: true, signal: ac2.signal });
   }
@@ -405,7 +418,7 @@
   addEventListener('keydown', (e) => {
     // cancelBubble — Esc уже взял обработчик раньше (меню тем закрывается своим stopPropagation и к нам приходит закрытым).
     if (e.key !== 'Escape' || e.defaultPrevented || e.cancelBubble || D.hv.hv || !(hvWins.size || extWins.size) || document.querySelector('.eo-ctx')) return;
-    if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some((d) => d.getClientRects().length)) return;
+    if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"]')].some(D.overlay.shown)) return;
     if (e.target.closest?.(D.SEL.field)) return;
     // Окна расширений (раздел 68) — наравне с окнами файлов: закрывается верхнее из всех.
     let w = hvwTop();
@@ -472,6 +485,11 @@
       if (old.min) hvwMin(old, false); else { hvwRaise(old); old.box.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: D.motion(200).duration }); }
       return old;
     }
+    /* щелчок по номеру, чьё превью только что было видно, — окно на месте
+       превью (как щелчок по самому превью); закрытый раньше файл — на своём прежнем месте («открываются на том же месте»). */
+    at ||= D.hv.hvpLastAt?.(found.url) || null;
+    const was = !at?.r && hvwWas.get(found.url);
+    if (was) return hvFloat(found, was.r, { zoom: was.zoom || D.uizoom.hvZoom() });
     /* открыли из превью — окно ровно на месте превью, шапка сверху над ним, масштаб превью
        (страница той же ширины, что в превью). */
     if (at?.r) {
@@ -517,7 +535,34 @@
       const t = b.eoT;
       b.setAttribute('aria-label', D.t(`${t.title || t.name}${st === 'min' ? ' — окно свёрнуто' : st ? ' — окно открыто' : ''}`, `${t.title || t.name}${st === 'min' ? ' — window minimized' : st ? ' — window open' : ''}`));
     }
+    hvwMinFirst(D.hv.hvt);
     hvwAllSync();
+  }
+  /* номера свёрнутых окон — первыми в списке «Файлы чата», под ними тонкая
+     черта (.eo-hvt-sep), ниже — остальные прежним порядком. Порядок самих номеров — порядок hvTiles (feat/html-tiles-view.js
+     пересобирает список и ставит его заново); здесь только переставляем, и только когда порядок не тот: перестановка
+     снимает фокус, его возвращаем. Свёрнутость — у D.win (isMin): в dock при сворачивании запись hvWins ещё не сверена. */
+  function hvwMinFirst(box) {
+    if (!box) return;
+    const tiles = [...box.children].filter((b) => b.classList.contains('eo-hvt-tile'));
+    if (tiles.length && tiles.every((b) => b.eoAt == null)) tiles.forEach((b, i) => { b.eoAt = i; }); // свежий список — его порядок
+    tiles.sort((a, b) => (a.eoAt ?? 0) - (b.eoAt ?? 0));
+    const isMin = (b) => !!(b.eoT && hvwByUrl(b.eoT.url)?.win.isMin());
+    const mins = tiles.filter(isMin), rest = tiles.filter((b) => !isMin(b));
+    let sep = box.querySelector(':scope > .eo-hvt-sep');
+    if (mins.length && rest.length && !sep) {
+      sep = document.createElement('div');
+      sep.className = 'eo-hvt-sep';
+      sep.setAttribute('role', 'separator');
+    }
+    const want = [...mins, ...(mins.length && rest.length ? [sep] : []), ...rest];
+    if (sep && !want.includes(sep)) sep.remove();
+    const now = [...box.children].filter((b) => b.classList.contains('eo-hvt-tile') || b === sep);
+    if (want.length === now.length && want.every((b, i) => b === now[i])) return;
+    const fe = box.contains(document.activeElement) ? document.activeElement : null;
+    const end = [...box.children].find((b) => !want.includes(b)) || null; // кнопка «Свернуть окна HTML» — ниже номеров
+    for (const b of want) box.insertBefore(b, end);
+    if (fe && document.activeElement !== fe) fe.focus({ preventScroll: true });
   }
   /* под колонкой номеров — тихая кнопка вида лупы: свернуть все окна HTML в их номера;
      все свёрнуты — развернуть те, что свернула она (нет таких — все), прежним порядком слоёв. Окон нет — кнопки нет.
@@ -574,7 +619,7 @@
   const HVW_COL_MIN = 360;
   let hvwLay = [];
   function hvwLayArea() {
-    const col = document.querySelector('.epitaxy-chat-panel');
+    const col = D.loop.chatSlot()?.[1] || document.querySelector('.epitaxy-chat-panel'); // видимая колонка, не первая
     const cr = col && shown(col) ? col.getBoundingClientRect() : null;
     const ok = cr && cr.width > 240;
     let l = ok ? cr.left : 0;
@@ -672,15 +717,17 @@
   // Сообщения рамок превью (id p…) и окон (w…); у панели просмотра — свой обработчик выше.
   addEventListener('message', (e) => {
     const d = e.data;
-    if (!D.hv.hvExt || e.origin !== D.hv.hvExt || d?.darhanio !== 'hv' || typeof d.id !== 'string') return;
+    if (!e.isTrusted || !D.hv.hvExt || e.origin !== D.hv.hvExt || d?.darhanio !== 'hv' || typeof d.id !== 'string') return;
+    const live = D.hv.hvpLives.get(d.id);
+    const o = D.hv.hv?.id === d.id ? D.hv.hv : hvWins.get(d.id);
+    // У уже закрытого превью остаётся только запоздалая ошибка (hvpIdUrl ниже).
+    if ((o || live) && (!e.source || e.source !== (o || live).frame.contentWindow)) return;
     // Колонки: сколько влезает и сколько показано — у панели и у окна.
     if (d.state === 'fit') {
-      const o = D.hv.hv?.id === d.id ? D.hv.hv : hvWins.get(d.id);
       if (o) D.hv.hvColsFit(o, Number(d.fit) || 1, Number(d.cols) || 1, o === D.hv.hv ? D.hv.hvColsN() : o.cols);
       return;
     }
     if (d.state === 'error' && D.hv.hv?.id === d.id && D.hv.hv.found?.kind === 'file') { D.hv.hvpMarkBad(D.hv.hv.found.url, d.code); return; }
-    const live = D.hv.hvpLives.get(d.id);
     if (!live && d.state === 'error' && D.hv.hvpIdUrl.has(d.id)) { D.hv.hvpMarkBad(D.hv.hvpIdUrl.get(d.id), d.code); D.hv.hvpIdUrl.delete(d.id); return; }
     if (live) {
       if (d.state !== 'ok' && d.state !== 'error') return;
@@ -691,6 +738,7 @@
     }
     const w = hvWins.get(d.id);
     if (!w) return;
+    if (d.state === 'bg') return D.hv.hvBgSet(w.box, d.code); // подложка рамки — фон файла (css/39-html.css)
     if (d.state === 'esc') return hvwClose(w);
     if (d.state === 'down') return D.bm?.bmBottom(); // Shift+↓ с фокусом в файле — лента на дно
     if (d.state === 'ok') {

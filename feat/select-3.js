@@ -4,9 +4,9 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/65-files.css.
-// Опоры: D.el, D.html, D.menu, D.ru, D.signal, D.t,
-//   feat/select.js (D.select.sel, D.select.selClean, D.select.selNum +3),
-//   feat/select-2.js (D.select.selPlace, D.select.selLayer), kit/toast.js (D.ui.toast),
+// Опоры: D.el, D.html, D.ru, D.signal, D.t, feat/select.js (D.select.sel, D.select.selClean, D.select.selNum +3),
+//   feat/select-2.js (D.select.selPlace, D.select.selLayer), core/store.js (D.store.set, D.store.get),
+//   kit/menu.js (D.menu.shut, D.menu.open), kit/download.js (D.download.save), kit/toast.js (D.ui.toast),
 //   feat/files.js (D.files.fileDlGo), feat/uizoom.js (D.uizoom.uz).
 // Зовут: feat/select-2.js ×4, feat/viewer-7.js ×2, feat/viewer-2.js ×1, feat/viewer-8.js ×1, feat/html-menu.js ×1,
 //   feat/select.js ×1.
@@ -45,53 +45,36 @@
 
   const SEL_LOG_KEY = 'darhanio.dl'; // журнал скачанного — chrome.storage.local
   const selSnaps = new Map(); // номер окна «Поделиться» → { items, folder }
-  let selLog = [];
-  // Загрузка: по 4 разом; сбой одного файла не роняет остальные; × и Esc — отмена.
-  async function selFetch(list, ac, g) {
-    const res = new Array(list.length);
-    let next = 0;
-    sel.busy = { ac, done: 0, total: list.length, g: g || null };
-    D.select.selPlace();
-    const work = async () => {
-      while (next < list.length && !ac.signal.aborted) {
-        const i = next++, it = list[i];
-        try {
-          const r = await fetch(it.href || it.data, { credentials: 'include', signal: ac.signal });
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          res[i] = { it, blob: await r.blob() };
-        } catch (err) { res[i] = { it, err: err?.name === 'AbortError' ? 'abort' : String(err?.message || err) }; }
-        if (sel.busy?.ac === ac) { sel.busy.done++; D.select.selPlace(); }
-      }
-    };
-    await Promise.all([work(), work(), work(), work()]);
-    return res;
-  }
+  let selLog = [], selLogLoad = null, selLogRetry = false;
+  // ZIP — D.download.save (kit/download.js): по 4 разом, сбой одного файла не роняет остальные; × и Esc — отмена (и пока
+  // читаются байты для архива). Имена внутри — по скачанному: тип файла, номер внутри группы (папки архива).
   async function selZip(list, g) {
     if (sel.busy || !list.length) return;
     const ac = new AbortController();
+    sel.busy = { ac, done: 0, total: list.length, g: g || null };
+    D.select.selPlace();
     try {
-      const res = await selFetch(list, ac, g);
-      if (ac.signal.aborted) { D.ui.toast(D.t('Скачивание отменено', 'Download canceled')); return; }
-      const ok = res.filter((r) => r?.blob);
-      const bad = res.filter((r) => r?.err);
-      if (!ok.length) { D.ui.toast(D.t(`Не вышло скачать: ${bad[0]?.err || 'нет файлов'}`, `Couldn’t download: ${bad[0]?.err || 'no files'}`), 4000); return; }
-      const multi = new Set(ok.map((r) => r.it.group)).size > 1;
-      const nIn = new Map(); // номер внутри группы (папки архива)
-      const files = await Promise.all(ok.map(async (r) => {
-        const k = nIn.get(r.it.group) || 0;
-        nIn.set(r.it.group, k + 1);
-        return {
-          name: (multi ? D.t(`${D.select.selClean(r.it.gname, 40) || 'Группа'}/`, `${D.select.selClean(r.it.gname, 40) || 'Group'}/`) : '') + D.select.selNum(k, D.select.selFileName(r.it, r.blob.type)),
-          data: new Uint8Array(await r.blob.arrayBuffer()),
-        };
-      }));
-      const zip = globalThis.DarhanioZip.make(files);
-      const name = `${D.select.selFolder(ok.map((r) => r.it))}.zip`;
-      const u = URL.createObjectURL(zip);
-      D.files.fileDlGo(u, name);
-      setTimeout(() => URL.revokeObjectURL(u), 60000);
-      selLogAdd('zip', ok.map((r) => r.it), name);
-      D.ui.toast(bad.length ? D.t(`ZIP «${name}»: ${ok.length} из ${list.length}. Не скачались: ${bad.map((r) => r.it.name).join(', ')}`, `ZIP “${name}”: ${ok.length} of ${list.length}. Not downloaded: ${bad.map((r) => r.it.name).join(', ')}`) : D.t(`ZIP «${name}» — ${D.select.selFiles(ok.length, true)}, в Загрузках`, `ZIP “${name}” — ${D.select.selFiles(ok.length, false)}, in Downloads`), bad.length ? 7000 : 3000);
+      let got = []; // места скачанных в list
+      const r = await D.download.save(list.map((it) => ({ url: it.href || it.data })), {
+        zip: true, signal: ac.signal,
+        onProgress: (n) => { if (sel.busy?.ac === ac) { sel.busy.done = n; D.select.selPlace(); } },
+        names: (ok) => {
+          got = ok.map((x) => x.i);
+          const multi = new Set(got.map((i) => list[i].group)).size > 1;
+          const nIn = new Map(); // номер внутри группы (папки архива)
+          return ok.map(({ i, blob }) => {
+            const it = list[i], k = nIn.get(it.group) || 0;
+            nIn.set(it.group, k + 1);
+            return (multi ? D.t(`${D.select.selClean(it.gname, 40) || 'Группа'}/`, `${D.select.selClean(it.gname, 40) || 'Group'}/`) : '') + D.select.selNum(k, D.select.selFileName(it, blob.type));
+          });
+        },
+        name: () => `${D.select.selFolder(got.map((i) => list[i]))}.zip`,
+      });
+      if (r.aborted) { if (!signal.aborted) D.ui.toast(D.t('Скачивание отменено', 'Download canceled')); return; }
+      if (!r.got.length) { D.ui.toast(D.t(`Не вышло скачать: ${r.bad[0]?.err || 'нет файлов'}`, `Couldn’t download: ${r.bad[0]?.err || 'no files'}`), 4000); return; }
+      const ok = got.map((i) => list[i]), bad = list.filter((_, i) => !got.includes(i)), name = r.name;
+      selLogAdd('zip', ok, name);
+      D.ui.toast(bad.length ? D.t(`ZIP «${name}»: ${ok.length} из ${list.length}. Не скачались: ${bad.map((it) => it.name).join(', ')}`, `ZIP “${name}”: ${ok.length} of ${list.length}. Not downloaded: ${bad.map((it) => it.name).join(', ')}`) : D.t(`ZIP «${name}» — ${D.select.selFiles(ok.length, true)}, в Загрузках`, `ZIP “${name}” — ${D.select.selFiles(ok.length, false)}, in Downloads`), bad.length ? 7000 : 3000);
     } finally { if (sel.busy?.ac === ac) sel.busy = null; D.select.selPlace(); }
   }
   // По одной: есть право «Загрузки» — в папку Загрузки/Darhanio/<группа>/ без вопросов Chrome; нет — a[download] с шагом
@@ -112,7 +95,8 @@
         const files = [];
         for (let i = 0; i < list.length; i++) {
           let url = list[i].href || list[i].data || '';
-          if (url.startsWith('blob:')) url = (await selDataUrl(url)) || '';
+          if (url.startsWith('blob:')) url = (await selDataUrl(url, ac.signal)) || '';
+          if (ac.signal.aborted) { if (!signal.aborted) D.ui.toast(D.t('Скачивание отменено', 'Download canceled')); return; }
           files.push({ url, filename: `Darhanio/${folder}/${names[i]}` });
         }
         let r = null;
@@ -132,7 +116,7 @@
         try {
           let u = it.data;
           if (it.href) {
-            const r = await fetch(it.href, { credentials: 'include', signal: ac.signal });
+            const r = await fetch(it.href, { credentials: 'same-origin', signal: ac.signal });
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             u = URL.createObjectURL(await r.blob());
             setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -151,15 +135,17 @@
     } finally { if (sel.busy?.ac === ac) sel.busy = null; D.select.selPlace(); }
   }
   // blob:/data: вкладки → data: (окну «Поделиться» и фону свои blob: вкладки не видны).
-  function selDataUrl(u) {
-    if (u.startsWith('data:')) return Promise.resolve(u);
-    return fetch(u).then((r) => r.blob()).then((b) => new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); })).catch(() => null);
+  function selDataUrl(u, sig) {
+    if (typeof u === 'string' && u.startsWith('data:')) return Promise.resolve(u);
+    // Из просмотрщика уже пришёл Blob. Адрес blob: для него удерживал бы файл и после вытеснения снимка.
+    const blob = typeof u === 'string' ? fetch(u, { signal: sig }).then((r) => r.blob()) : Promise.resolve(u);
+    return blob.then((b) => new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); })).catch(() => null);
   }
   // Копировать (один файл): в буфер — PNG; другой формат картинки перекладываем в PNG.
   function selCopy(it) {
     if (!it) return;
     const png = (async () => {
-      const r = await fetch(it.href || it.data, { credentials: 'include' });
+      const r = await fetch(it.href || it.data, { credentials: 'same-origin' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const b = await r.blob();
       if (b.type === 'image/png') return b;
@@ -179,17 +165,20 @@
   // правда поделилось или сохранило (darhanio:sel-logged), не при открытии.
   async function selShare(list) {
     if (!list.length) return;
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    selSnaps.set(id, { items: list.map((it) => ({ href: it.href || '', data: it.data || '', name: D.select.selFileName(it), group: it.group, gname: it.gname || '' })), folder: D.select.selFolder(list) });
+    const id = crypto.randomUUID();
+    selSnaps.set(id, { url: location.pathname, items: list.map((it) => ({ href: it.href || '', data: it.data || '', name: D.select.selFileName(it), group: it.group, gname: it.gname || '' })), folder: D.select.selFolder(list) });
     while (selSnaps.size > 5) selSnaps.delete(selSnaps.keys().next().value);
     const light = html.getAttribute('data-eo-theme') === 'light' || (!html.hasAttribute('data-eo-theme') && html.getAttribute('data-mode') === 'light');
     let r = null;
     try { r = await chrome.runtime.sendMessage({ type: 'darhanio:share-open', snap: id, theme: light ? 'light' : 'dark', lang: (D.ru() ? 'ru' : 'en') }); } catch {}
-    if (!r?.ok) D.ui.toast(D.t('Не открылось окно «Поделиться» — обновите страницу', 'Share sheet didn’t open — reload the page'), 3500);
+    if (!r?.ok) {
+      selSnaps.delete(id);
+      if (!signal.aborted) D.ui.toast(D.t('Не открылось окно «Поделиться» — обновите страницу', 'Share sheet didn’t open — reload the page'), 3500);
+    }
   }
   try {
-    chrome.runtime.onMessage.addListener((m, sender, reply) => {
-      if (signal.aborted || sender.id !== chrome.runtime.id) return;
+    const onSnap = (m, sender, reply) => {
+      if (signal.aborted || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('share.html?'))) return;
       const snap = selSnaps.get(m?.snap);
       if (m?.type === 'darhanio:sel-snap') {
         reply(snap ? { folder: snap.folder, items: snap.items.map(({ data, ...x }, i) => ({ ...x, i, local: !x.href && !!data })) } : null);
@@ -202,25 +191,54 @@
         return true;
       }
       if (m?.type === 'darhanio:sel-logged' && snap && SEL_HOW[m.how]) {
-        selLogAdd(m.how, snap.items, snap.folder, Array.isArray(m.ids) ? m.ids.filter(Number.isInteger) : null);
+        const items = m.how === 'share' && Array.isArray(m.indices)
+          ? m.indices.filter(Number.isInteger).map((i) => snap.items[i]).filter(Boolean) : snap.items;
+        if (items.length) selLogAdd(m.how, items, snap.folder, Array.isArray(m.ids) ? m.ids.filter(Number.isInteger) : null, snap.url);
       }
-    });
+    };
+    chrome.runtime.onMessage.addListener(onSnap);
+    signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.runtime.onMessage.removeListener(onSnap); });
   } catch {}
 
   // Журнал скачанного (менеджер): 100 последних — ZIP, по одной, поделиться, копировать.
-  function selLogAdd(how, list, title, ids) {
+  async function selLogAdd(how, list, title, ids, url = location.pathname) {
     const e = {
-      t: Date.now(), how, title: title || '', group: list[0]?.gname || '', url: location.pathname,
+      t: Date.now(), how, title: title || '', group: list[0]?.gname || '', url,
       names: list.slice(0, 200).map((it) => D.select.selFileName(it)), hrefs: list.slice(0, 200).map((it) => it.href || ''), ids: ids?.length ? ids : null,
     };
+    if (selLogLoad) await selLogLoad; // иначе первое скачивание может затереть ещё не прочитанный журнал
+    if (selLogRetry && !signal.aborted) {
+      if (!selLogLoad) selLogRead();
+      await selLogLoad;
+    }
+    if (signal.aborted) return;
     selLog = [e, ...selLog].slice(0, 100);
-    try { chrome.storage.local.set({ [SEL_LOG_KEY]: selLog }).catch(() => {}); } catch {}
+    selLogSave();
+  }
+  function selLogSave() {
+    if (!selLogRetry && chrome.runtime?.id && chrome.storage?.local) D.store.set(SEL_LOG_KEY, selLog);
     selLogBtn();
   }
-  function selLogSave() { try { chrome.storage.local.set({ [SEL_LOG_KEY]: selLog }).catch(() => {}); } catch {} selLogBtn(); }
+  function selLogAccept(v) {
+    selLogLoad = null;
+    const list = Array.isArray(v) ? v : [];
+    selLog = selLogRetry ? [...selLog, ...list].slice(0, 100) : list; // пока чтение не удавалось, скачивания шли в память
+    selLogRetry = false;
+    selLogBtn();
+  }
+  function selLogRead() {
+    selLogLoad = D.store.get(SEL_LOG_KEY, { strict: true }).then((v) => {
+      if (!signal.aborted && selLogLoad) selLogAccept(v); // onChanged мог уже принести более новый журнал
+    }, () => { if (selLogLoad) { selLogLoad = null; selLogRetry = true; } });
+  }
   try {
-    chrome.storage.local.get(SEL_LOG_KEY).then((o) => { if (!signal.aborted) { selLog = Array.isArray(o?.[SEL_LOG_KEY]) ? o[SEL_LOG_KEY] : []; selLogBtn(); } }, () => {});
-    chrome.storage.onChanged.addListener((ch, area) => { if (!signal.aborted && area === 'local' && ch[SEL_LOG_KEY]) { selLog = ch[SEL_LOG_KEY].newValue || []; selLogBtn(); } });
+    if (chrome.storage?.local) selLogRead();
+    const onLog = (ch, area) => {
+      if (signal.aborted || area !== 'local' || !ch[SEL_LOG_KEY]) return;
+      selLogAccept(ch[SEL_LOG_KEY].newValue);
+    };
+    chrome.storage.onChanged.addListener(onLog);
+    signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.storage.onChanged.removeListener(onLog); });
   } catch {}
   const SEL_LOG_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5v8.5M6.5 8.8 10 12.2l3.5-3.4 M3.5 12.5v2.6c0 .5.4.9.9.9h11.2c.5 0 .9-.4.9-.9v-2.6"/></svg>';
   // Кнопка — в столбике луп слева (раздел 46), под закладками; есть, пока журнал не пуст.
@@ -309,6 +327,7 @@
   }
   // Уборка всей фичи при стопе копии (слой вида, метки, режим, нажатие, загрузка) — последней, как до распила.
   signal.addEventListener('abort', () => {
+    selSnaps.clear();
     D.select.selLayer?.remove();
     document.querySelectorAll('[data-eo-sel]').forEach((x) => x.removeAttribute('data-eo-sel'));
     html.removeAttribute('data-eo-selmode');

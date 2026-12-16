@@ -5,14 +5,15 @@
 // Стили: css/23-themes.css, css/27-themes.css, css/31-themes.css, css/33-themes.css, css/41-themes.css,
 //   css/57-themes.css, css/61-themes.css.
 // Опоры: D.feedN, D.feedRows, D.feedTouched, D.html, D.onStart, D.qsAll, D.signal, D.t,
-//   feat/themes.js (D.themes.lookDrop, D.themes.VIEWER_LOOK_KEY, D.themes.CUSTOM_KEY +12),
+//   feat/themes.js (D.themes.lookDrop, D.themes.VIEWER_LOOK_KEY, D.themes.extCached +18),
 //   core/store-2.js (D.store.lookGet, D.store.lookSet, D.store.lookPut),
 //   feat/viewer.js (D.viewer.VW_KEY, D.viewer.STAR_KEY), feat/viewer-5.js (D.viewer.lookFill),
-//   core/loop.js (D.loop.schedule), feat/glass.js (D.glass.barColor).
-// Зовут: feat/themes-menu.js ×6, feat/viewer-5.js ×5, feat/themes-svoy.js ×5, feat/glass.js ×2,
-//   feat/themes-cveta.js ×2, feat/themes-first.js ×2, feat/viewer.js ×1, feat/viewer-7.js ×1.
+//   feat/themes-menu.js (D.svoy.mainThemeMenu), core/loop.js (D.loop.schedule), core/store.js (D.store.restoreCopy),
+//   kit/toast.js (D.ui.toast), feat/glass.js (D.glass.barColor).
+// Зовут: feat/themes-menu.js ×8, feat/viewer-5.js ×5, feat/themes-svoy.js ×5, feat/themes-cveta.js ×5,
+//   feat/glass.js ×2, feat/themes-first.js ×2, feat/viewer.js ×1, feat/viewer-7.js ×1, feat/themes.js ×1.
 // Отдаёт D.themes: LOOK_DEFAULT, LOOK_MAX, LOOK_PRESETS, lookClean, viewerLook, setViewerLook, hasChromeStore,
-//   customThemes, saveCustomThemes, activeCustom, resetLook, applyTheme.
+//   customThemes, customEdit, customId, chatCustom, activeCustom, baseCustom, resetLook, applyTheme.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - вид просмотра поля — тон, затемнение, размытие, тень; «Стекло» по умолчанию.
@@ -28,7 +29,7 @@
   D.themes.lookDrop();
   /* Вид просмотра поля: тон, затемнение 0–100 %, размытие фона 0–24 px, тень 0–100. Нет ключа или мусор — как было: тёмный, 93, 0, 0.
      Ставит переменные на <html> (CSS 33); светлые знаки темнеют, только когда фон и правда светлый. */
-  // — кто ещё не выбирал, видит «Стекло».
+  // без ключа — «Стекло». Новому пользователю свой вид задаёт NEW_LOOK (core/store.js).
   const LOOK_DEFAULT = { tone: 'dark', dim: 35, blur: 20, shadow: 50 };
   const LOOK_MAX = { dim: 100, blur: 24, shadow: 100 };
   const LOOK_PRESETS = [
@@ -74,43 +75,54 @@
     for (const b of document.querySelectorAll('.eo-vw-set')) D.viewer.lookFill(b);
   }
   const hasChromeStore = () => { try { return !!chrome.storage?.local; } catch { return false; } };
-  let customThemes = [];
-  try { customThemes = JSON.parse(localStorage.getItem(D.themes.CUSTOM_KEY) || '[]'); } catch {}
-  /* 0.6.93 («Сохранить тему» не работает): пишем в оба хранилища сразу, при загрузке — объединяем по id.
-     Раньше localStorage писался, только если chrome.storage не ответил (старая копия скрипта после автообновления),
-     и тогда при следующей загрузке список из chrome.storage, где этой темы нет, затирал её. */
-  if (!Array.isArray(customThemes)) customThemes = [];
-  try {
-    if (hasChromeStore()) chrome.storage.local.get(D.themes.CUSTOM_KEY).then((r) => {
-      const fromChrome = Array.isArray(r?.[D.themes.CUSTOM_KEY]) ? r[D.themes.CUSTOM_KEY] : [];
-      const ids = new Set(fromChrome.map((c) => c?.id));
-      customThemes = [...fromChrome, ...customThemes.filter((c) => c?.id && !ids.has(c.id))];
+  /* «Мои темы» — chrome.storage.local, правки под замком (D.themes.extWatch, extEdit, feat/themes.js; круг 4: прежние
+     два хранилища с объединением при загрузке давали гонки двух окон). Копия в памяти — первый кадр из копии в
+     localStorage, дальше — только ответ chrome.storage, storage.onChanged и своя подтверждённая запись. */
+  const customList = (v) => (Array.isArray(v) ? v : []);
+  let customThemes = customList(D.themes.extCached(D.themes.CUSTOM_KEY));
+  // Список сменили в другом окне — открытые «Мои темы» и галочки заново (своя запись — меню перестраивает вызывающий).
+  const customLoad = D.themes.extWatch(D.themes.CUSTOM_KEY, (v, own) => {
+    customThemes = customList(v);
+    if (own) return;
+    D.svoy?.mainThemeMenu?.()?.eoMine?.();
+    D.themes.applyTheme(); D.svoy?.mainThemeMenu?.()?.eoRefresh?.(); D.loop.schedule();
+  });
+  try { // вид, раскладка и звёзды просмотра (setViewerLook, vwSave, starsSet)
+    const keys = [D.viewer.VW_KEY, D.viewer.STAR_KEY, D.themes.VIEWER_LOOK_KEY];
+    if (hasChromeStore()) chrome.storage.local.get(keys).then((r) => {
+      for (const k of keys) if (D.store.restoreCopy(k, r?.[k]) && k === D.themes.VIEWER_LOOK_KEY && !signal.aborted) applyViewerLook();
     }).catch(() => {});
   } catch {}
-  try { // раскладка и звёзды просмотра — так же (vwSave, starsSet)
-    if (hasChromeStore()) chrome.storage.local.get([D.viewer.VW_KEY, D.viewer.STAR_KEY]).then((r) => {
-      for (const k of [D.viewer.VW_KEY, D.viewer.STAR_KEY]) if (typeof r?.[k] === 'string' && localStorage.getItem(k) == null) try { localStorage.setItem(k, r[k]); } catch {}
-    }).catch(() => {});
-  } catch {}
-  try {
-    if (hasChromeStore()) chrome.storage.local.get(D.themes.VIEWER_LOOK_KEY).then((r) => {
-      const x = r?.[D.themes.VIEWER_LOOK_KEY];
-      if (typeof x === 'string' && localStorage.getItem(D.themes.VIEWER_LOOK_KEY) == null) { try { localStorage.setItem(D.themes.VIEWER_LOOK_KEY, x); } catch {} applyViewerLook(); }
-    }).catch(() => {});
-  } catch {}
-  const saveCustomThemes = () => {
-    try { localStorage.setItem(D.themes.CUSTOM_KEY, JSON.stringify(customThemes)); } catch {}
-    try { if (hasChromeStore()) chrome.storage.local.set({ [D.themes.CUSTOM_KEY]: customThemes }).catch(() => {}); } catch {}
+  /* Правка списка: fn(свежий список) → новый — под замком ключа (D.themes.extEdit, общий для всех вкладок claude.ai): правки
+     двух окон по очереди, удалённая не возвращается. → Promise<boolean>; false — правка не применена, плашка «Не сохранено». */
+  const customEdit = (fn) => D.themes.extEdit(D.themes.CUSTOM_KEY, (v) => fn(customList(v))).then((ok) => {
+    if (!ok) D.ui.toast(D.t('Не сохранено: «Мои темы» не записались', 'Not saved: My themes were not written'), 3200);
+    return ok;
+  });
+  // id новой «Моей темы»: время и случайная часть — два окна в одну миллисекунду не дают общий id (ревью Astra круга 4, важно 5).
+  const customId = () => `c${Date.now().toString(36)}${crypto.randomUUID().slice(0, 8)}`;
+  const customOk = (id) => (customThemes.some((c) => c.id === id) ? id : '');
+  // «Моя тема» вкладки (baseCustom) и та, что сейчас на странице (activeCustom): у чата своя тема — его (запись c).
+  const baseCustom = () => customOk(D.store.lookGet(D.themes.CUSTOM_ACTIVE));
+  /* Круг 8 (ревью Astra круга 7, важно 4): «Моя тема» чата (c) — только если чат и правда в её тонах: запись без своих
+     тонов (a) наследует тона вкладки, а они могли разойтись с образцом. Одна проверка для всех галочек (меню, правая
+     кнопка, палитра). sid нет — чат в адресе. → id или ''. */
+  const chatCustom = (sid) => {
+    const o = D.themes.chatOwn(sid);
+    const ct = o?.c ? customThemes.find((c) => c.id === o.c) : null;
+    if (!ct) return '';
+    const tone = (x) => (D.themes.AREA_COLORS.some((y) => y.id === x) ? x : 'default');
+    return D.themes.AREAS.every(({ id }) => (o.a ? o.a[id] : D.themes.areaBase(id)) === tone(ct.areas?.[id])) ? ct.id : '';
   };
-  const activeCustom = () => { const id = D.store.lookGet(D.themes.CUSTOM_ACTIVE); return customThemes.some((c) => c.id === id) ? id : ''; };
-  /* «По умолчанию» (0.6.86): всё, что меняет меню тем, — к исходному: тема по умолчанию (Синяя, DEFAULT_THEME, 0.6.92), все области
+  const activeCustom = () => (D.themes.chatOwn() ? chatCustom() : baseCustom());
+  /* «По умолчанию» (0.6.86): всё, что меняет меню тем, — к исходному: тема по умолчанию (DEFAULT_THEME: «Аврора» с; 0.6.92 — Синяя), все области
      «По умолчанию», выбранная своя тема. Свои темы остаются.
      0.6.87: область «По умолчанию» = как у claude.ai — content.css больше не красит левую и правую панели без атрибута
      (до 0.6.87 красил в цвет чата, поэтому после сброса панели оставались перекрашенными). */
-  const isDefaultLook = () => D.themes.theme() === D.themes.DEFAULT_THEME && D.themes.AREAS.every(({ id }) => D.themes.areaColor(id) === 'default');
   // сброс — только у этой вкладки (снимок «всё по умолчанию»); общий слой не трогаем. Старые ключи «Тёмное
   // слева / справа» и цвета поля читает лишь разовая миграция ниже — после неё их чистить незачем.
-  const resetLook = () => D.store.lookPut(Object.fromEntries(D.themes.LOOK_THEME.map((k) => [k, null]))); // панели сброс оформления не трогает
+  // «По умолчанию» снимает и свою тему чата — иначе чат остался бы в ней, сброс был бы не виден.
+  const resetLook = () => { if (D.themes.chatOwn()) D.themes.setChatTheme(null); D.store.lookPut(Object.fromEntries(D.themes.LOOK_THEME.map((k) => [k, null]))); }; // панели сброс оформления не трогает
   // Один раз переносим прежние настройки: «Тёмное слева» вкл. (darhanio.match = 0) и «Тёмное справа» вкл. — «Самый
   // тёмный»; цвет поля из 0.6.83–0.6.84 — по соответствию (светло-синее было тем же, что «По умолчанию»).
   if (!localStorage.getItem('darhanio.color.migrated')) {
@@ -200,9 +212,10 @@
     modeMo.takeRecords(); // свои записи data-mode — не чужая смена: кадр не будим
     D.glass.barColor();
   }
+  // своя тема чата и «Мои темы» из другой вкладки — storage.onChanged (D.themes.extWatch: feat/themes.js, выше).
   Object.defineProperties(D.themes, Object.getOwnPropertyDescriptors({
     LOOK_DEFAULT, LOOK_MAX, LOOK_PRESETS, lookClean, viewerLook, setViewerLook, hasChromeStore,
-    get customThemes() { return customThemes; }, set customThemes(v$) { customThemes = v$; }, saveCustomThemes,
-    activeCustom, resetLook, applyTheme,
+    get customThemes() { return customThemes; }, customEdit, customId,
+    chatCustom, activeCustom, baseCustom, resetLook, applyTheme,
   }));
 })();

@@ -28,21 +28,60 @@
 // перезагрузка даёт onInstalled, у установленного из магазина перезагрузка без смены версии — только старт.
 // Ловушка (WF1 09.12): wco.js сюда не добавлять. Его копия во вкладке — единственная, с первой загрузки страницы; у него
 // нет ни darhanio:stop, ни signal — старая копия не выключится, и каждое оживление добавит ещё один набор его слушателей.
+// вкладку, которая в этот миг не complete (грузится хоть одна её рамка или идёт переход) или выгружена, прежде
+// пропускали навсегда — копия в ней так и оставалась отключённой («Code» вместо «N% week», правое меню молчит). Теперь
+// её id — в reviveLater; станет complete (выгруженная — после возврата на неё: Chrome её перезагрузит) — пингуем
+// через REVIVE_LATER_MS (скрипт из манифеста успевает встать к document_idle) и оживляем, если копии нет.
+// Слушатели onUpdated / onRemoved — только пока список не пуст (laterAdd / laterDel): у Chrome tabs.onUpdated фильтров нет
+// (addListener с фильтром бросает «This event does not support filters» и ронял весь bg/life.js — лупы масштаба, обновления;
+// стенд, Chrome 151), а постоянный слушатель будил бы фон от вкладок любых сайтов. Фон уснул — список пропал и так; при
+// новом старте вкладки соберёт reviveTabs.
+// Гонки (ревью): все не-complete из снимка — в reviveLater сразу, до первого await (иначе вкладка успевала стать
+// complete, пока ждём ping соседних, событие проходило мимо и она навсегда оставалась в списке); laterAdd после постановки
+// слушателя перепроверяет вкладку — уже complete, оживляем без события. Таймер reviveLaterTab смотрит, в списке ли ещё
+// вкладка; одну вкладку два reviveTab разом не оживляют (reviveBusy) — иначе две копии скрипта.
 let reviving = null;
+const reviveLater = new Set();
+const reviveBusy = new Set();
+const REVIVE_LATER_MS = 1500;
+const tabReady = (t) => t.status === 'complete' && !t.discarded;
+async function reviveTab(tab) {
+  if (!tabReady(tab)) { laterAdd(tab.id); return; }
+  laterDel(tab.id);
+  if (reviveBusy.has(tab.id)) return;
+  reviveBusy.add(tab.id);
+  try {
+    const alive = await chrome.tabs.sendMessage(tab.id, { type: 'darhanio:ping' }, { frameId: 0 }).then((r) => !!r?.ok, () => false);
+    if (alive) return;
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['zoom.js', ...chrome.runtime.getManifest().content_scripts.find((c) => c.js?.includes('core/ns.js')).js] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['fiber.js'], world: 'MAIN' });
+  } catch (e) { console.warn('Darhanio: оживление вкладки', tab.id, e?.message || e); /* вкладка недоступна — подхватит при загрузке */ } finally { reviveBusy.delete(tab.id); }
+}
 function reviveTabs() {
   reviving ||= (async () => {
     const tabs = await chrome.tabs.query({ url: 'https://claude.ai/*' });
-    for (const tab of tabs) {
-      if (tab.status !== 'complete' || tab.discarded) continue;
-      const alive = await chrome.tabs.sendMessage(tab.id, { type: 'darhanio:ping' }, { frameId: 0 }).then((r) => !!r?.ok, () => false);
-      if (alive) continue;
-      try {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['zoom.js', ...chrome.runtime.getManifest().content_scripts.find((c) => c.js?.includes('core/ns.js')).js] });
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['fiber.js'], world: 'MAIN' });
-      } catch (e) { console.warn('Darhanio: оживление вкладки', tab.id, e?.message || e); /* вкладка недоступна — подхватит при загрузке */ }
-    }
+    for (const tab of tabs) if (!tabReady(tab)) laterAdd(tab.id);
+    for (const tab of tabs) if (tabReady(tab)) await reviveTab(tab);
   })().catch(() => {}).finally(() => { reviving = null; });
   return reviving;
+}
+function reviveLaterTab(tabId, info) {
+  if (info.status !== 'complete' || !reviveLater.has(tabId)) return;
+  setTimeout(() => {
+    if (!reviveLater.has(tabId)) return; // за паузу оживили или закрыли
+    chrome.tabs.get(tabId).then((t) => (/^https:\/\/claude\.ai\//.test(t.url || '') ? reviveTab(t) : laterDel(tabId)),
+      () => laterDel(tabId)).catch(() => {});
+  }, REVIVE_LATER_MS);
+}
+function laterAdd(id) {
+  reviveLater.add(id);
+  if (!chrome.tabs.onUpdated.hasListener(reviveLaterTab)) { chrome.tabs.onUpdated.addListener(reviveLaterTab); chrome.tabs.onRemoved.addListener(laterDel); }
+  // complete мог наступить до слушателя — событие уже прошло
+  chrome.tabs.get(id).then((t) => { if (tabReady(t)) reviveLaterTab(id, { status: 'complete' }); }, () => laterDel(id)).catch(() => {});
+}
+function laterDel(id) {
+  reviveLater.delete(id);
+  if (!reviveLater.size && chrome.tabs.onUpdated.hasListener(reviveLaterTab)) { chrome.tabs.onUpdated.removeListener(reviveLaterTab); chrome.tabs.onRemoved.removeListener(laterDel); }
 }
 reviveTabs();
 chrome.runtime.onInstalled.addListener(() => reviveTabs());
@@ -96,6 +135,7 @@ chrome.runtime.onUpdateAvailable.addListener((d) => {
   reloadWhenQuiet();
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   // Вкладка открылась после события — спрашивает сама.
   if (msg?.type === 'darhanio:update-state') { reply({ version: updReady }); return; }
   // «Проверить обновления» в меню тем (content.js): спросить магазин сейчас, а не ждать плановой проверки Chrome.
@@ -123,14 +163,24 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // ⌘+/⌘− под значком левой панели (content.js, раздел 46): масштаб вкладки теми же шагами, что у Chrome.
 // step: +1 / −1 / 0 (только спросить). Ответ — { zoom, min, max }. Права не нужны: tabs.getZoom/setZoom без «tabs».
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+// Сброс (пункт меню масштаба, r20-masshtab; ⌘0) — к масштабу человека по умолчанию def (новому 130 %), иначе 100 %.
+const zoomReset = (def) => (def >= ZOOMS[0] && def <= ZOOMS[ZOOMS.length - 1] ? def : 1);
 // Очередь по вкладке: запрос ждёт предыдущий и читает getZoom уже после его setZoom — иначе «+» и «−» подряд
-// оба читают 1 и побеждает последний (0.9), а два быстрых «+» дают один шаг.
+// оба читают 1 и побеждает последний (0.9), а два быстрых «+» дают один шаг. Восстановление из zoom.js
+// идёт в той же очереди — иначе первый шаг лупы читает масштаб до восстановления.
 const zoomQueue = new Map();
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'darhanio:zoom' || !sender.tab?.id) return;
+  if (!fromChat(sender)) return;
+  const init = msg?.type === 'darhanio:zoom-tab';
+  if (!init && msg?.type !== 'darhanio:zoom') return;
   const id = sender.tab.id;
   const prev = zoomQueue.get(id) || Promise.resolve();
   const job = prev.then(async () => {
+    if (init) {
+      await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' });
+      if (msg.z >= ZOOMS[0] && msg.z <= ZOOMS[ZOOMS.length - 1]) await chrome.tabs.setZoom(id, msg.z);
+      return;
+    }
     const z = await chrome.tabs.getZoom(id);
     let i = ZOOMS.findIndex((x) => x > z - 0.005);
     if (i < 0) i = ZOOMS.length - 1;
@@ -138,33 +188,23 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     let next = z;
     if (msg.step > 0) next = ZOOMS[Math.min(ZOOMS.length - 1, near ? i + 1 : i)];
     if (msg.step < 0) next = ZOOMS[Math.max(0, i - 1)];
-    if (msg.step === 'reset') next = 1; // «100 %» из меню масштаба (r20-masshtab, feat/uizoom.js zoomItems)
+    if (msg.step === 'reset') next = zoomReset(msg.def);
     // Лупы слева вверху — шаг 5 % («сильно резко работают»), от 25 до 500 %.
     if (msg.fine && msg.step) {
       const k = z * 20;
       next = Math.round(Math.max(ZOOMS[0], Math.min(ZOOMS[ZOOMS.length - 1], (msg.step > 0 ? Math.floor(k + 1e-3) + 1 : Math.ceil(k - 1e-3) - 1) / 20)) * 100) / 100;
     }
     // лупа могла сработать раньше, чем zoom.js включил свой масштаб у вкладки, — иначе setZoom сменит масштаб сайта во всех вкладках.
-    if (next !== z) { await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' }).catch(() => {}); await chrome.tabs.setZoom(id, next); }
+    if (next !== z) { await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' }); await chrome.tabs.setZoom(id, next); }
     // def — стандартный масштаб Chrome: полоса слева при свёрнутом меню держит его (content.js раздел 6).
     const def = (await chrome.tabs.getZoomSettings(id).catch(() => null))?.defaultZoomFactor || 1;
     reply({ zoom: next, min: next <= ZOOMS[0], max: next >= ZOOMS[ZOOMS.length - 1], def });
-  }).catch(() => reply({}));
+  }).catch(() => { if (!init) reply({}); });
   zoomQueue.set(id, job);
   job.then(() => { if (zoomQueue.get(id) === job) zoomQueue.delete(id); });
-  return true;
+  if (!init) return true;
 });
 
-// Свой масштаб у каждой вкладки (zoom.js). Вкладка при загрузке просит область «по вкладке» и шлёт запомненное
-// число (0 — не помнит). Порядок строгий: setZoom до смены области поменял бы масштаб всем вкладкам claude.ai.
-chrome.runtime.onMessage.addListener((msg, sender) => {
-  if (msg?.type !== 'darhanio:zoom-tab' || !sender.tab?.id || sender.frameId !== 0) return;
-  const id = sender.tab.id;
-  (async () => {
-    await chrome.tabs.setZoomSettings(id, { scope: 'per-tab' });
-    if (msg.z >= ZOOMS[0] && msg.z <= ZOOMS[ZOOMS.length - 1]) await chrome.tabs.setZoom(id, msg.z);
-  })().catch(() => {});
-});
 // Любая смена масштаба вкладки «по вкладке» (⌘±, ⌘0, меню Chrome, кнопки-лупы) — вкладка запоминает число.
 // Сброс области при загрузке (per-origin), эхо setZoomSettings и шум чужим вкладкам (old === new) не запоминаем.
 chrome.tabs.onZoomChange.addListener((info) => {
@@ -192,13 +232,15 @@ const awakeRestore = () => awakeDo(async () => { if (await awakeGet()) awakeSet(
 awakeRestore();
 chrome.runtime.onStartup.addListener(awakeRestore); // своя причина разбудить фон при старте Chrome
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!fromChat(sender)) return;
   if (msg?.type !== 'darhanio:awake') return;
   awakeDo(async () => {
     const was = await awakeGet();
     const on = typeof msg.on === 'boolean' ? msg.on : (was ?? !!msg.old);
     if (typeof msg.on === 'boolean' || on !== !!was) {
       awakeSet(on);
-      await chrome.storage.local.set({ [AWAKE_BG]: on });
+      try { await chrome.storage.local.set({ [AWAKE_BG]: on }); }
+      catch (e) { awakeSet(!!was); throw e; } // вкладка при отказе тоже вернёт прежнее состояние
       await tellTabs({ type: 'darhanio:awake-state', on });
     }
     reply({ ok: true, on });

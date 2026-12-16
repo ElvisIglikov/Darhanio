@@ -9,21 +9,21 @@
    наши кнопки фигур (читаем их из меню «Фигуры» — не сразу), разделители, серые «Отменить / Повторить», запомненные
    цвет и толщина, «Шаг» — ширина и вид менялись на глазах 3–4 раза. Пока у редактора нет метки data-eo-tb (ставит
    annotator, feat/annot.js, когда всё встало) — панель прозрачна: opacity, не display — замеры и нажатия меню работают.
-   Собирается ~0,8 с: раскладка просмотра, меню «Фигуры» claude.ai открывает не сразу. С меткой — проявляется (кривая —
-   как у кнопок просмотра, eo-lb-in, CSS 33). Метка не пришла (claude.ai поменял
+   Собиралась ~0,8 с: раскладка просмотра, меню «Фигуры» claude.ai открывает не сразу.: кнопки фигур — из памяти, метка через 2–3 кадра после редактора, панель встаёт с ней сразу, без
+   проявления (было 200 мс). Метка не пришла (claude.ai поменял
    «Фигуры») — панель проявляется сама через --eo-ready-wait; метка после этого вида не меняет (переход 1 → 1).
    Листание картинок (html.eo-switching) — без перехода: завеса с копией прежней панели держится до метки (feat/viewer-5.js),
    настоящая под ней скрыта (visibility — не переход) и встаёт тем же кадром, что уходит завеса: без двойной панели.
    Кнопки «Поделиться ⛶ ✕» просмотра (.eo-vw-ctrl, feat/viewer-3.js) — так же, вместе с панелью: раньше выскакивали
    на ~170 мс раньше неё и без проявления (r17-anim). */
 [data-image-annotator-popup]:not([data-eo-tb]) [data-cds="EditorToolbar"], [data-image-annotator-popup]:not([data-eo-tb]) .eo-viewer > .eo-vw-ctrl { opacity: 0; animation: eo-ann-tb-late var(--eo-dur-fade) cubic-bezier(0.22, 0.8, 0.24, 1) var(--eo-ready-wait) forwards; }
-[data-image-annotator-popup][data-eo-tb] [data-cds="EditorToolbar"], [data-image-annotator-popup][data-eo-tb] .eo-viewer > .eo-vw-ctrl { transition: opacity var(--eo-dur-fade) cubic-bezier(0.22, 0.8, 0.24, 1); }
+/* у панели claude.ai свой transition-opacity 120 мс — в миг метки (data-eo-tb="snap", feat/annot.js tbReady) без него. */
+[data-image-annotator-popup][data-eo-tb="snap"] [data-cds="EditorToolbar"], [data-image-annotator-popup][data-eo-tb="snap"] .eo-viewer > .eo-vw-ctrl { transition: none; }
 html.eo-switching [data-image-annotator-popup] [data-cds="EditorToolbar"], html.eo-switching [data-image-annotator-popup] .eo-viewer > .eo-vw-ctrl { transition: none; visibility: hidden; }
 @keyframes eo-ann-tb-late { to { opacity: 1; } }
-/* «Уменьшить движение» — без проявления: с меткой сразу, без неё — скачком после той же страховки. */
+/* «Уменьшить движение» — без метки скачком после той же страховки. */
 @media (prefers-reduced-motion: reduce) {
   [data-image-annotator-popup]:not([data-eo-tb]) [data-cds="EditorToolbar"], [data-image-annotator-popup]:not([data-eo-tb]) .eo-viewer > .eo-vw-ctrl { animation-timing-function: step-start; }
-  [data-image-annotator-popup][data-eo-tb] [data-cds="EditorToolbar"], [data-image-annotator-popup][data-eo-tb] .eo-viewer > .eo-vw-ctrl { transition: none; }
 }
 html.eo-menu-quiet [role="menu"] { opacity: 0 !important; pointer-events: none !important; }
 /* Липкая фигура в покое: claude.ai на указателе и над пустым местом ставит стрелку, а следующее нажатие там

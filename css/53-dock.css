@@ -19,12 +19,7 @@
 html.eo-pline-row:not(.eo-pa) { --eo-prow-m: calc(0px - var(--eo-prow-ink, 0px)); }
 :is(html.eo-row:not(.eo-open), html.eo-pline-row) .epitaxy-chat-panel .epitaxy-prompt [data-cds="ChatComposerChin"] [data-touch-size] { margin-top: 0 !important; }
 :is(html.eo-row:not(.eo-open), html.eo-pline-row) .epitaxy-chat-panel .epitaxy-prompt [data-cds-part="chin-trailing"] { margin-left: 0 !important; }
-/* Картинки и видео в поле в режиме — 40 px высотой вместо 120 (две картинки поднимали низ на 130 px). */
-html.eo-full .epitaxy-prompt :is(.epitaxy-attachment-row, [data-cds-composer-attachments-row]) { --eo-tile-h: 2.5rem; --eo-tile-k: 0.3333; } /* размер — правилом раздела 29, узкий — не уже 16 px */
-/* Номер на плитке 40 px — меньше (кружок 18 px закрывал узкую плитку почти целиком).: переменными у ряда поля,
-   без !important — кругляш мелкий и у картинки, и у видео, угол и размер из меню номера работают. */
-html.eo-full .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 13px; --eo-nl-f: 9px; --eo-nl-o: 2px; --eo-nl-p: 3px; }
-html.eo-full[data-eo-num-size-list="s"] .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 11px; --eo-nl-f: 8px; }
-html.eo-full[data-eo-num-size-list="l"] .epitaxy-prompt .epitaxy-attachment-row { --eo-nl-s: 16px; --eo-nl-f: 11px; }
+/* Картинки и видео в поле в режиме были 40 px навсегда (вместе с мелким номером) — размер из меню «Размер»
+   (раздел 29, css/24-tiles.css), как у обычного поля внизу; номер — обычный, как на плитках этого размера, у узкой плитки — компактный (раздел 29). */
 
 

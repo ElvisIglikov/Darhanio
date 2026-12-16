@@ -3,19 +3,22 @@
    --calc-font). Окно маленькое — клавиши сжимаются, история уходит первой. Фон клавиш — от цвета текста (currentColor):
    в тёмной и светлой теме сам подстраивается. */
 .eo-calc { --calc-acc: var(--eo-accent, #5b93ff); --calc-k: max(28px, calc(var(--calc-fs, 22px) * 1.5));
-  display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 4px 8px 8px;
+  display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; --calc-px: 8px; padding: 4px var(--calc-px) 8px;
   font-family: var(--calc-font, var(--cds-font-sans, system-ui, sans-serif)); color: var(--cds-text-primary, #eee); }
-.eo-calc-hist { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+/* Полоса истории — у правого края окна (П-полосы-09): правый отступ --calc-px — внутри прокрутки, строки на месте. */
+.eo-calc-hist { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin;
+  margin-right: calc(-1 * var(--calc-px)); padding-right: var(--calc-px); }
 .eo-calc-hist::before { content: ''; flex: 1 0 0; }
 .eo-calc-h { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
   padding: 3px 6px; border-radius: 7px; font-size: 12.5px; font-family: var(--calc-mono); cursor: pointer; color: inherit; }
 .eo-calc-h:hover, .eo-calc-h:focus-visible { background: color-mix(in srgb, currentColor 8%, transparent); }
 .eo-calc-he { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.55; }
 .eo-calc-hr { flex: none; font-variant-numeric: tabular-nums; opacity: 0.85; }
-.eo-calc-screen { flex: none; border-radius: 10px; padding: 3px 4px 3px 8px; background: color-mix(in srgb, currentColor 5%, transparent);
+/* Текст (строка, ответ, подсказка) — 8 px слева и справа; кнопки строки — на 4 px ближе к краю (свои поля значка). */
+.eo-calc-screen { flex: none; border-radius: 10px; padding: 3px 8px; background: color-mix(in srgb, currentColor 5%, transparent);
   border: 1px solid color-mix(in srgb, currentColor 9%, transparent); transition: border-color 0.12s; }
 .eo-calc-screen:focus-within { border-color: color-mix(in srgb, var(--calc-acc) 70%, transparent); }
-.eo-calc-line { display: flex; align-items: center; gap: 2px; }
+.eo-calc-line { display: flex; align-items: center; gap: 2px; margin-right: -4px; }
 /* Строка выражения, ответ и история — моноширинным (как моноширинный в feat/fonts.js): цифры, знаки и пробелы не
    прыгают, столбик ровный; шрифт из меню — у клавиш. Подсказки-примера в пустой строке нет. */
 .eo-calc { --calc-mono: var(--cds-font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace); }
@@ -45,6 +48,8 @@
 .eo-calc-k[data-t="op"]:hover, .eo-calc-k[data-t="op"][data-press] { background: color-mix(in srgb, var(--calc-acc) 26%, transparent); }
 .eo-calc-k[data-t="eq"] { background: var(--calc-acc); color: #fff; }
 .eo-calc-k[data-t="eq"]:hover, .eo-calc-k[data-t="eq"][data-press] { background: color-mix(in srgb, var(--calc-acc) 85%, #fff); }
+/* Значение у «Микрофон» в меню — по месту, а не в поле 120 px строки шрифта: «Системный», имя входа (kosyaki п.18). */
+.eo-ctx .eo-sub-row[data-eo-sub="calc-mic"] > .eo-ctx-val { width: auto; min-width: 120px; max-width: 200px; }
 /* Размер S M L — масштаб всего тела окна (style.zoom из ext/calc.js): шрифт, клавиши, отступы — вместе. */
 /* Без клавиш («Скрыть кнопки»: «кто-то же с клавиатуры просто работает») — строка и история. */
 .eo-calc[data-nokeys] .eo-calc-keys { display: none; }

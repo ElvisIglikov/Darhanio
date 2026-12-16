@@ -2,9 +2,10 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.on (fonts), D.ui (tipOf, tipFocus, tipMove), folds.js (D.folds.st, D.folds.HEAD, D.folds.LABEL +28),
+// Опоры: D.on, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +29),
 //   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet),
-//   feat/folds-whole.js (D.folds.barPlace).
+//   kit/toast.js (D.ui.tipOf, D.ui.tipMove, D.ui.tipFocus), feat/folds-whole.js (D.folds.barPlace),
+//   core/ns.js (D.input.kbFocus).
 // Зовут: feat/folds-start.js ×3.
 // Отдаёт D.folds: paint, safePaint, needs.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
@@ -160,7 +161,7 @@
     const head = e.currentTarget, p = head.eoPill;
     if (!p) return;
     set(head, 'data-eo-tip', p.cut ? head.getAttribute(LABEL) : '');
-    if (e.type === 'focus' && head.matches(':focus-visible') && head.getAttribute('data-eo-tip')) D.ui?.tipFocus?.(head);
+    if (e.type === 'focus' && D.input.kbFocus(head) && head.getAttribute('data-eo-tip')) D.ui?.tipFocus?.(head);
   };
   const pillPaint = (head, label) => {
     const m = label ? PILL_RE.exec(label) : null;
@@ -208,7 +209,7 @@
   };
   function pillTipSync(head) {
     const p = head.eoPill;
-    const act = head.matches(':hover, :focus-visible');
+    const act = head.matches(':hover') || D.input.kbFocus(head); // фокус, возвращённый меню после Esc, — не с клавиатуры
     const tip = act && p.cut ? p.label : '';
     set(head, 'data-eo-tip', tip);
     const by = D.ui?.tipOf?.();

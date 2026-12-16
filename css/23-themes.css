@@ -5,8 +5,23 @@
    переключатель «Тёмная панель» / «Тёмное слева»). «По умолчанию» — фон claude.ai как есть (0.6.87: без атрибута больше не
    красим в цвет чата). Свёрнутое меню (data-eo-rail)
    остаётся прозрачным: у его правила вес выше (раздел 35). */
-html[data-eo-left="darkest"] aside.dframe-sidebar { background-color: var(--eo-tone-darkest) !important; background-image: none !important; }
-html[data-eo-left="dark"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: none !important; }
-html[data-eo-left="medium"] aside.dframe-sidebar { background-color: var(--eo-tone-dark) !important; background-image: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)) !important; }
-html[data-eo-left="light"] aside.dframe-sidebar { background-color: var(--eo-tone-light) !important; background-image: none !important; }
-
+/* во вкладке Chrome левая панель была родного бледного фона claude.ai,
+   и пункт «Левая» её не менял: правила красили только открытый aside.dframe-sidebar, а не выезжающую панель свёрнутого
+   меню (#frame-peek-popover) и не панель сборки без этого класса. Теперь одно правило на все значения «Левой» (у
+   градиентных и однотонных тем «По умолчанию» — «Самый тёмный», DEFAULT_AREAS, feat/themes.js): цвет — переменными
+   --eo-lp-bg и --eo-lp-img на <html>, панель — по классу или по метке data-eo-lp, которую ставит leftPanel()
+   (feat/themes.js) на видимую панель: открытую, выезжающую или найденную по роли и месту. Свечение «Самого тёмного» у
+   градиентных тем — та же переменная --eo-lp-img (раздел 34). */
+html[data-eo-left] :is(aside.dframe-sidebar, [data-eo-lp]) { background-color: var(--eo-lp-bg) !important; background-image: var(--eo-lp-img) !important; }
+html[data-eo-left="darkest"] { --eo-lp-bg: var(--eo-tone-darkest); --eo-lp-img: none; }
+html[data-eo-left="dark"] { --eo-lp-bg: var(--eo-tone-dark); --eo-lp-img: none; }
+html[data-eo-left="medium"] { --eo-lp-bg: var(--eo-tone-dark); --eo-lp-img: linear-gradient(var(--eo-tone-veil), var(--eo-tone-veil)); }
+html[data-eo-left="light"] { --eo-lp-bg: var(--eo-tone-light); --eo-lp-img: none; }
+/* тон «Левой» = тон «Правой» (feat/themes.js areaSrc), и тот же
+   тон — родному токену панели claude.ai --cds-surface-sidebar (темы давали ему тон чата surface-1). Им claude.ai красит
+   панель в любой своей вёрстке (aside.dframe-sidebar через --df-web-sidebar-bg, тело панели hub
+   ._lvj0s > [data-sidebar-body-boot-fade-off], заготовку #static-sidebar-skeleton, липкую шапку, затухание имени строки),
+   поэтому панель, которую leftPanel() не пометил, и родные слои поверх нашей — того же тона, а не синие. Свечение
+   (--eo-lp-img) — только у помеченной. У цветных тем токен задаёт их палитра (раздел 34: var(--eo-lp-bg, свой surface-1)
+   с пометкой важности), здесь — «Исходная»: родные правила claude.ai без пометки, #eo-lp — вес выше их. */
+html[data-eo-left]:not(#eo-lp), html[data-eo-left]:not(#eo-lp) [data-mode] { --cds-surface-sidebar: var(--eo-lp-bg); }

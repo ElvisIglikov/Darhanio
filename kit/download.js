@@ -3,7 +3,8 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
 // Опоры: D.t.
-// Зовут: feat/video-feed.js ×1, feat/mods-okno.js ×1.
+// Зовут: feat/viewer-8.js ×1, feat/html-panel.js ×1, feat/rec.js ×1, feat/files.js ×1, feat/video-feed.js ×1,
+//   feat/select-3.js ×1, feat/mods-okno.js ×1.
 // Отдаёт D.download: save.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Образец вызова:
@@ -13,12 +14,20 @@
 //   const r = await D.download.save([{ url, name: '01-a.png' }, { blob, name: '02-b.png' }],
 //     { folder: 'Картинки чата', signal: ac.signal, onProgress: (done, total) => {} });   // по одному
 //   const z = await D.download.save(list, { zip: true, name: 'Картинки чата' });   // одним архивом «Картинки чата.zip»
+//   // имена по скачанному (selZip): names(ok) — внутри, name(ok) — архива; ok — [{ i, blob }], i — место в list
+//   await D.download.save(list, { zip: true, names: (ok) => ok.map(({ i, blob }) => …), name: (ok) => '…' });
 //   // → { ok, how: 'a' | 'bg' | 'zip', got: [имена], bad: [{ name, err }], ids: [номера загрузок Chrome], name, aborted }
 //   // ok — всё скачалось; how 'bg' — через фон (chrome.downloads); err 'perm' — нет права «Загрузки» (file:///)
 // Почему так:
 //   - один путь вместо трёх (план распила Р2.7, п. 3.6): a[download] в feat/files.js, feat/html.js, feat/video.js,
 //     feat/rec.js, feat/viewer-2.js; пакет по одному и ZIP в feat/select.js (selOne, selZip); копия с диска через фон —
-//     fileDlLocal. Написан рядом по их образцу и пока без потребителей: зоны переходят в волне 3 (Р3.5 и др.).
+//     fileDlLocal. Написан рядом по их образцу. Перешли feat/video-feed.js, feat/mods-okno.js, fileDlLocal в
+//     feat/files.js, feat/viewer-8.js, заметки (ext/notes-*/notes-files.js), запасной путь сохранения HTML без окна
+//     сохранения Chrome (hvSave, feat/html-panel.js), ролик записи без поля ввода (feat/rec.js) и ZIP выделения (selZip,
+//     feat/select-3.js; имена внутри — o.names по скачанному, шаг 6б). selOne там же — ещё сам: у списка здесь
+//     нет отмены, пока готовятся data: для фона (selOne до фона не доходит). fileDlGo (feat/files.js) — ссылкой:
+//     копию claude.ai с именем здесь качаем через fetch в память, там байты идут мимо страницы. «Скачать» в ошибке ролика
+//     (feat/video.js) — не перевод: видимая ссылка в разметке, её щёлкает человек.
 //   - список по одному: есть право «Загрузки» — фоном (darhanio:dl-files) в Загрузки/<folder>/ без вопросов Chrome
 //     нет — a[download] с шагом 200 мс: чаще Chrome теряет файлы и раз спрашивает «Скачать несколько файлов?».
 //   - файл claude.ai с заданным именем качаем через fetch и blob: иначе заголовок Content-Disposition сервера перебивает
@@ -51,7 +60,13 @@
     sig?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true });
   });
   const BG_OK = /^(https:\/\/claude\.ai\/|data:|file:\/\/\/)/; // что берёт фон (background.js, DL_URL)
-  const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|\s+$/g, '').slice(0, 180);
+  function clean(s) {
+    const name = String(s || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[\s.]+|\s+$/g, '');
+    if (name.length <= 180) return name;
+    // Оставляем расширение, как при нумерации ZIP. На границе не режем пару UTF-16 пополам.
+    const ext = name.match(/\.[^./]{1,8}$/)?.[0] || '';
+    return name.slice(0, 180 - ext.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + ext;
+  }
   // Путь «папка/имя»: каждая часть — clean, «..» и пустые выкидываются.
   const cleanPath = (s) => String(s || '').split('/').map(clean).filter(Boolean).join('/');
   // Имя по адресу: последний кусок пути (/files/<id>/contents — без имени: пусто, решит браузер).
@@ -131,7 +146,10 @@
     const work = async () => {
       while (next < items.length && !sig?.aborted) {
         const i = next++, it = items[i];
-        try { got[i] = { it, blob: await blobOf(it, sig) }; } catch (err) { got[i] = { it, err: errOf(err) }; }
+        try {
+          if (!it.blob && !it.url) throw new Error(D.t('нет адреса', 'no address')); // fetch('') взял бы саму страницу
+          got[i] = { it, i, blob: await blobOf(it, sig) };
+        } catch (err) { got[i] = { it, err: errOf(err) }; }
         o.onProgress?.(++done, items.length);
       }
     };
@@ -140,10 +158,13 @@
     const ok = got.filter((g) => g?.blob);
     for (const g of got) if (g?.err) res.bad.push({ name: g.it.name || g.it.auto, err: g.err });
     if (!ok.length) return res;
-    // Имя в архиве: заданное, из адреса или «NN.png» по типу; повторы — «имя (2)».
-    const names = globalThis.DarhanioZip.uniq(ok.map((g, k) => g.it.name || g.it.auto || `${String(k + 1).padStart(2, '0')}.${extOf(g.blob.type)}`));
+    // Имя в архиве: заданное, из адреса или «NN.png» по типу; o.names — своё по скачанному (selZip: тип файла, номер в
+    // группе); повторы — «имя (2)».
+    const fin = ok.map((g) => ({ i: g.i, blob: g.blob }));
+    const names = globalThis.DarhanioZip.uniq(o.names ? o.names(fin).map(cleanPath) : ok.map((g, k) => g.it.name || g.it.auto || `${String(k + 1).padStart(2, '0')}.${extOf(g.blob.type)}`));
     const files = await Promise.all(ok.map(async (g, k) => ({ name: names[k], data: new Uint8Array(await g.blob.arrayBuffer()) })));
-    res.name = `${clean(o.name).replace(/\.zip$/i, '') || 'Darhanio'}.zip`;
+    if (sig?.aborted) { res.aborted = true; return res; } // Esc, пока читались байты, — архива нет (как selZip)
+    res.name = `${clean(typeof o.name === 'function' ? o.name(fin) : o.name).replace(/\.zip$/i, '') || 'Darhanio'}.zip`;
     clickBlob(globalThis.DarhanioZip.make(files), res.name);
     res.got = names;
     return res;

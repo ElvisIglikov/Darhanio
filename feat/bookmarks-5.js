@@ -3,15 +3,17 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.html, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmBlocks +8),
+// Опоры: D.SEL, D.html, D.signal, D.t, feat/bookmarks.js (D.bm.BM_SVG, D.bm.bmList, D.bm.bmBlocks +8),
 //   feat/bookmarks-3.js (D.bm.bmLayerEl, D.bm.bmBusy, D.bm.bmIcons +3),
 //   feat/sync.js (D.sync.SYNC_SCROLLER, D.sync.SYNC_ROW, D.sync.rowId +1),
-//   feat/bookmarks-4.js (D.bm.bmShotGet, D.bm.bmFragGet, D.bm.bmFragSave), feat/bookmarks-send.js (D.bmSend.keepRd),
-//   kit/toast.js (D.ui.toast), feat/bm-manager.js (D.bmMan.bmShot), feat/uizoom.js (D.uizoom.stripK),
-//   feat/uizoom-2.js (D.uizoom.uzMidR).
+//   feat/bookmarks-4.js (D.bm.bmShotGet, D.bm.bmFragGet, D.bm.bmFragSave),
+//   feat/uizoom.js (D.uizoom.sideOver, D.uizoom.stripK), feat/bookmarks-send.js (D.bmSend.keepRd),
+//   kit/toast.js (D.ui.toast), feat/bm-manager.js (D.bmMan.bmShot), feat/uizoom-2.js (D.uizoom.uzMidR),
+//   kit/prompt.js (D.prompt.field).
 // Зовут: feat/bookmarks-3.js ×6, feat/html-panel.js ×1, feat/html-win.js ×1, feat/feed-polya.js ×1,
 //   feat/bookmarks-send.js ×1, feat/bm-manager.js ×1.
 // Отдаёт D.bm: bmScrollBy, bmGo, bmBottom, bmWheelFwd, bmZone, bmZdraw, bmZr, bmZon.
+// Пишет в чужое: D.bmSend.keepRd.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - всё, что крутит ленту, — одним файлом: переход (bmGo), «вниз» по нажатию в полосу, Shift+↓ и двойная «/» (bmBottom), колесо над
@@ -236,7 +238,13 @@
     const bmSide = D.bm.bmSide; // колонка плиток — feat/bookmarks-3.js
     const sc = bmSide && !bmSide.hidden ? bmSide.getBoundingClientRect() : null;
     const h = ax.w / 2 + 3, box = bmBox(s);
-    return { l: ax.x - h, r: ax.x + h, t: Math.max(box.t + 2, ax.t - 3), b: Math.max((sc?.height ? sc.bottom : ax.t) + 10, box.b - 10), s, x: ax.x };
+    const z = { l: ax.x - h, r: ax.x + h, t: Math.max(box.t + 2, ax.t - 3), b: Math.max((sc?.height ? sc.bottom : ax.t) + 10, box.b - 10), s, x: ax.x };
+    // круг 5 (ревью Astra): полоса заходит под выехавшую левую панель (feat/uizoom.js sideOver) — полосы нет: не
+    // горит под мышью на пункте панели, приглашения «Сделать закладку» не встают поверх (bmZdraw без полосы их гасит).
+    // Круг 6: гаснущая полоса (0,5 с) под панелью — сразу не видна (CSS 45-nav, eo-uz-under), не поверх панели.
+    const under = D.uizoom.sideOver(z.l, z.t, z.b, z.r);
+    if (bmZel && bmZel.classList.contains('eo-uz-under') !== under) bmZel.classList.toggle('eo-uz-under', under);
+    return under ? null : z;
   }
   const BMZ_OVER = '.eo-hvw, .eo-wdock, .eo-wbar, .eo-ctx, [role="menu"], [role="dialog"]';
   const bmInZ = (x, y) => !!bmZr && x >= bmZr.l && x <= bmZr.r && y >= bmZr.t && y <= bmZr.b;
@@ -247,7 +255,7 @@
     bmZon = false;
     html.classList.remove('eo-bmz-on');
     if (bmZel) bmZel.hidden = true;
-    for (const a of bmZadd) a.hidden = true;
+    for (const a of bmZadd) { a.hidden = true; a.eoC = null; } // ревью Astra (круг 4): не держим строку и ленту прежнего чата
   }
   signal.addEventListener('abort', () => clearTimeout(bmZt));
   function bmZlight() {
@@ -328,7 +336,7 @@
       if (a.hidden) a.hidden = false;
       n++;
     }
-    for (let i = n; i < bmZadd.length; i++) if (!bmZadd[i].hidden) bmZadd[i].hidden = true;
+    for (let i = n; i < bmZadd.length; i++) { if (!bmZadd[i].hidden) bmZadd[i].hidden = true; bmZadd[i].eoC = null; }
   }
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;

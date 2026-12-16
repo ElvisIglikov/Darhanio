@@ -52,6 +52,19 @@ html.eo-dock .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
   padding-top: 8px !important;
   scroll-padding-top: 0 !important;
 }
+/* claude.ai держит в конце ленты запас под поле ввода высотой поля Hf (распорка Hf + 48, подложка sticky Hf,
+   scroll-padding-bottom Hf) и тянет ленту на Hf вниз — под поле. Поле не под лентой (сбоку; полный вид без поля) —
+   запас висит ниже окна: при высоком поле это целый экран пустоты. Дыра — он висел открытым: стоит claude.ai не
+   дотянуть ленту на Hf или прокрутить предка (scrollIntoView, фокус) — на экране пустота, чат выше. Закрыто двумя
+   правилами: лента тянется не меньше чем на свой запас (переменная claude.ai; min-height, а не height — инлайн
+   claude.ai сильнее правила), свисающее обрезано у низа колонки ленты (clip — не прокручивается ничем). Распорку не
+   трогаем. Макет — plans/shots/lenta-vverh/maket.js. */
+html.eo-dock .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] {
+  min-height: calc(100% + var(--epitaxy-docked-column-height, 0px));
+}
+html:is(.eo-dock, .eo-full:not(.eo-row):not(.eo-open)) .epitaxy-chat-panel .epitaxy-transcript-typography {
+  overflow-x: visible; overflow-y: clip;
+}
 
 /* WF2 Г2а: --eo-ph стоит на самой side_pane (dock.js layout) и читается только ею — не наследуется: перемена высоты поля
    не пересчитывает стили всего поддерева панели (открытый файл, дифф — тысячи узлов). */

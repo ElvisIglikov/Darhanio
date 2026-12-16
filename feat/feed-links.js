@@ -6,6 +6,7 @@
 //   feat/html.js (D.hv.hvIcon, D.hv.HV_ICONS).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
+// Пишет в чужое: D.hv.HV_ICONS.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   -: как в мессенджерах — под сообщением карточка сайта: картинка сверху, значок и домен, заголовок,
@@ -20,6 +21,10 @@
 //     загрузки — без места под картинку с самого начала.
 //   - ответ, пока Claude его печатает, не трогаем — карточки, когда текст готов (как превью HTML, feat/html-2.js).
 //   - не больше LK_MAX карточек на сообщение; адрес повторился — одна карточка; ссылки на claude.ai и файлы — нет.
+//   -:
+//     номер «» в тексте claude.ai сам делает ссылкой на GitHub репозитория сессии (адреса в тексте ответа нет) —
+//     такая ссылка (текст — только номер, LK_REF) карточкой не становится. Сайт ответил 404/410 или пусто (ни заголовка,
+//     ни описания, ни картинки) — карточку прячем (hidden), все спрятаны — прячется и ряд (css/70-feed.css).
 // Камни:
 //   - место ряда — за последним Prose ответа и за рядом превью HTML (.eo-hvp-row: feat/html-2.js hvpScan ставит его
 //     сразу за Prose); у человека — за пузырём, внутри [data-cds="UserMessage"] (колонка, прижатая вправо).
@@ -37,17 +42,18 @@
   const LK_PAR = 2; // запросов к фону за раз
   const LK_SCAN_MS = 400; // проход по ленте — не чаще
   const LK_TEXT = /\bhttps?:\/\/[^\s<>"'`«»]+/gi;
+  // Текст ссылки — номер задачи или PR («», «owner/repo#12»): claude.ai связывает его с GitHub сам.
+  const LK_REF = /^(?:[\w.-]+\/[\w.-]+)?#\d+$/;
   // Имя параметра — ключ, код, подпись, сессия: такую ссылку сайт может засчитать как вход или действие.
   const LK_RISK_Q = /^(?:.*[_.-])?(?:token|code|key|apikey|sig|signature|secret|pass|password|pwd|session|sid|otp|ticket|auth|jwt|nonce)(?:[_.-].*)?$/i;
   const LK_RISK_P = /(?:^|[/_.-])(?:log-?in|log-?out|sign-?in|sign-?out|sign-?up|auth|oauth2?|sso|unsubscribe|opt-?out|delete|reset|verify|confirm|activate|magic|password)(?:$|[/_.-])/i;
   const T = {
-    dead: (s) => D.t(`Страница не найдена · ${s}`, `Page not found · ${s}`),
     risky: () => D.t('Без превью — личная ссылка', 'No preview — personal link'),
     local: () => D.t('Без превью — локальная сеть', 'No preview — local network'),
   };
   // Та же проверка — в фоне (bg/sys.js lmLocal): имя без точки, localhost, .local и подобные, частные IPv4 и IPv6.
   const lkLocal = (host) => {
-    const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+    const h = host.replace(/^\[|\]$|\.+$/g, '').toLowerCase();
     return (!h.includes('.') && !h.includes(':')) || /(^|\.)(localhost|local|lan|home|internal|intranet)$/.test(h)
       || /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)
       || /^(::1?$|::ffff:|f[cd][0-9a-f]{0,2}:|fe[89ab][0-9a-f]?:)/.test(h);
@@ -59,14 +65,16 @@
     try { path = decodeURIComponent(path); } catch { path = u.pathname; }
     return names.some((n) => LK_RISK_Q.test(n)) || LK_RISK_P.test(path);
   }
-  // Адрес ссылки → { href, key (без #), u, text }; не сайт или claude.ai — null.
+  // Адрес ссылки → { href, key (без #), u, text }; не сайт, claude.ai или ссылка-номер («») — null.
   function lkItem(href, text) {
     let u;
+    const t = (text || '').replace(/\s+/g, ' ').trim();
+    if (LK_REF.test(t)) return null;
     try { u = new URL(href); } catch { return null; }
-    if (!/^https?:$/.test(u.protocol) || /(^|\.)claude\.ai$/i.test(u.hostname)) return null;
+    if (!/^https?:$/.test(u.protocol) || /(^|\.)claude\.ai\.*$/i.test(u.hostname)) return null;
     const k = new URL(u.href);
     k.hash = '';
-    return { href: u.href, key: k.href, u, text: (text || '').replace(/\s+/g, ' ').trim() };
+    return { href: u.href, key: k.href, u, text: t };
   }
   // Адрес из текста: хвостовая пунктуация — не его, закрывающая скобка — если открывающей в адресе нет.
   const lkTrim = (s) => {
@@ -131,8 +139,11 @@
     for (const e of es) {
       if (!e.isIntersecting) continue;
       lkIO.unobserve(e.target);
-      if (!lkMeta.get(e.target.dataset.url)) e.target.dataset.state = 'wait';
-      lkLoad(e.target.dataset.url);
+      // Между созданием карточки и появлением на экране страница могла поменять data-url.
+      const key = e.target.eoLk?.key;
+      if (!key) continue;
+      if (!lkMeta.get(key)) e.target.dataset.state = 'wait';
+      lkLoad(key);
     }
   });
   function lkPaintAll(key) {
@@ -149,7 +160,7 @@
     img.src = src;
   }
   function lkPaint(card) {
-    const m = lkMeta.get(card.dataset.url);
+    const m = lkMeta.get(card.eoLk?.key);
     if (!m || !card.eoLk) return;
     const { a, desc, ico, media, site } = card.eoLk;
     const fav = card.eoLk.u.protocol === 'https:' ? `${card.eoLk.u.origin}/favicon.ico` : '';
@@ -158,10 +169,10 @@
       lkIco(ico, fav);
       return;
     }
-    if (m.ok === false) {
-      card.dataset.state = 'dead';
-      desc.textContent = T.dead(m.status);
-      lkIco(ico, fav);
+    // страницы нет (404/410) или сайт ничего о ней не сказал — карточка без пользы, прячем.
+    if (m.ok === false || (!m.title && !m.desc && !m.image)) {
+      card.dataset.state = m.ok === false ? 'dead' : 'empty';
+      card.hidden = true;
       return;
     }
     card.dataset.state = 'ok';
@@ -213,7 +224,7 @@
     if (!load) desc.textContent = local ? T.local() : T.risky();
     body.append(line, a, desc);
     card.append(body);
-    card.eoLk = { a, desc, ico, media, site, u: it.u };
+    card.eoLk = { a, desc, ico, media, site, u: it.u, key: load ? it.key : '' };
     if (load) { if (lkMeta.get(it.key)) lkPaint(card); else lkIO.observe(card); }
     return card;
   }
