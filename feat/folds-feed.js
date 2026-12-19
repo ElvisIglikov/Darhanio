@@ -2,10 +2,11 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.SEL, D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +25).
-// Зовут: feat/folds-start.js ×20.
+// Опоры: D.SEL, D.t, folds.js (D.folds.st, D.folds.HEAD, D.folds.NOT_ANSWER +26).
+// Зовут: feat/folds-start.js ×22.
 // Отдаёт D.folds: scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap,
-//   tablePaint, tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR, waveRows, waveIdx.
+//   tablePaint, tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR, agoText, agoWake, agoStop,
+//   waveRows, waveIdx.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - три прохода одного устройства — xxxPaint (разметка), xxxNeeds (нужен ли проход по записям наблюдателя),
@@ -24,12 +25,14 @@
 //   - лента виртуальная: ряды уходят при прокрутке, поэтому время и «ход с заготовкой» помним по id (waveTimes,
 //     st.waveTurns, st.dotTurns), а не на узле.
 //   - проход линий у дописываемого ответа — только тронутые ряды (only); устаревший список строк — весь проход.
-// Проверка: снимки зон lenta и zakladki (линии и точки в макете ленты); tools/test/zones/lenta/svertki.js.
+// Проверка: снимки зон lenta и zakladki (линии и точки в макете ленты); tools/test/zones/lenta/svertki.js;
+//   «N минут назад» — tools/test/unit/vremya-nazad.test.js, tools/test/zones/lenta/vremya-nazad.js.
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
     st, HEAD, NOT_ANSWER, LIVE, STOP, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR,
     WAVE_RE, WAVE_BLOCK, RAW, waveParagraph, WAVE_AREA, hasCode, turnKey, norm, own, set, valueOf, textOf, place,
+    signal,
   } = D.folds;
 
   // Ответ-точка: строка ленты Claude, весь видимый текст которой — «·». Ход из одной точки — строка целиком (и
@@ -205,6 +208,55 @@
     return waveTimes.get(id) ?? '';
   };
   const two = (n) => String(n).padStart(2, '0');
+  /* подпись линии моложе часа — «только что», «N минут назад»;
+     час и больше — ЧЧ:ММ, как было; точное время — подсказкой (newMark). Минуты — по часам, как ЧЧ:ММ на линии (17:28 в
+     17:29 — «1 минуту назад»): подпись сходится с подсказкой, и один таймер на границе минуты обновляет все линии (agoArm). */
+  const AGO_MAX = 60; // минут: с часа — точное время
+  const agoRu = (m) => {
+    const a = m % 10, b = m % 100;
+    return a === 1 && b !== 11 ? 'минуту' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'минуты' : 'минут';
+  };
+  const agoText = (at, now = Date.now()) => {
+    if (typeof at !== 'number' || !Number.isFinite(at)) return null;
+    const m = Math.floor(now / 60000) - Math.floor(at / 60000);
+    if (m >= AGO_MAX || m < -5) return null; // впереди больше 5 минут — часы разошлись: точное время
+    if (m < 1) return D.t('только что', 'just now');
+    return D.t(`${m} ${agoRu(m)} назад`, m === 1 ? '1 minute ago' : `${m} minutes ago`);
+  };
+  // Момент заготовки «ЧЧ:ММ» — последний такой не позже ref (конец хода или «сейчас»); запас 5 минут на расход часов.
+  const clockAt = (time, ref) => {
+    const [h, m] = time.split(':').map(Number);
+    const d = new Date(ref);
+    d.setHours(h, m, 0, 0);
+    if (d.getTime() > ref + 5 * 60000) d.setDate(d.getDate() - 1);
+    return d.getTime();
+  };
+  const liveRow = (row) => row.getAttribute('data-perf-row-streaming') === 'true' || Boolean(row.querySelector(LIVE));
+  /* У заготовки только часы — день берём у времени конца её хода (ряд заготовки или ряд ниже того же хода: хвост). Нет его
+     (ход пишется, хвост снят прокруткой) — «сейчас», и момент помним по ходу: вкладка, открытая сутки, не примет
+     вчерашние 17:28 за сегодняшние. */
+  const agoSeen = new Map(); // ход|ЧЧ:ММ → { at, ts }: ts — день от конца хода, дальше не ищем
+  const agoOfA = (row, time) => {
+    const turn = turnOf(row);
+    const key = turn ? `${turn}|${time}` : null;
+    const seen = key ? agoSeen.get(key) : null;
+    if (seen?.ts) return seen.at;
+    const i = waveIdx.get(row);
+    for (let j = i ?? -1, k = 0; j >= 0 && j < (waveRows?.length ?? 0) && k < 40; j += 1, k += 1) {
+      const r = waveRows[j];
+      if (j !== i && (!turn || turnOf(r) !== turn)) break;
+      if (!kindOfRow(r).startsWith('assistant') || liveRow(r)) continue;
+      const ts = Date.parse(turnTime(r, false));
+      if (!Number.isFinite(ts)) continue;
+      const at = clockAt(time, ts);
+      if (key) keep(agoSeen, key, { at, ts: true });
+      return at;
+    }
+    if (seen) return seen.at;
+    const at = clockAt(time, Date.now());
+    if (key) keep(agoSeen, key, { at, ts: false });
+    return at;
+  };
   // Коробка первого блока текста ряда — без абзаца-точки «·» (ход, законченный точкой, линию терял).
   const proseBox = (row) => {
     for (const prose of row.querySelectorAll(PROSE)) {
@@ -268,7 +320,7 @@
         const p = it.snapshotItem(i);
         if (p.closest(ROW) || p.closest(USER_TURN) || !waveParagraph(p) || !p.parentElement || out.some((w) => w.p === p)) continue;
         const hit = waveFrom(p);
-        if (hit) out.push(hit);
+        if (hit) out.push({ ...hit, at: clockAt(hit.time, Date.now()) }); // ход ещё не в ленте — пишется сейчас
       }
     }
     return out;
@@ -282,14 +334,14 @@
       for (const p of row.querySelectorAll('p')) {
         if (!waveParagraph(p) || !waveRawOk(p) || !p.parentElement) continue;
         const hit = waveFrom(p);
-        if (hit) hits.push(hit);
+        if (hit) hits.push({ ...hit, at: agoOfA(row, hit.time) });
       }
       if (hits.length) return hits.length > 1 ? { ...hits[0], more: hits.slice(1) } : hits[0];
     }
     if (!kindOfRow(row).startsWith('assistant')) return null;
     // B: законченный ход — над первым блоком итогового текста. Пишущийся ряд — только если его ответ уже был
     // законченным (ход продолжил хук): линия остаётся с прежним временем.
-    const live = row.getAttribute('data-perf-row-streaming') === 'true' || Boolean(row.querySelector(LIVE));
+    const live = liveRow(row);
     const box = proseBox(row);
     const dotTail = !box && [...row.querySelectorAll(PROSE)].some((p) => norm(p.textContent) === DOT_TEXT);
     if (!box && !dotTail) return null;
@@ -301,10 +353,10 @@
     try { label = dateLabel(d); } catch {}
     // Хвост-точка — коробки нет (box null): раньше здесь читался box.children, ход падал TypeError и с ним весь проход —
     // заготовки всех ходов оставались сырой строкой, пока ряд-точка в ленте (жалоба 09.12, снимки 110–111).
-    if (dotTail) return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, dotTail: true };
+    if (dotTail) return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, at: d.getTime(), dotTail: true };
     const before = [...box.children].find((k) => !k.hasAttribute(WAVE)) ?? null;
     // C: серая полоска первой строкой ответа — линия вместо неё.
-    return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, parent: box, before, raw: before?.tagName === 'HR' ? before : null };
+    return { rule: 'B', time: `${two(d.getHours())}:${two(d.getMinutes())}`, label, at: d.getTime(), parent: box, before, raw: before?.tagName === 'HR' ? before : null };
   };
   // Строки ленты для линий — в памяти между полными проходами: весь проход собирает список заново, путь only (порция
   // текста) берёт готовый. Зачем: путь only обходил всю ленту (querySelectorAll и два closest на строку) на каждую
@@ -368,7 +420,7 @@
         const box = kindOfRow(rows[j]).startsWith('assistant') ? proseBox(rows[j]) : null;
         if (!box) continue;
         const before = [...box.children].find((k) => !k.hasAttribute(WAVE)) ?? null;
-        if (!want.has(rows[j])) want.set(rows[j], { rule: 'B', time: w.time, label: w.label, parent: box, before, raw: before?.tagName === 'HR' ? before : null });
+        if (!want.has(rows[j])) want.set(rows[j], { rule: 'B', time: w.time, label: w.label, at: w.at, parent: box, before, raw: before?.tagName === 'HR' ? before : null });
         break;
       }
     }
@@ -382,7 +434,7 @@
     if (!changed) {
       for (const [row, w] of want) {
         const n = st.waves.get(row);
-        if (!n || !n.isConnected || n.parentNode !== w.parent || n.nextElementSibling !== w.before || n.eoLabel !== w.label) { changed = true; break; } // подпись — исходная: «Новые, …» ставит newMark
+        if (!n || !n.isConnected || n.parentNode !== w.parent || n.nextElementSibling !== w.before || n.eoLabel !== w.label || n.eoAt !== (w.at ?? null)) { changed = true; break; } // подпись — исходная: «Новые, …» ставит newMark
       }
     }
     if (!changed) for (const n of raws) if (!st.waveRaw.has(n) || !n.hasAttribute(WAVE_RAW)) { changed = true; break; }
@@ -403,6 +455,7 @@
       // подпись и время без «Новые» — newPaint возвращает их, когда родная черта ушла
       n.eoTime = w.time;
       n.eoLabel = w.label;
+      n.eoAt = w.at ?? null; // момент для «N минут назад»
       newMark(n, st.newLines?.get(n) ?? null);
       if (place(n, w.parent, w.before)) nodes.set(row, n); else n.remove();
     }
@@ -411,6 +464,7 @@
     st.waves = nodes;
     st.waveRaw = raws;
     newPaint();
+    agoArm();
     if (pinned) feed.scrollTop = feed.scrollHeight;
   }
   /* родная
@@ -489,9 +543,34 @@
   // Наша линия: подпись и время — с «Новые», когда рядом родная черта line, иначе исходные (wavePaint: eoTime, eoLabel).
   const newMark = (w, line) => {
     const word = line ? norm(line.textContent) : '';
-    if (w.firstElementChild && w.eoTime != null) set(w.firstElementChild, 'data-eo-wave-time', word ? `${word} · ${w.eoTime}` : w.eoTime);
+    const span = w.firstElementChild;
+    if (span && w.eoTime != null) {
+      const time = agoText(w.eoAt) ?? w.eoTime; // моложе часа — «N минут назад»
+      set(span, 'data-eo-wave-time', word ? `${word} · ${time}` : time);
+      set(span, 'title', w.eoLabel ?? w.eoTime); // точное время при наведении (folds.css: подпись ловит мышь)
+    }
     if (w.eoLabel != null) set(w, 'aria-label', word ? `${word}, ${w.eoLabel}` : w.eoLabel);
   };
+  /* «N минут назад» — один таймер на все линии, на границе минуты. Нет линий моложе часа или вкладка скрыта — не
+     заводим; вернулась — подписи сразу свежие (agoWake, слушатель в feat/folds-start.js). */
+  let agoTimer = 0;
+  const agoStop = () => { clearTimeout(agoTimer); agoTimer = 0; };
+  const agoArm = () => {
+    if (agoTimer || signal.aborted || document.hidden) return;
+    const now = Date.now();
+    for (const n of st.waves.values()) {
+      if (agoText(n.eoAt, now) == null) continue;
+      agoTimer = setTimeout(agoTick, 60000 - (now % 60000) + 50);
+      return;
+    }
+  };
+  function agoTick() {
+    agoStop();
+    if (signal.aborted || document.hidden) return;
+    for (const n of st.waves.values()) newMark(n, st.newLines?.get(n) ?? null);
+    agoArm();
+  }
+  const agoWake = () => (document.hidden ? agoStop() : agoTick());
   // Снять слияние со всех пар (стоп свёрток, уборка): метка с родной черты, подпись линии — исходная.
   const newClear = () => {
     for (const [w, line] of st.newLines ?? []) { line.removeAttribute(NEW_ATTR); newMark(w, null); }
@@ -665,7 +744,7 @@
 
   Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
     scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap, tablePaint,
-    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR,
+    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR, agoText, agoWake, agoStop,
     get waveRows() { return waveRows; }, set waveRows(v) { waveRows = v; },
     get waveIdx() { return waveIdx; }, set waveIdx(v) { waveIdx = v; },
   }));

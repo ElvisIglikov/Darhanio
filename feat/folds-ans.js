@@ -1,4 +1,4 @@
-// feat/folds-ans.js — свёртки: ответы щелчком в «❓ Ждёт тебя» — «да / нет» у пункта, варианты, вставка строки в поле ввода.
+// feat/folds-ans.js — свёртки: ответы щелчком в «❓ Вопросы» (прежний «Ждёт тебя») — «да / нет» у пункта, варианты, вставка в поле.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
@@ -40,7 +40,7 @@
   const ansItems = (folds, heads) => {
     const out = [];
     for (const w of folds) {
-      if (!WAIT_RE.test(w.title) || emptyOf(w)) continue; // «Ждёт тебя — 0» — ждать нечего
+      if (!WAIT_RE.test(w.title) || emptyOf(w)) continue; // «Вопросы — 0», «Ждёт тебя — 0» — ждать нечего
       // Дети-свёртки; шапка раздела («💬 Отвечаю — 0» внутри) — не пункт, и её тело мимо поиска пунктов.
       const kids = folds.filter((o) => o.up === w && heads.get(o.open));
       const subs = kids.filter((o) => !BARE_RE.test(o.title));

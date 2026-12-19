@@ -16,6 +16,7 @@ html.eo-vw-tight [data-image-annotator-popup] > div:has(> [data-cds="EditorToolb
 /* Сверху — в ряду номера и кнопок: по центру не влезает — сдвиг в промежуток между ними (--eo-vw-bx), уже — мельче
    (--eo-vw-tz); оба ставит layoutViewer. */
 html[data-eo-vw-draw="top"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { translate: var(--eo-vw-bx, 0px) 0; scale: var(--eo-vw-tz, 1); transform-origin: center top; }
+html[data-eo-vw-draw="bottom"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { translate: var(--eo-vw-bx, 0px) 0; scale: var(--eo-vw-tz, 1); transform-origin: center bottom; } /* снизу — так же, в ряду масштаба */
 /* Раскладка: панель рисования
    снизу или сбоку; сбоку — столбиком, по середине высоты (между углами), разделители — поперёк. */
 html[data-eo-vw-draw="bottom"] [data-image-annotator-popup] > div:has(> [data-cds="EditorToolbar"]) { top: auto !important; bottom: var(--eo-vw-tb, 12px) !important; }
@@ -332,6 +333,15 @@ html.eo-vw-left.eo-viewing [data-image-annotator-popup],
 html.eo-vw-left.eo-viewing [data-eo-vw-catch],
 html.eo-vw-left .eo-switch-veil > div.eo-viewer,
 html.eo-vw-left .eo-vw-keep { right: var(--eo-vw-right, 0px) !important; width: auto !important; }
+/* режим «над полем» (поле ввода внизу, правой панели нет; feat/viewer.js applyViewMode) — всё то же, но снизу
+   до верха поля: поле видно и печатается. */
+html.eo-vw-up.eo-viewing [data-image-annotator-popup],
+html.eo-vw-up.eo-viewing [data-eo-vw-catch],
+html.eo-vw-up .eo-switch-veil > div.eo-viewer,
+html.eo-vw-up .eo-vw-keep { bottom: var(--eo-vw-bottom, 0px) !important; height: auto !important; }
+/* Затемнение — на весь экран, поле ввода — в нём дырой (feat/viewer.js fieldHole): низ того же вида, что верх. */
+html.eo-vw-up .eo-vw-dim { clip-path: var(--eo-vw-hole, none); }
+html.eo-vw-up.eo-viewing [data-image-annotator-popup] img:not(.eo-viewer img) { max-height: calc(100vh - var(--eo-vw-bottom, 0px) - var(--eo-vw-pt, 16px) - var(--eo-vw-pb, 16px)) !important; }
 /* Просмотр после отправки (content.js keepAfterSend): лента наших копий — в своём слое над затемнением. */
 .eo-vw-keep { position: fixed; inset: 0; z-index: 140; pointer-events: none; }
 /* картинки чата — в том же просмотре (content.js, startChatSession). Слой ловит щелчок мимо (закрыть), как у
@@ -346,6 +356,7 @@ div.eo-viewer > .eo-vw-bar { position: absolute; top: 12px; left: 50%; translate
 div.eo-viewer > .eo-vw-bar > * { position: static !important; }
 html.eo-vw-tight div.eo-viewer > .eo-vw-bar { top: 56px; }
 html[data-eo-vw-draw="top"] div.eo-viewer > .eo-vw-bar { translate: calc(-50% + var(--eo-vw-bx, 0px)) 0; scale: var(--eo-vw-tz, 1); transform-origin: center top; }
+html[data-eo-vw-draw="bottom"] div.eo-viewer > .eo-vw-bar { translate: calc(-50% + var(--eo-vw-bx, 0px)) 0; scale: var(--eo-vw-tz, 1); transform-origin: center bottom; }
 html[data-eo-vw-draw="bottom"] div.eo-viewer > .eo-vw-bar { top: auto; bottom: var(--eo-vw-tb, 12px); }
 html:is([data-eo-vw-draw="left"], [data-eo-vw-draw="right"]) div.eo-viewer > .eo-vw-bar { top: 50%; translate: 0 -50%; }
 html[data-eo-vw-draw="right"] div.eo-viewer > .eo-vw-bar { left: auto; right: 16px; }

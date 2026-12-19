@@ -310,7 +310,7 @@
   // ‹ «1 из 3» ›, у края 16 px).
   function zoomLim(s) {
     const b = s.base;
-    const p = D.viewer.vwPad(), W = Math.max(1, vwAreaW(s) - p.l - p.r), H = Math.max(1, innerHeight - p.t - p.b); // поля раскладки (vwInsets)
+    const p = D.viewer.vwPad(), W = Math.max(1, vwAreaW(s) - p.l - p.r), H = Math.max(1, innerHeight - (html.classList.contains('eo-vw-up') ? parseFloat(html.style.getPropertyValue('--eo-vw-bottom')) || 0 : 0) - p.t - p.b); // поля раскладки (vwInsets); «над полем» — без низа
     return { mx: Math.max(0, (b.w * s.z - W) / 2), my: Math.max(0, (b.h * s.z - H) / 2) };
   }
   function clampPan(s) {

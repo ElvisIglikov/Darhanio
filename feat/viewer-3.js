@@ -259,6 +259,7 @@
       if (e.target.closest?.('.eo-vw-gal')) { if (e.ctrlKey) e.preventDefault(); return; } // над галереей — её прокрутка
       // Поле ввода лежит поверх правой панели, но в DOM оно в колонке чата — проверяем по координате.
       if (html.classList.contains('eo-vw-left') && e.clientX >= innerWidth - (parseFloat(html.style.getPropertyValue('--eo-vw-right')) || 0)) return;
+      if (html.classList.contains('eo-vw-up') && e.clientY >= innerHeight - (parseFloat(html.style.getPropertyValue('--eo-vw-bottom')) || 0)) return; // над полем ввода
       if (e.target.closest?.('[role="menu"], [role="listbox"], [data-side]')) return; // меню прокручивается и при приближении
       // Щипок на тачпаде приходит как wheel с ctrlKey — над просмотром это масштаб картинки, а не страницы.
       if (e.ctrlKey && !e.metaKey) {
@@ -353,7 +354,8 @@
     // первого штриха. Масштаб с 0.8.79 внизу — сверху места занимает только ряд кнопок справа.
     // При масштабе меньше 0.6 панель
     // возвращалась наверх. Оставляем по 60 px углам, при половинном размере кнопок дальше прокручиваем (CSS 33).
-    const H = innerHeight;
+    // в режиме «над полем» область кончается над полем
+    const H = innerHeight - (html.classList.contains('eo-vw-up') ? parseFloat(html.style.getPropertyValue('--eo-vw-bottom')) || 0 : 0);
     const tbEl = vwBarEl(s);
     watchBar(s, tbEl);
     let bar = tbEl?.getBoundingClientRect();
@@ -376,11 +378,12 @@
     // Сверху — в одном ряду с номером и кнопками, между ними (второй ряд съедает высоту картинки): не влезает по центру —
     // сдвиг в промежуток (--eo-vw-bx), уже промежутка — мельче (--eo-vw-tz, до 0.6), ещё уже — второй ряд.
     let bx = 0, tz = 1;
-    if (dr === 'top' && bar?.width) {
+    // и снизу — в ряду масштаба и «N из M»
+    if ((dr === 'top' || dr === 'bottom') && bar?.width) {
       D.viewer.numVw(); // номер слева вверху — до замера промежутка
       const mid = ol.left + ol.width / 2, z0 = parseFloat(html.style.getPropertyValue('--eo-vw-tz')) || 1;
       const occ = [s.numEl, ...s.overlay.querySelectorAll(':scope > :is(.eo-vw-ctrl, .eo-vw-zgrp, .eo-vw-nav)')]
-        .map((b) => b?.getBoundingClientRect()).filter((r) => r?.width && r.top - ol.top < 60);
+        .map((b) => b?.getBoundingClientRect()).filter((r) => r?.width && (dr === 'top' ? r.top - ol.top : ol.bottom - r.bottom) < 60);
       const L = Math.max(ol.left, ...occ.filter((r) => r.left + r.width / 2 < mid).map((r) => r.right)) + 16;
       const R = Math.min(ol.right, ...occ.filter((r) => r.left + r.width / 2 >= mid).map((r) => r.left)) - 16;
       const tw = Math.max(439, bar.width / z0);

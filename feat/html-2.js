@@ -50,6 +50,7 @@
      Память (своп): живых превью в ленте не больше 3, у плиток — одно, окон — до 8. */
   const HVP_W = 1280;
   const HVP_W_TALL = 960; // узкая высокая карточка ленты — страница 960 px, масштаб как у прежней 480 px
+  const HVP_W_OKNO = 720; // 16.12: мини-окно в ленте — страница не уже 720 px (уже колонка — чуть мельче, без своей вёрстки)
   const HVP_LIVE_MAX = 3;
   const HV_COLS_KEY = 'darhanio.hv.cols';
   const hvIsHtml = (f) => f?.kind === 'file' && /\.html?$/i.test((f.path || f.url || '').split(/[?#]/)[0]);
@@ -77,6 +78,16 @@
   const hvpOk = new Set();    // адреса, что открылись: родную карточку держим спрятанной
   const hvpTitles = new Map();
   let hvpSeq = 0;
+
+  /* Защёлка колеса (16.12): жест — щелчки колеса без паузы дольше HVP_GESTURE_MS (у трекпада и инерция). Чей жест —
+     решает его первый щелчок: над окном превью — окна (hvpWheel.own — его id), иначе — ленты до конца жеста. Слушатель —
+     на window в фазе захвата: раньше обработчика накладки. */
+  const HVP_GESTURE_MS = 300;
+  const hvpWheel = { at: -1e9, own: '' };
+  addEventListener('wheel', (e) => {
+    if (e.timeStamp - hvpWheel.at > HVP_GESTURE_MS) hvpWheel.own = e.target?.closest?.('.eo-hvp-lid')?.eoLiveId || '';
+    hvpWheel.at = e.timeStamp;
+  }, { capture: true, passive: true, signal });
 
   // Живое превью: { box, frame, lid, found, k }. w×h — размер плитки; opt: armed (колесо сразу), feed (лента),
   // onState(state, code), onOpen() — перед открытием просмотра, onTear() — оторвали окном.
@@ -112,25 +123,18 @@
     const src = hvViewerSrc(found, id, '&p=1');
     if (src) hvLoadCount(found.url, opt.feed ? 'lenta' : 'plitka');
     if (src) frame.src = src; else setTimeout(() => opt.onState?.('error', 'noext'));
-    /* Колесо — файлу, только когда накладка «заряжена»: мышь двигалась и 300 мс стоит над плиткой. Иначе лента, которую
-       крутят колесом, застревала бы в каждом превью под неподвижной мышью. */
+    /* Колесо — файлу, только когда накладка «заряжена» (плитка слева — сразу, opt.armed; окно «На высоту» — тоже) или
+       жест колеса начался над ней (защёлка hvpWheel ниже, ~). Лента,
+       которую крутят колесом, не застревает в окне, проехавшем под неподвижной мышью; край файла ленту не дёргает. */
     let armed = !!opt.armed;
-    let armT = 0;
-    let lx = NaN;
-    let ly = NaN;
     const arm = (on) => { armed = on; box.classList.toggle('eo-armed', on); };
+    live.arm = arm;
     if (armed) arm(true);
-    lid.addEventListener('pointerenter', (e) => { lx = e.clientX; ly = e.clientY; });
-    lid.addEventListener('pointermove', (e) => {
-      if (opt.armed || (e.clientX === lx && e.clientY === ly)) return;
-      lx = e.clientX;
-      ly = e.clientY;
-      clearTimeout(armT);
-      if (!armed) armT = setTimeout(() => arm(true), 300);
-    });
-    lid.addEventListener('pointerleave', () => { clearTimeout(armT); if (!opt.armed) arm(false); });
+    lid.eoLiveId = id;
+    lid.addEventListener('pointerleave', () => { if (!opt.armed && !live.tall) arm(false); });
     lid.addEventListener('wheel', (e) => {
-      if (!armed || e.ctrlKey) return;
+      if (e.ctrlKey) return;
+      if (!armed) { if (hvpWheel.own !== id) return; arm(true); } // жест начался мимо окна — колесо ленте
       e.preventDefault();
       const u = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1;
       hvSend(frame, id, { cmd: 'scroll', dx: (e.deltaX * u) / k, dy: (e.deltaY * u) / k });
@@ -179,6 +183,9 @@
     if (!hvpT) hvpT = setTimeout(() => { hvpT = 0; try { hvpScan(); } catch {} }, 400);
   }
   function hvpScan() {
+    // Окно «На высоту» ушло с лентой (другой чат, лента перерисовалась) — закрыть: иначе «⌄» поля и фейд ленты остались бы
+    // выключенными (html.eo-hvp-tall-pole / eo-hvp-tall-on).
+    if (hvpTallNow && !hvpTallNow.fig.isConnected) hvpTallClose(true);
     // Карточка спрятана, а нашей плитки при ней уже нет (лента перерисовалась) — вернуть.
     if (!hvpSrcSeen) { hvpSrcSeen = true; for (const c of document.querySelectorAll('[data-eo-hvp-src]')) hvpSrc.add(c); }
     for (const c of hvpSrc) if (!c.eoHvpTile?.isConnected) { c.removeAttribute('data-eo-hvp-src'); hvpSrc.delete(c); }
@@ -246,7 +253,7 @@
     cap.title = f.path;
     fig.append(hvpBar(fig, f), media, cap);
     hvpRO.observe(media);
-    hvpTitle(f.url, (t) => { head.textContent = t || f.name; sub.textContent = t && t !== f.name ? f.name : ''; });
+    hvpTitle(f.url, (t) => { fig.eoTitle = head.textContent = t || f.name; sub.textContent = t && t !== f.name ? f.name : ''; hvpDupSweep(fig); });
     const card = f.node.matches?.('[data-cds="CardLink"]') && f.node.closest('[data-cds="Card"]')?.parentElement;
     if (card) {
       fig.eoCard = card;
@@ -280,7 +287,11 @@
       hvpOpenBig(fig.eoFound, r?.width > 0 ? { r, k: lv.k } : null);
     });
     btn('side', D.t('Рядом', 'Side by side'), () => hvOpen(fig.eoFound, 'side'));
-    btn('hmon', D.hvMon.label(), () => D.hvMon.put(fig.eoFound)); // «Второй экран» (feat/html-monitor.js): выключен — включится
+    btn('hmon', D.hvMon.label(), () => D.hvMon.put(fig.eoFound)); // «Монитор 2» (feat/html-monitor.js): выключен — включится
+    // 16.12: «На высоту» — окно по высоте колонки ленты, поверх поля ввода; в нём та же кнопка — «Свернуть» (hvpTall ниже).
+    const tall = btn('tall', HVP_TALL_T.on(), () => hvpTall(fig, !fig.classList.contains('eo-tall')));
+    tall.dataset.eoHvp = 'tall';
+    tall.setAttribute('aria-pressed', 'false');
     const nb = () => (f.dlBtn?.isConnected ? f.dlBtn : fig.eoCard?.querySelector(':scope > button[data-cds="Button"]'));
     if (f.dl || nb()) {
       btn('download', HV_TEXT.download, () => {
@@ -293,21 +304,31 @@
     lay.setAttribute('aria-haspopup', 'menu');
     return bar;
   }
+  /* 16.12: панель — одна строка; подписи не влезают — одни значки, подпись
+     в подсказке (класс eo-ico). Меряем, а не угадываем ширину: шрифт ленты задаёт тема (css/61-themes.css). */
+  function hvpBarFit(fig) {
+    const bar = fig.querySelector(':scope > .eo-hvp-bar');
+    if (!bar || !bar.clientWidth) return;
+    bar.classList.remove('eo-ico');
+    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('eo-ico');
+  }
   /* несколько HTML в одном ответе — «Две колонки» (по умолчанию; в узкой
      ленте мельче) или «Столбиком». Выбор — меню-радио под кнопкой «Вид» панели карточки (движок D.menu, как «Колонки»
      просмотра), один на все чаты и вкладки (localStorage); вид — html[data-eo-hvp-lay] (CSS 42б), сразу у всех рядов. */
   const HVP_LAY_KEY = 'darhanio.hv.feedlay';
   D.KEYS.add('html', { [HVP_LAY_KEY]: { where: 'local' } }); // опись ключей (core/sel.js)
-  const hvpLay = () => (D.store.get(HVP_LAY_KEY) === 'col' ? 'col' : 'two'); // core/store.js: по описи, ошибку чтения глотает он
-  const hvpLaySync = () => { if (hvpLay() === 'col') html.dataset.eoHvpLay = 'col'; else delete html.dataset.eoHvpLay; };
+  /* 16.12: по умолчанию — «Окном» (ключ
+     снят): каждая HTML — окно во всю ширину колонки со своей прокруткой; «Столбиком» и «Две колонки» — прежние плитки. */
+  const hvpLay = () => { const v = D.store.get(HVP_LAY_KEY); return v === 'col' || v === 'two' ? v : 'okno'; }; // core/store.js: по описи, ошибку чтения глотает он
+  const hvpLaySync = () => { html.dataset.eoHvpLay = hvpLay(); };
   hvpLaySync();
   addEventListener('storage', (e) => { if (e.key === HVP_LAY_KEY || e.key === null) hvpLaySync(); }, { signal });
   function hvpLayMenu(btn) {
     const cur = hvpLay();
-    hvMenu(btn, D.t('Вид', 'View'), [['col', 'stack', D.t('Столбиком', 'Stacked')], ['two', 'two', D.t('Две колонки', 'Two columns')]].map(([id, icon, label]) => ({
+    hvMenu(btn, D.t('Вид', 'View'), [['okno', 'top', D.t('Окном', 'Window')], ['col', 'stack', D.t('Столбиком', 'Stacked')], ['two', 'two', D.t('Две колонки', 'Two columns')]].map(([id, icon, label]) => ({
       id, icon: hvIcon(icon, 16), label, check: id === cur,
       run: () => {
-        D.store.set(HVP_LAY_KEY, id === 'col' ? 'col' : null); // «Две колонки» — по умолчанию: ключ снят
+        D.store.set(HVP_LAY_KEY, id === 'okno' ? null : id); // «Окном» — по умолчанию: ключ снят
         hvpLaySync();
       },
     })));
@@ -316,7 +337,9 @@
   const hvpRO = new ResizeObserver((es) => {
     for (const e of es) {
       if (!e.target.isConnected) { hvpRO.unobserve(e.target); continue; } // карточку убрали — снять наблюдение
-      const l = e.target.closest('.eo-hvp')?.eoLive;
+      const fig = e.target.closest('.eo-hvp');
+      if (fig) hvpBarFit(fig);
+      const l = fig?.eoLive;
       const r = e.contentRect;
       if (l && r.width >= 40 && (Math.abs(r.width - l.k * (l.opt.vw || HVP_W)) > 0.5 || Math.abs(r.height - parseFloat(l.frame.style.height) * l.k) > 1)) l.fit(r.width, r.height);
     }
@@ -348,7 +371,10 @@
       const media = fig.querySelector('.eo-hvp-media');
       const r = media.getBoundingClientRect();
       if (r.width < 40 || r.height < 20) continue;
-      fig.eoLive = hvLive(fig.eoFound, r.width, r.height, { feed: true, vw: r.height > r.width ? HVP_W_TALL : HVP_W, onState: (st, code) => hvpState(fig, st, code) });
+      // «Окном» (16.12) — страница почти в натуральную величину: шириной с окно, не уже HVP_W_OKNO.
+      const vw = hvpLay() === 'okno' ? Math.max(Math.round(r.width), HVP_W_OKNO) : r.height > r.width ? HVP_W_TALL : HVP_W;
+      fig.eoLive = hvLive(fig.eoFound, r.width, r.height, { feed: true, vw, onState: (st, code) => hvpState(fig, st, code) });
+      if (fig.classList.contains('eo-tall')) { fig.eoLive.tall = true; fig.eoLive.arm(true); }
       media.append(fig.eoLive.box);
       n += 1;
     }
@@ -361,10 +387,125 @@
         if (t.dataset.url !== url) continue;
         t.dataset.state = 'ok';
         if (t.eoCard) hvpSrcOn(t.eoCard);
+        hvpDupSweep(t);
       }
       return;
     }
     if (st === 'error') hvpMarkBad(url, code);
+  }
+  /* 16.12: карточка ссылки (feat/feed-links.js) на ту же страницу, что окно HTML этого ответа (тот же
+     заголовок или имя .html в адресе), прячется — когда окно открылось (state ok): файла нет — карточка ссылки остаётся.
+     Кто позже — тот и прячет: окно открылось (hvpState, заголовок пришёл) — hvpDupSweep; ссылка дорисовалась — lkPaint. */
+  const hvpNorm = (x) => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  function hvpDup(card, title) {
+    const row = card.closest(SEL.feedRow);
+    if (!row) return false;
+    const t = hvpNorm(title);
+    let last = '';
+    try { last = decodeURIComponent(new URL(card.dataset.url).pathname.split('/').pop() || ''); } catch { last = ''; }
+    if (!/\.html?$/i.test(last)) last = '';
+    return [...row.querySelectorAll('.eo-hvp')].some((f) => f.dataset.state === 'ok' && ((t && hvpNorm(f.eoTitle) === t)
+      || (last && last === (f.eoFound?.name || hvBase(f.dataset.url)))));
+  }
+  function hvpDupSweep(fig) {
+    const row = fig.closest(SEL.feedRow);
+    if (!row || fig.dataset.state !== 'ok') return;
+    for (const c of row.querySelectorAll('.eo-lk')) {
+      if (c.dataset.state === 'ok' && hvpDup(c, c.querySelector('.eo-lk-a')?.textContent)) { c.dataset.state = 'dup'; c.hidden = true; }
+    }
+  }
+  /* 16.12 «На высоту»: окно ленты растёт анимацией от своего места на всю высоту колонки ленты — от шапки до низа,
+     поверх поля ввода (поле просвечивает: маска снизу на --eo-hvp-veil, CSS 42б); ширина и левый край — прежние. В ряду
+     на его месте — заглушка той же высоты: лента не прыгает. Кнопки — сверху окна, «На высоту» → «Свернуть»; Esc и
+     «Свернуть» — анимацией обратно на место заглушки. Колесо над развёрнутым окном — всегда файлу. */
+  const HVP_TALL_T = { on: () => D.t('На высоту', 'Full height'), off: () => D.t('Свернуть', 'Collapse') };
+  const HVP_TALL_GAP = 8;
+  let hvpTallNow = null; // { fig, ph, off, esc, onRz }
+  function hvpTallBox(r) {
+    const s = [...document.querySelectorAll(D.sync.SYNC_SCROLLER)].find((x) => x.querySelector(D.sync.SYNC_ROW) && x.getBoundingClientRect().height > 0);
+    const sr = s?.getBoundingClientRect();
+    const top = (s ? D.bm.bmBox(s).t : 0) + HVP_TALL_GAP;
+    let bottom = sr ? Math.min(innerHeight, sr.bottom) : innerHeight;
+    const p = document.querySelector(SEL.prompt)?.getBoundingClientRect();
+    let over = !!(p?.width && p.height && p.left < r.right && p.right > r.left && p.top > top + 120);
+    /* Проверяющий 16.12 (живой стенд, сессия не в сети): карточка claude.ai вместо поля — «Ваш компьютер больше не
+       подключен…», баннер архива — лежит слоем выше ленты и закрывала низ окна. Окно кончается над колонкой поля. */
+    const card = [...document.querySelectorAll(`${SEL.promptOffline}, ${SEL.promptStandIn}`)]
+      .map((n) => (n.closest(SEL.composerCol) || n).getBoundingClientRect())
+      .filter((c) => c.width && c.height && c.left < r.right && c.right > r.left && c.top > top + 120)
+      .sort((a, b) => a.top - b.top)[0];
+    if (card) { bottom = Math.min(bottom, card.top); over = false; } else if (over) bottom = Math.max(bottom, Math.min(innerHeight, p.bottom));
+    bottom -= HVP_TALL_GAP;
+    return { top: Math.round(top), h: Math.max(160, Math.round(bottom - top)), veil: over ? Math.max(0, Math.round(bottom - p.top + HVP_TALL_GAP)) : 0 };
+  }
+  // Место окна в координатах окна браузера; o — сдвиг начала fixed (предок с transform или contain делает начало своим).
+  const hvpTallCss = (o, x) => ({ left: `${x.left - o.x}px`, top: `${x.top - o.y}px`, width: `${x.w}px`, height: `${x.h}px` });
+  function hvpTallGo(now, from, to, cb) {
+    Object.assign(now.fig.style, hvpTallCss(now.off, to));
+    const m = D.motion(240);
+    if (!m.duration) { cb?.(); return; }
+    now.anim?.cancel();
+    now.anim = now.fig.animate([hvpTallCss(now.off, from), hvpTallCss(now.off, to)], { duration: m.duration, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    now.anim.finished.then(() => cb?.(), () => {});
+  }
+  function hvpTallBtn(fig, on) {
+    const b = fig.querySelector('.eo-hvp-btn[data-eo-hvp="tall"]');
+    if (!b) return;
+    const label = on ? HVP_TALL_T.off() : HVP_TALL_T.on();
+    b.replaceChildren(hvIcon(on ? 'fold' : 'tall', 14), label);
+    b.title = label;
+    b.setAttribute('aria-pressed', String(on));
+    if (fig.eoLive) { fig.eoLive.tall = on; fig.eoLive.arm(on); }
+  }
+  function hvpTall(fig, on) {
+    if (!on) { if (hvpTallNow?.fig === fig) hvpTallClose(); return; }
+    if (hvpTallNow) hvpTallClose(true);
+    const r = fig.getBoundingClientRect();
+    if (!r.width) return;
+    const ph = document.createElement('div');
+    ph.className = 'eo-hvp-hole';
+    ph.style.height = `${Math.round(r.height)}px`;
+    fig.before(ph);
+    fig.classList.add('eo-tall');
+    html.classList.add('eo-hvp-tall-on'); // фейд ленты снят, пока окно на высоту (CSS 42б)
+    Object.assign(fig.style, { left: '0px', top: '0px', width: `${r.width}px`, height: `${r.height}px` });
+    const z = fig.getBoundingClientRect();
+    const now = hvpTallNow = { fig, ph, off: { x: z.left, y: z.top } };
+    const b = hvpTallBox(r);
+    fig.style.setProperty('--eo-hvp-veil', `${b.veil}px`);
+    html.classList.toggle('eo-hvp-tall-pole', b.veil > 0); // окно над полем ввода: «⌄» и ручки поля прячем (CSS 42б)
+    hvpTallBtn(fig, true);
+    hvpBarFit(fig);
+    hvpTallGo(now, { left: r.left, top: r.top, w: r.width, h: r.height }, { left: r.left, top: b.top, w: r.width, h: b.h });
+    now.esc = D.overlay.add({ id: 'hvp-tall', prio: 2042, isOpen: () => hvpTallNow === now && fig.isConnected, close: () => hvpTallClose() });
+    now.onRz = () => {
+      if (hvpTallNow !== now) return;
+      if (!fig.isConnected || !ph.isConnected) { hvpTallClose(true); return; }
+      const p = ph.getBoundingClientRect(), b2 = hvpTallBox(p);
+      fig.style.setProperty('--eo-hvp-veil', `${b2.veil}px`);
+      html.classList.toggle('eo-hvp-tall-pole', b2.veil > 0);
+      Object.assign(fig.style, hvpTallCss(now.off, { left: p.left, top: b2.top, w: p.width, h: b2.h }));
+    };
+    addEventListener('resize', now.onRz, { signal });
+  }
+  function hvpTallClose(fast) {
+    const now = hvpTallNow;
+    if (!now) return;
+    hvpTallNow = null;
+    now.esc?.();
+    removeEventListener('resize', now.onRz);
+    const { fig, ph } = now;
+    hvpTallBtn(fig, false);
+    const done = () => {
+      fig.classList.remove('eo-tall');
+      if (!hvpTallNow) html.classList.remove('eo-hvp-tall-on', 'eo-hvp-tall-pole'); // «⌄» поля — обратно, когда окно уже на месте
+      for (const k of ['left', 'top', 'width', 'height', '--eo-hvp-veil']) fig.style.removeProperty(k);
+      ph.remove();
+      hvpBarFit(fig);
+    };
+    if (fast || !fig.isConnected || !ph.isConnected) { now.anim?.cancel(); done(); return; }
+    const r = fig.getBoundingClientRect(), p = ph.getBoundingClientRect();
+    hvpTallGo(now, { left: r.left, top: r.top, w: r.width, h: r.height }, { left: p.left, top: p.top, w: p.width, h: p.height }, done);
   }
   /* Файл не открылся (превью, просмотр, окно) — адрес помним до перезагрузки вкладки и сами больше не пробуем: плитки
      ленты с ним убираем (карточка на месте), превью у плитки слева не раскрываем. Открыть его снова может только
@@ -656,6 +797,6 @@
     hvpIO, hvpSync, hvpMarkBad, HV_PV_MODE_KEY, get hvpPop() { return hvpPop; },
     get hvpPopT() { return hvpPopT; },
     get hvpWarmOnce() { return hvpWarmOnce; }, set hvpWarmOnce(v$) { hvpWarmOnce = v$; }, hvpCan, hvpPopCol, hvpPopSize,
-    hvpPopOpen, hvpPopClose, hvpLastAt, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle,
+    hvpPopOpen, hvpPopClose, hvpLastAt, hvpWarm, hvColsN, hvColsSync, hvColsToggle, hvColsFit, hvMoreToggle, hvpDup, hvpTall,
   }));
 })();

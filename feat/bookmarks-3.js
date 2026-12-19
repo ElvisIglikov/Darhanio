@@ -3,7 +3,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css, css/59-bookmarks.css, css/62-bookmarks.css.
-// Опоры: D.SEL, D.calm, D.feedRows, D.html, D.moveN, D.outN, D.qsAll, D.signal, D.t,
+// Опоры: D.SEL, D.calm, D.emit, D.feedRows, D.html, D.moveN, D.outN, D.qsAll, D.signal, D.t,
 //   feat/uizoom-2.js (D.uizoom.feedFit, D.uizoom.feedOff, D.uizoom.bmPadKey +13),
 //   feat/bookmarks.js (D.bm.BM_KEY, D.bm.BM_SVG, D.bm.BM_NUM +11),
 //   feat/uizoom.js (D.uizoom.uz, D.uizoom.SHOW_SB, D.uizoom.uzHeadSize +3),
@@ -481,6 +481,7 @@
     D.bm.bmZr = list.length ? D.bm.bmZone(D.feedRows()[0]?.closest(D.sync.SYNC_SCROLLER), ax) : null; // без закладок полосы и приглашений справа нет
     if (D.bm.bmZon) D.bm.bmZdraw();
     bmHoverPlace();
+    D.emit?.('bm:place'); // плитки уже на новых местах, можно мерить вырезы полос
   }
   let bmScrollRaf = null;
   addEventListener('scroll', () => { bmScrollRaf ??= requestAnimationFrame(() => { bmScrollRaf = null; bmPlace(); }); }, { capture: true, passive: true, signal });

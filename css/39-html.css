@@ -229,7 +229,8 @@ html.eo-hv-chat .epitaxy-chat-panel [data-perf-region="transcript"] { visibility
    панели одними значками, подпись — в подсказке: иначе панель в три строки. В ряду из нескольких с «Видом» четыре
    подписи не влезают и в 310 px («Столбиком»: «Вид» один второй строкой) — там значками до 360 px. */
 html[data-eo-hvp-lay="col"] .eo-hvp-row { grid-template-columns: minmax(0, 310px); }
-.eo-hvp-row > .eo-hvp:only-child .eo-hvp-btn[data-eo-hvp="lay"] { display: none; }
+.eo-hvp-row > .eo-hvp:only-child .eo-hvp-btn[data-eo-hvp="lay"],
+.eo-hvp-row > .eo-hvp-hole:first-child + .eo-hvp:last-child .eo-hvp-btn[data-eo-hvp="lay"] { display: none; } /* одна и «На высоту» (заглушка рядом) */
 @container (max-width: 279px) { .eo-hvp-btn { gap: 0; padding: 0 6px; font-size: 0; } }
 @container (max-width: 359px) { .eo-hvp-row > .eo-hvp:not(:only-child) .eo-hvp-btn { gap: 0; padding: 0 6px; font-size: 0; } }
 /* ряд картинок ответа и ряд превью — шире колонки текста, до правого края ленты (--eo-wide ставит content.js,
@@ -251,7 +252,7 @@ html[data-eo-hvp-lay="col"] .eo-hvp-row { grid-template-columns: minmax(0, 310px
 .eo-hvp-cap span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--cds-text-secondary, rgba(255, 255, 255, 0.6)); }
 .eo-hvp-cap span:empty { display: none; }
 /* Панель над карточкой (content.js hvpBar): приглушена до наведения на карточку, как остальные панели (раздел 60). */
-.eo-hvp-bar { display: flex; flex-wrap: wrap; gap: 4px; opacity: 0.4; transition: opacity 0.2s ease; }
+.eo-hvp-bar { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow: hidden; opacity: 0.4; transition: opacity 0.2s ease; }
 .eo-hvp:is(:hover, :focus-within) .eo-hvp-bar { opacity: 1; }
 .eo-hvp-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 0; border-radius: 7px;
   background: rgba(255, 255, 255, 0.08); color: var(--cds-text-primary, #eee); font: 12px/1 var(--cds-font-sans, system-ui, sans-serif); cursor: pointer; }
@@ -259,6 +260,33 @@ html[data-eo-hvp-lay="col"] .eo-hvp-row { grid-template-columns: minmax(0, 310px
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-btn { background: rgba(0, 0, 0, 0.06); color: rgba(0, 0, 0, 0.8); }
 html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp-btn:is(:hover, :focus-visible) { background: rgba(0, 0, 0, 0.12); }
 [data-eo-hvp-src] { display: none !important; }
+/* 16.12: панель — одна строка; подписи не влезают (меряет feat/html-2.js
+   hvpBarFit) — одни значки, подпись в подсказке. Селектор длиннее правила шрифта ленты в css/61-themes.css. */
+.eo-hvp-btn { flex: none; }
+.eo-hvp > .eo-hvp-bar.eo-ico > .eo-hvp-btn { gap: 0; padding-inline: 6px; font-size: 0; }
+/* 16.12 «Окном» — вид по умолчанию (html[data-eo-hvp-lay=okno], feat/html-2.js hvpLay): каждая HTML — окно во всю ширину ряда, высота — около
+   половины окна браузера, страница внутри со своей прокруткой. */
+html[data-eo-hvp-lay="okno"] .eo-hvp-row { grid-template-columns: minmax(0, 1fr); }
+html[data-eo-hvp-lay="okno"] .eo-hvp-media { aspect-ratio: auto; height: clamp(240px, 48vh, 720px); }
+/* «На высоту» (feat/html-2.js hvpTall): окно — fixed на всю высоту колонки ленты, место и размер ставит скрипт; в ряду —
+   заглушка .eo-hvp-hole. Над полем ввода окно чуть прозрачно (маска на нижние --eo-hvp-veil px): поле просвечивает. */
+.eo-hvp-hole { min-width: 0; }
+.eo-hvp.eo-tall { position: fixed; z-index: calc(var(--eo-z-viewer) - 9); box-sizing: border-box; margin: 0; padding: 8px;
+  border: 1px solid var(--eo-hvp-tall-line); border-radius: 12px; background: var(--eo-g-pop, var(--eo-hvp-tall-bg));
+  -webkit-mask-image: linear-gradient(var(--eo-mask-on) calc(100% - var(--eo-hvp-veil, 0px)), var(--eo-mask-veil) calc(100% - var(--eo-hvp-veil, 0px)));
+  mask-image: linear-gradient(var(--eo-mask-on) calc(100% - var(--eo-hvp-veil, 0px)), var(--eo-mask-veil) calc(100% - var(--eo-hvp-veil, 0px))); }
+/* Фейд ленты (css/20-feed.css, раздел 25) — маска на всей прокрутке: под полем ввода она пустая и делает ленту слоем ниже
+   поля. Пока окно «На высоту» открыто — фейда нет: окно целиком видно и лежит поверх поля. */
+html.eo-hvp-tall-on .epitaxy-chat-panel [data-epitaxy-behind-title-bar="scroller"] { -webkit-mask-image: none; mask-image: none; }
+/* Кнопка «⌄» за «+» и ручки поля (.eo-plead 52, .eo-fbar и .eo-grip 51 — в body, слоем выше колонки чата) лежали поверх
+   окна, поднятого над полем ввода. Пока окно над полем (html.eo-hvp-tall-pole, feat/html-2.js hvpTall) — невидимы, место
+   и размеры те же (по ним меряют), как при переносе файлов (css/29-dock.css); после «Свернуть» и Esc — снова видны. */
+html.eo-hvp-tall-pole :is(.eo-plead, .eo-fbar, .eo-grip) { visibility: hidden; }
+.eo-hvp.eo-tall .eo-hvp-media { flex: 1 1 auto; height: auto; min-height: 0; aspect-ratio: auto; }
+.eo-hvp.eo-tall .eo-hvp-bar { opacity: 1; }
+.eo-hvp.eo-tall .eo-hvp-cap { display: none; }
+html:is([data-mode="light"]:not([data-eo-theme]), [data-eo-theme="light"]) .eo-hvp.eo-tall { background: var(--eo-hvp-tall-bg-light); border-color: var(--eo-hvp-tall-line-light); }
+
 /* У плитки слева: превью файла сразу, без шапки — правее колонки, на всю высоту окна; место и размер ставит
    content.js (hvpPopOpen). Скрытые превью — кэш (рамка грузится и живёт невидимой), показ — класс eo-on. */
 /* превью —

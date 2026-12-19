@@ -274,7 +274,7 @@
         let ctx = r.match ? r.match(c) : c;
         if (!ctx) continue;
         if (typeof ctx !== 'object') ctx = c;
-        for (const it of r.items(ctx) || []) if (it && !it.sep) list.push({ r, it, ctx });
+        for (const it of r.items(ctx) || []) if (it && (!it.sep || it.top)) list.push({ r, it, ctx }); // sep с top — полоса внутри нашего блока
       } catch (err) { reportError(err); }
     }
     if (!list.length) return;
@@ -283,6 +283,21 @@
     const nodes = [], placed = [];
     for (const x of list) {
       const { after } = x.it;
+      // node — своя готовая строка (ряд «Скрины − 100 % +»), lead — она первой в меню, над всеми нашими пунктами;
+      // sep с top — полоса внутри нашего верхнего блока.
+      if (x.it.node || x.it.sep) {
+        const n = x.it.sep ? sepOf(menu) : x.it.node();
+        n.setAttribute('data-eo-inject', `${x.r.id}:${x.it.id ?? ''}`);
+        if (x.it.node) { // по линии родных пунктов: их отступы, зазор и ширина значка
+          const cs = getComputedStyle(tpl), ic = tpl.querySelector('svg, [data-cds="Icon"]')?.getBoundingClientRect();
+          Object.assign(n.style, { paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, columnGap: cs.columnGap !== 'normal' ? cs.columnGap : '', fontSize: cs.fontSize });
+          const mine = n.querySelector(':scope > svg:not(.eo-ctx-mark)');
+          if (mine && ic?.width) Object.assign(mine.style, { width: `${ic.width}px`, height: `${ic.height}px` });
+        }
+        if (x.it.lead) n.setAttribute('data-eo-lead', '');
+        nodes.push(n);
+        continue;
+      }
       if (!after) { nodes.push(make(menu, tpl, x)); continue; }
       const n = make(menu, after.matches(SEL.menuItem) ? after : tpl, x);
       n.eoAfter = after;
@@ -290,8 +305,38 @@
       placed.push(n);
     }
     if (nodes.length) putTop(menu, own, nodes);
+    const lead = nodes.filter((n) => n.hasAttribute('data-eo-lead'));
+    if (lead.length) menu.querySelector('[data-eo-mi-top]:not([data-eo-lead])')?.before(...lead); // и над «Добавить закладку»
+    lineUp(menu, nodes);
     shown.set(menu, nodes.concat(placed));
     keysOn();
+  }
+  /* своя строка (ряд «Скрины») и старый
+     пункт закладки (feat/bookmarks-2.js) — значок и подпись по линии наших пунктов: сдвиг по замеру, не по числам. */
+  function lineUp(menu, nodes = shown.get(menu) || []) {
+    const ref = nodes.find((n) => n.matches('[role="menuitem"]') && n.querySelector('.eo-mi-icon'));
+    if (!ref) return;
+    const textAt = (el, skip) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        const t = w.currentNode;
+        if (!t.nodeValue.trim() || skip?.contains(t)) continue;
+        const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().left;
+      }
+      return null;
+    };
+    const ri = ref.querySelector('.eo-mi-icon'), a = ri.getBoundingClientRect(), at = textAt(ref, ri);
+    if (!a.width || at == null) return;
+    const fix = (el, ic) => {
+      const b = ic?.getBoundingClientRect();
+      if (!b?.width) return;
+      el.style.paddingLeft = `${parseFloat(getComputedStyle(el).paddingLeft) + a.left + a.width / 2 - (b.left + b.width / 2)}px`;
+      const bt = textAt(el, ic);
+      if (bt != null) ic.style.marginRight = `${(parseFloat(getComputedStyle(ic).marginRight) || 0) + at - bt}px`;
+    };
+    for (const n of nodes) if (n.hasAttribute('data-eo-lead')) fix(n, n.querySelector(':scope > svg:not(.eo-ctx-mark)'));
+    const bm = menu.querySelector('[data-eo-bm-item]:not([data-eo-inject])');
+    if (bm && !bm.eoLined) { bm.eoLined = true; fix(bm, bm.querySelector('.eo-mi-icon') || bm.querySelector('svg')); }
   }
   function putTop(menu, own, nodes) {
     const sep = menu.querySelector('[data-eo-mi-topsep]'); // старый блок miTop — встаём над его полосой
@@ -630,5 +675,5 @@
     fitRo?.disconnect(); fitMo?.disconnect(); fitOpen?.disconnect();
     for (const p of [...fitPos.keys()]) fitOff(p); // старая копия уходит — меню на месте base-ui, без наших переменных
   });
-  D.menu.inject = { add, sep: sepOf, aim: aimOpen, isChev, fit };
+  D.menu.inject = { add, sep: sepOf, aim: aimOpen, isChev, fit, lineUp };
 })();

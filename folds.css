@@ -1,18 +1,29 @@
 /* Darhanio — свёртки <details> в ответах Claude (folds.js). */
 
+/* Ступени вложенности: каждый уровень
+   свёрток — на ступень правее предыдущего, текст тела — под подписью своей головы. Головы и тела стоят рядом, не друг
+   в друге, — глубину кладёт folds.js (DEEP): --eo-fold-d в style головы (0 — верхняя) и узла тела (≥ 1). Ступень
+   --eo-fold-step — 4 px до стрелки и 0.75em на стрелку: 16 px при тексте 16 px, 15,25 — при 15, пять уровней — 80 px.
+   Длина зарегистрирована (@property): em считается один раз — у ответа, а не у каждого узла (у h1 и <pre> в теле и у
+   крупной головы свой кегль — ступень та же). Отступы — ниже: «Заголовок» (стрелка и подпись), «Тело раскрытой свёртки». */
+@property --eo-fold-step { syntax: '<length>'; inherits: true; initial-value: 16px; }
+:is([data-cds="Prose"], [data-cds="AssistantMessage"], [data-testid="assistant-message"], .font-claude-response) { --eo-fold-step: calc(4px + 0.75em); }
+
 /* Сырые теги и тело закрытой свёртки не видны. */
 [data-eo-fold-raw],
 [data-eo-fold-body="closed"] { display: none !important; }
 
-/* Заголовок: ▸/▾ и подпись из атрибута (в копию текста не идёт); длинная подпись переносится под текст, не под стрелку. */
+/* Заголовок: ▸/▾ и подпись из атрибута (в копию текста не идёт); длинная подпись переносится под текст, не под стрелку.
+   Стрелка — ::before шириной в ступень без 4 px (была «▸ » в подписи: её ширина — от шрифта, подпись вставала не там,
+   где текст тела): подпись и её перенос — ровно на ступень правее края головы, там же текст тела и головы вложенных. */
 [data-eo-fold-head] {
   display: block;
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
   margin: 6px 0;
-  padding: 2px 8px 2px calc(4px + 0.9em);
-  text-indent: -0.9em;
+  padding: 2px 8px 2px var(--eo-fold-step);
+  text-indent: calc(4px - var(--eo-fold-step));
   border-radius: 6px;
   color: inherit;
   font-weight: 600;
@@ -22,6 +33,9 @@
   transition: background-color 0.15s;
 }
 [data-eo-fold-head]::after { content: attr(data-eo-fold-label); }
+/* Пустая — без стрелки (подпись с 4 px, как была), у крупной стрелка своя (ниже). */
+[data-eo-fold-head]:not([data-eo-fold-big], [data-eo-fold-empty])::before { content: "▸"; display: inline-block; width: calc(var(--eo-fold-step) - 4px); text-indent: 0; }
+[data-eo-fold-head="open"]:not([data-eo-fold-big], [data-eo-fold-empty])::before { content: "▾"; }
 [data-eo-fold-head]:hover { background: rgba(127, 127, 127, 0.14); }
 [data-eo-fold-head]:active { background: rgba(127, 127, 127, 0.24); }
 [data-eo-fold-head]:focus-visible { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 1px; }
@@ -30,7 +44,7 @@
 /* Крупная голова «💬 …» и «❗ ЖДЁТ ТЕБЯ — N»: кегль в полтора раза, ▸/▾ своим ::before вне
    плашки, плашка — свой span по ширине подписи (folds-paint.js pillPaint); цвет текста свой, не меняется.
    все
-   блоки («❓ ЖДЁТ ТЕБЯ», «💬 ОТВЕЧАЮ», «🔨 ДЕЛАЮ», с 11.12 и «⏸ ВИСИТ» — folds-paint.js BIG_WORDS) — в одной спокойной
+   блоки (с 16.12 «🟢 ДЕЛАЕМ», «❓ ВОПРОСЫ», «💬 ОТВЕЧАЮ», «🔨 В РАБОТЕ», «⏸ ВИСИТ» — folds-paint.js BIG_WORDS) — в одной спокойной
    рамке цвета текста, не акцента темы (у Полночи акцент терракотовый — рамка выходила красной). */
 [data-eo-fold-head][data-eo-fold-big] {
   display: flex;
@@ -74,7 +88,7 @@
 [data-eo-fold-head][data-eo-fold-big]:active::after,
 [data-eo-fold-head][data-eo-fold-big]:active > [data-eo-fold-pill] { background-color: color-mix(in srgb, currentColor 15%, transparent); }
 /* («нужна какая-то эмоция, которая иллюстрирует, что работа прямо сейчас делается»):
-   «🔨 ДЕЛАЮ» последнего ответа (folds.js WORK) — молоток стучит: картинка SVG с эмодзи и своей анимацией слева в плашке,
+   «🔨 В РАБОТЕ» (и прежний «ДЕЛАЮ») последнего ответа (folds-paint.js WORK) — молоток стучит: картинка SVG с эмодзи и своей анимацией слева в плашке,
    в подписи значка нет. Анимация внутри картинки — главный поток не будит; «уменьшить движение» — молоток стоит. */
 [data-eo-fold-head][data-eo-fold-big][data-eo-fold-work]::after,
 [data-eo-fold-head][data-eo-fold-big][data-eo-fold-work] > [data-eo-fold-pill] {
@@ -93,8 +107,9 @@
 [data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]:is(:hover, :active)::after,
 [data-eo-fold-head][data-eo-fold-big][data-eo-fold-empty]:is(:hover, :active) > [data-eo-fold-pill] { background-color: color-mix(in srgb, currentColor 7%, transparent); }
 
-/* Строка «Развернуть» ⇄ «Свернуть» сверху ответа (одна кнопка, снизу нет);
-   подписи — из атрибута, лишняя кнопка — hidden (folds.js barPaint). */
+/* Строка «Развернуть» ⇄ «Свернуть» прямо над первой свёрткой ответа (одна
+   кнопка, снизу нет; 16.12 17:59 — не в начале ответа, а над свёртками, feat/folds-whole.js barPlace);
+   подписи — из атрибута, лишняя кнопка — hidden (feat/folds-whole.js barPaint). */
 [data-eo-fold-all][hidden] { display: none !important; }
 [data-eo-fold-all="bar"] {
   display: flex;
@@ -106,6 +121,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* 16.12 (проверяющий): строка над свёртками посреди ответа — воздух сверху как под волной (16 px): отступы Prose у claude.ai
+   идут через margin-top, у строки он 2 px — она липла к тексту выше. Под волной и первой в ответе — как было. */
+:not([data-eo-wave], [data-eo-wave-raw]) + [data-eo-fold-all="bar"] { margin-top: var(--eo-sp-8); }
 [data-eo-fold-all="bar"][data-eo-fold-all-end] { margin: 12px 0 2px; }
 [data-eo-fold-all]:not([data-eo-fold-all="bar"]) {
   color: var(--cds-text-accent, rgb(245, 158, 11));
@@ -123,25 +141,26 @@
 /* Цены в таблицах — одной строкой; метку ставит folds.js. */
 :is(td, th)[data-eo-nowrap] { white-space: nowrap !important; }
 
-/* Тело раскрытой свёртки — тонкая линия под стрелкой и отступ; у свёртки со вложенными своей линии нет. */
+/* Тело раскрытой свёртки — только отступ: линии нет, рамки тоже — прозрачная рамка
+   1,5 px округлялась Chrome до целых px, и текст вставал на полпикселя левее подписи головы.
+   Ступени (шапка файла): узел тела глубины d (--eo-fold-d) — (d − 1) ступеней полем и ступень отступом: текст ровно на
+   d ступеней, под подписью своей головы; вложенная голова глубины d — на d ступеней. */
 [data-eo-fold-body="open"]:not([data-eo-fold-raw], [data-eo-fold-head]) {
-  margin-left: 7px !important;
-  margin-inline-start: 7px !important;
-  padding-left: 10px !important;
-  padding-inline-start: 10px !important;
-  border-left: 1.5px solid color-mix(in srgb, currentColor 45%, transparent) !important;
-  margin-top: 0 !important;      /* полоса сплошная: вместо полей между узлами — внутренние отступы */
+  margin-left: calc((var(--eo-fold-d, 1) - 1) * var(--eo-fold-step)) !important;
+  margin-inline-start: calc((var(--eo-fold-d, 1) - 1) * var(--eo-fold-step)) !important;
+  padding-left: var(--eo-fold-step) !important;
+  padding-inline-start: var(--eo-fold-step) !important;
+  border-left: 0 !important;
+  margin-top: 0 !important;      /* тело сплошное: вместо полей между узлами — внутренние отступы */
   margin-bottom: 0 !important;
   padding-top: 0.35em !important;
   padding-bottom: 0.35em !important;
 }
-:is(ul, ol)[data-eo-fold-body="open"]:not([data-eo-fold-raw], [data-eo-fold-head]) { padding-left: calc(10px + 1.5em) !important; padding-inline-start: calc(10px + 1.5em) !important; }
-[data-eo-fold-head][data-eo-fold-body="open"] { margin-left: 17px; }
-[data-eo-fold-body="open"][data-eo-fold-flat] { border-left-color: transparent !important; }
+:is(ul, ol)[data-eo-fold-body="open"]:not([data-eo-fold-raw], [data-eo-fold-head]) { padding-left: calc(var(--eo-fold-step) + 1.5em) !important; padding-inline-start: calc(var(--eo-fold-step) + 1.5em) !important; }
+[data-eo-fold-head][data-eo-fold-body="open"] { margin-left: calc(var(--eo-fold-d, 1) * var(--eo-fold-step)); }
 
-/* Без полосы слева и без серого текста: у тела свёртки и у цитаты внутри неё — ни линии,
-   ни приглушённого цвета; отступ остаётся. */
-[data-eo-fold-body="open"]:not([data-eo-fold-raw], [data-eo-fold-head]) { border-left-color: transparent !important; }
+/* Без полосы слева и без серого текста: у тела свёртки рамки нет (выше), у цитаты внутри
+   неё — ни линии, ни приглушённого цвета; отступ остаётся. */
 blockquote[data-eo-fold-body="open"],
 [data-eo-fold-body="open"] blockquote {
   border-left: 0 !important;
@@ -214,6 +233,8 @@ html:not([data-eo-waves-off]) :is([data-eo-wave], [data-eo-wave-raw]) + [data-eo
 }
 [data-eo-wave]::after { -webkit-mask-position: right center; mask-position: right center; }
 [data-eo-wave] > span::before { content: attr(data-eo-wave-time); }
+/* подпись «N минут назад» ловит мышь — точное время подсказкой (title, feat/folds-feed.js newMark); линия — нет. */
+[data-eo-wave] > span { pointer-events: auto; cursor: default; }
 /* скрыты правой кнопкой по линии или в меню тем → «Дополнительно» (content.js раздел 59). */
 /* родная черта «Новые» прямо над нашей линией — одна черта «Новые · ЧЧ:ММ» (feat/folds-feed.js newPaint): родную
    прячем, пока наши линии видны; волны выключены — видна родная. Одно правило с выключенными линиями: у родной бывает
@@ -274,8 +295,10 @@ html[style*="--eo-wave-a"] [data-eo-wave] { opacity: var(--eo-wave-a); }
   text-decoration-color: var(--cds-text-accent, rgb(245, 158, 11));
 }
 [data-eo-ans-hot] { cursor: pointer !important; }
-/* В голове-свёртке пункта подпись — ::after головы: кнопки — за ней (flex, order). */
-[data-eo-fold-head][data-eo-ans-item] { display: flex; align-items: baseline; }
+/* В голове-свёртке пункта подпись — ::after головы: кнопки — за ней (flex, order). Стрелка ::before — сама в ряду:
+   голова с 4 px и без отрицательного отступа строки, подпись — на ступень правее края («Ступени», шапка файла). */
+[data-eo-fold-head][data-eo-ans-item] { display: flex; align-items: baseline; padding-left: 4px; text-indent: 0; }
+[data-eo-fold-head][data-eo-ans-item]::before { flex: none; }
 [data-eo-fold-head][data-eo-ans-item] > [data-eo-ans=""] { order: 1; flex: none; }
 li[data-eo-ans-opt] { cursor: pointer; border-radius: 4px; transition: background-color 0.15s; }
 li[data-eo-ans-opt]:hover { background: rgba(127, 127, 127, 0.14); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }

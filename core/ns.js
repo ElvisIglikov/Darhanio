@@ -186,6 +186,8 @@
     // Сессия Remote Control не в сети (живой стенд 15.12): поля нет, в колонке поля карточка claude.ai «Ваш компьютер больше не
     // подключен к этой сессии» с кнопкой «Новая сессия»; [data-composer-stand-in] у неё нет — сторож (noBox), r-oflajn
     promptOffline: '.epitaxy-chat-panel [data-code-composer-column] [data-error-card-headline]',
+    // Колонка поля ввода целиком (поле, карточка «не в сети», баннер архива): низ окна HTML «На высоту» — над её карточкой (feat/html-2.js hvpTallBox)
+    composerCol: '.epitaxy-chat-panel [data-code-composer-column]',
     // Подпись ряда сессии в левом списке, скрытая от поиска по странице: « Remote Control · Не в сети» — feat/dock.js offlineHold
     rowNote: '[data-find-omitted]',
     rowLink: 'a[href*="/session_"]',

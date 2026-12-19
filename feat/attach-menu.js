@@ -37,7 +37,6 @@
      сообщения. Открыл меню claude.ai (карточка ответа) — наши пункты в нём сверху (cardMenuItem). Слушаем на всплытии у
      window — последними: событие никто не погасил (preventDefault) — значит, встало бы меню Chrome. */
   const MEDIA_ATT = ':is([data-cds="MessageAttachmentsImage"], [data-cds="MessageAttachmentsVideo"])';
-  const SHOT_TIP = () => D.t('Скрины в ленте', 'Feed screenshots'); // «Размер ›»
   const MEDIA_IMG = '[data-cds="MessageAttachmentsImage"]';
   const mediaAllIcon = () => {
     const t = document.createElement('template');
@@ -180,12 +179,12 @@
       opt.sel && item(D.menu.svg('<path d="M4.5 10.5 8 14l7.5-8"/>'), D.t('Выбрать', 'Select'), () => { D.select.selEnter(); D.select.selSet(opt.sel, true); }), // раздел 63
       // скрин сообщения в ленте (не картинка Claude) — «Размер ›», в нём строка «Скрины − 100 % +» (та же, что в меню
       // «Масштаб», feat/uizoom-2.js)
-      ...(opt.att ? [{ sep: true }, { icon: D.hv.hvIcon('shotSize', 16), label: D.t('Размер', 'Size'), tip: SHOT_TIP(), sub: [], build: (sub) => sub.append(D.uizoom.shotRow()) }] : []),
+      // ряд «Скрины» — первым в меню (build ниже), не в «Размер ›»
       // Номера скрыты в списке — вернуть их здесь (как «Номер скрина…» у плитки поля).
       ...(opt.num && D.cn.numCfg.listOff ? [{ sep: true }, item(C.num, D.t('Номер скрина…', 'Screenshot number…'), () => D.viewer.numMenu({ n: opt.num, where: 'list' }, x, y))] : []),
     ];
     const head = self.n ? `${isV ? D.t('Видео', 'Video') : /^\d/.test(self.n) ? D.t('Скрин', 'Screenshot') : D.t('Картинка', 'Image')} ${self.n}` : isV ? D.t('Видео', 'Video') : D.t('Картинка', 'Image');
-    const { el } = D.menu.open({ id: 'media', at: { x, y }, head, items });
+    const { el } = D.menu.open({ id: 'media', at: { x, y }, head, items, build: opt.att ? (m) => m.prepend(D.uizoom.shotRow(), D.el('div', { class: 'eo-ctx-sep' })) : undefined });
     // Пункты без id: data-eo-item поменял бы ключи снимков (вид тот же). Метка закладки (первый пункт) — по ней bmCtxItem
     // (feat/bookmarks.js) не ставит второй, files.js ставит наши пункты под ним.
     if (opt.bm) el.querySelector('.eo-ctx-item:not([data-eo-item="hmon"])')?.setAttribute('data-eo-bm-item', ''); // «Второй экран» — над ней
@@ -212,13 +211,15 @@
       return { self, all: card ? [] : hit.all.map(mediaFile).filter(Boolean), sel: card ? null : sel, card };
     },
     items: ({ self, all, sel, card }) => [
+      //
+      // ряд «Скрины − 100 % +» — первым, прямо в меню, без «Размер ›»; под ним закладка и «Второй экран», полоса.
+      !card && { id: 'shot-row', node: D.uizoom.shotRow, lead: true },
       ...(self.kind === 'I' && self.href ? D.hvMon.items({ img: self.href }) : []), // «Второй экран» — первым
+      !card && self.kind === 'I' && self.href && { id: 'mon-sep', sep: true, top: true },
       self.kind === 'V' && !card && { id: 'save', icon: svgOf(D.menu.SVG.save), label: D.t('Скачать', 'Download'), run: () => mediaSave(self).then((ok) => { if (!ok) D.ui.toast(D.t('Не вышло скачать', 'Couldn’t download'), 2500); }) },
       { id: 'share', icon: svgOf(D.menu.SVG.share), label: D.t('Поделиться…', 'Share…'), run: () => mediaShare(self), disabled: !self.href, tip: self.href ? undefined : D.t('Файл ещё не готов', 'File not ready yet') },
       all.length > 1 && { id: 'save-all', icon: mediaAllIcon(), label: D.t(`Скачать все (${all.length})`, `Download all (${all.length})`), run: () => mediaSaveAll(all) },
       sel && { id: 'select', icon: svgOf(D.menu.svg('<path d="M4.5 10.5 8 14l7.5-8"/>')), label: D.t('Выбрать', 'Select'), run: () => { D.select.selEnter(); D.select.selSet(sel, true); } },
-      // размер скринов ленты — наше меню со строкой «Скрины − 100 % +» подменю сбоку (feat/uizoom-2.js shotOpen)
-      !card && { id: 'shot-size', icon: D.hv.hvIcon('shotSize', 16), label: D.t('Размер', 'Size'), tip: SHOT_TIP(), more: true, run: D.uizoom.shotOpen },
     ],
   });
   addEventListener('contextmenu', (e) => {

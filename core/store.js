@@ -184,8 +184,8 @@
     return false;
   };
   /* r7-laba: «Разбирать мои сообщения» у новых вкл, остальное — NEW_LOOK ниже.
-     Прежним людям — как было: разбор выкл (пустой ключ раньше и значил «выкл»), два окна
-     вкл. Прежний — тот, у кого уже есть наши ключи (кроме ранних zoom.js и wco.js, и тех, что файлы выше пишут при
+     Прежним людям — как было: два окна вкл (разбор им ставили выкл до 16.12 — метка '5' ниже). Прежний — тот, у кого
+     уже есть наши ключи (кроме ранних zoom.js и wco.js, и тех, что файлы выше пишут при
      загрузке). Решаем один раз — метка darhanio.mig. */
   D.KEYS.add('yadro', { 'darhanio.mig': { where: 'local' } });
   D.KEYS.add('temy', { 'darhanio.lab.sync': { where: 'local' } }); // feat/sync.js
@@ -210,7 +210,6 @@
   const all = mig == null ? read(localStorage, '', () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))) || [] : [];
   const old = mig != null || all.some((k) => k.startsWith('darhanio.') && !/^darhanio\.(zoom|wco-|reloaded)/.test(k));
   if (mig == null) {
-    if (old && raw('darhanio.improve') == null) put(localStorage, 'darhanio.improve', '0');
     if (old && raw('darhanio.lab.sync') == null) put(localStorage, 'darhanio.lab.sync', '1');
     if (!old) { // r11-temy: новому — окно выбора темы (feat/themes-first.js) и вид автора (NEW_LOOK)
       put(localStorage, 'darhanio.temy.first', 'ask');
@@ -246,6 +245,22 @@
   if (!(+mig >= 4)) {
     if (raw('darhanio.chatDay') == null) put(localStorage, 'darhanio.chatDay', '1');
     put(localStorage, 'darhanio.mig', '4');
+  }
+  /* 16.12: один раз (метка '5') прежним — то, что новый получает сразу.
+     – «Разбирать мои сообщения»: '0' прежним молча ставил r7-laba (11.12), не они сами. Свой «Выкл» (меню, «Не сейчас» в
+       окне согласия) пишет тот же '0' в тот же ключ, их не различить — '0' снимаем у всех: пустой ключ — вкл, как у нового
+       (магазинная сборка при первом длинном сообщении спросит согласие, feat/improve.js).
+     – вид автора (NEW_LOOK) — где ключа нет: папка сверху, название чата скрыто, две колонки плиток, вид просмотрщика.
+       Свой выбор папки, колонок и вида — ключ со значением, его не трогаем; «название показывать» и сброс вида
+       просмотрщика ключ удаляют — не различить, получат вид автора. «Лаборатория» и имя по дате здесь не трогаем: прежним
+       их уже включили метки 1, 2 и 4, нет ключа — значит, выключил сам. Масштаб 130 % прежним не пишем: «прежнему — 100 %»
+       (r11-temy, zoom.js) держит и зона levaya/umolch-novyj — менять вместе, отдельным решением.
+     Сменил после метки — так и остаётся. */
+  const LOOK_OLD = ['darhanio.folder.pos', 'darhanio.title.off', 'darhanio.hv.cols', 'darhanio.viewer-look'];
+  if (!(+mig >= 5)) {
+    if (raw('darhanio.improve') === '0') put(localStorage, 'darhanio.improve', null);
+    if (old) for (const k of LOOK_OLD) if (raw(k) == null) put(localStorage, k, NEW_LOOK[k]);
+    put(localStorage, 'darhanio.mig', '5');
   }
   // После очистки данных сайта NEW_LOOK уже занял место вида просмотрщика. Копия из расширения важнее
   // стартового значения, но не прежнего выбора и не правки, сделанной за время чтения chrome.storage.

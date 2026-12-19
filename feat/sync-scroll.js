@@ -292,7 +292,34 @@
   }
 
   // Ведомое ставит ленту — и помнит, куда (после округления браузером): её scroll — не жест человека.
-  const syncSet = (s, v) => { s.scrollTop = v; D.sync.syncSt.wrTop = s.scrollTop; };
+  // предохранитель качелей на единственной
+  // записи ведомого. Разворот — наш шаг против нашего прошлого шага или против того, куда ленту сдвинул сам claude.ai
+  // (прилипание к низу при потоковом ответе против «держать якорь»), оба больше 20 px. Три разворота за 1 с — качели:
+  // догон и «держать якорь» снимаем, 600 мс не пишем; новый якорь ведущего — догон заново.
+  const syncSet = (s, v) => {
+    const st = D.sync.syncSt, now = performance.now();
+    if (now < (st.jitUntil || 0)) return;
+    const cur = s.scrollTop, d = v - cur, ext = st.wrTop == null ? 0 : cur - st.wrTop;
+    if (Math.abs(d) > 20) {
+      const dir = Math.sign(d);
+      const rev = (st.wrDir && dir === -st.wrDir) || (Math.abs(ext) > 20 && Math.sign(ext) === -dir);
+      st.wrDir = dir;
+      if (rev) {
+        st.revs = (st.revs || []).filter((t) => now - t < 1000);
+        st.revs.push(now);
+        if (st.revs.length >= 3) {
+          st.revs = [];
+          st.jitUntil = now + 600;
+          st.tok++;
+          st.glA = null;
+          D.sync.syncDbg('jitter');
+          return;
+        }
+      }
+    }
+    s.scrollTop = v;
+    st.wrTop = s.scrollTop;
+  };
 
   // Ведущее — окно, где человек последним начал жест прокрутки (во всех окнах вместе). Становится ведущим на первой
   // прокрутке ленты в 150 мс после жеста здесь, если жест новее жеста нынешнего ведущего (хвост инерции старого жеста
@@ -434,6 +461,10 @@
     let pT = null;
     let holdTo = 0;
     let holdFrom = 0;
+    // цель прыгает туда и
+    // обратно — её качает наш же ход (строки ленты здесь то дорисованы, то нет, якорь считается то по строке, то от низа).
+    // Прыжок, обратный прошлому за 400 мс, — качели: 400 мс ходим только вперёд (по ходу ведущего или своему), без разворотов.
+    let jSign = 0, jAt = 0, flipAt = -1e9;
     const hist = [];
     // у верха дождаться поздней вставки в пределах тех же 5 с. В покое только сверка ссылки на
     // список, без покадрового разбора ленты. Смена цели или местный жест снимает ожидание.
@@ -461,6 +492,10 @@
         const lm = st.mvAcc;
         st.mvAcc = 0;
         if (pT !== null && Math.abs(T - pT) > 64 + 4 * lm) {
+          const js = Math.sign(T - pT);
+          if (js === -jSign && now - jAt < 400) { flipAt = now; D.sync.syncDbg('flip'); }
+          jSign = js;
+          jAt = now;
           hist.length = 0;
           holdFrom ||= now;
           if (now - holdFrom < 150) holdTo = now + 50; // цель скачет дольше 150 мс подряд — идём за ней
@@ -480,7 +515,7 @@
           const dir = Math.sign(e);
           const ld = st.glA.a.dir || 0;
           const back = ld ? dir === -ld : st.glDir === -dir;
-          if (!back || ae >= (ld ? 24 : 3)) {
+          if (!back || (now - flipAt >= 400 && ae >= (ld ? 24 : 3))) {
             const vT = hist.length > 1 ? Math.abs(T - hist[0][1]) / Math.max(1, now - hist[0][0]) : 0;
             const cap = Math.max(36, 1.5 * vT * 16.7, 0.1 * ae) * dt / 16.7;
             let mv = e * (1 - (1 - GLIDE) ** (dt / 16.7));

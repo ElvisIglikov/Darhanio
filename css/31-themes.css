@@ -133,6 +133,19 @@ html:is(.eo-dock, .eo-side-sheet)[data-eo-theme^="t-"][data-eo-right="darkest"] 
   background-size: var(--eo-w, 100%) 100vh !important; background-position: right top !important;
   background-repeat: no-repeat !important; background-attachment: fixed !important;
 }
+/* то же правило слева. В новой
+   оболочке claude.ai метка data-eo-lp — на обёртке панели (leftPanel, lpWrap), а поверх неё claude.ai красит токеном
+   панели (--cds-surface-sidebar = --eo-lp-bg, раздел 28) свои слои: aside[data-app-frame-sidebar], шапку
+   header[data-sidebar-top-bar] и тело [data-sidebar-body-boot-fade-off] — свечение обёртки под ними не видно. Как
+   строке вкладок справа, даём им ту же закреплённую за окном картину (--eo-lp-img): ширина панели — --eo-tun-x
+   (tunnelSync, правый край левой панели), у левого края окна. Цвет — тот же тон: прозрачный слой над панелью не
+   удваивает свечение. Выезжающая панель (--eo-tun-x 0) — как прежде, ровным тоном. Без пометки важности: правила
+   claude.ai у этих слоёв слабее по весу (классы модуля, один-два признака). */
+html[data-eo-theme^="t-"][data-eo-left="darkest"] [data-eo-lp] :is(aside, header[data-sidebar-top-bar], [data-sidebar-body-boot-fade-off]) {
+  background-color: var(--eo-lp-bg); background-image: var(--eo-lp-img);
+  background-size: var(--eo-tun-x, 100%) 100vh; background-position: left top;
+  background-repeat: no-repeat; background-attachment: fixed;
+}
 /* Выбранный чат слева — в акценте (отступление от решения 03.12 «выделение цветом пузыря», раздел 36). Полночь — как
    тема 6 (glass-sdk-a .l-rec > div.sel): фон — акцент 8 % в «приподнятом» тоне края, тонкая рамка, полоса акцента 3×20
    со свечением; Океан и новые градиентные — как temy-2: акцент 17 % → 7 %, рамка акцентом. Элемент с фоном строки метит content.js

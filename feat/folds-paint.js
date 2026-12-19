@@ -2,7 +2,7 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
-// Опоры: D.on, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +29),
+// Опоры: D.on, folds.js (D.folds.signal, D.folds.st, D.folds.HEAD +31),
 //   feat/folds-ans.js (D.folds.ansPaint, D.folds.wordsPaint, D.folds.ansHotSet),
 //   kit/toast.js (D.ui.tipOf, D.ui.tipMove, D.ui.tipFocus), feat/folds-whole.js (D.folds.barPlace),
 //   core/ns.js (D.input.kbFocus).
@@ -12,7 +12,7 @@
 // Почему так:
 //   - сердце свёрток: один проход по ответам ленты (find в folds.js) ставит головы и метки тел ровно по тому, что
 //     сейчас в ленте, и снимает ушедшее. Здесь же то, что нужно только ему: подпись крупной головы (BIG_RE,
-//     bigLabel — «❓ ЖДЁТ ТЕБЯ», «💬 ОТВЕЧАЮ», «🔨 ДЕЛАЮ», «⏸ ВИСИТ») и needs —
+//     bigLabel — «🟢 Делаем», «❓ Вопросы», «💬 Отвечаю», «🔨 В работе», «⏸ Висит») и needs —
 //     будить ли проход по записям наблюдателя (сам наблюдатель — feat/folds-start.js).
 //   - распил-2 (10.12): перенос строк 51–71, 766–906, 1337–1395 прежнего folds.js без правок. Замер высоты
 //     для «Свернуть ответ» (ResizeObserver ro) снят вместе с кнопкой.
@@ -27,7 +27,7 @@
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
-    signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL_MIN,
+    signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, DEEP, deep, EMPTY, emptyOf, ALL_MIN,
     WAIT_RE, ANS_ITEM, ANS_OPT, LINE, load, save, remember, known, chosen, own, set, valueOf, rawOf, bareOf, edgesOf, within,
     answers, liveOf, find, makeHead, place,
   } = D.folds;
@@ -41,24 +41,30 @@
      «Отвечаю», «Делаю» и «В работе» — только как голова блока: слово и «— N» или ничего (свёртка «Делаю дальше…» —
      обычная).
      11.12 (r7-visit, висяк должен быть таким же крупным, как остальные блоки): «⏸ ВИСИТ — N» — четвёртый блок ответа
-     (ждут события) — в том же списке BIG_WORDS. */
-  const BIG_WORDS = ['Отвечаю', 'Делаю', 'В\\s+работе', 'Висит'];
-  const BIG_RE = new RegExp(`^(?:💬|[^\\p{L}\\p{N}]*Жд[её]т\\s+тебя(?![\\p{L}])|[^\\p{L}\\p{N}]*(?:${BIG_WORDS.join('|')})(?:\\s*[—–-]\\s*\\d+)?$)`, 'iu');
-  /* Подпись крупной головы — в одном виде, что бы ни написал старый ответ: «❗ ЖДЁТ ТЕБЯ» → «❓ ЖДЁТ ТЕБЯ» (вопрос красный,
-     не восклицательный), «⚙️ В РАБОТЕ» → «🔨 ДЕЛАЮ». Текст ответа не трогаем — только подпись (плашка pillPaint, в копию
-     не идёт). WORK — голова «🔨 ДЕЛАЮ» в последнем ответе ленты: молоток в плашке стучит (картинка фоном, css), значок из текста
-     подписи тогда убран, чтобы молотков не было два.
+     (ждут события) — в том же списке BIG_WORDS.
+     16.12: пять блоков — «🟢 Делаем — N», «❓ Вопросы — N» (прежний «Ждёт тебя»), «💬 Отвечаю», «🔨 В работе»
+     (прежний «Делаю»), «⏸ Висит»; «Делаем» и «Вопросы» — тоже только как голова блока, слово и «— N» или ничего. */
+  const BIG_WORDS = ['Делаем', 'Вопросы', 'Отвечаю', 'Делаю', 'В\\s+работе', 'Висит'];
+  /* любая
+     голова вида «значок Слова — N» («🌙 Пока спишь — 20», «📒 Поправка — 3») — тоже плашка, без списка слов. */
+  const BIG_RE = new RegExp(`^(?:💬|[^\\p{L}\\p{N}]*Жд[её]т\\s+тебя(?![\\p{L}])|[^\\p{L}\\p{N}]*(?:${BIG_WORDS.join('|')})(?:\\s*[—–-]\\s*\\d+)?$|\\p{Extended_Pictographic}\\uFE0F?\\s*\\p{L}[\\p{L}\\s«»"]{0,40}?\\s*[—–]\\s*\\d+$)`, 'iu');
+  /* Подпись крупной головы — в одном виде, что бы ни написал старый ответ: «❗ ЖДЁТ ТЕБЯ» и «Ждёт тебя» → «❓ ВОПРОСЫ» /
+     «❓ Вопросы» (вопрос красный, не восклицательный), «🔨 ДЕЛАЮ» и «⚙️ В РАБОТЕ» → «🔨 В РАБОТЕ» (слово 16.12 17:59 выше;
+     регистр — как в ответе). Текст ответа не трогаем — только подпись (плашка pillPaint, в копию не идёт). WORK — голова
+     «🔨 В работе» (и прежнего «Делаю») в последнем ответе ленты: молоток в плашке стучит (картинка фоном, css), значок из
+     текста подписи тогда убран, чтобы молотков не было два.
      «⏸» пишет без U+FE0F — на плашке он выходил серым значком-текстом рядом с цветными ❓/💬/🔨 (r7-visit, живой
      кадр 11.12): в подписи — цветной «⏸️». */
-  const WAIT_HEAD_RE = /^[^\p{L}\p{N}]*(Жд[её]т\s+тебя)/iu;
+  const WAIT_HEAD_RE = /^[^\p{L}\p{N}]*(Жд[её]т\s+тебя|Вопросы)/iu;
   const WORK_HEAD_RE = /^[^\p{L}\p{N}]*(Делаю|В\s+работе)/iu;
   const VISIT_ICON_RE = /^⏸(?!️)/u;
   const WORK = 'data-eo-fold-work';
+  const caseOf = (w, s) => (w === w.toUpperCase() ? s.toUpperCase() : s); // «ДЕЛАЮ» → «В РАБОТЕ», «Делаю» → «В работе»
   const bigLabel = (t, work) => {
     if (VISIT_ICON_RE.test(t)) return t.replace(VISIT_ICON_RE, '⏸️');
-    if (WAIT_HEAD_RE.test(t)) return t.replace(WAIT_HEAD_RE, '❓ $1');
+    if (WAIT_HEAD_RE.test(t)) return t.replace(WAIT_HEAD_RE, (_, w) => `❓ ${caseOf(w, 'Вопросы')}`);
     if (!WORK_HEAD_RE.test(t)) return t;
-    return t.replace(WORK_HEAD_RE, (_, w) => `${work ? '' : '🔨 '}${w === w.toUpperCase() ? 'ДЕЛАЮ' : 'Делаю'}`);
+    return t.replace(WORK_HEAD_RE, (_, w) => `${work ? '' : '🔨 '}${caseOf(w, 'В работе')}`);
   };
   /* Плашка крупной головы (главный чат 14.12, узкая лента) — свой span из частей: значок, текст, «— N» (или «— N из M»);
      слова — в атрибуте data-eo-fold-t (::before), подпись как есть, textContent головы пустой, как был. Части — head.eoPill.
@@ -227,6 +233,7 @@
       if (!marks.has(n)) marks.set(n, new Map());
       const m = marks.get(n);
       if (name === BODY && m.get(name) === 'closed') return; // закрытая внешняя прячет и раскрытую внутреннюю
+      if (name === DEEP && m.get(name) >= value) return; // ступень узла тела — по самой внутренней свёртке (folds.js DEEP)
       m.set(name, value);
     };
     const heads = new Map();
@@ -240,7 +247,7 @@
     const blanks = new Set();
     const waves = new Map();
     let pending = 0;
-    const works = []; // [голова, свёртка] «🔨 ДЕЛАЮ» по порядку ленты
+    const works = []; // [голова, свёртка] «🔨 В работе» (и прежний «Делаю») по порядку ленты
     const list = answers();
     const live = liveOf(list);
     // При замене ряда одновременно с появлением id
@@ -293,19 +300,23 @@
         // Крупная — стрелка своим ::before (вне плашки), в подписи её нет.
         const big = BIG_RE.test(f.title);
         set(head, BIG, big ? '' : null); // до pillPaint: замер подписи — уже в виде крупной (Astra 5, важно 2)
-        // «🔨 ДЕЛАЮ» (не пустая) — подпись и молоток после прохода: живой — только последний в ленте (works ниже).
+        // «🔨 В работе» и прежний «Делаю» (не пустая) — подпись и молоток после прохода: живой — только последний в ленте (works ниже).
+        // ▸/▾ обычной головы — её ::before шириной в ступень (folds.css, «Ступени»): подпись встаёт ровно на ступень
+        // правее края головы — там же текст её тела и головы вложенных; в подписи стрелки нет.
         if (big && !empty && WORK_HEAD_RE.test(f.title)) works.push([head, f]);
-        else { set(head, WORK, null); set(head, LABEL, big ? bigLabel(f.title) : empty ? f.title : `${open ? '▾' : '▸'} ${f.title}`); pillPaint(head, big && head.getAttribute(LABEL)); }
+        else { set(head, WORK, null); set(head, LABEL, big ? bigLabel(f.title) : f.title); pillPaint(head, big && head.getAttribute(LABEL)); }
         // пустая свёртка без числа: подпись обрезается «…» — фокус с клавиатуры ради подсказки с полным текстом
         // (действия нет, от переключения бережёт folds-start.js:67–69; ревью Astra R-cl-plashka-stroka3, важно 2)
         if (empty) set(head, 'tabindex', head.eoPill ? '0' : null);
         set(head, 'aria-label', f.title);
         if (open && !empty) opened += 1;
         head.eoFold = f;
+        mark(head, DEEP, f.depth);
         for (const n of f.hide) if (n.nodeType === 3) blanks.add(n); else mark(n, RAW, '');
         const nested = kinHeads.size > 0 || f.body.some((n) => heads.has(n));
         for (const n of f.body) {
           mark(n, BODY, open ? 'open' : 'closed');
+          mark(n, DEEP, f.depth + 1);
           if (nested && !inside.has(n)) mark(n, FLAT, '');
           const inner = heads.get(n);
           if (inner) { mark(inner, BODY, open ? 'open' : 'closed'); mark(inner, FLAT, ''); }
@@ -316,9 +327,9 @@
       if (!live(answer)()) ansPaint(answer, folds, heads, ans, ansOpts, ansWords);
       else if (folds.some((f) => WAIT_RE.test(f.title))) ansWait = true;
       // Кнопки «Свернуть ответ» посреди ответа и свёрнутого целиком ответа нет: ответ всегда раскрыт, блоки идут по порядку
-      // Ждёт тебя → Отвечаю → Делаю → Висит. Строка — только если есть что разворачивать: хотя бы одна непустая свёртка.
+      // Делаем → Вопросы → Отвечаю → В работе → Висит. Строка — только если есть что разворачивать: хотя бы одна непустая свёртка.
       if (folds.length >= ALL_MIN && folds.some((f) => !emptyOf(f))) {
-        const placed = barPlace(answer, folds, opened);
+        const placed = barPlace(answer, folds, opened, heads);
         if (placed?.bar) bars.set(answer, placed.bar);
         if (placed?.end) ends.set(answer, placed.end);
       }
@@ -353,8 +364,9 @@
     for (const n of st.marked) {
       const m = marks.get(n);
       for (const name of ATTRS) if (!m?.has(name)) set(n, name, null);
+      if (!m?.has(DEEP)) deep(n, null);
     }
-    for (const [n, m] of marks) for (const [name, value] of m) set(n, name, value);
+    for (const [n, m] of marks) for (const [name, value] of m) if (name === DEEP) deep(n, value); else set(n, name, value);
     st.marked = new Set(marks.keys());
     // Строки-теги: текст прячем пустым nodeValue (только непустой — без лишней записи наблюдателю);
     // тег ушёл — вернуть, если узел всё ещё пуст (React мог вписать новый текст).

@@ -2,11 +2,11 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/70-feed.css.
-// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.onStart, D.signal, D.step, D.t,
+// Опоры: D.KEYS, D.SEL, D.early, D.el, D.html, D.on, D.onStart, D.signal, D.step, D.t,
 //   feat/uizoom-2.js (D.uizoom.uzMidL, D.uizoom.uzMidR, D.uizoom.fieldGap +4),
 //   feat/feed-2.js (D.feed.wavesOn, D.feed.waveAt, D.feed.waveRawAt), core/store.js (D.store.get, D.store.set),
 //   feat/html.js (D.hv.HV_ICONS, D.hv.hvIcon), feat/bookmarks-3.js (D.bm.bmBusy, D.bm.bmLayerEl),
-//   feat/bookmarks.js (D.bm.bmFeed, D.bm.bmBox), kit/toast.js (D.ui.toast), feat/bookmarks-5.js (D.bm.bmBottom),
+//   feat/bookmarks.js (D.bm.bmFeed, D.bm.bmStrip), kit/toast.js (D.ui.toast), feat/bookmarks-5.js (D.bm.bmBottom),
 //   kit/menu-context.js (D.menu.context).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
 // Отдаёт: — (только действия при загрузке).
@@ -14,8 +14,14 @@
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - r26-polya
-//   - поле — от края ленты до текста (D.uizoom.uzMidL / uzMidR, их же меряет колонка луп), по высоте — видимая лента
-//     (D.bm.bmBox: без шапки и поля ввода); правее полосы прокрутки — не поле. Пусто — только там, где под мышью обёртка
+//   - поле — от края ленты до текста (D.uizoom.uzMidL / uzMidR, их же меряет колонка луп), по высоте — вся колонка ленты
+//     (D.bm.bmStrip): от верха колонки (шапка claude.ai не режет — в её полях наша колонка луп) до низа, рядом с полем
+//     ввода тоже; сплошную карточку внизу поперёк полосы (рамка поля шире текста, «не в сети», разрешение, наша панель над
+//     полем) полоса обходит вырезом (cutSet) — над карточкой не обрывается и поверх неё не рисуется; карточка — не поле.
+//     Было — видимая лента (D.bm.bmBox без шапки и поля ввода, 15.12): полосы обрывались над полем и под шапкой —
+//     Щелчки поля ввода и его кнопок
+//     полоса не берёт: поле (.epitaxy-prompt) отсекает D.bm.bmFeed, кнопки — polyaBusy, у края текста — зазор fieldGap.
+//     Правее полосы прокрутки — не поле. Пусто — только там, где под мышью обёртка
 //     во всю колонку (лента, строка, её колонка с полями): узел целиком в поле (чужой значок), ссылка, кнопка, картинка,
 //     колонка сообщения (ряд картинок шире текста заходит в поле справа) — не пусто. Наши колонки (лупы, «Файлы чата»,
 //     закладки), окна и меню отсекает D.bm.bmFeed — то же условие, что у закладки правой кнопкой.
@@ -159,11 +165,11 @@
     a.finished.then(() => { b.style.setProperty('--eo-konv-o', `${to % b.dataset.step}px`); a.cancel(); }, () => {});
   }
 
-  // Поле под точкой: { s — лента, side, l, r, t, b — рамка поля } или null.
+  // Поле под точкой: { s — лента, side, x, y — точка, l, r, t, b — рамка поля, cut — вырезы карточек, o — второе поле (l, r, t, b, cut) } или null.
   function fieldAt(x, y, t) {
     const L = D.uizoom.uzMidL, R = D.uizoom.uzMidR;
     if (L == null || R == null || !(t instanceof Element)) return null;
-    const s = D.bm.bmFeed(x, y, t);
+    const s = D.bm.bmFeed(x, y, t, true); // высоту видимой ленты не сверяем — полосу по высоте меряет bmStrip ниже
     if (!s) return null;
     // открыта панель claude.ai справа (--eo-pane-cut, feat/bookmarks-3.js) — правое поле до её края, не под ней.
     const cut = parseFloat(html.style.getPropertyValue('--eo-pane-cut')) || 0;
@@ -175,22 +181,66 @@
     // Пусто — под обёрткой, что заходит за край текста; узел целиком в поле — чужой значок.
     const tr = t.getBoundingClientRect();
     if (side === 'left' ? tr.right <= L : tr.left >= R) return null;
-    const box = D.bm.bmBox(s);
     /* правая подложка — до края ленты, поверх дорожки прокрутки (была на 8 px короче — щель до правой панели,
        41 px против 48 слева). Попадание мыши — по-прежнему до дорожки (inR выше). */
     // o — рамка второго поля: стрелки идут на обоих
     const lf = { l: sr.left, r: L - GAP }, rt = { l: R + GAP, r: sr.right - cut };
-    return side === 'left' ? { s, side, ...lf, t: box.t, b: box.b, o: rt } : { s, side, ...rt, t: box.t, b: box.b, o: lf };
+    const [own, oth] = side === 'left' ? [lf, rt] : [rt, lf];
+    // По высоте — полоса колонки (D.bm.bmStrip): у каждого поля свои верх и низ.
+    const h = D.bm.bmStrip(s, own.l, own.r);
+    // карточка поперёк полосы (вырез cut: «не в сети», рамка поля шире текста) — не поле: щелчок по ней — её, ленту не уводим
+    if (y < h.t || y > h.b || h.cut.some((c) => x >= c.l && x <= c.r && y >= c.t && y <= c.b)) return null;
+    return { s, side, x, y, ...own, t: h.t, b: h.b, cut: h.cut, o: { ...oth, ...D.bm.bmStrip(s, oth.l, oth.r) } };
   }
 
   // Наведение: указатель — классом на <html> (css/70-feed.css), подложка поля — своим слоем на сторону.
   const hl = {}; // side → слой подложки
-  let hov = null; // поле под мышью при включённом «Вниз по щелчку»
+  let hov = null, offPlace = null; // поле под мышью при включённом «Вниз по щелчку»
   function layer(side) {
     if (hl[side]?.isConnected) return hl[side];
     const el = hl[side] = D.el('div', { class: 'eo-polya', 'aria-hidden': 'true', 'data-eo-side': side });
     document.body.append(el);
     return el;
+  }
+  /* Дыры пути — объединение вырезов непересекающимися прямоугольниками: вырезы могут заходить друг на друга (кнопка на
+     краю карточки), а при evenodd общая часть двух дыр закрасилась бы снова. Полосы по y между краями вырезов, в каждой —
+     слитые отрезки по x; тот же отрезок в соседней полосе ниже — тот же прямоугольник. */
+  function cutHoles(rs) {
+    const ys = [...new Set(rs.flatMap((c) => [c[1], c[3]]))].sort((a, b) => a - b), out = [];
+    let up = [];
+    for (let i = 0; i + 1 < ys.length; i++) {
+      const xs = [];
+      for (const [l, , r] of rs.filter((c) => c[1] <= ys[i] && c[3] >= ys[i + 1]).sort((a, b) => a[0] - b[0])) {
+        if (xs.length && l <= xs.at(-1)[1]) xs.at(-1)[1] = Math.max(xs.at(-1)[1], r);
+        else xs.push([l, r]);
+      }
+      up = xs.map(([l, r]) => {
+        const o = up.find((q) => q[0] === l && q[2] === r);
+        if (o) { o[3] = ys[i + 1]; return o; }
+        const n = [l, ys[i], r, ys[i + 1]];
+        out.push(n);
+        return n;
+      });
+    }
+    return out;
+  }
+  /* Вырез полосы (D.bm.bmStrip, cut): сплошная карточка внизу поперёк полосы («не в сети», рамка поля шире текста) — дыра
+     в подложке и стрелках (clip-path, правило evenodd), полоса обходит карточку и идёт до низа колонки, поверх карточки не
+     рисуется (живой стенд 16.12: обрыв над карточкой «не в сети» оставлял пустой угол —). Кнопки и управление колонки чата на полосе (шапка: «Весь экран», кнопки claude.ai) — тоже вырез: полоса
+     идёт через шапку, кнопки не подкрашивает (гейт вида wf/niz-kraya 16.12). data-eo-cut — вырезы в px окна «l,t,r,b;…» —
+     их сверяет сторож косяков (проверка 15). */
+  function cutSet(el, g) {
+    // bmStrip уже добавил 1 px с каждой стороны. Округление дробной рамки съело бы часть запаса.
+    const rs = g.cut.map((c) => [c.l, c.t, c.r, c.b]);
+    const L = Math.round(g.l), T = Math.round(g.t), w = Math.max(0, Math.round(g.r - g.l)), h = Math.max(0, Math.round(g.b - g.t));
+    // При сдвиге колонки путь относительно полосы тот же, а координаты вырезов в окне уже другие.
+    const cut = rs.map((x) => x.join(',')).join(';');
+    const key = cut && `${L},${T},${w},${h}:${cut}`;
+    if (el.eoClip === key) return;
+    el.eoClip = key;
+    el.style.clipPath = cut ? `path(evenodd, "M0 0H${w}V${h}H0Z${cutHoles(rs).map(([l, t, r, b]) => `M${l - L} ${t - T}H${r - L}V${b - T}H${l - L}Z`).join('')}")` : '';
+    if (cut) el.dataset.eoCut = cut;
+    else delete el.dataset.eoCut;
   }
   signal.addEventListener('abort', () => { reset(); holesOff(); for (const el of Object.values(hl)) el.remove(); html.classList.remove('eo-polya-tap', 'eo-polya-col'); });
   /* колонка закладок лежит
@@ -206,19 +256,24 @@
   /* Слой поля: eo-on — стрелки (при включённом виде — на обоих полях), eo-bg — подложка (только поле под мышью). Вид — раз при
      входе в поля (kv). Высота мыши — --eo-konv-y на .eo-konv от верха слоя шагом 8 px, одна на оба поля (кадр look, без
      раскладки): маска ярче у неё (css/70-feed.css); «Без стрелок» — только подложка, «уменьшить движение» — высоты нет. */
-  function hovSet(f, col = false, y = 0) {
+  function hovSet(f, col = false) {
     if (html.classList.contains('eo-polya-col') !== col) html.classList.toggle('eo-polya-col', col);
     if (!f && !hov) return;
-    if (!!f !== !!hov) html.classList.toggle('eo-polya-tap', !!f);
+    if (!!f !== !!hov) {
+      html.classList.toggle('eo-polya-tap', !!f);
+      offPlace?.();
+      offPlace = f ? D.on('bm:place', refresh) : null;
+    }
     if (f && !hov) kv = konv();
-    const both = !!f && kv.id !== 'none', ky = both && !calm.matches ? `${Math.round((y - f.t) / 8) * 8}px` : '';
+    const both = !!f && kv.id !== 'none', ky = both && !calm.matches ? `${Math.round((f.y - f.t) / 8) * 8}px` : '';
     let rs = null;
     for (const side of ['left', 'right']) {
-      const el = hl[side], g = f?.side === side ? f : both ? { side, ...f.o, t: f.t, b: f.b } : null;
+      const el = hl[side], g = f?.side === side ? f : both ? { side, ...f.o } : null; // второе поле — со своими t, b (bmStrip)
       if (!g) { if (side === 'right') holesOff(); if (el?.classList.contains('eo-on')) konvStop(el); el?.classList.remove('eo-on', 'eo-bg'); continue; }
       const st = { left: `${Math.round(g.l)}px`, top: `${Math.round(g.t)}px`, width: `${Math.max(0, Math.round(g.r - g.l))}px`, height: `${Math.max(0, Math.round(g.b - g.t))}px` };
       const e2 = layer(side);
       for (const [k, v] of Object.entries(st)) if (e2.style[k] !== v) e2.style[k] = v;
+      cutSet(e2, g);
       if (!e2.classList.contains('eo-on')) { konvPut(e2, side, kv); if (both) konvSkip(e2, g, rs ||= busyRects()); e2.classList.add('eo-on'); }
       if (side === 'left') holesL = both ? { l: g.l, r: g.r, t: g.t, b: g.b } : null;
       if (side === 'right') {
@@ -232,14 +287,24 @@
     hov = f;
   }
   let mv = null, raf = 0;
+  // Прокрутка, смена ширины и перенос закладки проходят через bmPlace. После расстановки плиток
+  // заново берём узел под неподвижной мышью и вырезы обеих полос. Подписка только пока горит поле, в том числе без стрелок.
+  function refresh() {
+    if (!hov || raf) return; // новое движение уже ждёт своего кадра
+    const { x, y } = hov;
+    lookAt(x, y, document.elementFromPoint(x, y));
+  }
+  function lookAt(x, y, target) {
+    const f = fieldAt(x, y, target);
+    hovSet(f, !f && overBmCol(x, y, target));
+  }
   function look() {
     raf = 0;
     const e = mv;
     mv = null;
     // Тянут (выделение, плитку), касание, выключено — подложки нет.
-    const ok = e && e.pointerType !== 'touch' && !e.buttons && tapOn();
-    const f = ok ? fieldAt(e.clientX, e.clientY, e.target) : null;
-    hovSet(f, !!ok && !f && overBmCol(e.clientX, e.clientY, e.target), e?.clientY);
+    if (e && e.pointerType !== 'touch' && !e.buttons && tapOn()) lookAt(e.clientX, e.clientY, e.target);
+    else hovSet(null);
   }
   const plan = (e) => { mv = e; raf ||= requestAnimationFrame(look); };
   addEventListener('pointermove', plan, { capture: true, passive: true, signal });

@@ -222,6 +222,7 @@
     const t = e.target;
     if (!t?.closest || t.closest('.eo-viewer button, .eo-vw-set, .eo-vw-gal, .eo-vw-nav, .eo-vw-cmp2, [role="menu"], [role="listbox"], [data-side]')) return false;
     if (html.classList.contains('eo-vw-left') && t.closest(SEL.panel)) return false;
+    if (html.classList.contains('eo-vw-up') && t.closest(D.SEL.prompt)) return false;
     if (!(t === s.ed || s.ed.contains(t) || t.closest('[data-base-ui-inert]'))) return false;
     const inRect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; };
     return !inRect(D.viewer.realImg(s.ed)) && !inRect(hitBar(s)) && ![...s.ed.querySelectorAll('canvas')].some(inRect);
@@ -241,6 +242,7 @@
     lookToggle(s, false, false, box);
     if (t.closest(`button, a, canvas, [role="menu"], [role="listbox"], [data-side], ${D.SEL.field}`)) return false;
     if (html.classList.contains('eo-vw-left') && t.closest(SEL.panel)) return false;
+    if (html.classList.contains('eo-vw-up') && t.closest(D.SEL.prompt)) return false;
     if (!D.viewer.sess) return !t.closest('img, .eo-lb-tools') && !(html.classList.contains('eo-lb-left') && t.closest(SEL.panel)); // чат: мимо — только панель; картинку claude.ai приближает сама
     const inRect = (el) => { const r = el?.getBoundingClientRect(); return r && r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
     return !(s.ed && (inRect(D.viewer.realImg(s.ed)) || inRect(hitBar(s))));

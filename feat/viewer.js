@@ -57,6 +57,8 @@
   const MODE_KEY = 'darhanio.viewMode';
   const ICON_LEFT = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M12.5 4v12"/></svg>';
   const ICON_FULL = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4"/></svg>';
+  // поле внизу — значок окна с полосой снизу, не сбоку.
+  const ICON_UP = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z M4 13.5h12"/></svg>';
   const wantLeft = () => D.store.lookGet(MODE_KEY) !== 'full';
   // Ширина правой панели от её левой линии до края окна; 0 — панели нет (тогда только «на весь экран»).
   function rightPanelWidth() {
@@ -65,35 +67,85 @@
     const r = p ? D.dock.paneBox(p) : null;
     return r && r.width > 120 && r.left > 200 ? Math.round(innerWidth - r.left) : 0;
   }
+  /* поле внизу (правой панели нет) — второй режим
+     «над полем»: просмотр до верха поля ввода, поле светлое и работает. Высота от верха поля до низа окна; 0 — поля нет. */
+  function fieldGap() {
+    const r = document.querySelector(D.SEL.prompt)?.getBoundingClientRect();
+    return r && r.height > 20 && r.top > 200 && r.top < innerHeight ? Math.round(innerHeight - r.top + 8) : 0;
+  }
+  /* — затемнение и снизу, а в нём дыра по
+     карточке поля (самый крупный узел поля с фоном), углы — её скругление. */
+  /* Панель рисования — одна линия. Панель сверху —
+     кнопки «Поделиться ⛶ ✕» по её середине; внизу или нет — как в CSS. */
+  function alignCtrl() {
+    const s = D.viewer.sess, ctrl = s?.overlay?.querySelector(':scope > .eo-vw-ctrl');
+    if (!ctrl) return;
+    ctrl.style.removeProperty('top');
+    // у поля — панель редактора, у просмотра чата — её копия s.bar (D.viewer.vwBarEl; 0.8.651 брал только редактор — мимо)
+    const tb = D.viewer.vwBarEl?.(s)?.getBoundingClientRect(), c = ctrl.getBoundingClientRect();
+    // Только панель-полоса сверху: боковая (справа, слева) высокая, её середина — середина экрана; ряд уезжал вниз, ✕
+    // под её значки, картинка садилась мельче (проверка вида 19.12: y 16 → 436, картинка 57 % → 36 %).
+    if (!tb?.height || !c.height || tb.width <= tb.height || tb.top > innerHeight / 2 || c.top > innerHeight / 2) return;
+    const top = parseFloat(getComputedStyle(ctrl).top) + tb.top + tb.height / 2 - (c.top + c.height / 2);
+    if (top >= 0) ctrl.style.top = `${Math.round(top)}px`;
+  }
+  function fieldHole() {
+    const p = document.querySelector(D.SEL.prompt);
+    if (!p) return '';
+    let best = null, area = 0;
+    for (const e of [p, ...p.querySelectorAll('div, form, fieldset')]) {
+      const r = e.getBoundingClientRect(), a = r.width * r.height;
+      if (a <= area || r.height < 30) continue;
+      const bg = getComputedStyle(e).backgroundColor;
+      if (!bg || bg === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(bg)) continue;
+      best = { r, k: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; area = a;
+    }
+    if (!best) return '';
+    const { r: { left: x, top: y, width: w, height: h }, k } = best, c = Math.min(k, w / 2, h / 2);
+    return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${x + c} ${y}H${x + w - c}A${c} ${c} 0 0 1 ${x + w} ${y + c}V${y + h - c}A${c} ${c} 0 0 1 ${x + w - c} ${y + h}H${x + c}A${c} ${c} 0 0 1 ${x} ${y + h - c}V${y + c}A${c} ${c} 0 0 1 ${x + c} ${y}Z")`;
+  }
   function applyViewMode() {
     const w = D.viewer.sess ? rightPanelWidth() : 0;
     const left = !!D.viewer.sess && wantLeft() && w > 0;
+    const g = D.viewer.sess && !w ? fieldGap() : 0;
+    const up = !!D.viewer.sess && wantLeft() && g > 0;
     if (left) html.style.setProperty('--eo-vw-right', `${w}px`);
+    if (up) html.style.setProperty('--eo-vw-bottom', `${g}px`);
+    const hole = up ? fieldHole() : '';
+    if (hole) html.style.setProperty('--eo-vw-hole', hole); else html.style.removeProperty('--eo-vw-hole');
     html.classList.toggle('eo-vw-left', left);
+    html.classList.toggle('eo-vw-up', up);
     if (D.viewer.sess?.mode) {
-      D.viewer.sess.mode.hidden = !w;
-      D.viewer.sess.mode.innerHTML = left ? ICON_FULL : ICON_LEFT;
-      D.viewer.sess.mode.title = left ? D.t('На весь экран', 'Full screen') : D.t('Сдвинуть влево', 'Dock left');
+      D.viewer.sess.mode.hidden = !w && !g;
+      D.viewer.sess.mode.innerHTML = left || up ? ICON_FULL : g ? ICON_UP : ICON_LEFT;
+      D.viewer.sess.mode.title = left || up ? D.t('На весь экран', 'Full screen') : g ? D.t('Над полем ввода', 'Above the input') : D.t('Сдвинуть влево', 'Dock left');
       D.viewer.sess.mode.setAttribute('aria-label', D.viewer.sess.mode.title);
     }
     applyVwLayout();
+    requestAnimationFrame(() => requestAnimationFrame(alignCtrl));
+    for (const ms of [250, 700]) setTimeout(alignCtrl, ms); // панель встаёт с опозданием (появление, копия чата)
     return left;
   }
-  signal.addEventListener('abort', () => { html.classList.remove('eo-vw-left', 'eo-vw-tight'); html.style.removeProperty('--eo-vw-right'); vwLayoutOff(); });
+  signal.addEventListener('abort', () => { html.classList.remove('eo-vw-left', 'eo-vw-up', 'eo-vw-tight'); html.style.removeProperty('--eo-vw-right'); html.style.removeProperty('--eo-vw-bottom'); html.style.removeProperty('--eo-vw-hole'); vwLayoutOff(); });
   /* Раскладка просмотра. Правая кнопка по панели рисования, ✕-кнопкам, масштабу или ‹ N из M › — меню мест
      (vwMenu); занятое место — обмен. Хранится одна на все чаты (LOOK_SHARED). На html — data-eo-vw-* (CSS 33); сбоку
      панель вертикальная. Углы картинку теснят по высоте: она не заходит под них (vwInsets). */
   const VW_KEY = 'darhanio.vwLayout';
-  const VW_DEF = { draw: 'right', ctrl: 'tr', zoom: 'bl', nav: 'br' };
+  /* своя
+     раскладка у широкого окна (h) и у высокого (v) — в том же ключе { h, v }; по умолчанию у широкого панель рисования
+     справа, у высокого — внизу, в ряду масштаба (мельче, если не влезает). Старая плоская запись — не берём. */
+  const VW_DEFS = { h: { draw: 'right', ctrl: 'tr', zoom: 'bl', nav: 'br' }, v: { draw: 'bottom', ctrl: 'tr', zoom: 'bl', nav: 'br' } };
+  const VW_DEF = VW_DEFS.h; // набор ключей
+  const vwOri = () => (innerHeight > innerWidth ? 'v' : 'h');
+  const vwAll = () => { let v = null; try { v = JSON.parse(D.store.lookGet(VW_KEY) || 'null'); } catch {} return v && (v.h || v.v) && !v.draw ? v : {}; };
   const VW_CORN = ['tl', 'tr', 'bl', 'br'];
   const VW_PLACES = { draw: ['top', 'left', 'right', 'bottom'], ctrl: VW_CORN, zoom: VW_CORN, nav: ['top', 'bottom', ...VW_CORN] };
   const VW_NAMES = { get top() { return D.t('Сверху', 'Top'); }, get left() { return D.t('Слева', 'Left'); }, get right() { return D.t('Справа', 'Right'); }, get bottom() { return D.t('Снизу', 'Bottom'); }, get tl() { return D.t('Слева сверху', 'Top left'); }, get tr() { return D.t('Справа сверху', 'Top right'); }, get bl() { return D.t('Слева снизу', 'Bottom left'); }, get br() { return D.t('Справа снизу', 'Bottom right'); } };
   function vwLayout() {
-    let v = null;
-    try { v = JSON.parse(D.store.lookGet(VW_KEY) || 'null'); } catch {}
-    const L = { ...VW_DEF };
+    const ori = vwOri(), v = vwAll()[ori], def = VW_DEFS[ori];
+    const L = { ...def };
     for (const k in L) if (VW_PLACES[k].includes(v?.[k])) L[k] = v[k];
-    return Object.keys(L).some((k) => Object.keys(L).some((o) => o !== k && L[o] === L[k])) ? { ...VW_DEF } : L; // испорчена — по умолчанию
+    return Object.keys(L).some((k) => Object.keys(L).some((o) => o !== k && L[o] === L[k])) ? { ...def } : L; // испорчена — по умолчанию
   }
   // Место занято другим — тот встаёт на прежнее место этого (не может — на первое свободное своё).
   function vwPut(k, p) {
@@ -104,7 +156,9 @@
   }
   // Копия в chrome.storage (как вид просмотра): вернёт раскладку и звёзды, если claude.ai почистит своё хранилище.
   function vwSave(L) {
-    const x = L ? JSON.stringify(L) : null;
+    const all = vwAll();
+    if (L) all[vwOri()] = L; else delete all[vwOri()];
+    const x = Object.keys(all).length ? JSON.stringify(all) : null;
     D.store.lookSet(VW_KEY, x);
     try { if (D.themes.hasChromeStore()) (x ? chrome.storage.local.set({ [VW_KEY]: x }) : chrome.storage.local.remove(VW_KEY)).catch(() => {}); } catch {}
   }

@@ -9,6 +9,8 @@
 // Почему так:
 //   - строка над свёртками ответа — здесь: где встаёт «Развернуть / Свернуть» (barPlace). Решает, ставить ли её,
 //     проход paint (feat/folds-paint.js); нажатия — feat/folds-start.js (toggleAll).
+//   - строка — прямо над первой свёрткой ответа (над «Ждёт тебя → Отвечаю → …»), не в начале ответа под волной: была
+//     в начале, а свёртки внизу длинного ответа. Ответ со свёрток — как было.
 //   - кнопки «Свернуть ответ» посреди ответа и копии «Ждёт тебя» над свёрнутым ответом нет.
 //   - распил-2 (10.12): перенос строк 368–590 прежнего folds.js без правок.
 //   - связь частей — D.folds (место создаёт folds.js): в начале файла «const {…} = D.folds; // <файл>» по файлам-
@@ -50,20 +52,37 @@
     set(close, 'aria-disabled', 'false');
     set(close, 'hidden', all ? null : '');
   };
-  // Корень — родитель самой внешней свёртки ответа; строка — перед его первым узлом (под ним, если это заголовок h1–h3).
+  // Корень — родитель самой внешней свёртки ответа. Строка — прямо над первой свёрткой корня:
+  // перед его узлом с первой головой ответа по порядку (heads — головы этого прохода, folds-paint.js); спрятанное
+  // свёртками прямо над ним (сырой тег, абзац из строк голов) — под строкой, кроме волны: под волной строка встаёт сразу
+  // за ней (folds.css, «волна + строка»). Ответ со свёрток — как было; заголовок h1–h3 над свёртками — над строкой.
+  // Голов в корне нет — по-старому: перед первым узлом корня (под ним, если это заголовок h1–h3).
   // Нижней строки нет: end всегда null — старые нижние снимает проход paint (st.ends).
-  const barPlace = (answer, folds, opened) => {
+  const barPlace = (answer, folds, opened, heads) => {
     const depth = (n) => { let d = 0; for (let up = n; up; up = up.parentNode) d += 1; return d; };
     const root = folds.map((f) => f.parent).filter(Boolean).sort((a, b) => depth(a) - depth(b))[0];
     if (!root) return null;
     const bar = st.bars.get(answer) ?? makeBar();
-    let anchor = root.firstElementChild;
-    while (anchor && (anchor === bar || anchor.matches(WAVES))) anchor = anchor.nextElementSibling;
-    if (!anchor) return null;
-    let before = anchor;
-    if (/^H[1-3]$/.test(anchor.tagName)) {
-      before = anchor.nextElementSibling;
-      if (before === bar) before = bar.nextElementSibling;
+    let before = null;
+    for (const f of folds) {
+      const h = heads.get(f.open);
+      if (h && root.contains(h) && (!before || (h.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING))) before = h;
+    }
+    while (before && before.parentElement !== root) before = before.parentElement;
+    if (before) {
+      const hid = new Set(folds.flatMap((f) => f.hide));
+      for (let n = before.previousElementSibling; n && (n === bar || (hid.has(n) && !n.matches(WAVES))); n = n.previousElementSibling) {
+        if (n !== bar) before = n;
+      }
+    } else {
+      let anchor = root.firstElementChild;
+      while (anchor && (anchor === bar || anchor.matches(WAVES))) anchor = anchor.nextElementSibling;
+      if (!anchor) return null;
+      before = anchor;
+      if (/^H[1-3]$/.test(anchor.tagName)) {
+        before = anchor.nextElementSibling;
+        if (before === bar) before = bar.nextElementSibling;
+      }
     }
     if (!place(bar, root, before)) return null;
     barPaint(bar, answer, folds.filter((f) => !emptyOf(f)).length, opened);

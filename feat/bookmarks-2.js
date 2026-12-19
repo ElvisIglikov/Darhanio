@@ -94,7 +94,7 @@
     // Меню claude.ai: копия его пункта (вид, наведение), как «Скачать» у карточки файла (раздел 58).
     const items = m.querySelectorAll('[role="menuitem"]');
     if (!items.length) return;
-    const item = ([...items].find((i) => !i.hasAttribute('data-eo-mi-top')) || items[0]).cloneNode(true); // образец — родной пункт, не наш
+    const item = ([...items].find((i) => !i.hasAttribute('data-eo-mi-top') && !i.closest('[data-eo-inject]')) || items[0]).cloneNode(true); // не кнопка «−» ряда «Скрины» // образец — родной пункт, не наш
     item.style.removeProperty('display'); // образец мог быть спрятанным родным «Скачать» — копия видна
     for (const a of ['id', 'data-highlighted', 'aria-disabled', 'data-disabled', 'aria-describedby', 'aria-haspopup', 'aria-expanded', 'aria-controls']) item.removeAttribute(a);
     item.setAttribute('data-eo-bm-item', '');
@@ -119,6 +119,7 @@
     });
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) item.addEventListener(t, (e) => e.stopPropagation());
     D.files.miTop(m, item); // сверху, за полосой
+    D.menu.inject.lineUp(m); // по линии наших пунктов, если они уже стоят
   }
   /* Наш пункт в чужом меню (claude.ai или наше .eo-ctx) —
      первым (после заголовка), несколько наших — подряд в порядке вставки, под ними один разделитель (копия родного). */

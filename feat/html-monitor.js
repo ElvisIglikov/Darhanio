@@ -1,4 +1,4 @@
-// feat/html-monitor.js — «Второй экран» (Second display; был «HTML-монитор»): окно Chrome на втором экране (или рядом с чатом) показывает всё, что открывают в чате.
+// feat/html-monitor.js — «Монитор 2» (Display 2; был «Второй экран», до того «HTML-монитор»; ~17:18): окно Chrome на втором экране (или рядом с чатом) показывает всё, что открывают в чате.
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/39-html.css.
@@ -34,7 +34,7 @@
   // в шапке окна HTML значок другой — два экрана (feat/html.js, displays): рядом они не путаются.
   // here — «На этом экране»: ноутбук (экран, за которым сидят).
   Object.assign(D.hv.HV_ICONS, { hmon: D.hv.HV_ICONS.monitor, here: ['M6 5h12a1 1 0 0 1 1 1v9H5V6a1 1 0 0 1 1-1z', 'M2.5 18.5h19'] });
-  const label = () => D.t('Второй экран', 'Second display');
+  const label = () => D.t('Монитор 2', 'Display 2');
   // Подпись под пунктом меню: функция редкая — пункт сам объясняет, зачем он.
   const desc = () => D.t('Выберите экран — туда пойдут картинки, HTML и .md из чата. Удобно, если есть второй монитор.',
     'Pick a display — images, HTML and .md from the chat show up there. Handy if you have a second monitor.');
@@ -53,7 +53,7 @@
       const was = on;
       on = !!ch[KEY].newValue;
       sync();
-      if (was && !on && document.visibilityState === 'visible') D.ui.toast(D.t('Второй экран выключен', 'Second display off'));
+      if (was && !on && document.visibilityState === 'visible') D.ui.toast(D.t('Монитор 2 выключен', 'Display 2 off'));
     };
     chrome.storage.onChanged.addListener(onMonitor);
     D.signal.addEventListener('abort', () => { if (chrome.runtime?.id) chrome.storage.onChanged.removeListener(onMonitor); });
@@ -64,18 +64,18 @@
     D.menu.shut();
     if (on) {
       const r = await send({ cmd: 'off' });
-      if (r?.error) D.ui.toast(r.error === 'noext' ? D.hv.HV_TEXT.noext : D.t('Не вышло выключить второй экран', 'Couldn’t turn off Second display'));
+      if (r?.error) D.ui.toast(r.error === 'noext' ? D.hv.HV_TEXT.noext : D.t('Не вышло выключить монитор 2', 'Couldn’t turn off Display 2'));
       return;
     }
     const r = await send({
       cmd: 'on', theme: html.dataset.eoTheme === 'light' ? 'light' : 'dark', ext: screen.isExtended === true,
       area: { left: screen.availLeft, top: screen.availTop, width: screen.availWidth, height: screen.availHeight },
     });
-    if (!r?.ok) { D.ui.toast(r?.error === 'noext' ? D.hv.HV_TEXT.noext : D.t('Не вышло открыть второй экран', 'Couldn’t open Second display')); return; }
+    if (!r?.ok) { D.ui.toast(r?.error === 'noext' ? D.hv.HV_TEXT.noext : D.t('Не вышло открыть монитор 2', 'Couldn’t open Display 2')); return; }
     on = true;
     sync();
     if (found && go(found)) done?.();
-    D.ui.toast(D.t('Второй экран включён: файлы и ссылки из чата — в его окне', 'Second display on: files and links from the chat open in its window'), 3200);
+    D.ui.toast(D.t('Монитор 2 включён: файлы и ссылки из чата — в его окне', 'Display 2 on: files and links from the chat open in its window'), 3200);
   }
 
   // { img: адрес } — картинка из её меню (feat/attach-menu.js), остальное — файл или ссылка.
@@ -99,7 +99,7 @@
     chrome.storage.local.get(HINT, (r) => {
       if (chrome.runtime.lastError || r?.[HINT] || on || D.signal.aborted) return;
       chrome.storage.local.set({ [HINT]: 1 });
-      D.ui.toast(D.t('Подключён второй экран: кнопка «Второй экран» откроет файл там', 'A second display is connected: the “Second display” button opens the file there'), 6000);
+      D.ui.toast(D.t('Подключён второй экран: кнопка «Монитор 2» откроет файл там', 'A second display is connected: the “Display 2” button opens the file there'), 6000);
     });
   }
 
@@ -125,7 +125,7 @@
     send({ cmd: 'show', ...msg }).then((r) => {
       if (r?.ok) return;
       if (r?.off) { on = false; sync(); }
-      D.ui.toast(D.t('Второй экран не ответил — открыл здесь', 'Second display didn’t respond — opened here')); // файл — окном, не панелью
+      D.ui.toast(D.t('Монитор 2 не ответил — открыл здесь', 'Display 2 didn’t respond — opened here')); // файл — окном, не панелью
       D.hv.hvOpen(found);
     });
     return true;
@@ -147,7 +147,7 @@
     go().catch(() => ({})).then((r) => {
       if (r?.ok) return;
       if (r?.off) { on = false; sync(); }
-      D.ui.toast(D.t('Второй экран не показал картинку', 'Second display couldn’t show the image'));
+      D.ui.toast(D.t('Монитор 2 не показал картинку', 'Display 2 couldn’t show the image'));
     });
     return true;
   }

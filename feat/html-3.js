@@ -21,7 +21,7 @@
     D.hv.hvpIO.disconnect();
     document.querySelectorAll('.eo-hvp-row, .eo-hvp-pop, .eo-hvt-card, .eo-hvw').forEach((x) => x.remove());
     document.querySelectorAll('[data-eo-hvp-src]').forEach((x) => x.removeAttribute('data-eo-hvp-src'));
-    html.classList.remove('eo-hvw-drag');
+    html.classList.remove('eo-hvw-drag', 'eo-hvp-tall-on', 'eo-hvp-tall-pole');
   });
   signal.addEventListener('abort', () => {
     document.querySelectorAll('.eo-hv, .eo-hvt').forEach((b) => b.remove());

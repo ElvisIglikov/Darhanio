@@ -364,7 +364,7 @@
      плиток claude.ai × доля. Меняет строка «Скрины − 100 % +» (D.pole.stepRow: щелчок меняет сразу, меню не закрывается;
      число — вернуть 100 %) в меню «Масштаб» (лупы правой кнопкой, «Масштаб ›» ленты и поля — zoomBuild) и в «Размер ›»
      меню скрина ленты (feat/attach-menu.js, shotOpen). Одно значение на все режимы и вкладки (storage). */
-  const SHOT_KEY = 'darhanio.feed.shots', SHOT = { min: 50, max: 200, step: 10, def: 100 };
+  const SHOT_KEY = 'darhanio.feed.shots', SHOT = { min: 50, max: 200, step: 10, def: 200, base: 100 }; // def 200 — base — масштаб claude.ai
   D.KEYS.add('lenta', { [SHOT_KEY]: { where: 'local' } });
   let shotV; // доля, %; undefined — не читали
   const shotClamp = (n) => Math.max(SHOT.min, Math.min(SHOT.max, Math.round(n / SHOT.step) * SHOT.step));
@@ -374,8 +374,8 @@
   };
   function shotApply() {
     const k = shotGet();
-    html.toggleAttribute('data-eo-feed-shot', k !== SHOT.def);
-    if (k === SHOT.def) html.style.removeProperty('--eo-feed-shot'); else html.style.setProperty('--eo-feed-shot', String(k / 100));
+    html.toggleAttribute('data-eo-feed-shot', k !== SHOT.base);
+    if (k === SHOT.base) html.style.removeProperty('--eo-feed-shot'); else html.style.setProperty('--eo-feed-shot', String(k / 100));
   }
   function shotSet(n) {
     shotV = shotClamp(n);

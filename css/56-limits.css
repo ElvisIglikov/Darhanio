@@ -102,3 +102,13 @@ a.eo-lim-kt:hover, a.eo-lim-kt:focus-visible { color: #ececee !important; }
 }
 .eo-sys-show:hover, .eo-sys-show:focus-visible { color: #ececee; text-decoration: underline; text-underline-offset: 2px; }
 
+
+/* — бегущие строки работы (feat/ticker.js): окно в духе терминала под строкой работы, 4 строки, не шире колонки. */
+.eo-tk { box-sizing: border-box; max-width: 100%; height: calc(4 * 15px + 12px); margin: 4px 0 2px; padding: 6px 10px; overflow: hidden;
+  border-radius: 8px; border: 1px solid rgba(140, 220, 160, 0.12); background: rgba(0, 0, 0, 0.22);
+  font: 11px/15px ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(140, 220, 160, 0.5); pointer-events: auto; user-select: none; }
+.eo-tk-l { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.eo-tk-l:last-child { color: rgba(160, 235, 180, 0.8); }
+.eo-tk-cur::after { content: '▌'; margin-left: 1px; animation: eo-tk-blink 1s steps(2) infinite; }
+@keyframes eo-tk-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .eo-tk-cur::after { animation: none; } }

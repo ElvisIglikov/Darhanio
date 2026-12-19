@@ -355,7 +355,7 @@
     s.ed?.removeAttribute('data-eo-away');
     html.classList.remove('eo-viewing', 'eo-switching');
     D.viewer.markTile(null);
-    if (!fade) { html.classList.remove('eo-vw-left', 'eo-vw-tight'); D.viewer.vwLayoutOff(); s.overlay?.remove(); return s.dim.remove(); }
+    if (!fade) { html.classList.remove('eo-vw-left', 'eo-vw-up', 'eo-vw-tight'); D.viewer.vwLayoutOff(); s.overlay?.remove(); return s.dim.remove(); }
     // Картинку из чата положили в поле, а рисовать не стали — убираем её из поля (раздел 16, editFromChat).
     // 0.6.61: до закрытия её в поле не видно (data-eo-pending). С рисунком (картинка
     // в плитке сменилась) — показываем. При нажатии «Сохранить» attachOverlay уже снял метку и очистил fromChat.
@@ -375,7 +375,7 @@
       }).finally(() => { pendingHold--; });
     }
     // Режим «слева» снимаем, когда затемнение погасло (иначе оно на миг растянулось бы на всё окно).
-    const done = () => { s.dim.remove(); if (!sess) { html.classList.remove('eo-vw-left', 'eo-vw-tight'); D.viewer.vwLayoutOff(); } };
+    const done = () => { s.dim.remove(); if (!sess) { html.classList.remove('eo-vw-left', 'eo-vw-up', 'eo-vw-tight'); D.viewer.vwLayoutOff(); } };
     if (fly) return fly.then(() => { s.keep.remove(); done(); });
     if (s.overlay) {
       s.overlay.classList.add('eo-vw-still');

@@ -2,8 +2,8 @@
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: — (своих разделов CSS нет).
-// Опоры: D.on, feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +17),
-//   folds.js (D.folds.ac, D.folds.signal, D.folds.st +15),
+// Опоры: D.on, feat/folds-feed.js (D.folds.scrollerOf, D.folds.dotRO, D.folds.dotPaint +19),
+//   folds.js (D.folds.ac, D.folds.signal, D.folds.st +17),
 //   feat/folds-ans.js (D.folds.ansWordAt, D.folds.ansHotSet, D.folds.ansOf +1),
 //   feat/folds-paint.js (D.folds.paint, D.folds.safePaint, D.folds.needs).
 // Зовут: никто из модулей (слушатели, шаги цикла, D.onStart).
@@ -29,13 +29,13 @@
 (() => {
   const D = globalThis.Darhanio;
   const { // folds.js
-    ac, signal, st, HEAD, ATTRS, EMPTY, ALL, ALL_END, WAITS, ANS, ANS_ITEM, ANS_OPT, NOT_ANSWER, DOT, WAVE,
+    ac, signal, st, HEAD, ATTRS, BODY, deep, EMPTY, ALL, ALL_END, WAITS, ANS, ANS_ITEM, ANS_OPT, NOT_ANSWER, DOT, WAVE,
     WAVE_RAW, save, remember,
   } = D.folds;
   const { ansWordAt, ansHotSet, ansOf, ansDo } = D.folds; // feat/folds-ans.js
   const { // feat/folds-feed.js
     scrollerOf, dotRO, dotPaint, dotNeeds, safeDots, wavePaint, waveNeeds, safeWaves, NOWRAP, nowrap, tablePaint,
-    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR,
+    tableNeeds, safeTables, newPaint, newNeeds, newWatch, newClear, NEW_ATTR, agoWake, agoStop,
   } = D.folds;
   const { paint, safePaint, needs } = D.folds; // feat/folds-paint.js
 
@@ -198,7 +198,8 @@
   for (const n of document.querySelectorAll(`[${ANS_OPT}]`)) { n.removeAttribute(ANS_OPT); n.removeAttribute('tabindex'); }
   for (const n of document.querySelectorAll(`[${ANS_ITEM}]`)) n.removeAttribute(ANS_ITEM);
   for (const n of document.querySelectorAll(`[${NOWRAP}]`)) n.removeAttribute(NOWRAP);
-  for (const a of [...ATTRS, DOT, WAVE_RAW, NEW_ATTR]) for (const n of document.querySelectorAll(`[${a}]`)) n.removeAttribute(a); // NEW_ATTR —
+  // NEW_ATTR — Ступень прошлой копии (folds.js DEEP) — у её голов (сняты выше) и узлов тела: снимаем с BODY.
+  for (const a of [...ATTRS, DOT, WAVE_RAW, NEW_ATTR]) for (const n of document.querySelectorAll(`[${a}]`)) { n.removeAttribute(a); if (a === BODY) deep(n, null); }
   safePaint();
   safeDots();
   safeWaves();
@@ -207,15 +208,18 @@
   // Подписи свёрток — наши слова в строках ленты («▸ Развернуть ответ», «Свернуть» над ответом) в data-eo-fold-label:
   // общий перевод (kit/text.js) их не трогает — смена языка claude.ai перерисовывает их сразу (r21-yazyk2).
   ac.signal.addEventListener('abort', D.on('lang', safePaint));
+  // «N минут назад» на линиях — вкладка скрыта, таймер стоит; вернулась — подписи сразу свежие.
+  document.addEventListener('visibilitychange', agoWake, { signal });
 
   document.addEventListener('darhanio:folds-stop', () => {
     ac.abort();
     mo.disconnect();
     dotRO.disconnect();
     for (const h of st.heads.values()) h.remove();
-    for (const n of st.marked) for (const a of ATTRS) n.removeAttribute(a);
+    for (const n of st.marked) { for (const a of ATTRS) n.removeAttribute(a); deep(n, null); }
     for (const [n, value] of st.blank) if (n.nodeValue === '') n.nodeValue = value;
     for (const n of st.dots.keys()) n.removeAttribute(DOT);
+    agoStop(); // таймер подписей «N минут назад»
     for (const n of st.waves.values()) n.remove();
     for (const n of st.waveRaw) n.removeAttribute(WAVE_RAW);
     newClear(); // родная черта «Новые» снова видна (метки — только у пар st.newLines, newPaint)

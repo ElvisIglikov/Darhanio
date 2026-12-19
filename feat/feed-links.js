@@ -1,4 +1,4 @@
-// feat/feed-links.js — превью ссылок в ленте: карточки сайтов под ответом Claude и под сообщением человека.
+// feat/feed-links.js — превью ссылок в ленте: карточки сайтов под ответом Claude и под сообщением человека (выключены, LK_ON).
 //
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: css/70-feed.css.
@@ -25,6 +25,10 @@
 //     номер «» в тексте claude.ai сам делает ссылкой на GitHub репозитория сессии (адреса в тексте ответа нет) —
 //     такая ссылка (текст — только номер, LK_REF) карточкой не становится. Сайт ответил 404/410 или пусто (ни заголовка,
 //     ни описания, ни картинки) — карточку прячем (hidden), все спрятаны — прячется и ряд (css/70-feed.css).
+//   - 16.12 (про карточки под ответом главного чата: «А вот зачем … эти HTML-ки вообще? Вот здесь вот они …
+//     меня только сбивают, они такими важными кажутся… Выключи их вывод вот этих вот первого, второго, третьего… это не
+//     надо делать… Убирай это.»): карточки выключены — LK_ON = false; шаг цикла стоит пустым, слежки за href нет, код
+//     оставлен. Настройки у карточек не было. Превью HTML-файлов (feat/html-2.js) — своё, его это не касается.
 // Камни:
 //   - место ряда — за последним Prose ответа и за рядом превью HTML (.eo-hvp-row: feat/html-2.js hvpScan ставит его
 //     сразу за Prose); у человека — за пузырём, внутри [data-cds="UserMessage"] (колонка, прижатая вправо).
@@ -38,6 +42,7 @@
     lkProse: '[data-cds="Prose"]', lkA: 'a[href]', lkHuman: '[data-cds="UserMessage"]', lkHumanBody: '.cds-user-message-body',
     lkBusy: '[data-is-streaming="true"], .epitaxy-prompt, [contenteditable="true"]',
   });
+  const LK_ON = false; // карточки ссылок под сообщениями — шапка, «Почему так»
   const LK_MAX = 3; // карточек на сообщение
   const LK_PAR = 2; // запросов к фону за раз
   const LK_SCAN_MS = 400; // проход по ленте — не чаще
@@ -177,6 +182,8 @@
     }
     card.dataset.state = 'ok';
     if (m.title) a.textContent = m.title;
+    // 16.12: та же страница, что окно HTML этого ответа (feat/html-2.js hvpDup), — дубль, прячем.
+    if (D.hv.hvpDup?.(card, a.textContent)) { card.dataset.state = 'dup'; card.hidden = true; return; }
     desc.textContent = m.desc || '';
     if (m.site && m.site.toLowerCase() !== site.textContent.toLowerCase()) site.textContent = `${m.site} · ${site.dataset.host}`;
     lkIco(ico, m.icon || fav);
@@ -255,6 +262,7 @@
     }
   }
   function feedLinks() {
+    if (!LK_ON) return;
     if (!lkT) lkT = setTimeout(() => { lkT = 0; lkScan(); }, LK_SCAN_MS);
   }
   // смена одного href не будит общий цикл.
@@ -268,7 +276,7 @@
     }
     if (rows.size) lkScan(rows);
   });
-  D.onStart(() => lkHref.observe(document.body, { subtree: true, attributeFilter: ['href'] }));
+  D.onStart(() => { if (LK_ON) lkHref.observe(document.body, { subtree: true, attributeFilter: ['href'] }); });
   signal.addEventListener('abort', () => {
     clearTimeout(lkT);
     lkHref.disconnect();

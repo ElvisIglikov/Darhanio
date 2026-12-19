@@ -39,7 +39,15 @@
   function tileShapes() {
     for (const img of document.querySelectorAll('.epitaxy-attachment-row [data-cds="MessageAttachmentsImage"] img')) {
       const tile = img.closest('[data-cds="MessageAttachmentsImage"]');
-      if (!img.naturalWidth || !img.naturalHeight) continue;
+      // -2: картинка ещё грузится —
+      // проход шёл мимо, а после загрузки его никто не звал; плитка, которую claude.ai взял от прежней картинки, оставалась
+      // её формы. Не загружена — прежнюю форму снимаем и ждём load.
+      if (!img.naturalWidth || !img.naturalHeight) {
+        if (tile.dataset.eoAr && tile.dataset.eoArSrc !== img.currentSrc) { delete tile.dataset.eoAr; tile.style.removeProperty('--eo-ar'); }
+        if (!img.eoArWait) { img.eoArWait = true; img.addEventListener('load', () => { img.eoArWait = false; tileShapes(); }, { once: true, signal }); }
+        continue;
+      }
+      tile.dataset.eoArSrc = img.currentSrc;
       const r = img.naturalWidth / img.naturalHeight;
       const ar = String(Math.min(4, Math.max(0.2, Math.round(r * 1000) / 1000)));
       if ((tile.dataset.eoAr || '') === ar) continue;

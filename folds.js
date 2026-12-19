@@ -8,13 +8,13 @@
 // Разделы: — (часть раздела выше по манифесту).
 // Стили: folds.css.
 // Опоры: D.t.
-// Зовут: feat/folds-paint.js ×32, feat/folds-feed.js ×28, feat/folds-start.js ×18, feat/folds-ans.js ×14,
+// Зовут: feat/folds-paint.js ×34, feat/folds-feed.js ×29, feat/folds-start.js ×20, feat/folds-ans.js ×14,
 //   feat/folds-whole.js ×8.
-// Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
-//   WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA,
-//   DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own,
-//   set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE,
-//   waveParagraph, WAVE_AREA, hasCode, turnKey.
+// Отдаёт D.folds: ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, DEEP, deep, EMPTY, emptyOf, ALL, ALL_END,
+//   ALL_MIN, WAITS, WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE,
+//   ACTIONS, MEDIA, DOT, DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known,
+//   chosen, norm, own, set, valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place,
+//   BARE_RE, waveParagraph, WAVE_AREA, hasCode, turnKey.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   claude.ai/code сырой HTML в ответе не рисует: теги видны текстом. Каждая строка-тег — отдельный <p>
@@ -75,6 +75,22 @@
   const FLAT = 'data-eo-fold-flat';   // тело свёртки со вложенными — без своей полосы
   const LONG = 'data-eo-fold-long';   // узел под кнопкой свёрнутого ответа: closed (спрятан)
   const ATTRS = [RAW, BODY, FLAT, LONG];
+  /* Ступени вложенности. Головы и узлы тела стоят рядом, не друг в друге: отступ глубины сам не складывается
+     (уровни 2 и 3 были на одном отступе, текст уровня 4 — левее подписи своей головы). Глубину считает find (f.depth —
+     среди свёрток того же родителя: внутри пункта списка или цитаты отступ родителя даёт сама страница), проход paint
+     кладёт её CSS-переменной DEEP в style узла: голова — глубина своей свёртки (0 — верхняя), узел тела — глубина самой
+     внутренней свёртки, в чьём он теле, + 1. Отступ — folds.css, «Ступени». Переменная, а не атрибут: глубина без
+     предела, а attr() с числом есть только в новом Chrome. */
+  const DEEP = '--eo-fold-d';
+  const deep = (n, value) => {
+    const s = n.style;
+    if (!s) return;
+    if (value == null) {
+      if (!s.getPropertyValue(DEEP)) return;
+      s.removeProperty(DEEP);
+      if (!s.length) n.removeAttribute('style'); // узел React — без пустого style
+    } else if (s.getPropertyValue(DEEP) !== String(value)) s.setProperty(DEEP, String(value));
+  };
 
   // Пустая свёртка — «— 0» в подписи («❗ ЖДЁТ ТЕБЯ — 0», «💬 ОТВЕЧАЮ — 0»): всегда открыта, без ▸/▾ и без отклика на
   // нажатие и клавиши; строку «Развернуть / Свернуть» не считает.
@@ -86,7 +102,7 @@
   const isList = (n) => n.tagName === 'OL' || n.tagName === 'UL';
   const emptyOf = (f) => EMPTY_RE.test(f.title) || Boolean((f.bare || f.whole) && !f.subs && !f.body?.some((n) =>
     isList(n) ? n.childElementCount : !n.matches(HEADING)));
-  // Строка «Развернуть · Свернуть» сверху и снизу ответа с двумя свёртками и больше (
+  // Строка «Развернуть · Свернуть» над свёртками ответа с двумя свёртками и больше (
   // ): bar — строка, open | close — её кнопки; ALL_END — нижняя.
   const ALL = 'data-eo-fold-all';
   const ALL_END = 'data-eo-fold-all-end';
@@ -94,7 +110,9 @@
   // Кнопки «Свернуть ответ» и копии «Ждёт тебя» над свёрнутым ответом нет:
   // WAITS и LONG — только чтобы при старте снять их у прошлой копии скрипта (feat/folds-start.js, ATTRS).
   const WAITS = 'data-eo-asum';            // прежняя копия «Ждёт тебя»
-  const WAIT_RE = /^[^\p{L}\p{N}]*Жд[её]т\s+тебя(?![\p{L}])/iu;
+  // «Ждёт тебя» с 16.12 — «❓ Вопросы — N»: ответы
+  // щелчком и счёт пунктов голой головы — у обеих; «Вопросы» — только головой блока: слово и «— N» или ничего.
+  const WAIT_RE = /^[^\p{L}\p{N}]*(?:Жд[её]т\s+тебя(?![\p{L}])|Вопросы(?=\s*(?:[—–-]\s*\d|$)))/iu;
   // Ответы щелчком: свои кнопки «да» / «нет» пункта, голова-свёртка пункта с ними, вариант пункта (li ответа).
   const ANS = 'data-eo-ans';
   const ANS_ITEM = 'data-eo-ans-item';
@@ -134,8 +152,8 @@
      голой строкой «❓ Ждёт тебя — 0», «💬 Отвечаю — 4» (образец SkilZZZ/templates/otvet-glavnogo-chata.md так их и
      показывает), сразу под строкой «〰… ЧЧ:ММ 〰…» одним абзацем. Такая строка — голова свёртки без </details>: тело —
      до следующей такой головы или конца (find); заголовок кончает тело, только когда в нём уже N пунктов.
-     Строго: значок, слово блока и «— N», вся строка. */
-  const BARE_RE = /^[^\p{L}\p{N}\s<]+\s*(?:Жд[её]т\s+тебя|Отвечаю|Делаю|В\s+работе|Висит)\s*[—–-]\s*\d+$/iu;
+     Строго: значок, слово блока и «— N», вся строка. С 16.12 ещё «🟢 Делаем — N» и «❓ Вопросы — N» (слово 17:59). */
+  const BARE_RE = /^[^\p{L}\p{N}\s<]+\s*(?:Делаем|Вопросы|Жд[её]т\s+тебя|Отвечаю|Делаю|В\s+работе|Висит)\s*[—–-]\s*\d+$/iu;
 
   // Выбор человека: ключ → открыта ли; по пути чата в sessionStorage вкладки (перезапуск folds.js его не теряет).
   const load = (path) => {
@@ -462,6 +480,7 @@
         if (cut) bareEnd(i);
         if (raw?.kind === 'open') {
           const e = { open: raw.edge ? raw.at : seq[i], title: raw.title, start: raw.start, from: i + 1, at: i, answer, parent, up: stack[stack.length - 1] ?? null, tags: [seq[i]], bare: Boolean(raw.bare), n: raw.n ?? 0 };
+          e.depth = e.up ? e.up.depth + 1 : 0; // ступень (DEEP): стек — свёртки этого родителя, up — та, в чьём теле
           const next = raw.title == null && !raw.whole ? tag(seq[i + 1]) : null;
           if (next?.kind === 'summary') { e.tags.push(seq[i + 1]); e.title = next.title; e.from = i + 2; i += 1; }
           e.title = titleOf(e.title);
@@ -547,7 +566,7 @@
   };
 
   Object.defineProperties(D.folds, Object.getOwnPropertyDescriptors({
-    ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
+    ac, signal, st, HEAD, LABEL, RAW, BODY, FLAT, ATTRS, DEEP, deep, EMPTY, emptyOf, ALL, ALL_END, ALL_MIN, WAITS,
     WAIT_RE, ANS, ANS_ITEM, ANS_OPT, WAVES, ANSWER, NOT_ANSWER, LIVE, STOP, LINE, ROW, ENTRY, PROSE, ACTIONS, MEDIA, DOT,
     DOT_TEXT, WAVE, WAVE_RAW, WAVE_CHAR, WAVE_RE, WAVE_BLOCK, load, save, remember, known, chosen, norm, own, set,
     valueOf, textOf, rawOf, bareOf, edgesOf, within, answers, liveOf, find, makeHead, place, BARE_RE, waveParagraph,

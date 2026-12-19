@@ -11,9 +11,9 @@
 // Зовут: feat/bookmarks-3.js ×14, feat/bm-manager.js ×13, feat/bookmarks-2.js ×11, feat/bookmarks-5.js ×11,
 //   feat/viewer-7.js ×7, feat/bookmarks-send.js ×3, feat/attach-menu.js ×2, feat/pole-menu.js ×2, feat/feed-3.js ×2,
 //   feat/feed-polya.js ×2, feat/html-2.js ×1, feat/sync-scroll.js ×1, feat/bookmarks-4.js ×1, feat/select-2.js ×1.
-// Отдаёт D.bm: BM_KEY, BM_SVG, BM_NUM, BM_X, bmCache, bmAll, bmList, bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind,
-//   bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmRowsFor, bmAt, bmName, bmDelUndo,
-//   bmBoxMem.
+// Отдаёт D.bm: BM_KEY, BM_SVG, BM_NUM, BM_X, bmCache, bmAll, bmList, bmSave, bmBlocks, bmBox, bmStrip, bmFeed, bmIdOf,
+//   bmFind, bmNumFix, bmAdd, bmDel, bmCmp, bmReorder, bmFirstShown, bmReal, bmY, bmRowAt, bmRowsFor, bmAt, bmName,
+//   bmDelUndo, bmBoxMem.
 // (Разделы, Стили, Опоры, Зовут, Отдаёт — tools/karta-papok.js --shapki; ниже — руками.)
 // Почему так:
 //   - отдельно от вида: здесь нет ни слушателей, ни элементов на странице — только запись в localStorage и поиск
@@ -28,6 +28,8 @@
 //     на них закладка бесполезна (bmShown, bmReal).
 //   - номер — имя закладки, при перестановке не меняется.
 //   - рамка ленты (bmBox) — раз в кадр (WF2 09.12, Г5а); память сбрасывает bmPlace (bookmarks-3.js) через D.bm.bmBoxMem.
+//   - боковая полоса ленты (bmStrip, поля feat/feed-polya.js) — во всю высоту колонки, не по bmBox; сплошную карточку внизу поперёк полосы обходит вырезом (cut), до низа; кнопки и управление
+//     колонки чата вне ленты (шапка, у поля ввода) — тоже вырезом (bmStripCtl). Память — на кадр.
 // Камни:
 //   - признак служебного ряда держится на разметке claude.ai — сменится, и закладки полезут на служебные ряды.
 //   - ключ darhanio.bm и постоянные номера: старые закладки чинит bmNumFix — формат записи менять только с переносом.
@@ -79,6 +81,13 @@
        классы sr-only / visually-hidden и обрезка в ноль (clip, clip-path — так прячут base-ui и Radix). innerText и обход
        текстовых узлов их отдают — в имя закладки не берём. */
     bmHidden: '.sr-only, .visually-hidden, [style*="clip: rect(0"], [style*="clip-path: inset(50%)"]',
+    // Сплошные карточки внизу колонки чата, что режут боковую полосу ленты (bmStrip): видимая карточка «не в сети» вокруг
+    // SEL.promptOffline (w-fit — у левого края колонки поля); карточка разрешения claude.ai и наша панель над полем.
+    stripOffCard: '.epitaxy-card-outline-layer',
+    stripCards: '[data-approval-card-root]:not([data-approval-leaving]), .epitaxy-approval-card, .eo-wdock',
+    // Кнопки и управление колонки чата вне ленты (шапка claude.ai — её кнопки и наши в ней; у поля ввода): полоса их обходит
+    // вырезом (bmStripCtl). Тот же набор — KNOP15 проверки 15 сторожа косяков.
+    stripCtl: 'button, a[href], input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="menuitem"], [contenteditable]:not([contenteditable="false"])',
   });
   const BM_KEY = 'darhanio.bm';
   const BM_PART = 'p, li, pre, .epitaxy-codeblock, h1, h2, h3, h4, h5, h6, table, blockquote, img, video, [data-eo-fold-head]';
@@ -212,12 +221,77 @@
     const ti = bmFirst(SEL.title)?.getBoundingClientRect();
     if (ti?.height && ti.left < sr.right && ti.right > sr.left && ti.top <= t + 1 && ti.bottom > t) t = ti.bottom;
     const p = bmFirst(SEL.prompt)?.getBoundingClientRect();
-    /* (kosyaki п. 8): поле ввода у низа ленты стоит с зазором (строка модели под ним) — низ ленты и тогда по верх
-       поля, иначе подложка поля ленты и колонка закладок шли полосой рядом с полем до низа окна. Поле посреди пустой ленты
-       (новая сессия: ниже — больше его высоты) — не низ. */
+    /* (kosyaki п. 8): поле ввода у низа ленты стоит с зазором (строка модели под ним) — низ видимой ленты и тогда
+       по верх поля: строки, закладки, приглашения, значки и колонка закладок (bmZone) под полем не живут. Боковые полосы
+       (подложка поля ленты, feat/feed-polya.js) этот срез не берут — их высоту меряет bmStrip ниже: слово 16.12 19:23
+       («…Один-два, видишь?… не до конца доходят») отменило срез полос 15.12. Поле посреди пустой ленты (новая сессия:
+       ниже — больше его высоты) — не низ. */
     if (p?.height && p.left < sr.right && p.right > sr.left && p.top > t && p.top < b && b - p.bottom <= Math.max(48, p.height)) b = p.top;
     const v = { l: sr.left, r: sr.right, t, b, sTop: sr.top }; // для позиции закладки — верх ленты до поправки на шапку
     bmBoxMem = { s, t: now, v };
+    return v;
+  }
+  /* Боковая полоса ленты с x ∈ [l, r] — поле слева или справа от текста (feat/feed-polya.js): { t, b, cut }, px окна. человек
+     16.12 19:23 (снимок 98, «полосы 1 и 2»: «…слева и справа… Один-два, видишь?… Видишь, не до конца доходят»): полоса
+     — во всю высоту колонки ленты, не по видимой ленте bmBox (она обрывалась над полем ввода, рядом с полем до низа окна
+     — пустой угол; шапка опускала её верх ниже колонки луп). Верх — верх колонки: шапка claude.ai полосу не режет, в её
+     полях живёт наша колонка луп. Низ — всегда низ колонки, рядом с полем ввода тоже. Сплошная карточка внизу, что
+     заходит на полосу хотя бы краем (рамка поля шире текста, карточка «не в сети» у левого края колонки поля,
+     карточка разрешения, наша панель над полем), полосу не обрывает: её часть на полосе — вырез cut ({ l, t, r, b }),
+     полоса обходит карточку и идёт до низа (живой стенд 16.12: обрыв над карточкой «не в сети» оставлял пустой угол
+     слева от неё — тот же «не до конца доходят»). Кнопки и управление колонки чата вне ленты, что заходят на полосу (шапка:
+     «Весь экран» и кнопки claude.ai у края колонки), — тоже вырез (bmStripCtl): полоса идёт через шапку, но на кнопках не
+     рисуется. Память — на кадр, как у bmBox; сбрасывается вместе с ней (D.bm.bmBoxMem = null в bmPlace). */
+  let bmStripMem = null; // { s, t, sr, cards, ctl, m: 'l|r' → { t, b, cut } }
+  function bmStripCards() {
+    const p = bmFirst(SEL.prompt), all = (sel) => D.qsAll(sel).filter((e) => e.isConnected && e.matches(sel));
+    return [p && (p.querySelector(SEL.composerCard) || p), ...all(SEL.promptStandIn),
+      ...all(SEL.promptOffline).map((h) => h.closest(SEL.stripOffCard) || h.closest(SEL.composerCol) || h), ...all(SEL.stripCards)]
+      .filter(Boolean).map((e) => e.getBoundingClientRect()).filter((c) => c.width > 1 && c.height > 1);
+  }
+  /* Гейт вида wf/niz-kraya 16.12: полоса с верха колонки шла через шапку claude.ai, а слой полос (.eo-polya, z 2 в body)
+     рисуется поверх всей страницы claude.ai — правая ложилась на кнопку «Весь экран» и подкрашивала её (1440: полоса
+     792–840, кнопка 796–824; 1100: 1052–1100 и 1056–1084). Вырез — по всему управлению колонки чата вне ленты, не по
+     одной кнопке: шапка (кнопки claude.ai и наши в ней) и низ колонки (поле ввода, карточки — их кнопки уже в вырезе
+     карточки). Берём соседей ленты и её обёрток до панели чата — без обхода самой ленты (на lenta-4000 — 80 тыс. узлов).
+     Невидимое (opacity 0, visibility hidden) — не вырез: пустая дыра в подсветке. Наши колонки поверх полосы (лупы .eo-uz,
+     закладки — z 25–30 в body) — не в панели чата и не вырез: полоса под ними (kosyaki п. 37). Кнопка колонки чата под ними
+     — тоже не вырез (bmStripPod): её не видно, а вырез дырявил бы полосу под прозрачной лупой (макет: «Другие действия»
+     шапки claude.ai 274–302 × 9–37 под первой лупой 268–296 × 8–36). */
+  function bmStripCtl(s) {
+    const pan = s.closest(SEL.chatPanelSel), out = [];
+    for (let n = s; pan && n !== pan; n = n.parentElement) {
+      for (const o of n.parentElement.children) if (o !== n) out.push(...(o.matches(SEL.stripCtl) ? [o] : []), ...o.querySelectorAll(SEL.stripCtl));
+    }
+    return out.map((e) => [e, e.getBoundingClientRect()]).filter(([e, c]) => c.width > 1 && c.height > 1
+      && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  }
+  // Кнопку e (рамка c) накрывает слой вне панели чата — наша колонка луп или закладок в body (выше полосы), меню claude.ai:
+  // верхний элемент в её середине — не она и не из панели. Только у кнопок на полосе: elementFromPoint — не на всё управление.
+  function bmStripPod(e, c, s) {
+    const h = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2), pan = s.closest(SEL.chatPanelSel);
+    return !!h && !!pan && !e.contains(h) && !pan.contains(h);
+  }
+  function bmStrip(s, l, r) {
+    const now = document.timeline.currentTime;
+    if (now == null || bmStripMem?.s !== s || bmStripMem.t !== now) bmStripMem = { s, t: now, sr: s.getBoundingClientRect(), cards: null, ctl: null, m: new Map() };
+    const k = `${l}|${r}`, was = bmStripMem.m.get(k);
+    if (was) return was;
+    const sr = bmStripMem.sr, t = Math.max(0, sr.top), b = Math.min(innerHeight, sr.bottom), cut = [];
+    // Рамка нарисованного слоя: hovSet округляет начало и размер отдельно. Важен и 1 px пересечения
+    // (при 150 % название с x=329, полоса до x=330). Запас на сглаживание clip-path — после проверки:
+    // при касании снаружи, под лупой или плиткой закладки лишнего выреза быть не должно.
+    const L = Math.round(l), T = Math.round(t), R = L + Math.round(r - l), B = T + Math.round(b - t);
+    const add = (c, e) => {
+      const x = Math.max(L, c.left), y = Math.max(T, c.top), x2 = Math.min(R, c.right), y2 = Math.min(B, c.bottom);
+      if (x >= x2 || y >= y2) return;
+      if (e && (cut.some((q) => q.l <= x && q.t <= y && q.r >= x2 && q.b >= y2) || bmStripPod(e, c, s))) return;
+      cut.push({ l: Math.max(L, x - 1), t: Math.max(T, y - 1), r: Math.min(R, x2 + 1), b: Math.min(B, y2 + 1) });
+    };
+    for (const c of (bmStripMem.cards ||= bmStripCards())) if (c.top > t) add(c);
+    for (const [e, c] of (bmStripMem.ctl ||= bmStripCtl(s))) add(c, e);
+    const v = { t, b, cut };
+    bmStripMem.m.set(k, v);
     return v;
   }
   // Высота значка у блока: середина первой строки.
@@ -226,13 +300,15 @@
     return Math.round(r.top + Math.min(r.height, b.matches('img, video, pre, .epitaxy-codeblock, table') ? 28 : lh) / 2);
   }
   // Лента под точкой: сама лента или поле колонки чата левее неё (под номерами); шапка, поле ввода, меню — мимо.
-  function bmFeed(x, y, target) {
+  // strip — для боковой полосы (feat/feed-polya.js): высоту видимой ленты (bmBox) не сверяем, её меряет bmStrip.
+  function bmFeed(x, y, target, strip = false) {
     if (!D.dock.onCode()) return null;
     const hit = target instanceof Element ? target : document.elementFromPoint(x, y);
     // r21-hvosty2: панель над полем (.eo-wdock: заметки, календарь) — не лента: закладки на неё нет, как в окне и карточке
     if (!hit || hit.closest('.epitaxy-prompt, .epitaxy-titlebar, .eo-ctx, .eo-uz, .eo-bmc, .eo-hvt, .eo-bm-ui, .eo-wdock, [role="menu"], [role="dialog"]')) return null;
     const s = hit.closest(D.sync.SYNC_SCROLLER) || hit.closest('.epitaxy-chat-panel')?.querySelector(D.sync.SYNC_SCROLLER);
     if (!s) return null;
+    if (strip) return s;
     const box = bmBox(s);
     return y >= box.t && y <= box.b ? s : null;
   }
@@ -400,8 +476,8 @@
   // С bmFirstShown и ниже — для частей bookmarks-2…5.js (свои имена они дописывают сами, Object.defineProperties).
   D.bm = {
     BM_KEY, BM_SVG, BM_NUM, BM_X, get bmCache() { return bmCache; }, set bmCache(v$) { bmCache = v$; }, bmAll, bmList,
-    bmSave, bmBlocks, bmBox, bmFeed, bmIdOf, bmFind, bmNumFix, bmAdd, bmDel, bmCmp, bmReorder,
+    bmSave, bmBlocks, bmBox, bmStrip, bmFeed, bmIdOf, bmFind, bmNumFix, bmAdd, bmDel, bmCmp, bmReorder,
     bmFirstShown, bmReal, bmY, bmRowAt, bmRowsFor, bmAt, bmName, bmDelUndo,
-    get bmBoxMem() { return bmBoxMem; }, set bmBoxMem(v$) { bmBoxMem = v$; },
+    get bmBoxMem() { return bmBoxMem; }, set bmBoxMem(v$) { bmBoxMem = v$; if (!v$) bmStripMem = null; }, // и память полос (bmStrip)
   };
 })();
