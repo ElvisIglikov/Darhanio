@@ -1,154 +1,102 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darhanio — расширение Chrome для claude.ai/code</title>
-<meta name="description" content="Darhanio — бесплатное неофициальное расширение Chrome: удобнее интерфейс claude.ai/code. Unofficial Chrome extension for claude.ai/code.">
+<script>try{var s=localStorage.getItem('lang');if(s!=='en'&&(s==='ru'||/^(ru|kk)/i.test(navigator.language)))location.replace('ru/'+location.hash)}catch(e){}</script>
+<title>Darhanio — usage limits, themes and notes for Claude Code on claude.ai</title>
+<meta name="description" content="Free Chrome extension for claude.ai/code: weekly limit always in view, 22 themes, files next to the chat, notes and screenshot markup.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://darhanio.com/">
+<link rel="alternate" hreflang="en" href="https://darhanio.com/">
+<link rel="alternate" hreflang="ru" href="https://darhanio.com/ru/">
+<link rel="alternate" hreflang="x-default" href="https://darhanio.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Darhanio — usage limits, themes and notes for Claude Code on claude.ai">
+<meta property="og:description" content="Free Chrome extension for claude.ai/code: weekly limit always in view, 22 themes, files next to the chat, notes and screenshot markup.">
+<meta property="og:url" content="https://darhanio.com/">
+<meta property="og:image" content="https://darhanio.com/img/v2/en-og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="favicon.png">
-<style>
-  :root { --bg: #f7f5f2; --fg: #1d1b19; --mute: #6b655e; --card: #fff; --line: #e4dfd8; --acc: #c8613f; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181d; --fg: #ece9e4; --mute: #a39d95; --card: #1f2229; --line: #2e323b; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5;
-    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-  header { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
-  header img { width: 40px; height: 40px; }
-  header b { font-size: 20px; }
-  .lang { margin-left: auto; display: flex; gap: 4px; }
-  .lang button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
-    border-radius: 8px; padding: 4px 10px; cursor: pointer; }
-  .lang button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
-  .hero { padding: 36px 0 28px; }
-  h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 12px; }
-  .lead { font-size: 18px; color: var(--mute); max-width: 720px; margin: 0 0 22px; }
-  .btn { display: inline-block; background: var(--acc); color: #fff; text-decoration: none; padding: 12px 20px;
-    border-radius: 10px; font-weight: 600; }
-  .btn[aria-disabled="true"] { opacity: .85; cursor: default; }
-  .gh { margin-left: 14px; color: var(--acc); font-weight: 600; }
-  .note { color: var(--mute); font-size: 14px; margin-top: 10px; }
-  h2 { font-size: 24px; margin: 40px 0 16px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .card img { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; border-bottom: 1px solid var(--line); }
-  .card p { margin: 0; padding: 12px 16px 16px; }
-  .card p b { display: block; margin-bottom: 2px; }
-  ol.steps { padding-left: 22px; max-width: 760px; }
-  ol.steps li { margin-bottom: 8px; }
-  footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 20px 0 36px; color: var(--mute); font-size: 14px; }
-  footer a, .lead a { color: var(--acc); }
-  [data-lang] { display: none; }
-  html[lang="ru"] [data-lang="ru"], html[lang="en"] [data-lang="en"] { display: revert; }
+<style>:root{color-scheme:light dark;--bg:#faf8f5;--fg:#1f1b18;--mute:#645c54;--line:#e3dcd3;--card:#fff;--acc:#b9502f;--on:#fff;--edge:rgba(0,0,0,.14)}
+@media (prefers-color-scheme:dark){:root{--bg:#131417;--fg:#f0ece6;--mute:#aca59c;--line:#2c2f36;--card:#1b1d22;--acc:#f0906d;--on:#22110a;--edge:rgba(255,255,255,.14)}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:20px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.w{max-width:1240px;margin:0 auto;padding:0 32px}section.w{padding-top:104px}
+a{color:var(--acc);text-underline-offset:.18em}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}h1,h2,h3{letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(38px,5.2vw,68px);line-height:1.06;font-weight:750;max-width:24ch}
+h2{font-size:clamp(34px,4vw,52px);line-height:1.1;font-weight:720}h3{font-size:30px;line-height:1.2;font-weight:680}
+.top{display:flex;align-items:center;justify-content:space-between;padding-top:20px;padding-bottom:20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;color:var(--fg);text-decoration:none}
+nav{display:flex;align-items:center;gap:24px}
+.btn{display:inline-block;background:var(--acc);color:var(--on);text-decoration:none;font-weight:650;padding:17px 28px;border-radius:14px;line-height:1.25;transition:filter .12s}
+.btn:hover{filter:brightness(1.1)}.btn:active{filter:brightness(.92)}.btn.sm{padding:10px 18px;border-radius:11px;font-size:18px}
+section.hero{padding-top:36px}.lead{font-size:23px;line-height:1.45;color:var(--mute);max-width:46em;margin-top:18px}.hero .lead{max-width:40em}
+.act{display:flex;align-items:center;gap:22px;margin-top:26px;flex-wrap:wrap}.sub,.tel{color:var(--mute);font-size:18px}
+.tel{display:none;margin-top:16px}.lnk{background:none;border:0;padding:6px 0;color:var(--acc);text-decoration:underline;text-underline-offset:.18em;cursor:pointer}
+@media (max-width:640px),(hover:none) and (pointer:coarse){.tel{display:block}}
+.p{color:var(--mute);margin-top:14px;max-width:44em}
+.kadr{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:18px}
+.kadr img,.ba img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 0 0 1px var(--edge)}
+.hero .kadr{margin-top:40px}
+.ba{position:relative;margin-top:30px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--edge)}.ba img{border-radius:0;box-shadow:none}
+.ba-b{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.ba-l{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+.ba-l::after{content:"‹ ›";position:absolute;top:50%;left:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fff;color:#1f1b18;font:700 22px/50px system-ui;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.ba:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:3px}
+.tags{display:flex;justify-content:space-between;margin-top:26px;font-weight:650}.tags+.ba{margin-top:10px}
+.ch,.steps{list-style:none;padding:0;counter-reset:n}.ch li,.steps li{counter-increment:n;position:relative;padding-left:48px}
+.ch li::before,.steps li::before{content:counter(n);position:absolute;left:0;top:-.12em;font-size:34px;line-height:1.2;font-weight:700;color:var(--acc)}
+.ch{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:32px}.ch b,.steps b{display:block;font-weight:650}.ch span,.steps span{color:var(--mute)}
+.f{display:grid;grid-template-columns:5fr 7fr;gap:56px;align-items:center;margin-top:64px}.f p{color:var(--mute);margin-top:12px}.f:nth-of-type(even)>div{order:2}.f:nth-of-type(even){grid-template-columns:7fr 5fr}
+.f .kadr{justify-self:end}.f:nth-of-type(even) .kadr{justify-self:start}.f-lim .kadr,.f-zametki .kadr{max-width:460px}.f-risunok .kadr{max-width:560px}
+.sws{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 22px}.sw{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;cursor:pointer}
+.sw i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--edge)}.sw:hover{border-color:var(--mute)}.sw[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.more{margin-top:56px}.also{columns:2;column-gap:56px;padding-left:1.1em;margin-top:14px;max-width:1000px}.also li{margin:0 0 8px;break-inside:avoid}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;margin-top:36px}.steps li{margin-bottom:28px}.st .kadr{max-width:520px;justify-self:end}
+.pr{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;margin-top:32px}.pr dt{font-weight:650}.pr dd{color:var(--mute)}
+.qa{margin-top:24px;border-top:1px solid var(--line)}details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:18px 0;font-weight:600;list-style-position:outside;margin-left:1.1em}summary:hover{color:var(--acc)}details p{color:var(--mute);padding:0 0 20px 1.1em;max-width:44em}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.05em .35em;overflow-wrap:anywhere}
+.end .btn{margin-top:26px}footer{margin-top:104px!important;padding-top:28px!important;padding-bottom:48px!important;border-top:1px solid var(--line);color:var(--mute);font-size:18px}footer p+p{margin-top:8px}
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100vw;height:100dvh;overflow:auto;cursor:zoom-out}dialog::backdrop{background:rgba(0,0,0,.86)}
+dialog[open]{display:grid;place-items:center}dialog img{max-width:96vw;max-height:94dvh;width:auto;height:auto;border-radius:12px}.x{position:fixed;top:14px;right:14px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1f1b18;font-size:28px;line-height:1;cursor:pointer}
+@media (max-width:900px){.f,.f:nth-of-type(even),.st{grid-template-columns:1fr;gap:24px}.f:nth-of-type(even)>div{order:0}.ch{grid-template-columns:1fr 1fr}.f .kadr,.f:nth-of-type(even) .kadr,.st .kadr{justify-self:start}}
+@media (max-width:640px){body{font-size:18px}.w{padding:0 16px}section.w{padding-top:72px}section.hero{padding-top:14px}.lead{font-size:20px;margin-top:14px}.act{margin-top:20px;gap:12px}.act .btn,.end .btn{width:100%;text-align:center}.hero .kadr{margin-top:22px}
+h3{font-size:26px}nav .btn{display:none}.top{padding-top:14px;padding-bottom:14px}.ch,.pr{grid-template-columns:1fr;gap:20px}.also{columns:1}.kadr,.kadr img,.ba{border-radius:14px}.sw{padding:9px 13px}
+dialog img{max-width:none;max-height:none;width:auto;height:88dvh}dialog[open]{display:block}footer{margin-top:72px!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <img src="img/icon128.png" alt="">
-    <b>Darhanio</b>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" data-set="ru" aria-pressed="true">RU</button>
-      <button type="button" data-set="en" aria-pressed="false">EN</button>
-    </div>
-  </header>
-
-  <section class="hero">
-    <div data-lang="ru">
-      <h1>Удобнее claude.ai/code — прямо в Chrome</h1>
-      <p class="lead">Darhanio — расширение Chrome, которое переставляет и дополняет интерфейс claude.ai/code: лента во всю
-        высоту, просмотр и рисование на картинках, файлы рядом с чатом, темы, недельный лимит. Бесплатно и дорабатывается.
-        Неофициальное, не связано с Anthropic. Интерфейс расширения — на русском.</p>
-      <a class="btn store-link" href="#" aria-disabled="true">Chrome Web Store — скоро</a>
-      <a class="gh" href="https://github.com/ElvisIglikov/Darhanio">Исходный код на GitHub</a>
-      <p class="note">Страница в магазине появится после проверки Google.</p>
-    </div>
-    <div data-lang="en">
-      <h1>A better claude.ai/code, right in Chrome</h1>
-      <p class="lead">Darhanio is a Chrome extension that rearranges and extends the claude.ai/code interface: full-height
-        conversation, image viewer with drawing, local files next to the chat, themes, weekly usage. Free and actively
-        improved. Unofficial, not affiliated with Anthropic. The extension's interface is in Russian for now.</p>
-      <a class="btn store-link" href="#" aria-disabled="true">Chrome Web Store — coming soon</a>
-      <a class="gh" href="https://github.com/ElvisIglikov/Darhanio">Source code on GitHub</a>
-      <p class="note">The store page will appear after Google's review.</p>
-    </div>
-  </section>
-
-  <h2><span data-lang="ru">Что умеет</span><span data-lang="en">What it does</span></h2>
-  <div class="grid">
-    <div class="card"><img src="img/01-raskladka.png" alt="" loading="lazy">
-      <p data-lang="ru"><b>Больше места для чтения</b>Лента во всю высоту окна, шапка и высокое поле ввода — в правой
-        панели. Слева вверху — «N% week», под полем — токены контекста и кольцо.</p>
-      <p data-lang="en"><b>More room to read</b>Full-height conversation; the chat title and a tall prompt box live in the
-        right panel. "N% week" in the top-left corner, context tokens and a ring under the prompt.</p></div>
-    <div class="card"><img src="img/02-kartinki.png" alt="" loading="lazy">
-      <p data-lang="ru"><b>Картинки: просмотр и рисование</b>Нажал плитку — крупный просмотр и сразу рисование: стрелка,
-        рамка, текст, шаг. Листание жестом, «Поделиться» — в буфер.</p>
-      <p data-lang="en"><b>Images: view and draw</b>Click a tile to view it large and draw right away: arrow, box, text,
-        step. Swipe to flip, "Share" copies to the clipboard.</p></div>
-    <div class="card"><img src="img/03-fayl-ryadom.png" alt="" loading="lazy">
-      <p data-lang="ru"><b>Файлы рядом с чатом</b>Локальные HTML, Markdown, PDF и картинки из ответа открываются слева от
-        ленты, а не кодом. Полные пути в ответах кликабельны.</p>
-      <p data-lang="en"><b>Files next to the chat</b>Local HTML, Markdown, PDF and image files from an answer open to the
-        left of the conversation instead of as source code. Full paths are clickable.</p></div>
-    <div class="card"><img src="img/04-temy.png" alt="" loading="lazy">
-      <p data-lang="ru"><b>14 тем и свои</b>Claude, Чёрная, Графит, Кофейная, Зелёная, Синяя и другие; цвета панелей по
-        отдельности, «Сохранить тему».</p>
-      <p data-lang="en"><b>14 themes and your own</b>Claude, Black, Graphite, Coffee, Green, Blue and more; separate panel
-        colors and "Save theme".</p></div>
-    <div class="card"><img src="img/05-svertki.png" alt="" loading="lazy">
-      <p data-lang="ru"><b>Свёртки в ответах</b>Блоки <code>&lt;details&gt;</code> показываются раскрывающимися, а не сырыми
-        тегами.</p>
-      <p data-lang="en"><b>Folds in answers</b><code>&lt;details&gt;</code> blocks render as collapsible sections, not raw
-        tags.</p></div>
-    <div class="card">
-      <p data-lang="ru"><b>И ещё</b>Папка проекта у названия чата, свой плеер видео в ленте, «Открыть в новой вкладке»
-        у чатов, «Не засыпать».</p>
-      <p data-lang="en"><b>And more</b>Project folder next to the chat title, a video player in the conversation, "Open in
-        new tab" for chats, "Keep awake".</p></div>
-  </div>
-
-  <h2><span data-lang="ru">Как пользоваться</span><span data-lang="en">How to use</span></h2>
-  <ol class="steps" data-lang="ru">
-    <li>Установите Darhanio из Chrome Web Store (страница — скоро).</li>
-    <li>Откройте или перезагрузите вкладку <b>claude.ai/code</b> — новый вид включится сам.</li>
-    <li>Чтобы открывать локальные файлы рядом с чатом: <code>chrome://extensions</code> → Darhanio → «Подробнее» →
-      «Разрешить доступ к URL файлов». Не понравилось — выключите расширение и обновите страницу.</li>
-  </ol>
-  <ol class="steps" data-lang="en">
-    <li>Install Darhanio from the Chrome Web Store (page coming soon).</li>
-    <li>Open or reload a <b>claude.ai/code</b> tab — the new look turns on by itself.</li>
-    <li>To open local files next to the chat: <code>chrome://extensions</code> → Darhanio → Details → "Allow access to
-      file URLs". Don't like it — turn the extension off and reload the page.</li>
-  </ol>
-
-  <footer>
-    <p data-lang="ru">Darhanio ничего не отправляет ни разработчику, ни кому-либо ещё: нет серверов, аналитики и трекеров.
-      <a href="privacy/index.html">Политика конфиденциальности</a> · <a href="https://github.com/ElvisIglikov/Darhanio">GitHub</a> · Контакт: <a href="mailto:eiglikov@gmail.com">eiglikov@gmail.com</a>
-      · Неофициальное, не связано с Anthropic. Claude — товарный знак Anthropic.</p>
-    <p data-lang="en">Darhanio sends nothing to the developer or anyone else: no servers, analytics or trackers.
-      <a href="privacy/index.html">Privacy policy</a> · <a href="https://github.com/ElvisIglikov/Darhanio">GitHub</a> · Contact: <a href="mailto:eiglikov@gmail.com">eiglikov@gmail.com</a>
-      · Unofficial, not affiliated with Anthropic. Claude is a trademark of Anthropic.</p>
-    <p>© 2026 Elvis Iglikov · MIT</p>
-  </footer>
-</div>
-<script>
-  // Адрес страницы в Chrome Web Store — одно место: появится после проверки, вписать сюда (STORE_URL).
-  const STORE_URL = '';
-  for (const a of document.querySelectorAll('.store-link')) {
-    if (STORE_URL) { a.href = STORE_URL; a.removeAttribute('aria-disabled'); a.textContent = 'Chrome Web Store'; }
-    else a.addEventListener('click', (e) => e.preventDefault());
-  }
-  const setLang = (l) => {
-    document.documentElement.lang = l;
-    for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', String(b.dataset.set === l));
-  };
-  for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', () => {
-    setLang(b.dataset.set); history.replaceState(null, '', b.dataset.set === 'en' ? '#en' : '#');
-  });
-  setLang(location.hash === '#en' || (!location.hash && !/^ru|^kk/i.test(navigator.language)) ? 'en' : 'ru');
+<header class="w top"><a class="logo" href="./"><img src="img/icon128.png" width="40" height="40" alt="">Darhanio</a><nav><a href="ru/" hreflang="ru" lang="ru" data-lang="ru">Русский</a><a class="btn sm" href="https://chromewebstore.google.com/detail/darhanio/abannllmnflmnkkcnjgoomcpkebjbdjc">Install</a></nav></header>
+<main>
+<section class="w hero"><h1>Claude Code on the web, with your usage limit in view</h1><p class="lead">Darhanio is a free Chrome extension for claude.ai/code. It shows how much of your weekly limit is used, opens files next to the chat, keeps notes and changes the colors.</p><div class="act"><a class="btn" href="https://chromewebstore.google.com/detail/darhanio/abannllmnflmnkkcnjgoomcpkebjbdjc">Install from Chrome Web Store</a><p class="sub">Free, no sign-up. You need your own Claude account.</p></div><p class="tel">The extension installs in Chrome on a computer. <button type="button" class="lnk" data-share data-ok="Link copied">Send the link to yourself</button></p><button type="button" class="kadr " data-full="img/v2/en-hero.webp" aria-label="Open large: claude.ai/code with Darhanio: the limits panel is open in the top left, week 62%, reset in 3 days 3 hours, 5 hours 24%"><picture><source media="(max-width:640px)" srcset="img/v2/en-hero-m.webp" width="1000" height="969"><img src="img/v2/en-hero.webp" width="2200" height="1375" alt="claude.ai/code with Darhanio: the limits panel is open in the top left, week 62%, reset in 3 days 3 hours, 5 hours 24%" fetchpriority="high" decoding="async"></picture></button></section>
+<section class="w"><h2>Before and after</h2><p class="p">The same chat in the same window. Drag the slider.</p>
+<div class="tags" aria-hidden="true"><span>Without Darhanio</span><span>With Darhanio</span></div>
+<div class="ba" style="--x:50%"><picture><source media="(max-width:640px)" srcset="img/v2/en-stalo-m.webp" width="1000" height="1368"><img src="img/v2/en-stalo.webp" width="2200" height="1375" alt="With Darhanio" loading="lazy" decoding="async"></picture><div class="ba-b"><picture><source media="(max-width:640px)" srcset="img/v2/en-bylo-m.webp" width="1000" height="1368"><img src="img/v2/en-bylo.webp" width="2200" height="1375" alt="Without Darhanio" loading="lazy" decoding="async"></picture></div><i class="ba-l" aria-hidden="true"></i><input type="range" min="0" max="100" value="50" aria-label="Compare: without and with Darhanio"></div>
+<ol class="ch"><li><b>Weekly limit</b><span>in place of the word Code. No trip to settings.</span></li><li><b>Chat from the very top</b><span>its title moved to the right panel.</span></li><li><b>Message box on the right</b><span>so answers get the full window height.</span></li><li><b>Larger and in color</b><span>you choose the zoom and the theme.</span></li></ol></section>
+<section class="w"><h2>What it does</h2><article class="f f-lim"><div><h3>Limits in view</h3><p>“62% week” stays in the corner. Click it to see the week, the reset time and the 5-hour limit. Under the message box you see how much context is used.</p></div><button type="button" class="kadr " data-full="img/v2/en-lim.webp" aria-label="Open large: Limits panel: week 62%, reset in 3 days 3 hours, Fable 18%, 5 hours 24%"><picture><img src="img/v2/en-lim.webp" width="820" height="1000" alt="Limits panel: week 62%, reset in 3 days 3 hours, Fable 18%, 5 hours 24%" loading="lazy" decoding="async"></picture></button></article><article class="f f-fajl"><div><h3>Files next to the chat</h3><p>Claude made a page? Click it in the answer and it opens to the left of the chat, not as code. PDFs, images and Markdown open the same way.</p></div><button type="button" class="kadr " data-full="img/v2/en-fajl.webp" aria-label="Open large: A coffee shop page open to the left of the chat"><picture><img src="img/v2/en-fajl.webp" width="1600" height="1439" alt="A coffee shop page open to the left of the chat" loading="lazy" decoding="async"></picture></button></article><article class="f f-risunok"><div><h3>Markup on screenshots</h3><p>Click an image in the message box and show what to fix: arrow, box, step number, text. You can hide what should not be seen.</p></div><button type="button" class="kadr " data-full="img/v2/en-risunok.webp" aria-label="Open large: A screenshot open large with a toolbar: pen, line, arrow, box, ellipse, step, hide, text"><picture><img src="img/v2/en-risunok.webp" width="920" height="1200" alt="A screenshot open large with a toolbar: pen, line, arrow, box, ellipse, step, hide, text" loading="lazy" decoding="async"></picture></button></article><article class="f f-zametki"><div><h3>Notes in the left panel</h3><p>Keep a thought while Claude is working. There is search, checklists and reminders. Notes stay in your browser only.</p></div><button type="button" class="kadr " data-full="img/v2/en-zametki.webp" aria-label="Open large: List of notes in the claude.ai left panel"><picture><img src="img/v2/en-zametki.webp" width="668" height="1220" alt="List of notes in the claude.ai left panel" loading="lazy" decoding="async"></picture></button></article></section>
+<section class="w"><h2>22 themes</h2><p class="p">Click a color. The left panel, chat, right panel and message box can be colored separately. You can save your own theme.</p><div class="sws"><button type="button" class="sw" aria-pressed="true" data-src="img/v2/en-tema-aurora.webp" data-src-m="img/v2/en-tema-aurora-m.webp" data-alt="The same chat in the theme «Aurora»"><i style="background:#2a7d78"></i>Aurora</button><button type="button" class="sw" aria-pressed="false" data-src="img/v2/en-tema-ocean.webp" data-src-m="img/v2/en-tema-ocean-m.webp" data-alt="The same chat in the theme «Ocean»"><i style="background:#1d6f8a"></i>Ocean</button><button type="button" class="sw" aria-pressed="false" data-src="img/v2/en-tema-sunset.webp" data-src-m="img/v2/en-tema-sunset-m.webp" data-alt="The same chat in the theme «Sunset»"><i style="background:#a8553f"></i>Sunset</button><button type="button" class="sw" aria-pressed="false" data-src="img/v2/en-tema-emerald.webp" data-src-m="img/v2/en-tema-emerald-m.webp" data-alt="The same chat in the theme «Emerald»"><i style="background:#17805e"></i>Emerald</button><button type="button" class="sw" aria-pressed="false" data-src="img/v2/en-tema-amethyst.webp" data-src-m="img/v2/en-tema-amethyst-m.webp" data-alt="The same chat in the theme «Amethyst»"><i style="background:#6c3fb0"></i>Amethyst</button><button type="button" class="sw" aria-pressed="false" data-src="img/v2/en-tema-light.webp" data-src-m="img/v2/en-tema-light-m.webp" data-alt="The same chat in the theme «Light»"><i style="background:#ffffff"></i>Light</button></div><div class="tema"><button type="button" class="kadr " data-full="img/v2/en-tema-aurora.webp" aria-label="Open large: The same chat in the theme «Aurora»"><picture><source media="(max-width:640px)" srcset="img/v2/en-tema-aurora-m.webp" width="1000" height="1029"><img src="img/v2/en-tema-aurora.webp" width="1800" height="1125" alt="The same chat in the theme «Aurora»" loading="lazy" decoding="async"></picture></button></div>
+<h3 class="more">Also</h3><ul class="also"><li>bookmarks in long chats</li><li>open a chat in a new tab from its menu</li><li>calculator</li><li>project folder next to the chat title</li><li>full file paths are clickable</li><li>“Keep awake” while Claude works</li></ul></section>
+<section class="w"><h2>Three steps</h2><div class="st"><ol class="steps"><li><b>Install</b><span>Click the button and confirm in Chrome.</span></li><li><b>Open <a href="https://claude.ai/code">claude.ai/code</a></b><span>If the tab is already open, reload it.</span></li><li><b>Pick a theme</b><span>The color window opens by itself. Later, change anything in Appearance on the left.</span></li></ol><button type="button" class="kadr " data-full="img/v2/en-vybor.webp" aria-label="Open large: The “Choose a theme” window on first run"><picture><img src="img/v2/en-vybor.webp" width="1100" height="1580" alt="The “Choose a theme” window on first run" loading="lazy" decoding="async"></picture></button></div></section>
+<section class="w"><h2>Privacy</h2><p class="lead">Nothing is sent to us: no servers of our own, no analytics, no trackers.</p><dl class="pr"><div><dt>What it reads</dt><dd>the claude.ai page you have open, your limits and the token count. Without them there is nothing to show.</dd></div><div><dt>Where it keeps things</dt><dd>settings, bookmarks and notes stay in your browser.</dd></div><div><dt>When text leaves</dt><dd>“Improve my texts” rewrites a long message through your own Claude account. The first time, the extension asks for permission.</dd></div><div><dt>Files on your computer</dt><dd>it opens them only if you allow access in Chrome settings.</dd></div></dl><p class="p"><a href="privacy/">Full policy</a> · <a href="https://github.com/ElvisIglikov/Darhanio">Source code</a></p></section>
+<section class="w"><h2>Questions</h2><div class="qa"><details><summary>Is it made by Anthropic?</summary><p>No. Darhanio is an unofficial extension made by Elvis Iglikov. It is not affiliated with Anthropic.</p></details><details><summary>I work in the terminal. Is it for me?</summary><p>Yes. Type <code>/remote-control</code> in Claude Code and open that chat on claude.ai, in Code.</p></details><details><summary>How do I open a file from my computer next to the chat?</summary><p>Go to <code>chrome://extensions</code>, click Details on Darhanio and turn on “Allow access to file URLs”.</p></details><details><summary>How do I get the usual look back?</summary><p>Turn Darhanio off in <code>chrome://extensions</code> and reload the tab. The extension does not change your chats.</p></details><details><summary>Does it work outside Chrome?</summary><p>We test it only in Chrome on a computer.</p></details><details><summary>Something broke. Where do I write?</summary><p>To <a href="mailto:eiglikov@gmail.com">eiglikov@gmail.com</a> or on <a href="https://github.com/ElvisIglikov/Darhanio/issues">GitHub</a>. claude.ai changes often, so these messages help.</p></details></div></section>
+<section class="w end"><h2>Try it on your own chat</h2><a class="btn" href="https://chromewebstore.google.com/detail/darhanio/abannllmnflmnkkcnjgoomcpkebjbdjc">Install from Chrome Web Store</a><p class="tel">The extension installs in Chrome on a computer. <button type="button" class="lnk" data-share data-ok="Link copied">Send the link to yourself</button></p></section>
+</main>
+<footer class="w"><p>Unofficial extension, not affiliated with Anthropic. Claude is a trademark of Anthropic.</p><p>Images: extension 1.0.5 from the store on a sample copy of a claude.ai chat. The markup image is older, from version 1.0.0.</p><p><a href="privacy/">Privacy</a> · <a href="temy/">Theme format</a> · <a href="https://github.com/ElvisIglikov/Darhanio">GitHub</a> · <a href="mailto:eiglikov@gmail.com">Email</a> · © 2026 Elvis Iglikov</p></footer>
+<dialog id="big" aria-label="Open large"><button type="button" class="x" aria-label="Close">×</button><img alt=""></dialog>
+<script>(()=>{const $=(s,r=document)=>[...r.querySelectorAll(s)];
+$('[data-lang]').forEach(a=>a.addEventListener('click',()=>{try{localStorage.setItem('lang',a.dataset.lang)}catch(e){}}));
+$('.ba input').forEach(i=>i.addEventListener('input',()=>i.parentElement.style.setProperty('--x',i.value+'%')));
+const im=$('.tema img')[0],so=$('.tema source')[0],kb=$('.tema .kadr')[0];
+$('.sw').forEach(b=>b.addEventListener('click',()=>{$('.sw').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(so)so.srcset=b.dataset.srcM;im.src=b.dataset.src;im.alt=b.dataset.alt;kb.dataset.full=b.dataset.src}));
+const d=document.getElementById('big'),di=d.querySelector('img');
+$('.kadr').forEach(k=>k.addEventListener('click',()=>{const i=k.querySelector('img');di.src=k.dataset.full||i.src;di.alt=i.alt;d.showModal()}));
+d.addEventListener('click',()=>d.close());
+$('[data-share]').forEach(b=>b.addEventListener('click',async()=>{const url='https://darhanio.com/';try{if(navigator.share)await navigator.share({title:'Darhanio',url});else{await navigator.clipboard.writeText(url);b.textContent=b.dataset.ok}}catch(e){}}));
+})();
 </script>
 </body>
 </html>
